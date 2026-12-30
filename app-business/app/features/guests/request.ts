@@ -25,10 +25,11 @@ function useFetch() {
 				today,
 				nowMs: ledger.nowMs(),
 				state: ledger.read(today).state!,
+				store: { id: store.id, name: store.name },
 				...request,
 			})) as T;
 		},
-		[store.id, isDemo, ledger, today],
+		[store.id, store.name, isDemo, ledger, today],
 	);
 }
 
@@ -57,7 +58,7 @@ export function useRead<T>(
 export function useReadPages<T extends Page<unknown>>(
 	area: Area,
 	rest: string,
-	options: { query?: ApiRequest["query"]; isEnabled?: boolean; keepsPrevious?: boolean } = {},
+	options: { query?: ApiRequest["query"]; isEnabled?: boolean; keepsPrevious?: boolean; refetchMs?: number } = {},
 ) {
 	const { store } = useStore();
 	const fetchIt = useFetch();
@@ -67,6 +68,7 @@ export function useReadPages<T extends Page<unknown>>(
 		enabled: options.isEnabled ?? true,
 		// 打つたびに一覧が消えると、探している行を目で追えない
 		placeholderData: options.keepsPrevious ? keepPreviousData : undefined,
+		refetchInterval: options.refetchMs,
 		initialPageParam: null as string | null,
 		getNextPageParam: (page: T) => page.nextCursor,
 		queryFn: ({ signal, pageParam }) =>
@@ -89,6 +91,8 @@ const messages = defineMessages(
 		nameMismatch: "名前が一致しません。画面に表示されているとおりに入力してください",
 		notSendable: "現在の予約の状態では送信できません",
 		noContact: "連絡先が登録されていないため、送信できません",
+		messageRefused: "送信できませんでした。宛先を確認してください",
+		testLimit: "テスト送信の1日の上限に達しました。明日以降に、再度お試しください",
 		notMergeable: "支払い済みまたは来店済みの予約は統合できません。予約を開いて、不要な方を取り消してください",
 		alreadyConnected: "すでに連携しています",
 		notConnected: "連携が解除されています。画面を再読み込みしてください",
@@ -123,6 +127,8 @@ const BY_CODE: Partial<Record<string, Key>> = {
 	GUEST_NAME_MISMATCH: "nameMismatch",
 	MESSAGE_NOT_SENDABLE: "notSendable",
 	MESSAGE_NO_CONTACT: "noContact",
+	MESSAGE_REFUSED: "messageRefused",
+	MESSAGE_TEST_LIMIT_REACHED: "testLimit",
 	RESERVATION_NOT_MERGEABLE: "notMergeable",
 	CHANNEL_ALREADY_CONNECTED: "alreadyConnected",
 	CHANNEL_NOT_CONNECTED: "notConnected",

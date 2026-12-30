@@ -1,20 +1,25 @@
 /** #2194 送り先の選び方と、伏せた見せ方 */
 import type { MessageChannel } from "./types";
 
-/** SMS が届く番号か。日本は 070・080・090 だけ。海外の番号は見分けが付かないので送ってみる */
+/**
+ * SMS を送信できる番号か。国内の携帯電話（060・070・080・090）だけを対象とする。
+ * 国内向けの SMS を利用するため、固定電話と海外の番号には送信しない（海外のお客様にはメールで送信する）
+ */
 export function isTextable(phoneE164: string | null): phoneE164 is string {
-	if (!phoneE164) return false;
-	return phoneE164.startsWith("+81") ? /^\+81[789]0\d{8}$/.test(phoneE164) : true;
+	return phoneE164 !== null && /^\+81[6789]0\d{8}$/.test(phoneE164);
 }
 
-/** メールがあればメール、無ければ携帯の SMS。どちらも無ければ null（店から電話してもらう） */
-export function chooseChannel(contact: {
-	email: string | null;
-	phoneE164: string | null;
-}): { channel: MessageChannel; to: string } | null {
-	if (contact.email) return { channel: "email", to: contact.email };
-	if (isTextable(contact.phoneE164)) return { channel: "sms", to: contact.phoneE164 };
-	return null;
+/**
+ * メールアドレスがあればメール、無ければ携帯電話の SMS。どちらも無ければ null（店舗から電話で連絡する）。
+ * @param prefer 優先する経路。SMS だけを契約した環境と、店舗の担当者が経路を指定した再送信で使う
+ */
+export function chooseChannel(
+	contact: { email: string | null; phoneE164: string | null },
+	prefer: MessageChannel = "email",
+): { channel: MessageChannel; to: string } | null {
+	const email = contact.email ? ({ channel: "email", to: contact.email } as const) : null;
+	const sms = isTextable(contact.phoneE164) ? ({ channel: "sms", to: contact.phoneE164 } as const) : null;
+	return prefer === "sms" ? (sms ?? email) : (email ?? sms);
 }
 
 /** 送った記録に残す宛先。元の宛先は予約から引くので、ここには残さない */

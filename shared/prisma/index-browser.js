@@ -1173,7 +1173,10 @@ exports.Prisma.MessagesScalarFieldEnum = {
   cost_milli: 'cost_milli',
   cost_currency: 'cost_currency',
   sent_at: 'sent_at',
-  created_at: 'created_at'
+  created_at: 'created_at',
+  sending_at: 'sending_at',
+  result_at: 'result_at',
+  segments: 'segments'
 };
 
 exports.Prisma.OutboxScalarFieldEnum = {
@@ -2673,6 +2676,14 @@ exports.Prisma.Daily_store_metricsScalarFieldEnum = {
   updated_at: 'updated_at'
 };
 
+exports.Prisma.Guest_linksScalarFieldEnum = {
+  code_hash: 'code_hash',
+  store_id: 'store_id',
+  kind: 'kind',
+  target_id: 'target_id',
+  created_at: 'created_at'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -2915,7 +2926,8 @@ exports.Prisma.ModelName = {
   restaurant_social_accounts: 'restaurant_social_accounts',
   leads: 'leads',
   static_master_changes: 'static_master_changes',
-  daily_store_metrics: 'daily_store_metrics'
+  daily_store_metrics: 'daily_store_metrics',
+  guest_links: 'guest_links'
 };
 
 /**

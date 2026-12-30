@@ -37,6 +37,9 @@ export const listMessages = defineMessages(
 		otherHours: "営業時間外",
 		list: "予約の一覧",
 		openOf: "{name}の詳細を表示する",
+		reminder: "来店前の確認",
+		reminderConfirmed: "確認済み",
+		reminderUnanswered: "回答なし",
 	},
 	{
 		all: "All",
@@ -110,6 +113,7 @@ export function ReservationList({
 	filter,
 	query,
 	selectedId,
+	unanswered,
 	onOpen,
 	onAct,
 	onReset,
@@ -119,6 +123,8 @@ export function ReservationList({
 	filter: ListFilter;
 	query: string;
 	selectedId: string | null;
+	/** 来店前の確認に、お客様の回答が無い予約 */
+	unanswered?: ReadonlySet<string>;
 	onOpen: (id: string) => void;
 	onAct: (reservation: Reservation, action: ReservationAction) => void;
 	/** 絞り込みを外す */
@@ -188,6 +194,7 @@ export function ReservationList({
 								quick={quickOf(row)}
 								isSelected={row.id === selectedId}
 								unsent={unsent.get(row.id)}
+								isUnanswered={unanswered?.has(row.id) ?? false}
 								onOpen={onOpen}
 								onAct={onAct}
 							/>
@@ -209,6 +216,7 @@ const Row = memo(function Row({
 	quick,
 	isSelected,
 	unsent,
+	isUnanswered,
 	onOpen,
 	onAct,
 }: {
@@ -221,6 +229,7 @@ const Row = memo(function Row({
 	quick: ReservationAction | null;
 	isSelected: boolean;
 	unsent?: UnsentKind;
+	isUnanswered: boolean;
 	onOpen: (id: string) => void;
 	onAct: (reservation: Reservation, action: ReservationAction) => void;
 }) {
@@ -230,6 +239,14 @@ const Row = memo(function Row({
 	const action = useT(actionMessages);
 	const name = useGuestLabel()(row);
 	const isGone = status === "cancelled" || status === "no_show";
+	const reminder =
+		row.status !== "confirmed"
+			? null
+			: row.guestConfirmedMs !== null
+				? "reminderConfirmed"
+				: isUnanswered
+					? "reminderUnanswered"
+					: null;
 	const facts = [...new Set([courses, ...row.tags, row.occasion])].filter(Boolean).join("・");
 	return (
 		<li
@@ -267,6 +284,16 @@ const Row = memo(function Row({
 					{unsent && (
 						<span className="rounded-[3px] border border-line-strong px-1 text-sub font-bold text-ink-2">
 							{t(unsent === "new" ? "unsentNew" : "unsentChanged")}
+						</span>
+					)}
+					{reminder && (
+						<span
+							className={cx(
+								"rounded-[3px] border px-1 text-sub font-bold",
+								reminder === "reminderUnanswered" ? "border-warn-line text-warn" : "border-line-strong text-ink-2",
+							)}>
+							<span className="@max-[639px]:sr-only">{list("reminder")}: </span>
+							{list(reminder)}
 						</span>
 					)}
 					{facts && <span className="truncate @max-[639px]:hidden">{facts}</span>}

@@ -19,7 +19,7 @@ import {
   type StoreContext,
   type Tx,
 } from '../../../core/business';
-import { type GuestGroup, groupIds, groupRows } from './guest-view';
+import { firstOf, type GuestGroup, groupIds, groupRows } from './guest-view';
 import { GuestsRepository } from './guests.repository';
 
 /** 画面の項目 → 列 */
@@ -37,6 +37,9 @@ const COLUMN_OF = {
   isVip: 'is_vip',
 } as const;
 type Field = keyof typeof COLUMN_OF;
+type Changes = Omit<UpdateGuestInput, 'lockNo'>;
+const fieldsOf = (input: Changes) =>
+  (Object.keys(input) as Field[]).filter((field) => input[field] !== undefined);
 
 /** #2194 顧客を足す・直す・まとめる・分ける・受付を停止する */
 @Injectable()
@@ -83,33 +86,66 @@ export class GuestChangesService {
     guestId: string,
     { lockNo, ...input }: UpdateGuestInput,
   ): Promise<void> {
-    const fields = (Object.keys(input) as Field[]).filter(
-      (field) => input[field] !== undefined,
-    );
+    const fields = fieldsOf(input);
     if (fields.length === 0) return;
     this.refuseHidden(store, fields);
     await this.transaction.run(async (tx) => {
       const group = await this.lockGroup(tx, store, guestId);
       if (group.root.lock_no !== lockNo) throw conflict('EDITED_BY_OTHERS');
-      const data: Prisma.guestsUpdateInput = Object.fromEntries(
-        fields.map((field) => {
-          const value = input[field];
-          return [
-            COLUMN_OF[field],
-            field === 'birthday' ? toDate(input.birthday) : value || null,
-          ];
-        }),
-      );
-      if (input.isVip !== undefined) data.is_vip = input.isVip;
-      await tx.guests.update({
-        where: { id: group.root.id },
-        data: { ...data, ...touched() },
-        select: { id: true },
-      });
-      await this.clearMerged(tx, group, input);
-      await this.record(tx, store, 'guest.updated', group.root.id, {
-        fields: fields.sort(),
-      });
+      await this.write(tx, store, group, input);
+    });
+  }
+
+  /**
+   * #2267 通知が未達だったお客様の連絡先を、確認した新しい値に更新する。更新する項目が無ければ何もしない。
+   * 変更する権限が無ければ断る（予約だけを更新すると、次の予約でも同じ宛先へ送信してしまう）
+   */
+  async correctContact(
+    store: StoreContext,
+    guestId: string,
+    contact: Pick<UpdateGuestInput, 'phoneE164' | 'email'>,
+  ): Promise<void> {
+    if (!store.permissions.has('guest:write')) {
+      throw forbidden('PERMISSION_DENIED');
+    }
+    await this.transaction.run(async (tx) => {
+      const group = await this.lockGroup(tx, store, guestId);
+      const changed: typeof contact = {};
+      for (const field of ['phoneE164', 'email'] as const) {
+        const value = contact[field];
+        if (value === undefined) continue;
+        if (value !== firstOf(group, COLUMN_OF[field])) changed[field] = value;
+      }
+      if (fieldsOf(changed).length === 0) return;
+      await this.write(tx, store, group, changed);
+    });
+  }
+
+  private async write(
+    tx: Tx,
+    store: StoreContext,
+    group: GuestGroup,
+    input: Changes,
+  ): Promise<void> {
+    const fields = fieldsOf(input);
+    const data: Prisma.guestsUpdateInput = Object.fromEntries(
+      fields.map((field) => {
+        const value = input[field];
+        return [
+          COLUMN_OF[field],
+          field === 'birthday' ? toDate(input.birthday) : value || null,
+        ];
+      }),
+    );
+    if (input.isVip !== undefined) data.is_vip = input.isVip;
+    await tx.guests.update({
+      where: { id: group.root.id },
+      data: { ...data, ...touched() },
+      select: { id: true },
+    });
+    await this.clearMerged(tx, group, input);
+    await this.record(tx, store, 'guest.updated', group.root.id, {
+      fields: fields.sort(),
     });
   }
 
@@ -261,7 +297,7 @@ export class GuestChangesService {
   private async clearMerged(
     tx: Tx,
     { merged }: GuestGroup,
-    input: Omit<UpdateGuestInput, 'lockNo'>,
+    input: Changes,
   ): Promise<void> {
     const kept = (list: readonly string[] | undefined, own: string[]) =>
       list ? own.filter((item) => list.includes(item)) : own;

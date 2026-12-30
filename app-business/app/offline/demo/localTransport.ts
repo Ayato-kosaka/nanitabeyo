@@ -376,6 +376,16 @@ export class DemoServer {
 						},
 			),
 	};
+	/** 予約が入っている日の台帳（開いたことのある日だけ）。見本の通知の宛先と記録に使う */
+	async dayOf(reservationId: string): Promise<LedgerState | null> {
+		await this.arrive();
+		return (await this.openedDays()).find((state) => state.reservations[reservationId]) ?? null;
+	}
+	/** 1 日の台帳。まだ開いていなければ作る */
+	async openDay(serviceDate: string): Promise<LedgerState> {
+		await this.arrive();
+		return this.inOrder(() => this.day(serviceDate));
+	}
 	private openedDays = async () => (await this.database.days.toArray()).map((row) => row.state);
 	private async findReservation(id: string) {
 		return (await this.openedDays()).find((state) => state.reservations[id])?.reservations[id];

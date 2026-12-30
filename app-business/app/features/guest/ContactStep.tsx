@@ -132,6 +132,12 @@ export function ContactStep({
 			</div>
 
 			{coupons}
+			<Checkbox
+				label={t("marketing", { store: page.storeName })}
+				description={t("marketingHint")}
+				checked={contact.marketingOptIn}
+				onChange={(marketingOptIn) => change({ marketingOptIn })}
+			/>
 			<Policy page={page} hold={hold}>
 				{needsAgreement && (
 					<div tabIndex={-1} data-invalid={Boolean(errors.agree)} className="outline-none">

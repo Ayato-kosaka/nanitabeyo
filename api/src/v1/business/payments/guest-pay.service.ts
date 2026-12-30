@@ -16,7 +16,7 @@ import {
   conflict,
   notFound,
 } from '../../../core/business';
-import { hashSecret } from '../../../core/business/secrets';
+import { whereOfGuestLink } from '../../../core/business/guest-links';
 import { AppLoggerService } from '../../../core/logger/logger.service';
 import { GuestStores } from '../../guest-booking/guest-stores';
 import { textOf } from './booking-payments';
@@ -121,9 +121,9 @@ export class GuestPayService {
   }
 
   private async open(token: string): Promise<Opened> {
-    const payment = await this.store.find({
-      link_token_hash: hashSecret(token),
-    });
+    const payment = await this.store.find(
+      await whereOfGuestLink(this.transaction.db, token, 'link_token_hash'),
+    );
     const money = payment && (await this.store.load(payment.reservationId));
     if (!money) throw notFound('NOT_FOUND');
     return { payment, money };

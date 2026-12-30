@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { LINK_CODE_LENGTH } from '@shared/domain/guestLink';
 import {
   type MessageChannel,
   type MessageFacts,
@@ -15,6 +16,7 @@ import {
   type Tx,
   unavailable,
 } from '../../../core/business';
+import { issueGuestLink } from '../../../core/business/guest-links';
 import {
   guestLinkToken,
   hashSecret,
@@ -22,7 +24,6 @@ import {
 } from '../../../core/business/secrets';
 import { env } from '../../../core/config/env';
 import { buildRestaurantProfile } from '../../restaurants/restaurant-profile';
-import { payUrl } from '../payments/payment-notices';
 
 export type MessageStore = {
   storeId: string;
@@ -40,7 +41,7 @@ export type MessageSubject = {
   contact: Contact;
   language: MessageLanguage;
   facts: MessageFacts;
-  /** リンクの鍵。記録に残す本文では伏せる */
+  /** URL のうち、ページを開くための値。記録に残す本文では伏せる */
   token: string;
   status: string;
   startMs: number | null;
@@ -108,7 +109,7 @@ export class MessageComposer {
         select: { name: true },
       }),
     ]);
-    const token = await this.ensureToken('m', row.id, row.manage_token_hash);
+    const token = await this.ensureToken('m', row, row.manage_token_hash);
     const startMs = row.start_at.getTime();
     return {
       store,
@@ -154,13 +155,18 @@ export class MessageComposer {
       payment.currency,
       subject.language,
     );
-    return isAsking
-      ? {
-          ...subject,
-          token: payLinkToken(paymentId),
-          facts: { ...subject.facts, amount, url: payUrl(paymentId) },
-        }
-      : { ...subject, facts: { ...subject.facts, amount } };
+    if (!isAsking) {
+      return { ...subject, facts: { ...subject.facts, amount } };
+    }
+    const { storeId } = subject.store;
+    const token =
+      (await issueGuestLink(this.transaction.db, storeId, 'p', paymentId)) ??
+      payLinkToken(paymentId);
+    return {
+      ...subject,
+      token,
+      facts: { ...subject.facts, amount, url: linkOf(token, 'pay') },
+    };
   }
 
   async ofWaiting(waitlistId: string): Promise<MessageSubject | null> {
@@ -168,7 +174,7 @@ export class MessageComposer {
     const row = await db.waitlist.findUnique({ where: { id: waitlistId } });
     if (!row) return null;
     const store = await this.readStore(row.store_id);
-    const token = await this.ensureToken('w', row.id, row.token_hash);
+    const token = await this.ensureToken('w', row, row.token_hash);
     const startMs = row.desired_from?.getTime() ?? null;
     return {
       store,
@@ -209,20 +215,23 @@ export class MessageComposer {
     });
     return renderMessage(
       { kind, channel, language },
-      messageVars(facts, language),
+      messageVars(facts, language, channel),
       custom && { subject: custom.subject, body: custom.body ?? undefined },
     );
   }
 
-  /** 電話で受けた予約には、まだページの鍵が無い。リンクを書くときに開けるようにする */
+  /**
+   * 通知の URL に使う値を返す。SMS を 1 通に収めるため、メールも含めて短い形にそろえる。
+   * 電話で受けた予約には、確認ページを開く値がまだ無いため、ここで登録する
+   */
   private async ensureToken(
     kind: 'm' | 'w',
-    id: string,
+    { id, store_id: storeId }: { id: string; store_id: string },
     hash: string | null,
   ): Promise<string> {
+    const { db } = this.transaction;
     const token = guestLinkToken(kind, id);
     if (hash === null) {
-      const { db } = this.transaction;
       const tokenHash = hashSecret(token);
       if (kind === 'm') {
         await db.reservations.updateMany({
@@ -236,18 +245,24 @@ export class MessageComposer {
         });
       }
     }
-    return token;
+    return (await issueGuestLink(db, storeId, kind, id)) ?? token;
   }
 }
 
 /** お客様の手続きを待っている支払い */
 const AWAITING_GUEST: readonly string[] = ['pending', 'requires_action'];
 
-/** 行き先が決まっていない環境では送らない。«こちらから変更できます» の下が空のメールを届けない */
-export function linkOf(token: string): string {
-  if (!env.BUSINESS_WEB_BASE_URL) throw unavailable('NOT_CONFIGURED');
-  return new URL(`/m/${token}`, env.BUSINESS_WEB_BASE_URL).toString();
+const linkBase = () => env.GUEST_LINK_BASE_URL ?? env.BUSINESS_WEB_BASE_URL;
+export const hasLinkBase = (): boolean => linkBase() !== undefined;
+/** URL を作成できない環境では送信しない。「変更はこちら」の下に URL の無いメールを送らないため */
+export function linkOf(token: string, page: 'm' | 'pay' = 'm'): string {
+  const base = linkBase();
+  if (!base) throw unavailable('NOT_CONFIGURED');
+  return new URL(`/${page}/${token}`, base).toString();
 }
+/** 見本の URL。実際の通知と同じ長さにして、文字数と通数を実際と一致させる */
+export const sampleLink = (): string =>
+  linkOf(`m${'0'.repeat(LINK_CODE_LENGTH)}`);
 const storeFacts = (store: MessageStore) => ({
   storeName: store.name,
   storePhone: store.phone,

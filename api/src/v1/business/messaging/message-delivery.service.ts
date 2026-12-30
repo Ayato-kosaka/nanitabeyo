@@ -4,19 +4,21 @@ import type { MessageError } from '@shared/contracts/messaging';
 import {
   chooseChannel,
   maskRecipient,
+  type MessageChannel,
   type MessageKind,
   messageLanguageOf,
+  smsSize,
 } from '@shared/domain/messaging';
 import type { messages } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import {
   enqueueOutbox,
-  LedgerWriter,
   type LedgerWritten,
   OutboxDispatcher,
   type OutboxEntry,
   type OutboxMessage,
   OutboxRegistry,
+  OutboxRetryError,
 } from '../../../core/ledger';
 import { env } from '../../../core/config/env';
 import { queueGuestNotice } from '../../guest-notices/notice-outbox';
@@ -33,7 +35,13 @@ import {
   type MessageSubject,
   readContents,
 } from './message-composer';
-import { MessageRefused, MessageSender } from './message-sender';
+import { GuestCallRequests, mustReach } from './guest-call-requests';
+import {
+  MessageRefused,
+  MessageSender,
+  SendFailed,
+  SendUncertain,
+} from './message-sender';
 
 const SYNC = 'message.sync';
 const WAITING = 'message.waiting';
@@ -45,14 +53,10 @@ type PaymentKind = (typeof PAYMENT_KINDS)[number];
 export const STAFF_DELAY_MS = 60_000;
 /** 30 秒から倍々で 6 回 = 約 15 分。それより遅い «予約が変わりました» は、店が電話したほうが早い */
 const MAX_ATTEMPTS = 6;
-/** 届かないと、客が来てしまう・席が空いたまま待つ。店の人に電話してもらう */
-const MUST_REACH: readonly MessageKind[] = [
-  'cancelled',
-  'request_declined',
-  'changed',
-  'waitlist_open',
-  'payment_request',
-];
+/** 送信の結果が分からない SMS について、到達結果の通知を待つ時間 */
+const WAIT_RESULT_MS = 10 * 60_000;
+/** メールの送信サービスが、同じ依頼の 2 回目を無視する期間（24 時間）より短くする */
+const SAFE_RESEND_MS = 23 * 60 * 60_000;
 
 export type QueuedMessage = {
   storeId: string;
@@ -63,6 +67,8 @@ export type QueuedMessage = {
   paymentId?: string;
   contact: Contact;
   language: string | null;
+  /** 店舗の担当者が指定した経路。指定が無ければ、メールアドレスがあればメール */
+  channel?: MessageChannel;
   /** 同じ鍵では 1 通だけ */
   dedupeKey: string;
 };
@@ -79,7 +85,7 @@ export class MessageDeliveryService implements OnModuleInit {
     private readonly transaction: BusinessTransaction,
     private readonly composer: MessageComposer,
     private readonly sender: MessageSender,
-    private readonly writer: LedgerWriter,
+    private readonly calls: GuestCallRequests,
     private readonly outbox: OutboxRegistry,
     private readonly dispatcher: OutboxDispatcher,
   ) {}
@@ -110,7 +116,7 @@ export class MessageDeliveryService implements OnModuleInit {
    */
   async queue(tx: Tx, input: QueuedMessage): Promise<string | null> {
     const id = randomUUID();
-    const target = chooseChannel(input.contact);
+    const target = this.targetOf(input.contact, input.channel);
     const { count } = await tx.messages.createMany({
       data: {
         id,
@@ -136,11 +142,16 @@ export class MessageDeliveryService implements OnModuleInit {
           payload: {
             messageId: id,
             ...(input.paymentId ? { paymentId: input.paymentId } : {}),
+            ...(input.channel ? { channel: input.channel } : {}),
           },
         },
       ]);
     }
     return id;
+  }
+
+  private targetOf(contact: Contact, channel?: MessageChannel) {
+    return chooseChannel(contact, channel ?? this.sender.preferredChannel);
   }
 
   /** この予約について、客がまだ知らないことがあれば 1 通送る */
@@ -169,7 +180,7 @@ export class MessageDeliveryService implements OnModuleInit {
     if (chooseChannel(queued.contact)) this.dispatcher.kick();
     // 店が電話で聞いた変更・取り消しは、本人が知っている。店から断るときだけ知らせる
     else if (queued.kind === 'request_declined') {
-      await this.askToCall(queued.storeId, queued.id, 'no_contact');
+      await this.askToCall(queued.storeId, queued.id);
     }
   }
 
@@ -198,7 +209,7 @@ export class MessageDeliveryService implements OnModuleInit {
     if (chooseChannel(queued.contact)) this.dispatcher.kick();
     // 店頭の順番待ちは、店の人が目の前で呼ぶ
     else if (queued.kind !== 'walk_in') {
-      await this.askToCall(queued.storeId, queued.id, 'no_contact');
+      await this.askToCall(queued.storeId, queued.id);
     }
   }
 
@@ -231,7 +242,7 @@ export class MessageDeliveryService implements OnModuleInit {
     if (!queued) return;
     if (chooseChannel(queued.contact)) this.dispatcher.kick();
     else if (kind === 'payment_request') {
-      await this.askToCall(queued.storeId, queued.id, 'no_contact');
+      await this.askToCall(queued.storeId, queued.id);
     }
   }
 
@@ -241,29 +252,47 @@ export class MessageDeliveryService implements OnModuleInit {
     });
     if (row?.status !== 'queued') return;
     try {
-      await this.deliver(
-        row,
-        payload.paymentId ? String(payload.paymentId) : null,
-      );
+      await this.deliver(row, {
+        paymentId: payload.paymentId ? String(payload.paymentId) : null,
+        channel: payload.channel as MessageChannel | undefined,
+      });
     } catch (error) {
       const isRefused = error instanceof MessageRefused;
-      if (!isRefused && attempt < MAX_ATTEMPTS) throw error;
-      const reason = isRefused ? error.reason : 'provider_down';
+      if (!isRefused && attempt < MAX_ATTEMPTS) throw forOutbox(error);
+      const reason = isRefused
+        ? error.reason
+        : error instanceof SendUncertain
+          ? 'result_unknown'
+          : 'provider_down';
       await this.finish(row, 'failed', reason);
-      if (MUST_REACH.includes(row.kind as MessageKind)) {
-        await this.askToCall(row.store_id, row.id, reason);
-      }
     }
   }
 
+  /**
+   * 1 通を送信する。
+   *
+   * 【設計】送信の直前に、宛先（伏せた形）・本文・時刻（sending_at）を記録する。処理が中断した場合と、到達の通知が
+   * 送信の記録より先に届いた場合に、何を送信したかが残る。SMS は、この記録がある通知を 2 度送信しない
+   * （送信サービスに、同じ依頼の 2 回目を無視させる方法が無いため）。メールは、送信サービスが 2 回目を無視する。
+   */
   private async deliver(
     row: messages,
-    paymentId: string | null,
+    options: { paymentId: string | null; channel?: MessageChannel },
   ): Promise<void> {
+    const waitedMs = Date.now() - (row.sending_at?.getTime() ?? Date.now());
+    const isUncertain =
+      row.sending_at !== null &&
+      (row.channel === 'sms' || waitedMs > SAFE_RESEND_MS);
+    if (isUncertain) {
+      if (waitedMs >= WAIT_RESULT_MS)
+        throw new MessageRefused('result_unknown');
+      throw new SendUncertain('SEND_RESULT_UNKNOWN');
+    }
+    const { paymentId } = options;
     const subject = await this.read(row, paymentId);
-    const target = subject && chooseChannel(subject.contact);
+    const target = subject && this.targetOf(subject.contact, options.channel);
     if (!subject || !target || (!paymentId && isTooLate(row, subject))) {
-      // 中身が無い = 送る前に手続きが済んだ・予約が無くなった
+      // 内容が無い = 送信の前に手続きが済んだか、予約が無くなった
       const reason = subject && !target ? 'no_contact' : 'too_late';
       return this.finish(row, 'skipped', reason);
     }
@@ -272,31 +301,49 @@ export class MessageDeliveryService implements OnModuleInit {
       row.kind as MessageKind,
       target.channel,
     );
-    const { providerId, cost } = await this.sender.send({
-      id: row.id,
-      storeId: row.store_id,
-      ...target,
-      fromName: subject.store.name,
-      replyTo: subject.store.replyTo,
-      ...text,
-    });
+    const { db } = this.transaction;
     const hide = (value: string | null) =>
       value?.replaceAll(subject.token, '…') ?? null;
-    await this.transaction.db.messages.update({
-      where: { id: row.id },
+    const { count } = await db.messages.updateMany({
+      where: { id: row.id, status: 'queued', sending_at: row.sending_at },
       data: {
-        status: 'sent',
-        sent_at: new Date(),
+        // メールは 1 回目の時刻を残す（送信サービスが 2 回目を無視する期間は、1 回目から数える）
+        sending_at: row.sending_at ?? new Date(),
         channel: target.channel,
         recipient_masked: maskRecipient(target.channel, target.to),
         subject: hide(text.subject),
         body: hide(text.body),
-        provider_id: providerId,
-        cost_milli: cost?.milli ?? null,
-        cost_currency: cost?.currency ?? null,
+        segments: target.channel === 'sms' ? smsSize(text.body).segments : null,
       },
-      select: { id: true },
     });
+    // 同じ通知を、別の処理が先に送信し始めた
+    if (count === 0) return;
+    try {
+      const sent = await this.sender.send({
+        id: row.id,
+        storeId: row.store_id,
+        ...target,
+        fromName: subject.store.name,
+        replyTo: subject.store.replyTo,
+        ...text,
+      });
+      // 到達の通知が先に届いていることがある。状態と時刻を、前の段階へ戻さない
+      await db.$executeRaw`
+        UPDATE booking.messages SET status = CASE status WHEN 'queued' THEN 'sent' ELSE status END,
+          sent_at = COALESCE(sent_at, now()), provider_id = COALESCE(provider_id, ${sent.providerId}),
+          cost_milli = COALESCE(cost_milli, ${sent.cost?.milli ?? null}::bigint),
+          cost_currency = COALESCE(cost_currency, ${sent.cost?.currency ?? null})
+        WHERE id = ${row.id}::uuid`;
+    } catch (error) {
+      if (error instanceof MessageRefused || error instanceof SendFailed) {
+        // 受け付けられていないことが確実なので、もう一度送信してよい
+        await db.messages.updateMany({
+          where: { id: row.id, status: 'queued', channel: 'sms' },
+          data: { sending_at: null },
+        });
+      }
+      throw error;
+    }
   }
 
   private read(
@@ -313,41 +360,34 @@ export class MessageDeliveryService implements OnModuleInit {
     return Promise.resolve(null);
   }
 
+  /** 送信できずに終わった記録を残す。未達のままにできない通知は、電話での連絡が必要な案件にする */
   private async finish(
     row: messages,
     status: 'skipped' | 'failed',
-    error: MessageError,
-  ): Promise<void> {
-    await this.transaction.db.messages.update({
-      where: { id: row.id },
-      data: { status, error_code: error },
-      select: { id: true },
-    });
-  }
-
-  /** 受信箱に «電話してください» を置く */
-  private async askToCall(
-    storeId: string,
-    messageId: string,
     reason: MessageError,
   ): Promise<void> {
+    const seq = await this.transaction.run(async (tx) => {
+      // 送信の途中で到達の通知が届いた場合は、その結果を残す
+      const { count } = await tx.messages.updateMany({
+        where: { id: row.id, status: 'queued' },
+        data: { status, error_code: reason },
+      });
+      return count === 1 && status === 'failed' && mustReach(row.kind)
+        ? this.calls.add(tx, row, reason)
+        : null;
+    });
+    this.calls.announce(row.store_id, seq);
+  }
+
+  /** 連絡先が無いため、送信していない通知を案件にする */
+  private async askToCall(storeId: string, messageId: string): Promise<void> {
     const seq = await this.transaction.run(async (tx) => {
       const row = await tx.messages.findUniqueOrThrow({
         where: { id: messageId },
       });
-      return this.writer.addInboxItem(tx, storeId, {
-        kind: 'delivery_failed',
-        reservationId: row.reservation_id,
-        payload: {
-          code: 'call_guest',
-          messageId,
-          messageKind: row.kind,
-          reason,
-          ...(row.waitlist_id ? { waitlistIds: [row.waitlist_id] } : {}),
-        },
-      });
+      return this.calls.add(tx, row, 'no_contact');
     });
-    this.writer.announce(storeId, seq);
+    this.calls.announce(storeId, seq);
   }
 
   /** この予約について最後に知らせた内容と、これまでの通数 */
@@ -363,9 +403,9 @@ export class MessageDeliveryService implements OnModuleInit {
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       select: { kind: true, dedupe_key: true, status: true },
     });
-    // 届かなかったものは «知らせた» に数えない
+    // 未達のものは «知らせた» に数えない。苦情は、届いた後の申し出
     const last = rows.find((row) =>
-      ['queued', 'sent', 'delivered'].includes(row.status),
+      ['queued', 'sent', 'delivered', 'complained'].includes(row.status),
     );
     return {
       last: last
@@ -381,6 +421,16 @@ export class MessageDeliveryService implements OnModuleInit {
     if (!entries.some((entry) => entry.notBefore)) return;
     this.dispatcher.kickAfter(STAFF_DELAY_MS + 1_000);
   }
+}
+
+/** 待ち時間の指定がある失敗は、その時間だけ待つ。ほかは、失敗の回数に応じて延ばす（core/ledger/outbox.ts） */
+function forOutbox(error: unknown): unknown {
+  if (error instanceof SendUncertain) {
+    return new OutboxRetryError(error.code, WAIT_RESULT_MS / 1000);
+  }
+  return error instanceof SendFailed && error.retryAfterSeconds !== null
+    ? new OutboxRetryError(error.message, error.retryAfterSeconds)
+    : error;
 }
 
 /** 過ぎてから «お待ちしています» «空きました» を届けない */

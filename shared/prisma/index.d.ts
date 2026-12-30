@@ -1117,6 +1117,13 @@ export type static_master_changes = $Result.DefaultSelection<Prisma.$static_mast
  * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
  */
 export type daily_store_metrics = $Result.DefaultSelection<Prisma.$daily_store_metricsPayload>
+/**
+ * Model guest_links
+ * This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+ * This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+ * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+ */
+export type guest_links = $Result.DefaultSelection<Prisma.$guest_linksPayload>
 
 /**
  * Enums
@@ -3107,6 +3114,16 @@ export class PrismaClient<
     * ```
     */
   get daily_store_metrics(): Prisma.daily_store_metricsDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.guest_links`: Exposes CRUD operations for the **guest_links** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more Guest_links
+    * const guest_links = await prisma.guest_links.findMany()
+    * ```
+    */
+  get guest_links(): Prisma.guest_linksDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -3720,7 +3737,8 @@ export namespace Prisma {
     restaurant_social_accounts: 'restaurant_social_accounts',
     leads: 'leads',
     static_master_changes: 'static_master_changes',
-    daily_store_metrics: 'daily_store_metrics'
+    daily_store_metrics: 'daily_store_metrics',
+    guest_links: 'guest_links'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -3736,7 +3754,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "creator_consents" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads" | "static_master_changes" | "daily_store_metrics"
+      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "creator_consents" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads" | "static_master_changes" | "daily_store_metrics" | "guest_links"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -17060,6 +17078,80 @@ export namespace Prisma {
           }
         }
       }
+      guest_links: {
+        payload: Prisma.$guest_linksPayload<ExtArgs>
+        fields: Prisma.guest_linksFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.guest_linksFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.guest_linksFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload>
+          }
+          findFirst: {
+            args: Prisma.guest_linksFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.guest_linksFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload>
+          }
+          findMany: {
+            args: Prisma.guest_linksFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload>[]
+          }
+          create: {
+            args: Prisma.guest_linksCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload>
+          }
+          createMany: {
+            args: Prisma.guest_linksCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.guest_linksCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload>[]
+          }
+          delete: {
+            args: Prisma.guest_linksDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload>
+          }
+          update: {
+            args: Prisma.guest_linksUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload>
+          }
+          deleteMany: {
+            args: Prisma.guest_linksDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.guest_linksUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.guest_linksUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload>[]
+          }
+          upsert: {
+            args: Prisma.guest_linksUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$guest_linksPayload>
+          }
+          aggregate: {
+            args: Prisma.Guest_linksAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateGuest_links>
+          }
+          groupBy: {
+            args: Prisma.guest_linksGroupByArgs<ExtArgs>
+            result: $Utils.Optional<Guest_linksGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.guest_linksCountArgs<ExtArgs>
+            result: $Utils.Optional<Guest_linksCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -17332,6 +17424,7 @@ export namespace Prisma {
     leads?: leadsOmit
     static_master_changes?: static_master_changesOmit
     daily_store_metrics?: daily_store_metricsOmit
+    guest_links?: guest_linksOmit
   }
 
   /* Types for Logging */
@@ -19715,6 +19808,7 @@ export namespace Prisma {
     embed_launches: number
     entry_links: number
     guest_consents: number
+    guest_links: number
     guest_questions: number
     handover_notes: number
     import_jobs: number
@@ -19787,6 +19881,7 @@ export namespace Prisma {
     embed_launches?: boolean | StoresCountOutputTypeCountEmbed_launchesArgs
     entry_links?: boolean | StoresCountOutputTypeCountEntry_linksArgs
     guest_consents?: boolean | StoresCountOutputTypeCountGuest_consentsArgs
+    guest_links?: boolean | StoresCountOutputTypeCountGuest_linksArgs
     guest_questions?: boolean | StoresCountOutputTypeCountGuest_questionsArgs
     handover_notes?: boolean | StoresCountOutputTypeCountHandover_notesArgs
     import_jobs?: boolean | StoresCountOutputTypeCountImport_jobsArgs
@@ -19957,6 +20052,13 @@ export namespace Prisma {
    */
   export type StoresCountOutputTypeCountGuest_consentsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: guest_consentsWhereInput
+  }
+
+  /**
+   * StoresCountOutputType without action
+   */
+  export type StoresCountOutputTypeCountGuest_linksArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: guest_linksWhereInput
   }
 
   /**
@@ -114364,10 +114466,12 @@ export namespace Prisma {
 
   export type MessagesAvgAggregateOutputType = {
     cost_milli: number | null
+    segments: number | null
   }
 
   export type MessagesSumAggregateOutputType = {
     cost_milli: bigint | null
+    segments: number | null
   }
 
   export type MessagesMinAggregateOutputType = {
@@ -114390,6 +114494,9 @@ export namespace Prisma {
     cost_currency: string | null
     sent_at: Date | null
     created_at: Date | null
+    sending_at: Date | null
+    result_at: Date | null
+    segments: number | null
   }
 
   export type MessagesMaxAggregateOutputType = {
@@ -114412,6 +114519,9 @@ export namespace Prisma {
     cost_currency: string | null
     sent_at: Date | null
     created_at: Date | null
+    sending_at: Date | null
+    result_at: Date | null
+    segments: number | null
   }
 
   export type MessagesCountAggregateOutputType = {
@@ -114434,16 +114544,21 @@ export namespace Prisma {
     cost_currency: number
     sent_at: number
     created_at: number
+    sending_at: number
+    result_at: number
+    segments: number
     _all: number
   }
 
 
   export type MessagesAvgAggregateInputType = {
     cost_milli?: true
+    segments?: true
   }
 
   export type MessagesSumAggregateInputType = {
     cost_milli?: true
+    segments?: true
   }
 
   export type MessagesMinAggregateInputType = {
@@ -114466,6 +114581,9 @@ export namespace Prisma {
     cost_currency?: true
     sent_at?: true
     created_at?: true
+    sending_at?: true
+    result_at?: true
+    segments?: true
   }
 
   export type MessagesMaxAggregateInputType = {
@@ -114488,6 +114606,9 @@ export namespace Prisma {
     cost_currency?: true
     sent_at?: true
     created_at?: true
+    sending_at?: true
+    result_at?: true
+    segments?: true
   }
 
   export type MessagesCountAggregateInputType = {
@@ -114510,6 +114631,9 @@ export namespace Prisma {
     cost_currency?: true
     sent_at?: true
     created_at?: true
+    sending_at?: true
+    result_at?: true
+    segments?: true
     _all?: true
   }
 
@@ -114619,6 +114743,9 @@ export namespace Prisma {
     cost_currency: string | null
     sent_at: Date | null
     created_at: Date
+    sending_at: Date | null
+    result_at: Date | null
+    segments: number | null
     _count: MessagesCountAggregateOutputType | null
     _avg: MessagesAvgAggregateOutputType | null
     _sum: MessagesSumAggregateOutputType | null
@@ -114660,6 +114787,9 @@ export namespace Prisma {
     cost_currency?: boolean
     sent_at?: boolean
     created_at?: boolean
+    sending_at?: boolean
+    result_at?: boolean
+    segments?: boolean
     reservations?: boolean | messages$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
     waitlist?: boolean | messages$waitlistArgs<ExtArgs>
@@ -114685,6 +114815,9 @@ export namespace Prisma {
     cost_currency?: boolean
     sent_at?: boolean
     created_at?: boolean
+    sending_at?: boolean
+    result_at?: boolean
+    segments?: boolean
     reservations?: boolean | messages$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
     waitlist?: boolean | messages$waitlistArgs<ExtArgs>
@@ -114710,6 +114843,9 @@ export namespace Prisma {
     cost_currency?: boolean
     sent_at?: boolean
     created_at?: boolean
+    sending_at?: boolean
+    result_at?: boolean
+    segments?: boolean
     reservations?: boolean | messages$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
     waitlist?: boolean | messages$waitlistArgs<ExtArgs>
@@ -114735,9 +114871,12 @@ export namespace Prisma {
     cost_currency?: boolean
     sent_at?: boolean
     created_at?: boolean
+    sending_at?: boolean
+    result_at?: boolean
+    segments?: boolean
   }
 
-  export type messagesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "reservation_id" | "waitlist_id" | "batch_id" | "kind" | "channel" | "language" | "recipient_masked" | "subject" | "body" | "dedupe_key" | "status" | "provider_id" | "error_code" | "cost_milli" | "cost_currency" | "sent_at" | "created_at", ExtArgs["result"]["messages"]>
+  export type messagesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "reservation_id" | "waitlist_id" | "batch_id" | "kind" | "channel" | "language" | "recipient_masked" | "subject" | "body" | "dedupe_key" | "status" | "provider_id" | "error_code" | "cost_milli" | "cost_currency" | "sent_at" | "created_at" | "sending_at" | "result_at" | "segments", ExtArgs["result"]["messages"]>
   export type messagesInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     reservations?: boolean | messages$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -114781,6 +114920,9 @@ export namespace Prisma {
       cost_currency: string | null
       sent_at: Date | null
       created_at: Date
+      sending_at: Date | null
+      result_at: Date | null
+      segments: number | null
     }, ExtArgs["result"]["messages"]>
     composites: {}
   }
@@ -115226,6 +115368,9 @@ export namespace Prisma {
     readonly cost_currency: FieldRef<"messages", 'String'>
     readonly sent_at: FieldRef<"messages", 'DateTime'>
     readonly created_at: FieldRef<"messages", 'DateTime'>
+    readonly sending_at: FieldRef<"messages", 'DateTime'>
+    readonly result_at: FieldRef<"messages", 'DateTime'>
+    readonly segments: FieldRef<"messages", 'Int'>
   }
     
 
@@ -159457,6 +159602,7 @@ export namespace Prisma {
     embed_launches?: boolean | stores$embed_launchesArgs<ExtArgs>
     entry_links?: boolean | stores$entry_linksArgs<ExtArgs>
     guest_consents?: boolean | stores$guest_consentsArgs<ExtArgs>
+    guest_links?: boolean | stores$guest_linksArgs<ExtArgs>
     guest_questions?: boolean | stores$guest_questionsArgs<ExtArgs>
     handover_notes?: boolean | stores$handover_notesArgs<ExtArgs>
     import_jobs?: boolean | stores$import_jobsArgs<ExtArgs>
@@ -159616,6 +159762,7 @@ export namespace Prisma {
     embed_launches?: boolean | stores$embed_launchesArgs<ExtArgs>
     entry_links?: boolean | stores$entry_linksArgs<ExtArgs>
     guest_consents?: boolean | stores$guest_consentsArgs<ExtArgs>
+    guest_links?: boolean | stores$guest_linksArgs<ExtArgs>
     guest_questions?: boolean | stores$guest_questionsArgs<ExtArgs>
     handover_notes?: boolean | stores$handover_notesArgs<ExtArgs>
     import_jobs?: boolean | stores$import_jobsArgs<ExtArgs>
@@ -159705,6 +159852,7 @@ export namespace Prisma {
       embed_launches: Prisma.$embed_launchesPayload<ExtArgs>[]
       entry_links: Prisma.$entry_linksPayload<ExtArgs>[]
       guest_consents: Prisma.$guest_consentsPayload<ExtArgs>[]
+      guest_links: Prisma.$guest_linksPayload<ExtArgs>[]
       guest_questions: Prisma.$guest_questionsPayload<ExtArgs>[]
       handover_notes: Prisma.$handover_notesPayload<ExtArgs>[]
       import_jobs: Prisma.$import_jobsPayload<ExtArgs>[]
@@ -160198,6 +160346,7 @@ export namespace Prisma {
     embed_launches<T extends stores$embed_launchesArgs<ExtArgs> = {}>(args?: Subset<T, stores$embed_launchesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$embed_launchesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     entry_links<T extends stores$entry_linksArgs<ExtArgs> = {}>(args?: Subset<T, stores$entry_linksArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$entry_linksPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     guest_consents<T extends stores$guest_consentsArgs<ExtArgs> = {}>(args?: Subset<T, stores$guest_consentsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$guest_consentsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    guest_links<T extends stores$guest_linksArgs<ExtArgs> = {}>(args?: Subset<T, stores$guest_linksArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     guest_questions<T extends stores$guest_questionsArgs<ExtArgs> = {}>(args?: Subset<T, stores$guest_questionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$guest_questionsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     handover_notes<T extends stores$handover_notesArgs<ExtArgs> = {}>(args?: Subset<T, stores$handover_notesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$handover_notesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     import_jobs<T extends stores$import_jobsArgs<ExtArgs> = {}>(args?: Subset<T, stores$import_jobsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$import_jobsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -161062,6 +161211,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: Guest_consentsScalarFieldEnum | Guest_consentsScalarFieldEnum[]
+  }
+
+  /**
+   * stores.guest_links
+   */
+  export type stores$guest_linksArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    where?: guest_linksWhereInput
+    orderBy?: guest_linksOrderByWithRelationInput | guest_linksOrderByWithRelationInput[]
+    cursor?: guest_linksWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: Guest_linksScalarFieldEnum | Guest_linksScalarFieldEnum[]
   }
 
   /**
@@ -237560,6 +237733,1064 @@ export namespace Prisma {
 
 
   /**
+   * Model guest_links
+   */
+
+  export type AggregateGuest_links = {
+    _count: Guest_linksCountAggregateOutputType | null
+    _min: Guest_linksMinAggregateOutputType | null
+    _max: Guest_linksMaxAggregateOutputType | null
+  }
+
+  export type Guest_linksMinAggregateOutputType = {
+    code_hash: string | null
+    store_id: string | null
+    kind: string | null
+    target_id: string | null
+    created_at: Date | null
+  }
+
+  export type Guest_linksMaxAggregateOutputType = {
+    code_hash: string | null
+    store_id: string | null
+    kind: string | null
+    target_id: string | null
+    created_at: Date | null
+  }
+
+  export type Guest_linksCountAggregateOutputType = {
+    code_hash: number
+    store_id: number
+    kind: number
+    target_id: number
+    created_at: number
+    _all: number
+  }
+
+
+  export type Guest_linksMinAggregateInputType = {
+    code_hash?: true
+    store_id?: true
+    kind?: true
+    target_id?: true
+    created_at?: true
+  }
+
+  export type Guest_linksMaxAggregateInputType = {
+    code_hash?: true
+    store_id?: true
+    kind?: true
+    target_id?: true
+    created_at?: true
+  }
+
+  export type Guest_linksCountAggregateInputType = {
+    code_hash?: true
+    store_id?: true
+    kind?: true
+    target_id?: true
+    created_at?: true
+    _all?: true
+  }
+
+  export type Guest_linksAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which guest_links to aggregate.
+     */
+    where?: guest_linksWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of guest_links to fetch.
+     */
+    orderBy?: guest_linksOrderByWithRelationInput | guest_linksOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: guest_linksWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` guest_links from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` guest_links.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned guest_links
+    **/
+    _count?: true | Guest_linksCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: Guest_linksMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: Guest_linksMaxAggregateInputType
+  }
+
+  export type GetGuest_linksAggregateType<T extends Guest_linksAggregateArgs> = {
+        [P in keyof T & keyof AggregateGuest_links]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateGuest_links[P]>
+      : GetScalarType<T[P], AggregateGuest_links[P]>
+  }
+
+
+
+
+  export type guest_linksGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: guest_linksWhereInput
+    orderBy?: guest_linksOrderByWithAggregationInput | guest_linksOrderByWithAggregationInput[]
+    by: Guest_linksScalarFieldEnum[] | Guest_linksScalarFieldEnum
+    having?: guest_linksScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: Guest_linksCountAggregateInputType | true
+    _min?: Guest_linksMinAggregateInputType
+    _max?: Guest_linksMaxAggregateInputType
+  }
+
+  export type Guest_linksGroupByOutputType = {
+    code_hash: string
+    store_id: string
+    kind: string
+    target_id: string
+    created_at: Date
+    _count: Guest_linksCountAggregateOutputType | null
+    _min: Guest_linksMinAggregateOutputType | null
+    _max: Guest_linksMaxAggregateOutputType | null
+  }
+
+  type GetGuest_linksGroupByPayload<T extends guest_linksGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<Guest_linksGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof Guest_linksGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], Guest_linksGroupByOutputType[P]>
+            : GetScalarType<T[P], Guest_linksGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type guest_linksSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    code_hash?: boolean
+    store_id?: boolean
+    kind?: boolean
+    target_id?: boolean
+    created_at?: boolean
+    stores?: boolean | storesDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["guest_links"]>
+
+  export type guest_linksSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    code_hash?: boolean
+    store_id?: boolean
+    kind?: boolean
+    target_id?: boolean
+    created_at?: boolean
+    stores?: boolean | storesDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["guest_links"]>
+
+  export type guest_linksSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    code_hash?: boolean
+    store_id?: boolean
+    kind?: boolean
+    target_id?: boolean
+    created_at?: boolean
+    stores?: boolean | storesDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["guest_links"]>
+
+  export type guest_linksSelectScalar = {
+    code_hash?: boolean
+    store_id?: boolean
+    kind?: boolean
+    target_id?: boolean
+    created_at?: boolean
+  }
+
+  export type guest_linksOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"code_hash" | "store_id" | "kind" | "target_id" | "created_at", ExtArgs["result"]["guest_links"]>
+  export type guest_linksInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    stores?: boolean | storesDefaultArgs<ExtArgs>
+  }
+  export type guest_linksIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    stores?: boolean | storesDefaultArgs<ExtArgs>
+  }
+  export type guest_linksIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    stores?: boolean | storesDefaultArgs<ExtArgs>
+  }
+
+  export type $guest_linksPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "guest_links"
+    objects: {
+      stores: Prisma.$storesPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      code_hash: string
+      store_id: string
+      kind: string
+      target_id: string
+      created_at: Date
+    }, ExtArgs["result"]["guest_links"]>
+    composites: {}
+  }
+
+  type guest_linksGetPayload<S extends boolean | null | undefined | guest_linksDefaultArgs> = $Result.GetResult<Prisma.$guest_linksPayload, S>
+
+  type guest_linksCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<guest_linksFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: Guest_linksCountAggregateInputType | true
+    }
+
+  export interface guest_linksDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['guest_links'], meta: { name: 'guest_links' } }
+    /**
+     * Find zero or one Guest_links that matches the filter.
+     * @param {guest_linksFindUniqueArgs} args - Arguments to find a Guest_links
+     * @example
+     * // Get one Guest_links
+     * const guest_links = await prisma.guest_links.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends guest_linksFindUniqueArgs>(args: SelectSubset<T, guest_linksFindUniqueArgs<ExtArgs>>): Prisma__guest_linksClient<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one Guest_links that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {guest_linksFindUniqueOrThrowArgs} args - Arguments to find a Guest_links
+     * @example
+     * // Get one Guest_links
+     * const guest_links = await prisma.guest_links.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends guest_linksFindUniqueOrThrowArgs>(args: SelectSubset<T, guest_linksFindUniqueOrThrowArgs<ExtArgs>>): Prisma__guest_linksClient<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Guest_links that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {guest_linksFindFirstArgs} args - Arguments to find a Guest_links
+     * @example
+     * // Get one Guest_links
+     * const guest_links = await prisma.guest_links.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends guest_linksFindFirstArgs>(args?: SelectSubset<T, guest_linksFindFirstArgs<ExtArgs>>): Prisma__guest_linksClient<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Guest_links that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {guest_linksFindFirstOrThrowArgs} args - Arguments to find a Guest_links
+     * @example
+     * // Get one Guest_links
+     * const guest_links = await prisma.guest_links.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends guest_linksFindFirstOrThrowArgs>(args?: SelectSubset<T, guest_linksFindFirstOrThrowArgs<ExtArgs>>): Prisma__guest_linksClient<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more Guest_links that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {guest_linksFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all Guest_links
+     * const guest_links = await prisma.guest_links.findMany()
+     * 
+     * // Get first 10 Guest_links
+     * const guest_links = await prisma.guest_links.findMany({ take: 10 })
+     * 
+     * // Only select the `code_hash`
+     * const guest_linksWithCode_hashOnly = await prisma.guest_links.findMany({ select: { code_hash: true } })
+     * 
+     */
+    findMany<T extends guest_linksFindManyArgs>(args?: SelectSubset<T, guest_linksFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a Guest_links.
+     * @param {guest_linksCreateArgs} args - Arguments to create a Guest_links.
+     * @example
+     * // Create one Guest_links
+     * const Guest_links = await prisma.guest_links.create({
+     *   data: {
+     *     // ... data to create a Guest_links
+     *   }
+     * })
+     * 
+     */
+    create<T extends guest_linksCreateArgs>(args: SelectSubset<T, guest_linksCreateArgs<ExtArgs>>): Prisma__guest_linksClient<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many Guest_links.
+     * @param {guest_linksCreateManyArgs} args - Arguments to create many Guest_links.
+     * @example
+     * // Create many Guest_links
+     * const guest_links = await prisma.guest_links.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends guest_linksCreateManyArgs>(args?: SelectSubset<T, guest_linksCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many Guest_links and returns the data saved in the database.
+     * @param {guest_linksCreateManyAndReturnArgs} args - Arguments to create many Guest_links.
+     * @example
+     * // Create many Guest_links
+     * const guest_links = await prisma.guest_links.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many Guest_links and only return the `code_hash`
+     * const guest_linksWithCode_hashOnly = await prisma.guest_links.createManyAndReturn({
+     *   select: { code_hash: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends guest_linksCreateManyAndReturnArgs>(args?: SelectSubset<T, guest_linksCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a Guest_links.
+     * @param {guest_linksDeleteArgs} args - Arguments to delete one Guest_links.
+     * @example
+     * // Delete one Guest_links
+     * const Guest_links = await prisma.guest_links.delete({
+     *   where: {
+     *     // ... filter to delete one Guest_links
+     *   }
+     * })
+     * 
+     */
+    delete<T extends guest_linksDeleteArgs>(args: SelectSubset<T, guest_linksDeleteArgs<ExtArgs>>): Prisma__guest_linksClient<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one Guest_links.
+     * @param {guest_linksUpdateArgs} args - Arguments to update one Guest_links.
+     * @example
+     * // Update one Guest_links
+     * const guest_links = await prisma.guest_links.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends guest_linksUpdateArgs>(args: SelectSubset<T, guest_linksUpdateArgs<ExtArgs>>): Prisma__guest_linksClient<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more Guest_links.
+     * @param {guest_linksDeleteManyArgs} args - Arguments to filter Guest_links to delete.
+     * @example
+     * // Delete a few Guest_links
+     * const { count } = await prisma.guest_links.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends guest_linksDeleteManyArgs>(args?: SelectSubset<T, guest_linksDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Guest_links.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {guest_linksUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many Guest_links
+     * const guest_links = await prisma.guest_links.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends guest_linksUpdateManyArgs>(args: SelectSubset<T, guest_linksUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Guest_links and returns the data updated in the database.
+     * @param {guest_linksUpdateManyAndReturnArgs} args - Arguments to update many Guest_links.
+     * @example
+     * // Update many Guest_links
+     * const guest_links = await prisma.guest_links.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more Guest_links and only return the `code_hash`
+     * const guest_linksWithCode_hashOnly = await prisma.guest_links.updateManyAndReturn({
+     *   select: { code_hash: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends guest_linksUpdateManyAndReturnArgs>(args: SelectSubset<T, guest_linksUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one Guest_links.
+     * @param {guest_linksUpsertArgs} args - Arguments to update or create a Guest_links.
+     * @example
+     * // Update or create a Guest_links
+     * const guest_links = await prisma.guest_links.upsert({
+     *   create: {
+     *     // ... data to create a Guest_links
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the Guest_links we want to update
+     *   }
+     * })
+     */
+    upsert<T extends guest_linksUpsertArgs>(args: SelectSubset<T, guest_linksUpsertArgs<ExtArgs>>): Prisma__guest_linksClient<$Result.GetResult<Prisma.$guest_linksPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of Guest_links.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {guest_linksCountArgs} args - Arguments to filter Guest_links to count.
+     * @example
+     * // Count the number of Guest_links
+     * const count = await prisma.guest_links.count({
+     *   where: {
+     *     // ... the filter for the Guest_links we want to count
+     *   }
+     * })
+    **/
+    count<T extends guest_linksCountArgs>(
+      args?: Subset<T, guest_linksCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], Guest_linksCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a Guest_links.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {Guest_linksAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends Guest_linksAggregateArgs>(args: Subset<T, Guest_linksAggregateArgs>): Prisma.PrismaPromise<GetGuest_linksAggregateType<T>>
+
+    /**
+     * Group by Guest_links.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {guest_linksGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends guest_linksGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: guest_linksGroupByArgs['orderBy'] }
+        : { orderBy?: guest_linksGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, guest_linksGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetGuest_linksGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the guest_links model
+   */
+  readonly fields: guest_linksFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for guest_links.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__guest_linksClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    stores<T extends storesDefaultArgs<ExtArgs> = {}>(args?: Subset<T, storesDefaultArgs<ExtArgs>>): Prisma__storesClient<$Result.GetResult<Prisma.$storesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the guest_links model
+   */
+  interface guest_linksFieldRefs {
+    readonly code_hash: FieldRef<"guest_links", 'String'>
+    readonly store_id: FieldRef<"guest_links", 'String'>
+    readonly kind: FieldRef<"guest_links", 'String'>
+    readonly target_id: FieldRef<"guest_links", 'String'>
+    readonly created_at: FieldRef<"guest_links", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * guest_links findUnique
+   */
+  export type guest_linksFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    /**
+     * Filter, which guest_links to fetch.
+     */
+    where: guest_linksWhereUniqueInput
+  }
+
+  /**
+   * guest_links findUniqueOrThrow
+   */
+  export type guest_linksFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    /**
+     * Filter, which guest_links to fetch.
+     */
+    where: guest_linksWhereUniqueInput
+  }
+
+  /**
+   * guest_links findFirst
+   */
+  export type guest_linksFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    /**
+     * Filter, which guest_links to fetch.
+     */
+    where?: guest_linksWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of guest_links to fetch.
+     */
+    orderBy?: guest_linksOrderByWithRelationInput | guest_linksOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for guest_links.
+     */
+    cursor?: guest_linksWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` guest_links from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` guest_links.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of guest_links.
+     */
+    distinct?: Guest_linksScalarFieldEnum | Guest_linksScalarFieldEnum[]
+  }
+
+  /**
+   * guest_links findFirstOrThrow
+   */
+  export type guest_linksFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    /**
+     * Filter, which guest_links to fetch.
+     */
+    where?: guest_linksWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of guest_links to fetch.
+     */
+    orderBy?: guest_linksOrderByWithRelationInput | guest_linksOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for guest_links.
+     */
+    cursor?: guest_linksWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` guest_links from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` guest_links.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of guest_links.
+     */
+    distinct?: Guest_linksScalarFieldEnum | Guest_linksScalarFieldEnum[]
+  }
+
+  /**
+   * guest_links findMany
+   */
+  export type guest_linksFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    /**
+     * Filter, which guest_links to fetch.
+     */
+    where?: guest_linksWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of guest_links to fetch.
+     */
+    orderBy?: guest_linksOrderByWithRelationInput | guest_linksOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing guest_links.
+     */
+    cursor?: guest_linksWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` guest_links from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` guest_links.
+     */
+    skip?: number
+    distinct?: Guest_linksScalarFieldEnum | Guest_linksScalarFieldEnum[]
+  }
+
+  /**
+   * guest_links create
+   */
+  export type guest_linksCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    /**
+     * The data needed to create a guest_links.
+     */
+    data: XOR<guest_linksCreateInput, guest_linksUncheckedCreateInput>
+  }
+
+  /**
+   * guest_links createMany
+   */
+  export type guest_linksCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many guest_links.
+     */
+    data: guest_linksCreateManyInput | guest_linksCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * guest_links createManyAndReturn
+   */
+  export type guest_linksCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * The data used to create many guest_links.
+     */
+    data: guest_linksCreateManyInput | guest_linksCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * guest_links update
+   */
+  export type guest_linksUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    /**
+     * The data needed to update a guest_links.
+     */
+    data: XOR<guest_linksUpdateInput, guest_linksUncheckedUpdateInput>
+    /**
+     * Choose, which guest_links to update.
+     */
+    where: guest_linksWhereUniqueInput
+  }
+
+  /**
+   * guest_links updateMany
+   */
+  export type guest_linksUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update guest_links.
+     */
+    data: XOR<guest_linksUpdateManyMutationInput, guest_linksUncheckedUpdateManyInput>
+    /**
+     * Filter which guest_links to update
+     */
+    where?: guest_linksWhereInput
+    /**
+     * Limit how many guest_links to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * guest_links updateManyAndReturn
+   */
+  export type guest_linksUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * The data used to update guest_links.
+     */
+    data: XOR<guest_linksUpdateManyMutationInput, guest_linksUncheckedUpdateManyInput>
+    /**
+     * Filter which guest_links to update
+     */
+    where?: guest_linksWhereInput
+    /**
+     * Limit how many guest_links to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * guest_links upsert
+   */
+  export type guest_linksUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    /**
+     * The filter to search for the guest_links to update in case it exists.
+     */
+    where: guest_linksWhereUniqueInput
+    /**
+     * In case the guest_links found by the `where` argument doesn't exist, create a new guest_links with this data.
+     */
+    create: XOR<guest_linksCreateInput, guest_linksUncheckedCreateInput>
+    /**
+     * In case the guest_links was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<guest_linksUpdateInput, guest_linksUncheckedUpdateInput>
+  }
+
+  /**
+   * guest_links delete
+   */
+  export type guest_linksDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+    /**
+     * Filter which guest_links to delete.
+     */
+    where: guest_linksWhereUniqueInput
+  }
+
+  /**
+   * guest_links deleteMany
+   */
+  export type guest_linksDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which guest_links to delete
+     */
+    where?: guest_linksWhereInput
+    /**
+     * Limit how many guest_links to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * guest_links without action
+   */
+  export type guest_linksDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the guest_links
+     */
+    select?: guest_linksSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the guest_links
+     */
+    omit?: guest_linksOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: guest_linksInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -238866,7 +240097,10 @@ export namespace Prisma {
     cost_milli: 'cost_milli',
     cost_currency: 'cost_currency',
     sent_at: 'sent_at',
-    created_at: 'created_at'
+    created_at: 'created_at',
+    sending_at: 'sending_at',
+    result_at: 'result_at',
+    segments: 'segments'
   };
 
   export type MessagesScalarFieldEnum = (typeof MessagesScalarFieldEnum)[keyof typeof MessagesScalarFieldEnum]
@@ -240664,6 +241898,17 @@ export namespace Prisma {
   };
 
   export type Daily_store_metricsScalarFieldEnum = (typeof Daily_store_metricsScalarFieldEnum)[keyof typeof Daily_store_metricsScalarFieldEnum]
+
+
+  export const Guest_linksScalarFieldEnum: {
+    code_hash: 'code_hash',
+    store_id: 'store_id',
+    kind: 'kind',
+    target_id: 'target_id',
+    created_at: 'created_at'
+  };
+
+  export type Guest_linksScalarFieldEnum = (typeof Guest_linksScalarFieldEnum)[keyof typeof Guest_linksScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -247716,6 +248961,9 @@ export namespace Prisma {
     cost_currency?: StringNullableFilter<"messages"> | string | null
     sent_at?: DateTimeNullableFilter<"messages"> | Date | string | null
     created_at?: DateTimeFilter<"messages"> | Date | string
+    sending_at?: DateTimeNullableFilter<"messages"> | Date | string | null
+    result_at?: DateTimeNullableFilter<"messages"> | Date | string | null
+    segments?: IntNullableFilter<"messages"> | number | null
     reservations?: XOR<ReservationsNullableScalarRelationFilter, reservationsWhereInput> | null
     stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
     waitlist?: XOR<WaitlistNullableScalarRelationFilter, waitlistWhereInput> | null
@@ -247741,6 +248989,9 @@ export namespace Prisma {
     cost_currency?: SortOrderInput | SortOrder
     sent_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
+    sending_at?: SortOrderInput | SortOrder
+    result_at?: SortOrderInput | SortOrder
+    segments?: SortOrderInput | SortOrder
     reservations?: reservationsOrderByWithRelationInput
     stores?: storesOrderByWithRelationInput
     waitlist?: waitlistOrderByWithRelationInput
@@ -247769,6 +249020,9 @@ export namespace Prisma {
     cost_currency?: StringNullableFilter<"messages"> | string | null
     sent_at?: DateTimeNullableFilter<"messages"> | Date | string | null
     created_at?: DateTimeFilter<"messages"> | Date | string
+    sending_at?: DateTimeNullableFilter<"messages"> | Date | string | null
+    result_at?: DateTimeNullableFilter<"messages"> | Date | string | null
+    segments?: IntNullableFilter<"messages"> | number | null
     reservations?: XOR<ReservationsNullableScalarRelationFilter, reservationsWhereInput> | null
     stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
     waitlist?: XOR<WaitlistNullableScalarRelationFilter, waitlistWhereInput> | null
@@ -247794,6 +249048,9 @@ export namespace Prisma {
     cost_currency?: SortOrderInput | SortOrder
     sent_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
+    sending_at?: SortOrderInput | SortOrder
+    result_at?: SortOrderInput | SortOrder
+    segments?: SortOrderInput | SortOrder
     _count?: messagesCountOrderByAggregateInput
     _avg?: messagesAvgOrderByAggregateInput
     _max?: messagesMaxOrderByAggregateInput
@@ -247824,6 +249081,9 @@ export namespace Prisma {
     cost_currency?: StringNullableWithAggregatesFilter<"messages"> | string | null
     sent_at?: DateTimeNullableWithAggregatesFilter<"messages"> | Date | string | null
     created_at?: DateTimeWithAggregatesFilter<"messages"> | Date | string
+    sending_at?: DateTimeNullableWithAggregatesFilter<"messages"> | Date | string | null
+    result_at?: DateTimeNullableWithAggregatesFilter<"messages"> | Date | string | null
+    segments?: IntNullableWithAggregatesFilter<"messages"> | number | null
   }
 
   export type outboxWhereInput = {
@@ -251566,6 +252826,7 @@ export namespace Prisma {
     embed_launches?: Embed_launchesListRelationFilter
     entry_links?: Entry_linksListRelationFilter
     guest_consents?: Guest_consentsListRelationFilter
+    guest_links?: Guest_linksListRelationFilter
     guest_questions?: Guest_questionsListRelationFilter
     handover_notes?: Handover_notesListRelationFilter
     import_jobs?: Import_jobsListRelationFilter
@@ -251666,6 +252927,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesOrderByRelationAggregateInput
     entry_links?: entry_linksOrderByRelationAggregateInput
     guest_consents?: guest_consentsOrderByRelationAggregateInput
+    guest_links?: guest_linksOrderByRelationAggregateInput
     guest_questions?: guest_questionsOrderByRelationAggregateInput
     handover_notes?: handover_notesOrderByRelationAggregateInput
     import_jobs?: import_jobsOrderByRelationAggregateInput
@@ -251769,6 +253031,7 @@ export namespace Prisma {
     embed_launches?: Embed_launchesListRelationFilter
     entry_links?: Entry_linksListRelationFilter
     guest_consents?: Guest_consentsListRelationFilter
+    guest_links?: Guest_linksListRelationFilter
     guest_questions?: Guest_questionsListRelationFilter
     handover_notes?: Handover_notesListRelationFilter
     import_jobs?: Import_jobsListRelationFilter
@@ -257651,6 +258914,61 @@ export namespace Prisma {
     visits?: IntWithAggregatesFilter<"daily_store_metrics"> | number
     hourly_impressions?: IntNullableListFilter<"daily_store_metrics">
     updated_at?: DateTimeWithAggregatesFilter<"daily_store_metrics"> | Date | string
+  }
+
+  export type guest_linksWhereInput = {
+    AND?: guest_linksWhereInput | guest_linksWhereInput[]
+    OR?: guest_linksWhereInput[]
+    NOT?: guest_linksWhereInput | guest_linksWhereInput[]
+    code_hash?: StringFilter<"guest_links"> | string
+    store_id?: UuidFilter<"guest_links"> | string
+    kind?: StringFilter<"guest_links"> | string
+    target_id?: UuidFilter<"guest_links"> | string
+    created_at?: DateTimeFilter<"guest_links"> | Date | string
+    stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
+  }
+
+  export type guest_linksOrderByWithRelationInput = {
+    code_hash?: SortOrder
+    store_id?: SortOrder
+    kind?: SortOrder
+    target_id?: SortOrder
+    created_at?: SortOrder
+    stores?: storesOrderByWithRelationInput
+  }
+
+  export type guest_linksWhereUniqueInput = Prisma.AtLeast<{
+    code_hash?: string
+    AND?: guest_linksWhereInput | guest_linksWhereInput[]
+    OR?: guest_linksWhereInput[]
+    NOT?: guest_linksWhereInput | guest_linksWhereInput[]
+    store_id?: UuidFilter<"guest_links"> | string
+    kind?: StringFilter<"guest_links"> | string
+    target_id?: UuidFilter<"guest_links"> | string
+    created_at?: DateTimeFilter<"guest_links"> | Date | string
+    stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
+  }, "code_hash">
+
+  export type guest_linksOrderByWithAggregationInput = {
+    code_hash?: SortOrder
+    store_id?: SortOrder
+    kind?: SortOrder
+    target_id?: SortOrder
+    created_at?: SortOrder
+    _count?: guest_linksCountOrderByAggregateInput
+    _max?: guest_linksMaxOrderByAggregateInput
+    _min?: guest_linksMinOrderByAggregateInput
+  }
+
+  export type guest_linksScalarWhereWithAggregatesInput = {
+    AND?: guest_linksScalarWhereWithAggregatesInput | guest_linksScalarWhereWithAggregatesInput[]
+    OR?: guest_linksScalarWhereWithAggregatesInput[]
+    NOT?: guest_linksScalarWhereWithAggregatesInput | guest_linksScalarWhereWithAggregatesInput[]
+    code_hash?: StringWithAggregatesFilter<"guest_links"> | string
+    store_id?: UuidWithAggregatesFilter<"guest_links"> | string
+    kind?: StringWithAggregatesFilter<"guest_links"> | string
+    target_id?: UuidWithAggregatesFilter<"guest_links"> | string
+    created_at?: DateTimeWithAggregatesFilter<"guest_links"> | Date | string
   }
 
   export type backend_event_logsCreateInput = {
@@ -265157,6 +266475,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
     reservations?: reservationsCreateNestedOneWithoutMessagesInput
     stores: storesCreateNestedOneWithoutMessagesInput
     waitlist?: waitlistCreateNestedOneWithoutMessagesInput
@@ -265182,6 +266503,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
   }
 
   export type messagesUpdateInput = {
@@ -265201,6 +266525,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
     reservations?: reservationsUpdateOneWithoutMessagesNestedInput
     stores?: storesUpdateOneRequiredWithoutMessagesNestedInput
     waitlist?: waitlistUpdateOneWithoutMessagesNestedInput
@@ -265226,6 +266553,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type messagesCreateManyInput = {
@@ -265248,6 +266578,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
   }
 
   export type messagesUpdateManyMutationInput = {
@@ -265267,6 +266600,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type messagesUncheckedUpdateManyInput = {
@@ -265289,6 +266625,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type outboxCreateInput = {
@@ -269515,6 +270854,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -269615,6 +270955,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -269711,6 +271052,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -269811,6 +271153,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -276302,6 +277645,61 @@ export namespace Prisma {
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type guest_linksCreateInput = {
+    code_hash: string
+    kind: string
+    target_id: string
+    created_at?: Date | string
+    stores: storesCreateNestedOneWithoutGuest_linksInput
+  }
+
+  export type guest_linksUncheckedCreateInput = {
+    code_hash: string
+    store_id: string
+    kind: string
+    target_id: string
+    created_at?: Date | string
+  }
+
+  export type guest_linksUpdateInput = {
+    code_hash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    target_id?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    stores?: storesUpdateOneRequiredWithoutGuest_linksNestedInput
+  }
+
+  export type guest_linksUncheckedUpdateInput = {
+    code_hash?: StringFieldUpdateOperationsInput | string
+    store_id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    target_id?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type guest_linksCreateManyInput = {
+    code_hash: string
+    store_id: string
+    kind: string
+    target_id: string
+    created_at?: Date | string
+  }
+
+  export type guest_linksUpdateManyMutationInput = {
+    code_hash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    target_id?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type guest_linksUncheckedUpdateManyInput = {
+    code_hash?: StringFieldUpdateOperationsInput | string
+    store_id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    target_id?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -281381,10 +282779,14 @@ export namespace Prisma {
     cost_currency?: SortOrder
     sent_at?: SortOrder
     created_at?: SortOrder
+    sending_at?: SortOrder
+    result_at?: SortOrder
+    segments?: SortOrder
   }
 
   export type messagesAvgOrderByAggregateInput = {
     cost_milli?: SortOrder
+    segments?: SortOrder
   }
 
   export type messagesMaxOrderByAggregateInput = {
@@ -281407,6 +282809,9 @@ export namespace Prisma {
     cost_currency?: SortOrder
     sent_at?: SortOrder
     created_at?: SortOrder
+    sending_at?: SortOrder
+    result_at?: SortOrder
+    segments?: SortOrder
   }
 
   export type messagesMinOrderByAggregateInput = {
@@ -281429,10 +282834,14 @@ export namespace Prisma {
     cost_currency?: SortOrder
     sent_at?: SortOrder
     created_at?: SortOrder
+    sending_at?: SortOrder
+    result_at?: SortOrder
+    segments?: SortOrder
   }
 
   export type messagesSumOrderByAggregateInput = {
     cost_milli?: SortOrder
+    segments?: SortOrder
   }
 
   export type Channel_connectionsNullableScalarRelationFilter = {
@@ -283917,6 +285326,12 @@ export namespace Prisma {
     none?: coursesWhereInput
   }
 
+  export type Guest_linksListRelationFilter = {
+    every?: guest_linksWhereInput
+    some?: guest_linksWhereInput
+    none?: guest_linksWhereInput
+  }
+
   export type Guest_questionsListRelationFilter = {
     every?: guest_questionsWhereInput
     some?: guest_questionsWhereInput
@@ -284090,6 +285505,10 @@ export namespace Prisma {
   }
 
   export type coursesOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type guest_linksOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -287663,6 +289082,30 @@ export namespace Prisma {
     reservations?: SortOrder
     visits?: SortOrder
     hourly_impressions?: SortOrder
+  }
+
+  export type guest_linksCountOrderByAggregateInput = {
+    code_hash?: SortOrder
+    store_id?: SortOrder
+    kind?: SortOrder
+    target_id?: SortOrder
+    created_at?: SortOrder
+  }
+
+  export type guest_linksMaxOrderByAggregateInput = {
+    code_hash?: SortOrder
+    store_id?: SortOrder
+    kind?: SortOrder
+    target_id?: SortOrder
+    created_at?: SortOrder
+  }
+
+  export type guest_linksMinOrderByAggregateInput = {
+    code_hash?: SortOrder
+    store_id?: SortOrder
+    kind?: SortOrder
+    target_id?: SortOrder
+    created_at?: SortOrder
   }
 
   export type StringFieldUpdateOperationsInput = {
@@ -297082,6 +298525,13 @@ export namespace Prisma {
     connect?: guest_consentsWhereUniqueInput | guest_consentsWhereUniqueInput[]
   }
 
+  export type guest_linksCreateNestedManyWithoutStoresInput = {
+    create?: XOR<guest_linksCreateWithoutStoresInput, guest_linksUncheckedCreateWithoutStoresInput> | guest_linksCreateWithoutStoresInput[] | guest_linksUncheckedCreateWithoutStoresInput[]
+    connectOrCreate?: guest_linksCreateOrConnectWithoutStoresInput | guest_linksCreateOrConnectWithoutStoresInput[]
+    createMany?: guest_linksCreateManyStoresInputEnvelope
+    connect?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
+  }
+
   export type guest_questionsCreateNestedManyWithoutStoresInput = {
     create?: XOR<guest_questionsCreateWithoutStoresInput, guest_questionsUncheckedCreateWithoutStoresInput> | guest_questionsCreateWithoutStoresInput[] | guest_questionsUncheckedCreateWithoutStoresInput[]
     connectOrCreate?: guest_questionsCreateOrConnectWithoutStoresInput | guest_questionsCreateOrConnectWithoutStoresInput[]
@@ -297599,6 +299049,13 @@ export namespace Prisma {
     connectOrCreate?: guest_consentsCreateOrConnectWithoutStoresInput | guest_consentsCreateOrConnectWithoutStoresInput[]
     createMany?: guest_consentsCreateManyStoresInputEnvelope
     connect?: guest_consentsWhereUniqueInput | guest_consentsWhereUniqueInput[]
+  }
+
+  export type guest_linksUncheckedCreateNestedManyWithoutStoresInput = {
+    create?: XOR<guest_linksCreateWithoutStoresInput, guest_linksUncheckedCreateWithoutStoresInput> | guest_linksCreateWithoutStoresInput[] | guest_linksUncheckedCreateWithoutStoresInput[]
+    connectOrCreate?: guest_linksCreateOrConnectWithoutStoresInput | guest_linksCreateOrConnectWithoutStoresInput[]
+    createMany?: guest_linksCreateManyStoresInputEnvelope
+    connect?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
   }
 
   export type guest_questionsUncheckedCreateNestedManyWithoutStoresInput = {
@@ -298211,6 +299668,20 @@ export namespace Prisma {
     update?: guest_consentsUpdateWithWhereUniqueWithoutStoresInput | guest_consentsUpdateWithWhereUniqueWithoutStoresInput[]
     updateMany?: guest_consentsUpdateManyWithWhereWithoutStoresInput | guest_consentsUpdateManyWithWhereWithoutStoresInput[]
     deleteMany?: guest_consentsScalarWhereInput | guest_consentsScalarWhereInput[]
+  }
+
+  export type guest_linksUpdateManyWithoutStoresNestedInput = {
+    create?: XOR<guest_linksCreateWithoutStoresInput, guest_linksUncheckedCreateWithoutStoresInput> | guest_linksCreateWithoutStoresInput[] | guest_linksUncheckedCreateWithoutStoresInput[]
+    connectOrCreate?: guest_linksCreateOrConnectWithoutStoresInput | guest_linksCreateOrConnectWithoutStoresInput[]
+    upsert?: guest_linksUpsertWithWhereUniqueWithoutStoresInput | guest_linksUpsertWithWhereUniqueWithoutStoresInput[]
+    createMany?: guest_linksCreateManyStoresInputEnvelope
+    set?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
+    disconnect?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
+    delete?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
+    connect?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
+    update?: guest_linksUpdateWithWhereUniqueWithoutStoresInput | guest_linksUpdateWithWhereUniqueWithoutStoresInput[]
+    updateMany?: guest_linksUpdateManyWithWhereWithoutStoresInput | guest_linksUpdateManyWithWhereWithoutStoresInput[]
+    deleteMany?: guest_linksScalarWhereInput | guest_linksScalarWhereInput[]
   }
 
   export type guest_questionsUpdateManyWithoutStoresNestedInput = {
@@ -299235,6 +300706,20 @@ export namespace Prisma {
     update?: guest_consentsUpdateWithWhereUniqueWithoutStoresInput | guest_consentsUpdateWithWhereUniqueWithoutStoresInput[]
     updateMany?: guest_consentsUpdateManyWithWhereWithoutStoresInput | guest_consentsUpdateManyWithWhereWithoutStoresInput[]
     deleteMany?: guest_consentsScalarWhereInput | guest_consentsScalarWhereInput[]
+  }
+
+  export type guest_linksUncheckedUpdateManyWithoutStoresNestedInput = {
+    create?: XOR<guest_linksCreateWithoutStoresInput, guest_linksUncheckedCreateWithoutStoresInput> | guest_linksCreateWithoutStoresInput[] | guest_linksUncheckedCreateWithoutStoresInput[]
+    connectOrCreate?: guest_linksCreateOrConnectWithoutStoresInput | guest_linksCreateOrConnectWithoutStoresInput[]
+    upsert?: guest_linksUpsertWithWhereUniqueWithoutStoresInput | guest_linksUpsertWithWhereUniqueWithoutStoresInput[]
+    createMany?: guest_linksCreateManyStoresInputEnvelope
+    set?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
+    disconnect?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
+    delete?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
+    connect?: guest_linksWhereUniqueInput | guest_linksWhereUniqueInput[]
+    update?: guest_linksUpdateWithWhereUniqueWithoutStoresInput | guest_linksUpdateWithWhereUniqueWithoutStoresInput[]
+    updateMany?: guest_linksUpdateManyWithWhereWithoutStoresInput | guest_linksUpdateManyWithWhereWithoutStoresInput[]
+    deleteMany?: guest_linksScalarWhereInput | guest_linksScalarWhereInput[]
   }
 
   export type guest_questionsUncheckedUpdateManyWithoutStoresNestedInput = {
@@ -302672,6 +304157,20 @@ export namespace Prisma {
     upsert?: restaurantsUpsertWithoutDaily_store_metricsInput
     connect?: restaurantsWhereUniqueInput
     update?: XOR<XOR<restaurantsUpdateToOneWithWhereWithoutDaily_store_metricsInput, restaurantsUpdateWithoutDaily_store_metricsInput>, restaurantsUncheckedUpdateWithoutDaily_store_metricsInput>
+  }
+
+  export type storesCreateNestedOneWithoutGuest_linksInput = {
+    create?: XOR<storesCreateWithoutGuest_linksInput, storesUncheckedCreateWithoutGuest_linksInput>
+    connectOrCreate?: storesCreateOrConnectWithoutGuest_linksInput
+    connect?: storesWhereUniqueInput
+  }
+
+  export type storesUpdateOneRequiredWithoutGuest_linksNestedInput = {
+    create?: XOR<storesCreateWithoutGuest_linksInput, storesUncheckedCreateWithoutGuest_linksInput>
+    connectOrCreate?: storesCreateOrConnectWithoutGuest_linksInput
+    upsert?: storesUpsertWithoutGuest_linksInput
+    connect?: storesWhereUniqueInput
+    update?: XOR<XOR<storesUpdateToOneWithWhereWithoutGuest_linksInput, storesUpdateWithoutGuest_linksInput>, storesUncheckedUpdateWithoutGuest_linksInput>
   }
 
   export type NestedStringFilter<$PrismaModel = never> = {
@@ -309004,6 +310503,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -309102,6 +310602,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -311353,6 +312854,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -311452,6 +312954,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -311814,6 +313317,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -311913,6 +313417,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -312267,6 +313772,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -312366,6 +313872,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -312685,6 +314192,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -312784,6 +314292,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -312921,6 +314430,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -313020,6 +314530,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -313167,6 +314678,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -313266,6 +314778,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -315698,6 +317211,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -315797,6 +317311,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -315972,6 +317487,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -316071,6 +317587,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -316210,6 +317727,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -316309,6 +317827,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -316420,6 +317939,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -316519,6 +318039,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -316651,6 +318172,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -316750,6 +318272,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -316904,6 +318427,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -317003,6 +318527,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -317098,6 +318623,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -317197,6 +318723,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -317308,6 +318835,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -317407,6 +318935,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -317537,6 +319066,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -317636,6 +319166,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -318004,6 +319535,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -318103,6 +319635,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -318496,6 +320029,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -318595,6 +320129,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -318706,6 +320241,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -318805,6 +320341,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -319179,6 +320716,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -319278,6 +320816,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -319594,6 +321133,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -319693,6 +321233,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -320040,6 +321581,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -320139,6 +321681,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -320405,6 +321948,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -320504,6 +322048,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -320642,6 +322187,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -320741,6 +322287,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -320901,6 +322448,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -321000,6 +322548,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -321189,6 +322738,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -321288,6 +322838,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -321505,6 +323056,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -321604,6 +323156,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -321770,6 +323323,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesCreateNestedManyWithoutStoresInput
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -321869,6 +323423,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesUncheckedCreateNestedManyWithoutStoresInput
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -322211,6 +323766,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesUpdateManyWithoutStoresNestedInput
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -322310,6 +323866,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesUncheckedUpdateManyWithoutStoresNestedInput
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -322649,6 +324206,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesCreateNestedManyWithoutStoresInput
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -322748,6 +324306,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesUncheckedCreateNestedManyWithoutStoresInput
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -323099,6 +324658,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesUpdateManyWithoutStoresNestedInput
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -323198,6 +324758,7 @@ export namespace Prisma {
     duration_rules?: duration_rulesUncheckedUpdateManyWithoutStoresNestedInput
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -323294,6 +324855,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
     inbox_items?: inbox_itemsCreateNestedManyWithoutStoresInput
@@ -323393,6 +324955,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
     inbox_items?: inbox_itemsUncheckedCreateNestedManyWithoutStoresInput
@@ -323504,6 +325067,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
     inbox_items?: inbox_itemsUpdateManyWithoutStoresNestedInput
@@ -323603,6 +325167,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
     inbox_items?: inbox_itemsUncheckedUpdateManyWithoutStoresNestedInput
@@ -324556,6 +326121,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
     inbox_items?: inbox_itemsCreateNestedManyWithoutStoresInput
@@ -324655,6 +326221,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
     inbox_items?: inbox_itemsUncheckedCreateNestedManyWithoutStoresInput
@@ -324841,6 +326408,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
     inbox_items?: inbox_itemsUpdateManyWithoutStoresNestedInput
@@ -324940,6 +326508,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
     inbox_items?: inbox_itemsUncheckedUpdateManyWithoutStoresNestedInput
@@ -325035,6 +326604,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     inbox_items?: inbox_itemsCreateNestedManyWithoutStoresInput
@@ -325134,6 +326704,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     inbox_items?: inbox_itemsUncheckedCreateNestedManyWithoutStoresInput
@@ -325283,6 +326854,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     inbox_items?: inbox_itemsUpdateManyWithoutStoresNestedInput
@@ -325382,6 +326954,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     inbox_items?: inbox_itemsUncheckedUpdateManyWithoutStoresNestedInput
@@ -325815,6 +327388,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -325914,6 +327488,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -326241,6 +327816,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -326340,6 +327916,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -326435,6 +328012,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -326534,6 +328112,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -326645,6 +328224,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -326744,6 +328324,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -326988,6 +328569,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -327087,6 +328669,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -327408,6 +328991,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -327507,6 +329091,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -327710,6 +329295,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -327809,6 +329395,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -327973,6 +329560,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -328072,6 +329660,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -328450,6 +330039,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -328549,6 +330139,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -328868,6 +330459,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -328967,6 +330559,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -329720,6 +331313,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -329819,6 +331413,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -330148,6 +331743,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -330247,6 +331843,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -330491,6 +332088,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -330590,6 +332188,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -330915,6 +332514,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -331014,6 +332614,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -331330,6 +332931,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
     stores: storesCreateNestedOneWithoutMessagesInput
     waitlist?: waitlistCreateNestedOneWithoutMessagesInput
   }
@@ -331353,6 +332957,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
   }
 
   export type messagesCreateOrConnectWithoutReservationsInput = {
@@ -331661,6 +333268,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -331760,6 +333368,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -332009,6 +333618,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -332108,6 +333718,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -332544,6 +334155,9 @@ export namespace Prisma {
     cost_currency?: StringNullableFilter<"messages"> | string | null
     sent_at?: DateTimeNullableFilter<"messages"> | Date | string | null
     created_at?: DateTimeFilter<"messages"> | Date | string
+    sending_at?: DateTimeNullableFilter<"messages"> | Date | string | null
+    result_at?: DateTimeNullableFilter<"messages"> | Date | string | null
+    segments?: IntNullableFilter<"messages"> | number | null
   }
 
   export type pos_ticketsUpsertWithWhereUniqueWithoutReservationsInput = {
@@ -332808,6 +334422,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -332907,6 +334522,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -333180,6 +334796,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -333279,6 +334896,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -333694,6 +335312,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -333793,6 +335412,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -334078,6 +335698,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -334177,6 +335798,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -334304,6 +335926,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -334403,6 +336026,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -334514,6 +336138,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -334613,6 +336238,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -334928,6 +336554,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -335027,6 +336654,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -335244,6 +336872,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -335343,6 +336972,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -335565,6 +337195,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -335664,6 +337295,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -335885,6 +337517,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -335984,6 +337617,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -336079,6 +337713,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -336178,6 +337813,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -336289,6 +337925,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -336388,6 +338025,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -336483,6 +338121,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -336582,6 +338221,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -336693,6 +338333,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -336792,6 +338433,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -336887,6 +338529,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -336986,6 +338629,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -337156,6 +338800,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -337255,6 +338900,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -337617,6 +339263,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -337716,6 +339363,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -337851,6 +339499,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -337950,6 +339599,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -338193,6 +339843,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -338292,6 +339943,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -338544,6 +340196,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -338643,6 +340296,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -338719,6 +340373,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
     reservations?: reservationsCreateNestedOneWithoutMessagesInput
     stores: storesCreateNestedOneWithoutMessagesInput
   }
@@ -338742,6 +340399,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
   }
 
   export type messagesCreateOrConnectWithoutWaitlistInput = {
@@ -339126,6 +340786,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -339225,6 +340886,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -339712,6 +341374,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -339811,6 +341474,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -339963,6 +341627,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -340062,6 +341727,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -340208,6 +341874,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -340307,6 +341974,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -340489,6 +342157,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -340588,6 +342257,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -340792,6 +342462,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -340891,6 +342562,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -341062,6 +342734,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -341161,6 +342834,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -341386,6 +343060,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -341485,6 +343160,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -341779,6 +343455,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -341878,6 +343555,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -342137,6 +343815,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -342236,6 +343915,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -342331,6 +344011,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -342430,6 +344111,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -342541,6 +344223,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -342640,6 +344323,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -343042,6 +344726,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -343141,6 +344826,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -343340,6 +345026,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -343439,6 +345126,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -345182,6 +346870,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -345280,6 +346969,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -346233,6 +347923,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -346332,6 +348023,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -346561,6 +348253,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -346660,6 +348353,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -347202,6 +348896,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -347301,6 +348996,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -347629,6 +349325,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -347728,6 +349425,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -347898,6 +349596,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -347997,6 +349696,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -348141,6 +349841,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -348240,6 +349941,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -348639,6 +350341,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -348738,6 +350441,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -348849,6 +350553,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -348948,6 +350653,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -349641,6 +351347,30 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type guest_linksCreateWithoutStoresInput = {
+    code_hash: string
+    kind: string
+    target_id: string
+    created_at?: Date | string
+  }
+
+  export type guest_linksUncheckedCreateWithoutStoresInput = {
+    code_hash: string
+    kind: string
+    target_id: string
+    created_at?: Date | string
+  }
+
+  export type guest_linksCreateOrConnectWithoutStoresInput = {
+    where: guest_linksWhereUniqueInput
+    create: XOR<guest_linksCreateWithoutStoresInput, guest_linksUncheckedCreateWithoutStoresInput>
+  }
+
+  export type guest_linksCreateManyStoresInputEnvelope = {
+    data: guest_linksCreateManyStoresInput | guest_linksCreateManyStoresInput[]
+    skipDuplicates?: boolean
+  }
+
   export type guest_questionsCreateWithoutStoresInput = {
     id?: string
     label: string
@@ -349840,6 +351570,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
     reservations?: reservationsCreateNestedOneWithoutMessagesInput
     waitlist?: waitlistCreateNestedOneWithoutMessagesInput
   }
@@ -349863,6 +351596,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
   }
 
   export type messagesCreateOrConnectWithoutStoresInput = {
@@ -352750,6 +354486,33 @@ export namespace Prisma {
   export type guest_consentsUpdateManyWithWhereWithoutStoresInput = {
     where: guest_consentsScalarWhereInput
     data: XOR<guest_consentsUpdateManyMutationInput, guest_consentsUncheckedUpdateManyWithoutStoresInput>
+  }
+
+  export type guest_linksUpsertWithWhereUniqueWithoutStoresInput = {
+    where: guest_linksWhereUniqueInput
+    update: XOR<guest_linksUpdateWithoutStoresInput, guest_linksUncheckedUpdateWithoutStoresInput>
+    create: XOR<guest_linksCreateWithoutStoresInput, guest_linksUncheckedCreateWithoutStoresInput>
+  }
+
+  export type guest_linksUpdateWithWhereUniqueWithoutStoresInput = {
+    where: guest_linksWhereUniqueInput
+    data: XOR<guest_linksUpdateWithoutStoresInput, guest_linksUncheckedUpdateWithoutStoresInput>
+  }
+
+  export type guest_linksUpdateManyWithWhereWithoutStoresInput = {
+    where: guest_linksScalarWhereInput
+    data: XOR<guest_linksUpdateManyMutationInput, guest_linksUncheckedUpdateManyWithoutStoresInput>
+  }
+
+  export type guest_linksScalarWhereInput = {
+    AND?: guest_linksScalarWhereInput | guest_linksScalarWhereInput[]
+    OR?: guest_linksScalarWhereInput[]
+    NOT?: guest_linksScalarWhereInput | guest_linksScalarWhereInput[]
+    code_hash?: StringFilter<"guest_links"> | string
+    store_id?: UuidFilter<"guest_links"> | string
+    kind?: StringFilter<"guest_links"> | string
+    target_id?: UuidFilter<"guest_links"> | string
+    created_at?: DateTimeFilter<"guest_links"> | Date | string
   }
 
   export type guest_questionsUpsertWithWhereUniqueWithoutStoresInput = {
@@ -356679,6 +358442,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -356778,6 +358542,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -356889,6 +358654,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -356988,6 +358754,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -357247,6 +359014,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -357346,6 +359114,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -357457,6 +359226,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -357556,6 +359326,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -357690,6 +359461,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -357789,6 +359561,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -357980,6 +359753,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -358079,6 +359853,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -358938,6 +360713,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -359037,6 +360813,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -359452,6 +361229,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -359551,6 +361329,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -359734,6 +361513,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -359833,6 +361613,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -359944,6 +361725,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -360043,6 +361825,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -360386,6 +362169,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -360485,6 +362269,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -360612,6 +362397,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -360711,6 +362497,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -360849,6 +362636,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -360948,6 +362736,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -361108,6 +362897,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -361207,6 +362997,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -361466,6 +363257,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -361565,6 +363357,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -361830,6 +363623,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -361929,6 +363723,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -362024,6 +363819,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -362123,6 +363919,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -362234,6 +364031,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -362333,6 +364131,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -362577,6 +364376,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -362676,6 +364476,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -363038,6 +364839,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -363137,6 +364939,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -363324,6 +365127,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -363423,6 +365227,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -363534,6 +365339,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -363633,6 +365439,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -364290,6 +366097,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -364389,6 +366197,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -364500,6 +366309,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -364599,6 +366409,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -365057,6 +366868,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -365156,6 +366968,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -365304,6 +367117,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -365403,6 +367217,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -366051,6 +367866,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -366150,6 +367966,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -366450,6 +368267,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -366549,6 +368367,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -366824,6 +368643,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -366923,6 +368743,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -367198,6 +369019,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -367297,6 +369119,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -367392,6 +369215,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -367491,6 +369315,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -367602,6 +369427,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -367701,6 +369527,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -367853,6 +369680,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -367952,6 +369780,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -368126,6 +369955,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -368225,6 +370055,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -368384,6 +370215,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -368483,6 +370315,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -368670,6 +370503,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -368769,6 +370603,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -369596,6 +371431,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -369695,6 +371531,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -369930,6 +371767,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -370029,6 +371867,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -370283,6 +372122,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -370382,6 +372222,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -370670,6 +372511,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -370769,6 +372611,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -370864,6 +372707,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -370963,6 +372807,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -371161,6 +373006,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -371260,6 +373106,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -371448,6 +373295,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -371547,6 +373395,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -371647,6 +373496,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -371746,6 +373596,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -371940,6 +373791,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -372039,6 +373891,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -372145,6 +373998,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -372244,6 +374098,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -372428,6 +374283,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -372527,6 +374383,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -372677,6 +374534,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -372776,6 +374634,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -373166,6 +375025,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -373265,6 +375125,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -373540,6 +375401,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -373639,6 +375501,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -375107,6 +376970,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
@@ -375206,6 +377070,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
     entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_links?: guest_linksUncheckedCreateNestedManyWithoutStoresInput
     guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
     handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
     import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
@@ -375342,6 +377207,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -375441,6 +377307,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -375670,6 +377537,414 @@ export namespace Prisma {
     restaurant_replies?: restaurant_repliesUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_reports?: restaurant_reportsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_social_accounts?: restaurant_social_accountsUncheckedUpdateManyWithoutRestaurantsNestedInput
+  }
+
+  export type storesCreateWithoutGuest_linksInput = {
+    id?: string
+    display_name?: string | null
+    draft_opening_hours?: NullableJsonNullValueInput | InputJsonValue
+    draft_links?: NullableJsonNullValueInput | InputJsonValue
+    timezone?: string
+    verification_status?: string
+    verified_at?: Date | string | null
+    slug?: string | null
+    status?: string
+    paused_until?: Date | string | null
+    closed_at?: Date | string | null
+    is_demo?: boolean
+    setup_steps?: JsonNullValueInput | InputJsonValue
+    setup_completed_at?: Date | string | null
+    info_confirmed_at?: Date | string | null
+    pin_idle_minutes?: number
+    pin_scope?: string
+    created_at?: Date | string
+    updated_at?: Date | string
+    lock_no?: number
+    campaigns?: campaignsCreateNestedManyWithoutStoresInput
+    coupon_redemptions?: coupon_redemptionsCreateNestedManyWithoutStoresInput
+    coupons?: couponsCreateNestedManyWithoutStoresInput
+    areas?: areasCreateNestedManyWithoutStoresInput
+    assignment_runs?: assignment_runsCreateNestedManyWithoutStoresInput
+    calendar_overrides?: calendar_overridesCreateNestedManyWithoutStoresInput
+    change_log?: change_logCreateNestedManyWithoutStoresInput
+    channel_connections?: channel_connectionsCreateNestedManyWithoutStoresInput
+    client_mutations?: client_mutationsCreateNestedManyWithoutStoresInput
+    courses?: coursesCreateNestedManyWithoutStoresInput
+    declined_requests?: declined_requestsCreateNestedManyWithoutStoresInput
+    duration_rules?: duration_rulesCreateNestedManyWithoutStoresInput
+    embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
+    entry_links?: entry_linksCreateNestedManyWithoutStoresInput
+    guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
+    handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
+    import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
+    inbox_items?: inbox_itemsCreateNestedManyWithoutStoresInput
+    message_templates?: message_templatesCreateNestedManyWithoutStoresInput
+    messages?: messagesCreateNestedManyWithoutStoresInput
+    outbox?: outboxCreateNestedManyWithoutStoresInput
+    pos_tickets?: pos_ticketsCreateNestedManyWithoutStoresInput
+    reservation_events?: reservation_eventsCreateNestedManyWithoutStoresInput
+    reservation_tables?: reservation_tablesCreateNestedManyWithoutStoresInput
+    reservations_reservations_referred_from_store_idTostores?: reservationsCreateNestedManyWithoutStores_reservations_referred_from_store_idTostoresInput
+    reservations_reservations_store_idTostores?: reservationsCreateNestedManyWithoutStores_reservations_store_idTostoresInput
+    seat_types?: seat_typesCreateNestedManyWithoutStoresInput
+    service_days?: service_daysCreateNestedManyWithoutStoresInput
+    service_periods?: service_periodsCreateNestedManyWithoutStoresInput
+    staff_sections?: staff_sectionsCreateNestedManyWithoutStoresInput
+    store_settings?: store_settingsCreateNestedOneWithoutStoresInput
+    store_sync?: store_syncCreateNestedOneWithoutStoresInput
+    table_blocks?: table_blocksCreateNestedManyWithoutStoresInput
+    table_groups?: table_groupsCreateNestedManyWithoutStoresInput
+    tables?: tablesCreateNestedManyWithoutStoresInput
+    waitlist?: waitlistCreateNestedManyWithoutStoresInput
+    ai_connection_stores?: ai_connection_storesCreateNestedManyWithoutStoresInput
+    alert_deliveries?: alert_deliveriesCreateNestedManyWithoutStoresInput
+    alert_recipients?: alert_recipientsCreateNestedManyWithoutStoresInput
+    alert_rules?: alert_rulesCreateNestedManyWithoutStoresInput
+    api_keys?: api_keysCreateNestedManyWithoutStoresInput
+    audit_logs?: audit_logsCreateNestedManyWithoutStoresInput
+    device_pairings?: device_pairingsCreateNestedManyWithoutStoresInput
+    devices?: devicesCreateNestedManyWithoutStoresInput
+    export_logs?: export_logsCreateNestedManyWithoutStoresInput
+    feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
+    invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
+    member_roles?: member_rolesCreateNestedManyWithoutStoresInput
+    push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
+    staff?: staffCreateNestedManyWithoutStoresInput
+    staff_sessions?: staff_sessionsCreateNestedManyWithoutStoresInput
+    step_up_approvals?: step_up_approvalsCreateNestedManyWithoutStoresInput
+    store_change_requests?: store_change_requestsCreateNestedManyWithoutStoresInput
+    store_group_members?: store_group_membersCreateNestedManyWithoutStoresInput
+    store_ownership_disputes_store_ownership_disputes_claimant_store_idTostores?: store_ownership_disputesCreateNestedManyWithoutStores_store_ownership_disputes_claimant_store_idTostoresInput
+    store_ownership_disputes_store_ownership_disputes_current_store_idTostores?: store_ownership_disputesCreateNestedManyWithoutStores_store_ownership_disputes_current_store_idTostoresInput
+    store_verifications?: store_verificationsCreateNestedManyWithoutStoresInput
+    organizations: organizationsCreateNestedOneWithoutStoresInput
+    restaurants?: restaurantsCreateNestedOneWithoutStoresInput
+    support_grants?: support_grantsCreateNestedManyWithoutStoresInput
+    support_threads?: support_threadsCreateNestedManyWithoutStoresInput
+    credit_ledger?: credit_ledgerCreateNestedManyWithoutStoresInput
+    eligibility_snapshots?: eligibility_snapshotsCreateNestedManyWithoutStoresInput
+    invoice_lines?: invoice_linesCreateNestedManyWithoutStoresInput
+    payments?: paymentsCreateNestedManyWithoutStoresInput
+    price_agreements?: price_agreementsCreateNestedManyWithoutStoresInput
+    reservation_policies?: reservation_policiesCreateNestedManyWithoutStoresInput
+    store_accounts?: store_accountsCreateNestedOneWithoutStoresInput
+    subscriptions?: subscriptionsCreateNestedManyWithoutStoresInput
+    usage_records?: usage_recordsCreateNestedManyWithoutStoresInput
+    calls?: callsCreateNestedManyWithoutStoresInput
+    phone_numbers?: phone_numbersCreateNestedManyWithoutStoresInput
+    voice_settings?: voice_settingsCreateNestedOneWithoutStoresInput
+  }
+
+  export type storesUncheckedCreateWithoutGuest_linksInput = {
+    id?: string
+    organization_id: string
+    restaurant_id?: string | null
+    display_name?: string | null
+    draft_opening_hours?: NullableJsonNullValueInput | InputJsonValue
+    draft_links?: NullableJsonNullValueInput | InputJsonValue
+    timezone?: string
+    verification_status?: string
+    verified_at?: Date | string | null
+    slug?: string | null
+    status?: string
+    paused_until?: Date | string | null
+    closed_at?: Date | string | null
+    is_demo?: boolean
+    setup_steps?: JsonNullValueInput | InputJsonValue
+    setup_completed_at?: Date | string | null
+    info_confirmed_at?: Date | string | null
+    pin_idle_minutes?: number
+    pin_scope?: string
+    created_at?: Date | string
+    updated_at?: Date | string
+    lock_no?: number
+    campaigns?: campaignsUncheckedCreateNestedManyWithoutStoresInput
+    coupon_redemptions?: coupon_redemptionsUncheckedCreateNestedManyWithoutStoresInput
+    coupons?: couponsUncheckedCreateNestedManyWithoutStoresInput
+    areas?: areasUncheckedCreateNestedManyWithoutStoresInput
+    assignment_runs?: assignment_runsUncheckedCreateNestedManyWithoutStoresInput
+    calendar_overrides?: calendar_overridesUncheckedCreateNestedManyWithoutStoresInput
+    change_log?: change_logUncheckedCreateNestedManyWithoutStoresInput
+    channel_connections?: channel_connectionsUncheckedCreateNestedManyWithoutStoresInput
+    client_mutations?: client_mutationsUncheckedCreateNestedManyWithoutStoresInput
+    courses?: coursesUncheckedCreateNestedManyWithoutStoresInput
+    declined_requests?: declined_requestsUncheckedCreateNestedManyWithoutStoresInput
+    duration_rules?: duration_rulesUncheckedCreateNestedManyWithoutStoresInput
+    embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
+    entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
+    guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
+    handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
+    import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
+    inbox_items?: inbox_itemsUncheckedCreateNestedManyWithoutStoresInput
+    message_templates?: message_templatesUncheckedCreateNestedManyWithoutStoresInput
+    messages?: messagesUncheckedCreateNestedManyWithoutStoresInput
+    outbox?: outboxUncheckedCreateNestedManyWithoutStoresInput
+    pos_tickets?: pos_ticketsUncheckedCreateNestedManyWithoutStoresInput
+    reservation_events?: reservation_eventsUncheckedCreateNestedManyWithoutStoresInput
+    reservation_tables?: reservation_tablesUncheckedCreateNestedManyWithoutStoresInput
+    reservations_reservations_referred_from_store_idTostores?: reservationsUncheckedCreateNestedManyWithoutStores_reservations_referred_from_store_idTostoresInput
+    reservations_reservations_store_idTostores?: reservationsUncheckedCreateNestedManyWithoutStores_reservations_store_idTostoresInput
+    seat_types?: seat_typesUncheckedCreateNestedManyWithoutStoresInput
+    service_days?: service_daysUncheckedCreateNestedManyWithoutStoresInput
+    service_periods?: service_periodsUncheckedCreateNestedManyWithoutStoresInput
+    staff_sections?: staff_sectionsUncheckedCreateNestedManyWithoutStoresInput
+    store_settings?: store_settingsUncheckedCreateNestedOneWithoutStoresInput
+    store_sync?: store_syncUncheckedCreateNestedOneWithoutStoresInput
+    table_blocks?: table_blocksUncheckedCreateNestedManyWithoutStoresInput
+    table_groups?: table_groupsUncheckedCreateNestedManyWithoutStoresInput
+    tables?: tablesUncheckedCreateNestedManyWithoutStoresInput
+    waitlist?: waitlistUncheckedCreateNestedManyWithoutStoresInput
+    ai_connection_stores?: ai_connection_storesUncheckedCreateNestedManyWithoutStoresInput
+    alert_deliveries?: alert_deliveriesUncheckedCreateNestedManyWithoutStoresInput
+    alert_recipients?: alert_recipientsUncheckedCreateNestedManyWithoutStoresInput
+    alert_rules?: alert_rulesUncheckedCreateNestedManyWithoutStoresInput
+    api_keys?: api_keysUncheckedCreateNestedManyWithoutStoresInput
+    audit_logs?: audit_logsUncheckedCreateNestedManyWithoutStoresInput
+    device_pairings?: device_pairingsUncheckedCreateNestedManyWithoutStoresInput
+    devices?: devicesUncheckedCreateNestedManyWithoutStoresInput
+    export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
+    feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
+    invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
+    member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
+    push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
+    staff?: staffUncheckedCreateNestedManyWithoutStoresInput
+    staff_sessions?: staff_sessionsUncheckedCreateNestedManyWithoutStoresInput
+    step_up_approvals?: step_up_approvalsUncheckedCreateNestedManyWithoutStoresInput
+    store_change_requests?: store_change_requestsUncheckedCreateNestedManyWithoutStoresInput
+    store_group_members?: store_group_membersUncheckedCreateNestedManyWithoutStoresInput
+    store_ownership_disputes_store_ownership_disputes_claimant_store_idTostores?: store_ownership_disputesUncheckedCreateNestedManyWithoutStores_store_ownership_disputes_claimant_store_idTostoresInput
+    store_ownership_disputes_store_ownership_disputes_current_store_idTostores?: store_ownership_disputesUncheckedCreateNestedManyWithoutStores_store_ownership_disputes_current_store_idTostoresInput
+    store_verifications?: store_verificationsUncheckedCreateNestedManyWithoutStoresInput
+    support_grants?: support_grantsUncheckedCreateNestedManyWithoutStoresInput
+    support_threads?: support_threadsUncheckedCreateNestedManyWithoutStoresInput
+    credit_ledger?: credit_ledgerUncheckedCreateNestedManyWithoutStoresInput
+    eligibility_snapshots?: eligibility_snapshotsUncheckedCreateNestedManyWithoutStoresInput
+    invoice_lines?: invoice_linesUncheckedCreateNestedManyWithoutStoresInput
+    payments?: paymentsUncheckedCreateNestedManyWithoutStoresInput
+    price_agreements?: price_agreementsUncheckedCreateNestedManyWithoutStoresInput
+    reservation_policies?: reservation_policiesUncheckedCreateNestedManyWithoutStoresInput
+    store_accounts?: store_accountsUncheckedCreateNestedOneWithoutStoresInput
+    subscriptions?: subscriptionsUncheckedCreateNestedManyWithoutStoresInput
+    usage_records?: usage_recordsUncheckedCreateNestedManyWithoutStoresInput
+    calls?: callsUncheckedCreateNestedManyWithoutStoresInput
+    phone_numbers?: phone_numbersUncheckedCreateNestedManyWithoutStoresInput
+    voice_settings?: voice_settingsUncheckedCreateNestedOneWithoutStoresInput
+  }
+
+  export type storesCreateOrConnectWithoutGuest_linksInput = {
+    where: storesWhereUniqueInput
+    create: XOR<storesCreateWithoutGuest_linksInput, storesUncheckedCreateWithoutGuest_linksInput>
+  }
+
+  export type storesUpsertWithoutGuest_linksInput = {
+    update: XOR<storesUpdateWithoutGuest_linksInput, storesUncheckedUpdateWithoutGuest_linksInput>
+    create: XOR<storesCreateWithoutGuest_linksInput, storesUncheckedCreateWithoutGuest_linksInput>
+    where?: storesWhereInput
+  }
+
+  export type storesUpdateToOneWithWhereWithoutGuest_linksInput = {
+    where?: storesWhereInput
+    data: XOR<storesUpdateWithoutGuest_linksInput, storesUncheckedUpdateWithoutGuest_linksInput>
+  }
+
+  export type storesUpdateWithoutGuest_linksInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    display_name?: NullableStringFieldUpdateOperationsInput | string | null
+    draft_opening_hours?: NullableJsonNullValueInput | InputJsonValue
+    draft_links?: NullableJsonNullValueInput | InputJsonValue
+    timezone?: StringFieldUpdateOperationsInput | string
+    verification_status?: StringFieldUpdateOperationsInput | string
+    verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    slug?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    paused_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    closed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    is_demo?: BoolFieldUpdateOperationsInput | boolean
+    setup_steps?: JsonNullValueInput | InputJsonValue
+    setup_completed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    info_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pin_idle_minutes?: IntFieldUpdateOperationsInput | number
+    pin_scope?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    lock_no?: IntFieldUpdateOperationsInput | number
+    campaigns?: campaignsUpdateManyWithoutStoresNestedInput
+    coupon_redemptions?: coupon_redemptionsUpdateManyWithoutStoresNestedInput
+    coupons?: couponsUpdateManyWithoutStoresNestedInput
+    areas?: areasUpdateManyWithoutStoresNestedInput
+    assignment_runs?: assignment_runsUpdateManyWithoutStoresNestedInput
+    calendar_overrides?: calendar_overridesUpdateManyWithoutStoresNestedInput
+    change_log?: change_logUpdateManyWithoutStoresNestedInput
+    channel_connections?: channel_connectionsUpdateManyWithoutStoresNestedInput
+    client_mutations?: client_mutationsUpdateManyWithoutStoresNestedInput
+    courses?: coursesUpdateManyWithoutStoresNestedInput
+    declined_requests?: declined_requestsUpdateManyWithoutStoresNestedInput
+    duration_rules?: duration_rulesUpdateManyWithoutStoresNestedInput
+    embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
+    entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
+    guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
+    handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
+    import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
+    inbox_items?: inbox_itemsUpdateManyWithoutStoresNestedInput
+    message_templates?: message_templatesUpdateManyWithoutStoresNestedInput
+    messages?: messagesUpdateManyWithoutStoresNestedInput
+    outbox?: outboxUpdateManyWithoutStoresNestedInput
+    pos_tickets?: pos_ticketsUpdateManyWithoutStoresNestedInput
+    reservation_events?: reservation_eventsUpdateManyWithoutStoresNestedInput
+    reservation_tables?: reservation_tablesUpdateManyWithoutStoresNestedInput
+    reservations_reservations_referred_from_store_idTostores?: reservationsUpdateManyWithoutStores_reservations_referred_from_store_idTostoresNestedInput
+    reservations_reservations_store_idTostores?: reservationsUpdateManyWithoutStores_reservations_store_idTostoresNestedInput
+    seat_types?: seat_typesUpdateManyWithoutStoresNestedInput
+    service_days?: service_daysUpdateManyWithoutStoresNestedInput
+    service_periods?: service_periodsUpdateManyWithoutStoresNestedInput
+    staff_sections?: staff_sectionsUpdateManyWithoutStoresNestedInput
+    store_settings?: store_settingsUpdateOneWithoutStoresNestedInput
+    store_sync?: store_syncUpdateOneWithoutStoresNestedInput
+    table_blocks?: table_blocksUpdateManyWithoutStoresNestedInput
+    table_groups?: table_groupsUpdateManyWithoutStoresNestedInput
+    tables?: tablesUpdateManyWithoutStoresNestedInput
+    waitlist?: waitlistUpdateManyWithoutStoresNestedInput
+    ai_connection_stores?: ai_connection_storesUpdateManyWithoutStoresNestedInput
+    alert_deliveries?: alert_deliveriesUpdateManyWithoutStoresNestedInput
+    alert_recipients?: alert_recipientsUpdateManyWithoutStoresNestedInput
+    alert_rules?: alert_rulesUpdateManyWithoutStoresNestedInput
+    api_keys?: api_keysUpdateManyWithoutStoresNestedInput
+    audit_logs?: audit_logsUpdateManyWithoutStoresNestedInput
+    device_pairings?: device_pairingsUpdateManyWithoutStoresNestedInput
+    devices?: devicesUpdateManyWithoutStoresNestedInput
+    export_logs?: export_logsUpdateManyWithoutStoresNestedInput
+    feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
+    invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
+    member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
+    push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
+    staff?: staffUpdateManyWithoutStoresNestedInput
+    staff_sessions?: staff_sessionsUpdateManyWithoutStoresNestedInput
+    step_up_approvals?: step_up_approvalsUpdateManyWithoutStoresNestedInput
+    store_change_requests?: store_change_requestsUpdateManyWithoutStoresNestedInput
+    store_group_members?: store_group_membersUpdateManyWithoutStoresNestedInput
+    store_ownership_disputes_store_ownership_disputes_claimant_store_idTostores?: store_ownership_disputesUpdateManyWithoutStores_store_ownership_disputes_claimant_store_idTostoresNestedInput
+    store_ownership_disputes_store_ownership_disputes_current_store_idTostores?: store_ownership_disputesUpdateManyWithoutStores_store_ownership_disputes_current_store_idTostoresNestedInput
+    store_verifications?: store_verificationsUpdateManyWithoutStoresNestedInput
+    organizations?: organizationsUpdateOneRequiredWithoutStoresNestedInput
+    restaurants?: restaurantsUpdateOneWithoutStoresNestedInput
+    support_grants?: support_grantsUpdateManyWithoutStoresNestedInput
+    support_threads?: support_threadsUpdateManyWithoutStoresNestedInput
+    credit_ledger?: credit_ledgerUpdateManyWithoutStoresNestedInput
+    eligibility_snapshots?: eligibility_snapshotsUpdateManyWithoutStoresNestedInput
+    invoice_lines?: invoice_linesUpdateManyWithoutStoresNestedInput
+    payments?: paymentsUpdateManyWithoutStoresNestedInput
+    price_agreements?: price_agreementsUpdateManyWithoutStoresNestedInput
+    reservation_policies?: reservation_policiesUpdateManyWithoutStoresNestedInput
+    store_accounts?: store_accountsUpdateOneWithoutStoresNestedInput
+    subscriptions?: subscriptionsUpdateManyWithoutStoresNestedInput
+    usage_records?: usage_recordsUpdateManyWithoutStoresNestedInput
+    calls?: callsUpdateManyWithoutStoresNestedInput
+    phone_numbers?: phone_numbersUpdateManyWithoutStoresNestedInput
+    voice_settings?: voice_settingsUpdateOneWithoutStoresNestedInput
+  }
+
+  export type storesUncheckedUpdateWithoutGuest_linksInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organization_id?: StringFieldUpdateOperationsInput | string
+    restaurant_id?: NullableStringFieldUpdateOperationsInput | string | null
+    display_name?: NullableStringFieldUpdateOperationsInput | string | null
+    draft_opening_hours?: NullableJsonNullValueInput | InputJsonValue
+    draft_links?: NullableJsonNullValueInput | InputJsonValue
+    timezone?: StringFieldUpdateOperationsInput | string
+    verification_status?: StringFieldUpdateOperationsInput | string
+    verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    slug?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    paused_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    closed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    is_demo?: BoolFieldUpdateOperationsInput | boolean
+    setup_steps?: JsonNullValueInput | InputJsonValue
+    setup_completed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    info_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pin_idle_minutes?: IntFieldUpdateOperationsInput | number
+    pin_scope?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    lock_no?: IntFieldUpdateOperationsInput | number
+    campaigns?: campaignsUncheckedUpdateManyWithoutStoresNestedInput
+    coupon_redemptions?: coupon_redemptionsUncheckedUpdateManyWithoutStoresNestedInput
+    coupons?: couponsUncheckedUpdateManyWithoutStoresNestedInput
+    areas?: areasUncheckedUpdateManyWithoutStoresNestedInput
+    assignment_runs?: assignment_runsUncheckedUpdateManyWithoutStoresNestedInput
+    calendar_overrides?: calendar_overridesUncheckedUpdateManyWithoutStoresNestedInput
+    change_log?: change_logUncheckedUpdateManyWithoutStoresNestedInput
+    channel_connections?: channel_connectionsUncheckedUpdateManyWithoutStoresNestedInput
+    client_mutations?: client_mutationsUncheckedUpdateManyWithoutStoresNestedInput
+    courses?: coursesUncheckedUpdateManyWithoutStoresNestedInput
+    declined_requests?: declined_requestsUncheckedUpdateManyWithoutStoresNestedInput
+    duration_rules?: duration_rulesUncheckedUpdateManyWithoutStoresNestedInput
+    embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
+    entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
+    guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
+    handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
+    import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
+    inbox_items?: inbox_itemsUncheckedUpdateManyWithoutStoresNestedInput
+    message_templates?: message_templatesUncheckedUpdateManyWithoutStoresNestedInput
+    messages?: messagesUncheckedUpdateManyWithoutStoresNestedInput
+    outbox?: outboxUncheckedUpdateManyWithoutStoresNestedInput
+    pos_tickets?: pos_ticketsUncheckedUpdateManyWithoutStoresNestedInput
+    reservation_events?: reservation_eventsUncheckedUpdateManyWithoutStoresNestedInput
+    reservation_tables?: reservation_tablesUncheckedUpdateManyWithoutStoresNestedInput
+    reservations_reservations_referred_from_store_idTostores?: reservationsUncheckedUpdateManyWithoutStores_reservations_referred_from_store_idTostoresNestedInput
+    reservations_reservations_store_idTostores?: reservationsUncheckedUpdateManyWithoutStores_reservations_store_idTostoresNestedInput
+    seat_types?: seat_typesUncheckedUpdateManyWithoutStoresNestedInput
+    service_days?: service_daysUncheckedUpdateManyWithoutStoresNestedInput
+    service_periods?: service_periodsUncheckedUpdateManyWithoutStoresNestedInput
+    staff_sections?: staff_sectionsUncheckedUpdateManyWithoutStoresNestedInput
+    store_settings?: store_settingsUncheckedUpdateOneWithoutStoresNestedInput
+    store_sync?: store_syncUncheckedUpdateOneWithoutStoresNestedInput
+    table_blocks?: table_blocksUncheckedUpdateManyWithoutStoresNestedInput
+    table_groups?: table_groupsUncheckedUpdateManyWithoutStoresNestedInput
+    tables?: tablesUncheckedUpdateManyWithoutStoresNestedInput
+    waitlist?: waitlistUncheckedUpdateManyWithoutStoresNestedInput
+    ai_connection_stores?: ai_connection_storesUncheckedUpdateManyWithoutStoresNestedInput
+    alert_deliveries?: alert_deliveriesUncheckedUpdateManyWithoutStoresNestedInput
+    alert_recipients?: alert_recipientsUncheckedUpdateManyWithoutStoresNestedInput
+    alert_rules?: alert_rulesUncheckedUpdateManyWithoutStoresNestedInput
+    api_keys?: api_keysUncheckedUpdateManyWithoutStoresNestedInput
+    audit_logs?: audit_logsUncheckedUpdateManyWithoutStoresNestedInput
+    device_pairings?: device_pairingsUncheckedUpdateManyWithoutStoresNestedInput
+    devices?: devicesUncheckedUpdateManyWithoutStoresNestedInput
+    export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
+    feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
+    invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
+    member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
+    staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
+    staff_sessions?: staff_sessionsUncheckedUpdateManyWithoutStoresNestedInput
+    step_up_approvals?: step_up_approvalsUncheckedUpdateManyWithoutStoresNestedInput
+    store_change_requests?: store_change_requestsUncheckedUpdateManyWithoutStoresNestedInput
+    store_group_members?: store_group_membersUncheckedUpdateManyWithoutStoresNestedInput
+    store_ownership_disputes_store_ownership_disputes_claimant_store_idTostores?: store_ownership_disputesUncheckedUpdateManyWithoutStores_store_ownership_disputes_claimant_store_idTostoresNestedInput
+    store_ownership_disputes_store_ownership_disputes_current_store_idTostores?: store_ownership_disputesUncheckedUpdateManyWithoutStores_store_ownership_disputes_current_store_idTostoresNestedInput
+    store_verifications?: store_verificationsUncheckedUpdateManyWithoutStoresNestedInput
+    support_grants?: support_grantsUncheckedUpdateManyWithoutStoresNestedInput
+    support_threads?: support_threadsUncheckedUpdateManyWithoutStoresNestedInput
+    credit_ledger?: credit_ledgerUncheckedUpdateManyWithoutStoresNestedInput
+    eligibility_snapshots?: eligibility_snapshotsUncheckedUpdateManyWithoutStoresNestedInput
+    invoice_lines?: invoice_linesUncheckedUpdateManyWithoutStoresNestedInput
+    payments?: paymentsUncheckedUpdateManyWithoutStoresNestedInput
+    price_agreements?: price_agreementsUncheckedUpdateManyWithoutStoresNestedInput
+    reservation_policies?: reservation_policiesUncheckedUpdateManyWithoutStoresNestedInput
+    store_accounts?: store_accountsUncheckedUpdateOneWithoutStoresNestedInput
+    subscriptions?: subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
+    usage_records?: usage_recordsUncheckedUpdateManyWithoutStoresNestedInput
+    calls?: callsUncheckedUpdateManyWithoutStoresNestedInput
+    phone_numbers?: phone_numbersUncheckedUpdateManyWithoutStoresNestedInput
+    voice_settings?: voice_settingsUncheckedUpdateOneWithoutStoresNestedInput
   }
 
   export type dish_category_featuresCreateManyDish_categoriesInput = {
@@ -377971,6 +380246,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -378069,6 +380345,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -381208,6 +383485,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
   }
 
   export type pos_ticketsCreateManyReservationsInput = {
@@ -381487,6 +383767,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
     stores?: storesUpdateOneRequiredWithoutMessagesNestedInput
     waitlist?: waitlistUpdateOneWithoutMessagesNestedInput
   }
@@ -381510,6 +383793,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type messagesUncheckedUpdateManyWithoutReservationsInput = {
@@ -381531,6 +383817,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type pos_ticketsUpdateWithoutReservationsInput = {
@@ -382929,6 +385218,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
   }
 
   export type messagesUpdateWithoutWaitlistInput = {
@@ -382948,6 +385240,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
     reservations?: reservationsUpdateOneWithoutMessagesNestedInput
     stores?: storesUpdateOneRequiredWithoutMessagesNestedInput
   }
@@ -382971,6 +385266,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type messagesUncheckedUpdateManyWithoutWaitlistInput = {
@@ -382992,6 +385290,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type embed_launchesCreateManyApi_keysInput = {
@@ -385008,6 +387309,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
@@ -385106,6 +387408,7 @@ export namespace Prisma {
     embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
     entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_links?: guest_linksUncheckedUpdateManyWithoutStoresNestedInput
     guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
     handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
     import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
@@ -386210,6 +388513,13 @@ export namespace Prisma {
     created_at?: Date | string
   }
 
+  export type guest_linksCreateManyStoresInput = {
+    code_hash: string
+    kind: string
+    target_id: string
+    created_at?: Date | string
+  }
+
   export type guest_questionsCreateManyStoresInput = {
     id?: string
     label: string
@@ -386293,6 +388603,9 @@ export namespace Prisma {
     cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
+    sending_at?: Date | string | null
+    result_at?: Date | string | null
+    segments?: number | null
   }
 
   export type outboxCreateManyStoresInput = {
@@ -387796,6 +390109,27 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type guest_linksUpdateWithoutStoresInput = {
+    code_hash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    target_id?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type guest_linksUncheckedUpdateWithoutStoresInput = {
+    code_hash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    target_id?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type guest_linksUncheckedUpdateManyWithoutStoresInput = {
+    code_hash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    target_id?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type guest_questionsUpdateWithoutStoresInput = {
     id?: StringFieldUpdateOperationsInput | string
     label?: StringFieldUpdateOperationsInput | string
@@ -388009,6 +390343,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
     reservations?: reservationsUpdateOneWithoutMessagesNestedInput
     waitlist?: waitlistUpdateOneWithoutMessagesNestedInput
   }
@@ -388032,6 +390369,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type messagesUncheckedUpdateManyWithoutStoresInput = {
@@ -388053,6 +390393,9 @@ export namespace Prisma {
     cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    sending_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    result_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    segments?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type outboxUpdateWithoutStoresInput = {

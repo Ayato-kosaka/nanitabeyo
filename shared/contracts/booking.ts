@@ -18,6 +18,7 @@ import {
 } from "../domain/ledger/types";
 import { RESERVATION_STATUSES } from "../domain/reservationStatus";
 import { addDays } from "../domain/serviceDate";
+import type { MessageSummary } from "./messaging";
 import { dateSchema, idSchema, pageInput, queryBoolean, queryInt, queryList, textSchema, type Page } from "./common";
 
 export const isWithin = (from: string, to: string, days: number) => from <= to && to <= addDays(from, days);
@@ -36,6 +37,11 @@ export const reservationListInput = pageInput
 		q: textSchema(100).optional(),
 		guestId: idSchema.optional(),
 		unassigned: queryBoolean.optional(),
+		/**
+		 * 来店前の確認へのお客様の回答。confirmed: 回答あり / unanswered: 確認を送信したが、回答が無い確定済みの予約
+		 * （送信できなかった場合と未達の場合を含む。電話で連絡する対象）
+		 */
+		guestConfirmation: z.enum(["confirmed", "unanswered"]).optional(),
 		order: z.enum(["start_asc", "start_desc", "created_desc"]).default("start_asc"),
 	})
 	.refine((input) => isWithin(input.from, input.to, 366), rangeProblem);
@@ -63,10 +69,16 @@ export type ReservationListItem = Pick<
 	| "isUnassigned"
 	| "paymentStatus"
 	| "createdMs"
+	/** 来店前の確認に、お客様が回答した日時。回答が無ければ null */
+	| "guestConfirmedMs"
 > & {
 	/** その日の台帳を開いていなくても読めるように、名前まで付ける */
 	tables: readonly { id: string; name: string }[];
 	courseNames: readonly string[];
+	/** 最後にお客様へ送った通知。1 通も無ければ null */
+	lastMessage: MessageSummary | null;
+	/** 最後に送った「来店前の確認」。まだ送っていなければ null */
+	reminder: MessageSummary | null;
 };
 export type ReservationList = Page<ReservationListItem>;
 
@@ -79,6 +91,8 @@ export type ReservationDetail = {
 	/** 顧客とつながっていて、見る権限があるときだけ */
 	guest: ReservationGuest | null;
 	takenByName: string | null;
+	/** お客様への通知の種類・日時・結果。新しい順（50 件まで） */
+	messages: readonly MessageSummary[];
 	/** この詳細を読んだ時点の `change_log` の番号。これより古い変更の知らせは捨ててよい */
 	seq: number;
 };

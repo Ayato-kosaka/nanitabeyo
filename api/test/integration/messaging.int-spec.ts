@@ -3,9 +3,9 @@ import type { MessageList, MessageSettings } from '@shared/contracts/messaging';
 import { defaultText } from '@shared/domain/messaging';
 import { addDays } from '@shared/domain/serviceDate';
 import {
+  guestLinkCode,
   guestLinkToken,
   hashSecret,
-  payLinkToken,
 } from '../../src/core/business/secrets';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import {
@@ -74,17 +74,24 @@ const history = async (query = '', call = store.manager.call) =>
 const kinds = async () => (await history()).map(({ kind }) => kind).reverse();
 
 describe('予約の動きを客に知らせる', () => {
-  it('確定・変更・取消が 1 通ずつ届き、リンクは DB の鍵で開ける', async () => {
+  it('確定・変更・取消が 1 通ずつ届き、URL から予約を開ける', async () => {
     const { id, code } = await book();
     await settle();
     const [mail] = mails();
     expect(mail).toMatchObject({ channel: 'email', to: guest.guestEmail });
     expect(mail.subject).toContain('テスト食堂');
     expect(mail.body).toContain(code);
-    const token = guestLinkToken('m', id);
+    const token = guestLinkCode('m', id);
+    expect(token).toMatch(/^m[0-9A-Za-z]{11}$/);
     expect(mail.body).toContain(`/m/${token}`);
+    // 短い URL と、以前に送信した長い URL の、どちらからも同じ予約が開く
+    const opened = async (key: string) =>
+      (await api.caller()('get', `/v1/booking/${key}`)).data;
+    expect(await opened(token)).toMatchObject({ code });
+    const long = guestLinkToken('m', id);
+    expect(await opened(long)).toEqual(await opened(token));
     const row = await api.db.reservations.findUniqueOrThrow({ where: { id } });
-    expect(row.manage_token_hash).toBe(hashSecret(token));
+    expect(row.manage_token_hash).toBe(hashSecret(long));
 
     await submit({
       type: 'reservation.update',
@@ -165,9 +172,7 @@ describe('予約の動きを客に知らせる', () => {
     expect(mails()).toMatchObject([
       { channel: 'sms', to: '+819011112222', subject: null },
     ]);
-    expect(mails()[0].body).toMatch(
-      /^See you \w{3}, \w{3} \d+, 18:00! https?:/,
-    );
+    expect(mails()[0].body).toMatch(/^See you \w{3} \d+ 18:00! https?:/);
   });
 
   it('届かないときは送り直し、だめなら受信箱で «電話してください» と知らせる', async () => {
@@ -224,7 +229,7 @@ describe('予約の動きを客に知らせる', () => {
     }
     await settle();
     expect(mails()).toHaveLength(1);
-    expect(mails()[0].body).toContain(`/m/${guestLinkToken('w', mobile)}`);
+    expect(mails()[0].body).toContain(`/m/${guestLinkCode('w', mobile)}`);
     const inbox = Object.values((await store.readLedger()).inbox);
     expect(inbox).toContainEqual(
       expect.objectContaining({
@@ -274,7 +279,7 @@ describe('支払いのお願いとキャンセル料', () => {
     await notices.askToPay(target(id), paymentId);
     await settle();
     expect(mails()).toHaveLength(2);
-    const token = payLinkToken(paymentId);
+    const token = guestLinkCode('p', paymentId);
     const asked = mails().find(({ body }) => body.includes(`/pay/${token}`));
     expect(asked?.subject).toContain('お支払いのお手続き');
     expect(await kinds()).toEqual(['confirmed', 'payment_request']);
@@ -426,7 +431,7 @@ describe('文の編集と、送った記録', () => {
         ...standard,
       },
     );
-    expect(test.data).toEqual({ to: store.manager.email });
+    expect(test.data).toEqual({ to: store.manager.email, isPractice: true });
     expect(mails()).toMatchObject([{ to: store.manager.email }]);
     expect(await history()).toEqual([]);
   });

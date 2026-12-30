@@ -100,6 +100,10 @@ export const guestMessages = defineMessages(
 		policySelf: "{deadline}まで、予約後に届くページから変更・キャンセルできます。",
 		policyNone: "変更・キャンセルは、お店へお電話ください。",
 		policyAgree: "キャンセルポリシーに同意します",
+		// 同意の記録に残す文。変更したら、api の guest-booking.service.ts の MARKETING_CONSENT_VERSION を上げる
+		marketing: "{store}からのお知らせをメールで受け取る（任意）",
+		marketingHint:
+			"新しいメニューや催しなどのご案内です。選択しない場合も、予約の確定・変更などの通知は送信します。配信は、お知らせのメールからいつでも停止できます。",
 		legal: "予約すると、{terms}と{privacy}に同意したことになります。",
 		terms: "利用規約",
 		privacy: "プライバシーポリシー",
@@ -230,6 +234,9 @@ export const guestMessages = defineMessages(
 		policySelf: "You can change or cancel online until {deadline}.",
 		policyNone: "To change or cancel, please call the restaurant.",
 		policyAgree: "I agree to the terms above",
+		marketing: "Get news from {store} by email (optional)",
+		marketingHint:
+			"News about menus and events. Booking confirmations and updates are sent either way. You can unsubscribe from any news email.",
 		legal: "By booking, you agree to the {terms} and {privacy}.",
 		terms: "Terms of Service",
 		privacy: "Privacy Policy",
@@ -361,6 +368,8 @@ export const guestMessages = defineMessages(
 			policySelf: "{deadline} 前可自行在線上變更或取消。",
 			policyNone: "變更或取消請致電餐廳。",
 			policyAgree: "我同意以上規定",
+			marketing: "以電子郵件接收{store}的最新消息（選填）",
+			marketingHint: "新菜單與活動等資訊。即使不勾選，仍會傳送訂位確認與變更等通知。您可隨時透過郵件停止接收。",
 			legal: "訂位即表示您同意{terms}與{privacy}。",
 			terms: "使用條款",
 			privacy: "隱私權政策",
@@ -491,6 +500,8 @@ export const guestMessages = defineMessages(
 			policySelf: "{deadline} 前可自行在线更改或取消。",
 			policyNone: "更改或取消请致电餐厅。",
 			policyAgree: "我同意以上规定",
+			marketing: "通过电子邮件接收{store}的最新消息（选填）",
+			marketingHint: "新菜单与活动等信息。即使不勾选，仍会发送预订确认与更改等通知。您可随时通过邮件停止接收。",
 			legal: "预订即表示您同意{terms}与{privacy}。",
 			terms: "使用条款",
 			privacy: "隐私政策",
@@ -621,6 +632,9 @@ export const guestMessages = defineMessages(
 			policySelf: "{deadline}까지 온라인에서 직접 변경하거나 취소할 수 있습니다.",
 			policyNone: "변경이나 취소는 매장에 전화해 주세요.",
 			policyAgree: "위 규정에 동의합니다",
+			marketing: "{store}의 소식을 이메일로 받기 (선택)",
+			marketingHint:
+				"새 메뉴와 행사 안내입니다. 선택하지 않아도 예약 확정·변경 등의 알림은 발송됩니다. 수신은 소식 이메일에서 언제든지 중단할 수 있습니다.",
 			legal: "예약하면 {terms}과 {privacy}에 동의하는 것으로 봅니다.",
 			terms: "이용약관",
 			privacy: "개인정보 처리방침",

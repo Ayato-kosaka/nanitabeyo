@@ -13,6 +13,7 @@ import { autoTagsOf, ERASE_DUE_DAYS } from "@shared/domain/guest";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { addDays, toInstant, toServiceTime } from "@shared/domain/serviceDate";
 import { ApiError, type ApiRequest } from "../../lib/api";
+import { answerMessages, answerUnanswered } from "../messaging/demo";
 
 /**
  * #2194 お試しの店の顧客。今日の台帳から名簿を組み立てる（別に持つと、予約の中身と食い違う）。
@@ -22,7 +23,9 @@ export type DemoRequest = ApiRequest & {
 	rest: string;
 	today: string;
 	nowMs: number;
+	/** 本日の台帳 */
 	state: LedgerState;
+	store: { id: string; name: string };
 };
 
 const PAST_VISITS = 6;
@@ -276,5 +279,7 @@ function answerGuests(request: DemoRequest): unknown {
 /** お試しの店の答え。道の先頭で、担当の見本へ振り分ける */
 export async function answerDemo(request: DemoRequest): Promise<unknown> {
 	if (request.rest.startsWith("/guests")) return answerGuests(request);
+	if (request.rest.startsWith("/messages")) return answerMessages(request);
+	if (request.rest.startsWith("/reservations")) return answerUnanswered(request);
 	throw new ApiError({ kind: "not_found", status: 404, code: "NOT_FOUND" });
 }

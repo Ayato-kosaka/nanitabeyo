@@ -144,6 +144,20 @@ export function googleCalendarUrl(entry: CalendarEntry): string {
 	return `https://calendar.google.com/calendar/render?${query.toString()}`;
 }
 
+/** Outlook.com の予定表。空白を + で渡すと、題名と説明に + がそのまま表示される */
+export function outlookCalendarUrl(entry: CalendarEntry): string {
+	const query = new URLSearchParams({
+		path: "/calendar/action/compose",
+		rru: "addevent",
+		subject: entry.title,
+		startdt: new Date(entry.startMs).toISOString(),
+		enddt: new Date(entry.endMs).toISOString(),
+		body: entry.details,
+	});
+	if (entry.location) query.set("location", entry.location);
+	return `https://outlook.live.com/calendar/0/deeplink/compose?${query.toString().replace(/\+/g, "%20")}`;
+}
+
 // ==== 受けられない理由 ====
 
 /** 客に見せる 1 文の種類。文そのものは、画面が言語ごとに持つ（店の中の事情は API が返さない） */

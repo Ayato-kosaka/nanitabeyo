@@ -32,6 +32,11 @@ import {
   matchesText,
 } from '../guests/guest-search';
 import { GuestsService } from '../guests/guests.service';
+import {
+  type LatestMessages,
+  readLatestMessages,
+  readMessagesOf,
+} from '../messaging/message-record';
 
 type Sql = Prisma.Sql;
 const { sql } = Prisma;
@@ -46,6 +51,21 @@ const ORDERS: Record<
   start_asc: { value: msOf(sql`b.start_at`), isDescending: false },
   start_desc: { value: msOf(sql`b.start_at`), isDescending: true },
   created_desc: { value: msOf(sql`b.created_at`), isDescending: true },
+};
+
+/**
+ * 来店前の確認への回答。予約の日時を変更すると、回答は取り消され、確認は新しい日時で送り直される。
+ * 変更前の日時に対する確認（dedupe_key の時刻が異なるもの。reminders.service.ts）は、送信済みとみなさない
+ */
+const ANSWERS: Record<
+  NonNullable<ReservationListInput['guestConfirmation']>,
+  Sql
+> = {
+  confirmed: sql`b.guest_confirmed_at IS NOT NULL`,
+  unanswered: sql`b.status = 'confirmed' AND b.guest_confirmed_at IS NULL AND b.start_at > now() AND EXISTS (
+    SELECT 1 FROM booking.messages m
+    WHERE m.reservation_id = b.id AND m.kind = 'reminder' AND m.status <> 'queued' AND (m.dedupe_key LIKE 'manual:%'
+      OR m.dedupe_key = 'reminder:' || b.id || ':' || extract(epoch FROM b.start_at)::bigint))`,
 };
 
 /** #2194 日をまたぐ予約の一覧・1 件の詳細・変更の履歴 */
@@ -76,6 +96,7 @@ export class ReservationsService {
       ...(input.unassigned === undefined
         ? []
         : [sql`b.is_unassigned = ${input.unassigned}`]),
+      ...(input.guestConfirmation ? [ANSWERS[input.guestConfirmation]] : []),
       ...(input.q ? [matches(input.q, store.permissions)] : []),
       ...(cursor
         ? [
@@ -94,10 +115,18 @@ export class ReservationsService {
       page.map((row) => row.id),
       store.permissions,
     );
-    const names = await this.tableNames(db, found);
+    const [names, latest] = await Promise.all([
+      this.tableNames(db, found),
+      readLatestMessages(
+        db,
+        page.map((row) => row.id),
+      ),
+    ]);
     const last = page.at(-1);
     return {
-      items: found.map((row) => toItem(row, names)),
+      items: found.map((row) =>
+        toItem(row, names, latest.get(row.reservation.id)),
+      ),
       nextCursor:
         rows.length > input.limit && last
           ? encodeCursor([last.sort, last.id])
@@ -107,7 +136,7 @@ export class ReservationsService {
 
   async detail(store: StoreContext, id: string): Promise<ReservationDetail> {
     // 番号と行を «同じ瞬間の姿» で読む。ずれると、画面が新しい変更の知らせを «もう見た» と捨てる
-    const { seq, found, names, takenBy } = await this.transaction.run(
+    const { seq, found, names, takenBy, messages } = await this.transaction.run(
       async (tx) => {
         const [row] = await this.reader.reservations(
           tx,
@@ -127,6 +156,7 @@ export class ReservationsService {
                 select: { name: true },
               })
             : null,
+          messages: await readMessagesOf(tx, id),
         };
       },
       { isolationLevel: 'RepeatableRead' },
@@ -136,6 +166,7 @@ export class ReservationsService {
       tables: tablesOf(found, names),
       guest: await this.guestOf(store, found.reservation.guestId),
       takenByName: takenBy?.name ?? null,
+      messages,
       seq,
     };
   }
@@ -244,6 +275,7 @@ const tablesOf = (row: ReadReservation, names: ReadonlyMap<string, string>) =>
 function toItem(
   row: ReadReservation,
   names: ReadonlyMap<string, string>,
+  latest: LatestMessages | undefined,
 ): ReservationListItem {
   const r = row.reservation;
   return {
@@ -267,7 +299,10 @@ function toItem(
     isUnassigned: r.isUnassigned,
     paymentStatus: r.paymentStatus,
     createdMs: r.createdMs,
+    guestConfirmedMs: r.guestConfirmedMs,
     tables: tablesOf(row, names),
     courseNames: row.courses.map((line) => line.name),
+    lastMessage: latest?.last ?? null,
+    reminder: latest?.reminder ?? null,
   };
 }

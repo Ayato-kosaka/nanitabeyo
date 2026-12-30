@@ -7,12 +7,13 @@ import { useT, useLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDateShort, formatMoment, formatTime } from "../../lib/time";
 import { useLedger, useNow } from "../../offline";
-import { Badge, Button, IconButton, LinkButton, Menu, showToast, type BadgeTone, type MenuItem } from "../../ui";
+import { Badge, Button, IconButton, LinkButton, Menu, type BadgeTone, type MenuItem } from "../../ui";
 import { sourceMessages, tableNames, useGuestLabel, useLedgerActions } from "../ledger";
-import { useSend } from "../guests/request";
 import { AssignDialog } from "./AssignDialog";
 import { MergeDialog } from "./MergeDialog";
-import { isResendable } from "../messaging/resendable";
+import { deliveryMessages } from "../messaging/messages";
+import { failedMessageOf, isResendable, isSendable, nextStepOf } from "../messaging/resendable";
+import { ResendDialog } from "../messaging/ResendDialog";
 import { inboxMessages, kindMessages } from "./messages";
 import { useEntryText } from "./useEntryText";
 
@@ -45,6 +46,7 @@ const SETTINGS_OF: Partial<Record<string, typeof CHANNEL | typeof POS>> = {
 export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today: string; isOffline: boolean }) {
 	const t = useT(inboxMessages);
 	const kind = useT(kindMessages);
+	const delivery = useT(deliveryMessages);
 	const entryText = useEntryText();
 	const locale = useLocale();
 	const nowMs = useNow();
@@ -56,8 +58,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const { run } = useLedgerActions(date);
 	// 受付箱の項目は、どの日の台帳にも入っている。読み込み済みの本日の台帳で記録する（通信が無くても操作できる）
 	const { run: runInbox } = useLedgerActions(today);
-	const { send, isBusy } = useSend("inbox");
-	const [open, setOpen] = useState<"merge" | "assign" | null>(null);
+	const [open, setOpen] = useState<"merge" | "assign" | "resend" | null>(null);
 	const [isAnswering, setIsAnswering] = useState(false);
 	const root = `/app/${store.id}`;
 	const clock = (ms: number) => formatTime(ms, store.timeZone, store.dayEndHour);
@@ -89,16 +90,15 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 		);
 		setIsAnswering(false);
 	};
-	const resend = async (row: InboxReservation) => {
-		const sent = await send("POST", "/messages/send", { reservationId: row.id, requestId: crypto.randomUUID() });
-		if (sent.ok) {
-			showToast({ message: t("resent") });
-			void runInbox({ type: "inbox.resolve", id: entry.id });
-		}
-	};
 
 	const isAsking = isOpen && entry.kind === "request" && reservation?.status === "requested" && canWrite;
-	const canResend = entry.kind === "delivery_failed" && isResendable(entry.payload.messageKind) && canWrite;
+	const isFailed = entry.kind === "delivery_failed";
+	const canResend =
+		isFailed &&
+		canWrite &&
+		isResendable(entry.payload.messageKind) &&
+		reservation !== null &&
+		isSendable(reservation, nowMs);
 	const canMerge = entry.kind === "duplicate" && entry.others.length > 0 && canPress("reservation:cancel");
 	// 「店舗情報の修正依頼」も同じ種別で届く。グルメサイトとの食い違いとは、開く画面が違う
 	const isStoreReport = entry.payload.code === "store_report";
@@ -106,7 +106,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const isEraseRequest = entry.payload.code === "guest_erase_requested";
 	const settings = SETTINGS_OF[String(entry.payload.code)];
 	const link =
-		entry.kind === "waitlist"
+		entry.kind === "waitlist" || (isFailed && !reservation && entry.waiting.length > 0)
 			? { to: `${root}/waitlist`, label: t("waitlist") }
 			: entry.kind === "voice" && typeof entry.payload.callId === "string" && canOpenCalls
 				? { to: `${root}/calls/${entry.payload.callId}`, label: t("openCall") }
@@ -124,7 +124,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 									? { to: `${root}/settings/${settings.path}`, label: t(settings.label) }
 									: null;
 	const phone = reservation?.guestPhoneE164;
-	const isCalling = entry.kind === "delivery_failed" && phone;
+	const isCalling = isFailed && phone;
 
 	const more: MenuItem[] = [
 		...(isOpen
@@ -164,6 +164,11 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 					)}
 				</p>
 				{text && <p className="text-body text-ink">{text}</p>}
+				{isOpen && isFailed && (
+					<p className="text-body text-ink">
+						{delivery(reservation ? nextStepOf(Boolean(phone), canResend) : "failedCall")}
+					</p>
+				)}
 				{reservation && <ReservationLine reservation={reservation} today={today} />}
 				{entry.others.map((other) => (
 					<ReservationLine key={other.id} reservation={other} today={today} />
@@ -209,11 +214,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 						{t("call")}
 					</Button>
 				)}
-				{isOpen && canResend && reservation && !isOffline && !isDemo && (
-					<Button isBusy={isBusy} onClick={() => void resend(reservation)}>
-						{t("resend")}
-					</Button>
-				)}
+				{isOpen && canResend && !isOffline && <Button onClick={() => setOpen("resend")}>{delivery("fix")}</Button>}
 				{isOpen && canMerge && !isOffline && !isDemo && <Button onClick={() => setOpen("merge")}>{t("merge")}</Button>}
 				{link && !isAsking && (
 					<LinkButton to={link.to} variant="quiet" className="underline underline-offset-4">
@@ -238,6 +239,15 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 			</div>
 			{open === "merge" && <MergeDialog entry={entry} onClose={() => setOpen(null)} />}
 			{open === "assign" && <AssignDialog entry={entry} onClose={() => setOpen(null)} />}
+			{open === "resend" && reservation && (
+				<ResendDialog
+					reservationId={reservation.id}
+					serviceDate={reservation.serviceDate}
+					previous={failedMessageOf(entry.payload)}
+					inboxId={entry.id}
+					onClose={() => setOpen(null)}
+				/>
+			)}
 		</li>
 	);
 }

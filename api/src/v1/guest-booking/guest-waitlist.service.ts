@@ -15,6 +15,7 @@ import {
   notFound,
   type Tx,
 } from '../../core/business';
+import { whereOfGuestLink } from '../../core/business/guest-links';
 import { hashSecret, humanCodeFrom } from '../../core/business/secrets';
 import { DeclinedRequests } from './declined-requests';
 import { GuestAvailability } from './guest-availability';
@@ -32,9 +33,9 @@ const MAX_WAITS_PER_CONTACT = 5;
 const DAY = 24 * 60 * 60_000;
 
 type Entry = NonNullable<Awaited<ReturnType<typeof findEntry>>>;
-const findEntry = (tx: Tx, token: string) =>
-  tx.waitlist.findUnique({
-    where: { token_hash: hashSecret(token) },
+const findEntry = async (tx: Tx, token: string) =>
+  tx.waitlist.findFirst({
+    where: await whereOfGuestLink(tx, token, 'token_hash'),
     include: {
       reservations: {
         select: { id: true, code: true, status: true, start_at: true },

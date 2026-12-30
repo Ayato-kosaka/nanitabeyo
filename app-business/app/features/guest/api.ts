@@ -14,6 +14,7 @@ import type {
 	GuestWait,
 } from "@shared/contracts/guestBooking";
 import { guestProblemOf } from "@shared/domain/guestBooking";
+import { linkKindOf } from "@shared/domain/guestLink";
 import { addDays } from "@shared/domain/serviceDate";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -24,8 +25,8 @@ import type { guestMessages } from "./messages";
 export const storePathOf = (key: string, rest = "") => `/v1/restaurants/${encodeURIComponent(key)}/booking${rest}`;
 export const tokenPathOf = (token: string, rest = "") => `/v1/booking/${encodeURIComponent(token)}${rest}`;
 export const waitPathOf = (token: string, rest = "") => `/v1/booking/waitlist/${encodeURIComponent(token)}${rest}`;
-/** キャンセル待ちの鍵は nbw_ で始まる。客には «/m/…» の 1 種類のリンクだけを渡す */
-export const isWaitToken = (token: string) => token.startsWith("nbw_");
+/** 予約と順番待ちは、同じ «/m/…» の URL で開く。どちらかは token の形で決まる */
+export const isWaitToken = (token: string) => linkKindOf(token) === "w";
 
 export function useGuestApi() {
 	const locale = useLocale();

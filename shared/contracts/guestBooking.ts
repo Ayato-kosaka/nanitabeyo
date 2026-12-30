@@ -5,7 +5,8 @@
  * - 流れは «空きを見る → 仮押さえ → 連絡先を入れて確定»。押さえるのを先にするのは、入力の間に埋まると
  *   いちばん最後の画面で断ることになるため。1 画面で全部そろう入口（AI・簡単な予約）は 1 回で作る口を使う。
  * - `:key` は店舗マスターの ID・予約ページの名前（slug）・練習用の店の ID のどれでもよい。
- * - `:token` は推測できない長い鍵で、会員登録の代わり。知っている人は、その予約を見て変えられる。
+ * - `:token` は推測できない値で、会員登録の代わり。知っている人は、その予約を見て変えられる。
+ *   長い形と短い形がある（shared/domain/guestLink.ts）。
  * - 台帳の中の事情（卓・ほかの予約・断った細かい理由）は返さない。
  */
 import { z } from "zod";
@@ -22,7 +23,6 @@ import { ledgerCommandSchema } from "./ledger";
 const fields = ledgerCommandSchema.options[1].shape.changes.shape;
 
 export const guestStoreKeySchema = z.string().regex(/^[0-9a-zA-Z][0-9a-zA-Z-]{2,49}$/);
-export const guestTokenSchema = z.string().regex(/^nb[mw]_[A-Za-z0-9_-]{43}$/);
 
 // ==== 店が受けているか ====
 

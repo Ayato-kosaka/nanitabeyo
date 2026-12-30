@@ -58,6 +58,8 @@ const MAX_HOLDS_PER_VISITOR = 5;
 const MAX_AI_HOLDS_PER_STORE = 10;
 /** 同じ電話番号・メールで、1 つの店に入れておける «これからの予約» */
 const MAX_UPCOMING_PER_CONTACT = 5;
+/** 予約の画面に表示する、お知らせの受信の同意文の版。app-business/app/features/guest/messages.ts の marketing* を変更したら上げる */
+const MARKETING_CONSENT_VERSION = '1';
 
 /**
  * #2194 客が予約を作る（仮押さえ → 連絡先 → 確定）。客の画面・AI・電話が同じものを呼ぶ。
@@ -361,7 +363,15 @@ export class GuestBookingService {
       return this.resultOf(await openById(this.transaction.db, row.id), null);
     }
     // 決済のある予約は、確定が決済のあとになる。使えないクーポンは、カードの手続きの前に断る
-    await this.ledger.write({ ...target, command: contact, alongside: claim });
+    // お知らせの受信の同意は、連絡先と同時に記録する（決済が済むと、確定はこの処理を通らない）
+    await this.ledger.write({
+      ...target,
+      command: contact,
+      alongside: async (tx) => {
+        await claim(tx);
+        await this.noteMarketing(tx, store, row.id, input, caller);
+      },
+    });
     const payment = await this.payments.begin({
       storeId: store.storeId,
       reservationId: row.id,
@@ -385,21 +395,47 @@ export class GuestBookingService {
     caller: GuestCaller,
   ): Promise<void> {
     await this.declined.recover(tx, caller.visitor, reservationId);
-    const consents = [
-      ...(input.agreedPolicyId
-        ? [{ kind: 'cancel_policy', version: input.agreedPolicyId }]
-        : []),
-      ...(input.marketingOptIn ? [{ kind: 'marketing', version: '1' }] : []),
-    ];
-    if (consents.length === 0) return;
-    await tx.guest_consents.createMany({
-      data: consents.map((consent) => ({
-        ...consent,
+    await this.noteMarketing(tx, store, reservationId, input, caller);
+    if (!input.agreedPolicyId) return;
+    await tx.guest_consents.create({
+      data: {
+        kind: 'cancel_policy',
+        version: input.agreedPolicyId,
         store_id: store.storeId,
         reservation_id: reservationId,
         is_granted: true,
         channel: this.sourceOf(caller, {}),
-      })),
+      },
+      select: { id: true },
+    });
+  }
+
+  /** 決済の途中で入力をやり直した場合に、前の回答を残さない。顧客に結び付いた後の同意は変更しない */
+  private async noteMarketing(
+    tx: Tx,
+    store: GuestStore,
+    reservationId: string,
+    input: ContactInput,
+    caller: GuestCaller,
+  ): Promise<void> {
+    await tx.guest_consents.deleteMany({
+      where: {
+        reservation_id: reservationId,
+        kind: 'marketing',
+        guest_id: null,
+      },
+    });
+    if (!input.marketingOptIn) return;
+    await tx.guest_consents.create({
+      data: {
+        kind: 'marketing',
+        version: MARKETING_CONSENT_VERSION,
+        store_id: store.storeId,
+        reservation_id: reservationId,
+        is_granted: true,
+        channel: this.sourceOf(caller, {}),
+      },
+      select: { id: true },
     });
   }
 

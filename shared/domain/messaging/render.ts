@@ -110,14 +110,35 @@ export function renderMessage(
 	};
 }
 
-/** SMS の基本の字（1 通 160 字）。1 字でも外れると、全部が 1 通 70 字の数え方になる */
+/**
+ * 半角の英数字と一部の記号（GSM 03.38）。この文字だけの SMS は 1 通 160 字、
+ * 日本語など、ほかの文字が 1 字でも入った SMS は、全体が 1 通 70 字になる
+ */
 const GSM = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/;
 const GSM_DOUBLE = /[\^{}\\[~\]|€]/g;
 
-/** SMS が何通に分かれるか（費用は通数ぶん） */
-export function smsSize(text: string): { length: number; segments: number } {
+export type SmsSize = {
+	/** 文字数。改行は 1 字、絵文字は 2 字以上、英数字だけの SMS の {}[]~|\^€ は 2 字 */
+	length: number;
+	/** 送信される通数。費用は通数に応じて発生する */
+	segments: number;
+	/** いまの通数に収まる文字数の上限。超えると 1 通増える */
+	limit: number;
+	/** 1 通に収まる文字数の上限（70 字、英数字だけなら 160 字） */
+	single: number;
+};
+
+/**
+ * SMS の文字数と通数。
+ *
+ * 【設計】#2267 送信サービスの数え方と一致させる。1 通に収まる SMS は 70 字（英数字だけなら 160 字）、
+ * 収まらない SMS は、連結の情報に 6 バイトを使うため 1 通あたり 67 字（同 153 字）で区切られる。
+ * 送信後に届く実際の通数は booking.messages.segments に記録し、差があればログに残す。
+ */
+export function smsSize(text: string): SmsSize {
 	const isGsm = GSM.test(text);
 	const length = isGsm ? text.length + (text.match(GSM_DOUBLE)?.length ?? 0) : text.length;
 	const [single, multi] = isGsm ? [160, 153] : [70, 67];
-	return { length, segments: length === 0 ? 0 : length <= single ? 1 : Math.ceil(length / multi) };
+	const segments = length === 0 ? 0 : length <= single ? 1 : Math.ceil(length / multi);
+	return { length, segments, limit: segments <= 1 ? single : segments * multi, single };
 }

@@ -42,6 +42,10 @@ describe('#2194 ログに残すもの', () => {
     expect(payloadForLog(`/v1/booking/${'a'.repeat(43)}/cancel`, {}).url).toBe(
       '/v1/booking/:secret/cancel',
     );
+    // 通知の URL に使う短い形
+    expect(payloadForLog('/v1/booking/m0123456789a/cancel', {}).url).toBe(
+      '/v1/booking/:secret/cancel',
+    );
     expect(payloadForLog(`/v1/business/stores/${id}/me`, {}).url).toBe(
       `/v1/business/stores/${id}/me`,
     );

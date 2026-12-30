@@ -1,10 +1,10 @@
-import { googleCalendarUrl, toIcs, type CalendarEntry } from "@shared/domain/guestBooking";
+import { googleCalendarUrl, outlookCalendarUrl, toIcs, type CalendarEntry } from "@shared/domain/guestBooking";
 import { CalendarPlus } from "lucide-react";
 import { useT } from "../../lib/i18n";
 import { Button, Menu } from "../../ui";
 import { manageMessages } from "./manageMessages";
 
-/** 端末のカレンダーは .ics を開くと «追加» が出る。Android と Google を使う人には、そのまま開く道も置く */
+/** 端末のカレンダーは .ics を開くと «追加» が出る。Web のカレンダーを使う人には、登録の画面を開くリンクも置く */
 export function CalendarMenu({ entry, fileName }: { entry: CalendarEntry; fileName: string }) {
 	const t = useT(manageMessages);
 	const saveFile = () => {
@@ -15,6 +15,7 @@ export function CalendarMenu({ entry, fileName }: { entry: CalendarEntry; fileNa
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(url), 10_000);
 	};
+	const openPage = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
 	return (
 		<Menu
 			label={t("calendar")}
@@ -27,11 +28,8 @@ export function CalendarMenu({ entry, fileName }: { entry: CalendarEntry; fileNa
 				{
 					items: [
 						{ key: "file", label: t("calendarFile"), onSelect: saveFile },
-						{
-							key: "google",
-							label: t("calendarGoogle"),
-							onSelect: () => window.open(googleCalendarUrl(entry), "_blank", "noopener,noreferrer"),
-						},
+						{ key: "google", label: t("calendarGoogle"), onSelect: () => openPage(googleCalendarUrl(entry)) },
+						{ key: "outlook", label: t("calendarOutlook"), onSelect: () => openPage(outlookCalendarUrl(entry)) },
 					],
 				},
 			]}

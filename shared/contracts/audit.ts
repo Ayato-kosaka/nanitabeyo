@@ -134,6 +134,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"payment_account.stores_changed": "受取口座を使用する店舗を変更しました",
 	"export.created": "会社のデータをまとめて書き出しました",
 	"guest.exported": "お客様の情報を書き出しました",
+	"message_template.test_sent": "通知文のテスト送信をしました",
 	"message_template.broadcast_saved": "一斉送信の下書きを保存しました",
 	"message_template.broadcast_deleted": "一斉送信の下書きを削除しました",
 	"guest.erased": "お客様の個人情報を削除しました",

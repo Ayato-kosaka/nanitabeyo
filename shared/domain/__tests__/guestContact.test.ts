@@ -53,5 +53,7 @@ test("送る形: 電話は E.164、空の欄は null、答えていない質問�
 		allergies: ["卵"],
 		occasion: "誕生日",
 		answers: { q2: false },
+		marketingOptIn: false,
 	});
+	assert.equal(toContactBody({ ...emptyContact(person), marketingOptIn: true }, "ja").marketingOptIn, true);
 });
