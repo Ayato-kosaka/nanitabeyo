@@ -2,6 +2,8 @@ shared/prisma
 shared/converters
 # supabase gen types の生成物。整形すると再生成のたびに差分が出る（#1575）
 shared/supabase/database.types.ts
+# ER 図の生成物。CI が、生成した内容との一致を検査する（#2357）
+infra/supabase/erd/README.md
 
 # --- Node Modules ---
 node_modules/
