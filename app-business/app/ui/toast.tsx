@@ -61,9 +61,10 @@ export function Toaster() {
 				<div
 					key={toast.id}
 					data-testid="toast"
-					// 通知の文と操作の文言が長い場合は、操作を次の行に送る。横に並べると、スマートフォンでは文が縦に長く折り返す
+					// 通知の文と操作の文言が長い場合は、操作を次の行に送る。横に並べると、スマートフォンでは文が縦に長く折り返す。
+					// 文の幅の下限は min-width で決める。flex-basis で決めると、枠の幅の計算に入らず、短い文でも閉じるボタンが次の行に送られる
 					className="pointer-events-auto flex max-w-[560px] animate-sheet-up flex-wrap items-center justify-end gap-x-1 rounded-m bg-toast py-1 pr-1 pl-4 text-on-toast shadow-e2">
-					<p className="flex-1 basis-44 py-2 text-body">{toast.message}</p>
+					<p className="min-w-44 flex-1 py-2 text-body">{toast.message}</p>
 					<span className="flex shrink-0 items-center gap-1">
 						{toast.action && (
 							<button

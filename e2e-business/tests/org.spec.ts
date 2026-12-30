@@ -232,6 +232,17 @@ test("スタッフを追加する・暗証番号の桁を確認する・並べ�
 	await page.getByLabel("暗証番号").fill("135792");
 	await press(page, "保存する");
 	await expect.poll(() => sent.at(-1)?.body).toMatchObject({ name: "湊", role: "manager", pin: "135792" });
+	// 短い完了通知でも、閉じるボタンは文と同じ行に並ぶ。表示の動きの途中で測らないように、2 つを同時に測る
+	const toast = page.getByTestId("toast").filter({ hasText: "保存しました" });
+	await expect(toast).toBeVisible();
+	const gap = await toast.evaluate((box) => {
+		const [text, close] = [box.querySelector("p")!, box.querySelector("button")!].map((part) => {
+			const { top, height } = part.getBoundingClientRect();
+			return top + height / 2;
+		});
+		return Math.abs(text! - close!);
+	});
+	expect(gap).toBeLessThan(2);
 	await press(page, "並べ替える");
 	await press(page, "早乙女さんを下へ");
 	await inspect(page, info.project.name, "store-staff/reorder");
