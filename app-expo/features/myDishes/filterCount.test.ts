@@ -8,6 +8,7 @@
 import {
 	DEFAULT_MY_DISHES_FILTER,
 	countActiveMyDishesFilters,
+	selectRecordFilterCount,
 	type MyDishesFilter,
 } from "./stores/useMyDishesFilterStore";
 
@@ -34,6 +35,17 @@ describe("countActiveMyDishesFilters", () => {
 		expect(
 			countActiveMyDishesFilters(f({ area: { lat: 35, lng: 139, radius: 3000 } })),
 		).toBe(1);
+	});
+
+	it("«報酬のある店舗を地図に表示» をオフにすると、1 つと数える（#2280）", () => {
+		expect(countActiveMyDishesFilters(f({ showsRewards: false }))).toBe(1);
+		expect(countActiveMyDishesFilters(f({ showsRewards: false, status: ["eaten"] }))).toBe(2);
+	});
+
+	it("自分の記録を減らす絞り込みの数には、報酬の表示を入れない（#2280）", () => {
+		const count = (filter: MyDishesFilter) => selectRecordFilterCount({ filter } as never);
+		expect(count(f({ showsRewards: false }))).toBe(0);
+		expect(count(f({ showsRewards: false, status: ["eaten"] }))).toBe(1);
 	});
 
 	it("重なれば足し算になる", () => {

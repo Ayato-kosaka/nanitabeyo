@@ -1,32 +1,31 @@
+import type { RewardOffer } from "@shared/contracts/rewards";
 import React from "react";
 import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
-import { useRestaurantReward } from "@/features/rewards/hooks/useRewards";
 import { useRewardFormat } from "@/features/rewards/lib/format";
 import i18n from "@/lib/i18n";
 
 /**
  * 食べたを記録の、店名の欄の下に出す 1 行。報酬の無い店舗では何も描かない。
  *
- * @param isPhotoSkipped 写真なしで記録すると決めた後か。写真のない記録は報酬の対象にならない
+ * @param hasNoOwnPhoto 自分の写真・動画を使わないと決めた後か（写真なし、ほかの人の写真）。その記録は報酬の対象にならない
  */
 export function RewardLine({
-	restaurantId,
-	isPhotoSkipped,
+	reward,
+	hasNoOwnPhoto,
 	style,
 }: {
-	restaurantId: string;
-	isPhotoSkipped: boolean;
+	reward: RewardOffer | null;
+	hasNoOwnPhoto: boolean;
 	style?: StyleProp<TextStyle>;
 }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useRewardFormat();
-	const reward = useRestaurantReward(restaurantId);
 	if (!reward) return null;
 	return (
 		<Text style={[styles.line, style]} testID="review-reward-line" accessibilityLiveRegion="polite">
-			{isPhotoSkipped ? (
+			{hasNoOwnPhoto ? (
 				i18n.t("Rewards.noPhoto")
 			) : (
 				<>
@@ -38,8 +37,24 @@ export function RewardLine({
 	);
 }
 
+/** 店舗を選ぶ画面の、店名の下に出す 1 行。報酬の無い店舗では何も描かない */
+export function RewardSplitLine({ reward }: { reward: RewardOffer | undefined }) {
+	const styles = useThemedStyles(createStyles);
+	const format = useRewardFormat();
+	return reward ? (
+		<Text style={styles.split} numberOfLines={2} testID="reward-split-line">
+			{format.rewardSplit(reward)}
+		</Text>
+	) : null;
+}
+
+/** 記録の完了の文。報酬の対象の投稿には、報酬の状況を確認できる場所を添える */
+export const withRewardNotice = (message: string, isRewarded: boolean): string =>
+	isRewarded ? `${message}\n${i18n.t("Support.recorded")}` : message;
+
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		line: { paddingHorizontal: 16, fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
+		split: { fontSize: 12, lineHeight: 18, color: c.textSecondaryStrong },
 		target: { fontWeight: "700", color: c.textPrimaryAlt },
 	});

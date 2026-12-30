@@ -58,6 +58,9 @@ import {
 	SavedRestaurantsSheetHandle,
 } from "@/features/restaurantPicker/components/SavedRestaurantsSheet";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { RewardSplitLine } from "@/features/rewards/components/RewardLine";
+import { useRewardStores } from "@/features/rewards/hooks/useRewards";
+import { useRewardFormat } from "@/features/rewards/lib/format";
 import { useRestaurantStore } from "@/stores/useRestaurantStore";
 import { useLocale } from "@/hooks/useLocale";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -184,6 +187,8 @@ export default function SelectRestaurantScreen() {
 	  1 操作で複数本のリクエストが並んでいた。
 	- `nearbyRequestRef`: 中断が間に合わなかった応答の追い越しを捨てる最後の砦（据え置き）。
 	*/
+	// #2280 報酬を重ねるエリア。店舗を取得した範囲と同じにし、取得のたびに変える
+	const [rewardArea, setRewardArea] = useState<{ lat: number; lng: number; radius: number } | null>(null);
 	const nearbyRequestRef = useRef(0);
 	const nearbyAbortRef = useRef<AbortController | null>(null);
 	const nearbyDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -195,6 +200,7 @@ export default function SelectRestaurantScreen() {
 			const controller = new AbortController();
 			nearbyAbortRef.current = controller;
 			const requestId = ++nearbyRequestRef.current;
+			setRewardArea({ lat: region.latitude, lng: region.longitude, radius: radiusForRegion(region) });
 			try {
 				const response = await callBackend<QueryRestaurantsDto, QueryRestaurantsResponse>("v1/restaurants/search", {
 					method: "GET",
@@ -504,6 +510,9 @@ export default function SelectRestaurantScreen() {
 			savedAbortRef.current?.abort();
 			const controller = new AbortController();
 			savedAbortRef.current = controller;
+			if (!isPickMode) {
+				setRewardArea({ lat: region.latitude, lng: region.longitude, radius: radiusForRegion(region) });
+			}
 
 			lightImpact();
 			setIsLoadingSavedRestaurants(true);
@@ -568,7 +577,7 @@ export default function SelectRestaurantScreen() {
 				setIsLoadingSavedRestaurants(false);
 			}
 		},
-		[callBackend, lightImpact, logFrontendEvent, showSnackbar, safePresentSheet, updateClusterViewport],
+		[callBackend, isPickMode, lightImpact, logFrontendEvent, showSnackbar, safePresentSheet, updateClusterViewport],
 	);
 
 	// #644 【設計】保存したお店のマーカー押下時の処理（ストア upsert → 遷移）
@@ -859,6 +868,13 @@ export default function SelectRestaurantScreen() {
 		() => (isPickMode ? nearbyRestaurants : savedRestaurants),
 		[isPickMode, nearbyRestaurants, savedRestaurants],
 	);
+	// #2280 店舗の一覧と地図に重ねる報酬。取得できない場合は空のままで、画面は変わらない
+	const rewardStores = useRewardStores(rewardArea !== null, rewardArea);
+	const rewards = useMemo(
+		() => new Map(rewardStores.map(({ restaurant, reward }) => [restaurant.id, reward])),
+		[rewardStores],
+	);
+	const rewardFormat = useRewardFormat();
 	const clusters = useMemo(
 		() => clusterMapPins(pins, clusterViewport, { maxRendered: MAX_PICKER_MARKERS }),
 		[pins, clusterViewport],
@@ -941,8 +957,9 @@ export default function SelectRestaurantScreen() {
 	*/
 	const markers = useMemo(
 		() =>
-			clusters.map((cluster) =>
-				cluster.pins.length === 1 ? (
+			clusters.map((cluster) => {
+				const reward = rewards.get(cluster.pins[0].restaurant.id);
+				return cluster.pins.length === 1 ? (
 					<RestaurantPinMarker
 						key={cluster.id}
 						cluster={cluster}
@@ -962,13 +979,14 @@ export default function SelectRestaurantScreen() {
 						appearance="avatar"
 						detail={pinDetail}
 						isActive={activeRestaurantId === cluster.pins[0].restaurant.id}
+						label={reward ? rewardFormat.pin(reward) : undefined}
 						onPress={handlePinPress}
 					/>
 				) : (
 					<RestaurantClusterMarker key={cluster.id} cluster={cluster} onPress={handleClusterPress} />
-				),
-			),
-		[activeRestaurantId, clusters, handleClusterPress, handlePinPress, pinDetail],
+				);
+			}),
+		[activeRestaurantId, clusters, handleClusterPress, handlePinPress, pinDetail, rewardFormat, rewards],
 	);
 
 	return (
@@ -1074,9 +1092,12 @@ export default function SelectRestaurantScreen() {
 			{isPickMode && selectedPin && (
 				<View style={[styles.pickConfirmLayer, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
 					<View style={styles.pickConfirmCard} testID="select-restaurant-pick-confirm">
-						<Text style={styles.pickConfirmName} numberOfLines={1} ellipsizeMode="tail">
-							{selectedPin.restaurant.name}
-						</Text>
+						<View style={styles.pickConfirmText}>
+							<Text style={styles.pickConfirmName} numberOfLines={1} ellipsizeMode="tail">
+								{selectedPin.restaurant.name}
+							</Text>
+							<RewardSplitLine reward={rewards.get(selectedPin.restaurant.id)} />
+						</View>
 						<TouchableOpacity
 							testID="select-restaurant-pick-confirm-button"
 							style={styles.pickConfirmButton}
@@ -1105,6 +1126,7 @@ export default function SelectRestaurantScreen() {
 					savedRestaurants={savedRestaurants}
 					isLoadingSavedRestaurants={isLoadingSavedRestaurants}
 					activeRestaurantId={activeRestaurantId}
+					rewards={rewards}
 					onRestaurantCardPress={handleSavedRestaurantCardPress}
 					onRestaurantReviewPress={handleSavedRestaurantReviewPress}
 					onSnapToRestaurant={(restaurant) => setActiveRestaurantId(restaurant.restaurant.id)}
@@ -1162,8 +1184,8 @@ const createStyles = (c: Palette) =>
 			backgroundColor: c.surface,
 			...overlayShadow,
 		},
+		pickConfirmText: { flex: 1 },
 		pickConfirmName: {
-			flex: 1,
 			fontSize: 15,
 			fontWeight: "700",
 			color: c.textPrimary,

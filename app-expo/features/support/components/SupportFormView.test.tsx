@@ -1,0 +1,95 @@
+import type { SupportForm } from "@shared/contracts/supports";
+import React, { act } from "react";
+import TestRenderer from "react-test-renderer";
+import i18n from "@/lib/i18n";
+import { SupportFormView } from "./SupportFormView";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const initialLocale = i18n.locale;
+beforeAll(() => {
+	i18n.locale = "ja-JP";
+});
+afterAll(() => {
+	i18n.locale = initialLocale;
+});
+
+jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
+jest.mock("@/hooks/useHaptics", () => ({
+	useHaptics: () => ({ lightImpact: jest.fn(), selectionChanged: jest.fn() }),
+}));
+
+// 額と率は見本の値。実際の値は API の応答で決まる
+const form: SupportForm = {
+	restaurant: { id: "store-1", name: "見本酒場" },
+	photoUrl: null,
+	currency: "JPY",
+	minMinor: 1200,
+	chargeLimitMinor: 1_000_000,
+	suggestedMinor: [1200, 2400, 6000],
+	creatorRateBp: 6000,
+	feeRateBp: 500,
+	startsOn: "2026-12-30",
+	endsOn: "2027-01-28",
+};
+
+let tree: TestRenderer.ReactTestRenderer;
+const onPay = jest.fn();
+beforeEach(() => {
+	onPay.mockClear();
+	act(() => {
+		tree = TestRenderer.create(<SupportFormView form={form} isBusy={false} onPay={onPay} />);
+	});
+});
+afterEach(() => act(() => tree.unmount()));
+
+const node = (testID: string, prop: string) =>
+	tree.root.findAll((found) => found.props.testID === testID && found.props[prop] !== undefined)[0]!;
+const labelOf = (testID: string) => node(testID, "accessibilityLabel").props.accessibilityLabel as string;
+const type = (text: string) => act(() => node("support-amount-input", "onChangeText").props.onChangeText(text));
+const has = (testID: string) => tree.root.findAllByProps({ testID }).length > 0;
+
+it("最初は補助の選択の 1 つ目の額を入れ、お支払いの合計をボタンに表示する", () => {
+	expect(node("support-amount-input", "value").props.value).toBe("1,200");
+	expect(node("support-pay-button", "label").props.label).toBe("支払いへ進む\u20031,260円");
+});
+
+it("補助の選択に無い額も入力でき、内訳がすぐに変わる", () => {
+	type("1234");
+	expect(labelOf("support-creators")).toBe("投稿した人への報酬（60%） 740円");
+	expect(labelOf("support-operator")).toBe("運営（40%） 494円");
+	expect(labelOf("support-fee")).toBe("決済の費用（応援額の5%） 62円");
+	expect(labelOf("support-charge")).toBe("お支払いの合計 1,296円");
+	act(() => node("support-pay-button", "label").props.onPress());
+	expect(onPay).toHaveBeenCalledWith(1234);
+});
+
+it("入力欄を押すと額の全体を選択し、表示を変えない（続けて入力した数字が、元の額の後ろに付かない）", () => {
+	const input = () => node("support-amount-input", "onFocus").props;
+	expect(input().selectTextOnFocus).toBe(true);
+	act(() => input().onFocus({}));
+	expect(node("support-amount-input", "value").props.value).toBe("1,200");
+	type("6000");
+	expect(node("support-amount-input", "value").props.value).toBe("6000");
+	act(() => input().onBlur({}));
+	expect(node("support-amount-input", "value").props.value).toBe("6,000");
+});
+
+it("補助の選択を押すと、その額が入る", () => {
+	act(() => node("support-suggested-6000", "onPress").props.onPress());
+	expect(node("support-amount-input", "value").props.value).toBe("6,000");
+	expect(labelOf("support-charge")).toBe("お支払いの合計 6,300円");
+});
+
+it.each([
+	["1199", "応援額は1,200円以上で入力してください"],
+	["", "応援額は1,200円以上で入力してください"],
+	["999999", "お支払いの合計が1,000,000円未満になる額を入力してください"],
+])("%p では支払いへ進めず、理由を 1 行で表示する", (text, reason) => {
+	type(text);
+	expect(node("support-pay-button", "label").props).toMatchObject({ label: "支払いへ進む", isDisabled: true });
+	expect(node("support-amount-problem", "children").props.children).toBe(reason);
+	type("2000");
+	expect(has("support-amount-problem")).toBe(false);
+	expect(node("support-pay-button", "label").props.isDisabled).toBe(false);
+});

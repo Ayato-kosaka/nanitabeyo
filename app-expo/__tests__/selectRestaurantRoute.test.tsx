@@ -196,6 +196,8 @@ jest.mock("@/components/PrimaryButton", () => ({ PrimaryButton: () => null }));
 jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: () => null }));
 jest.mock("@/components/ScreenHeader", () => ({ ScreenHeader: () => null }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
+// #2280 報酬のある店舗は無いものとする（報酬の行は features/rewards の試験で確かめる）
+jest.mock("@/features/rewards/hooks/useRewards", () => ({ useRewardStores: () => [] }));
 
 import SelectRestaurantScreen from "../app/[locale]/(tabs)/my-dishes/select-restaurant";
 import { PICKER_FETCH_DEBOUNCE_MS } from "@/features/restaurantPicker/mapPins";

@@ -84,6 +84,7 @@ import {
 } from "@/features/restaurantPicker/stores/usePickedRestaurantStore";
 import { ReviewForm } from "@/features/map/components/ReviewForm";
 import { bumpMyDishesRevision } from "@/features/myDishes/stores/useMyDishesRevisionStore";
+import { withRewardNotice } from "@/features/rewards/components/RewardLine";
 import type { QueryRestaurantsResponse } from "@shared/api/v1/res";
 import type { Region } from "react-native-maps";
 import type { CreateDishMediaImportDto, ResolveDishMediaImportDto } from "@shared/api/v1/dto";
@@ -437,15 +438,18 @@ export default function SnsImportScreen() {
 	);
 
 	/** 記録できたら my-dishes を無効化してシートを閉じる（記録したものが並ぶ場所へ帰す） */
-	const handleEatenSuccess = useCallback(() => {
-		bumpMyDishesRevision();
-		showSnackbar(i18n.t("SnsImport.eaten.done"));
-		if (router.canGoBack()) {
-			router.back();
-			return;
-		}
-		router.replace(`/${locale}/my-dishes`);
-	}, [locale, showSnackbar]);
+	const handleEatenSuccess = useCallback(
+		({ isRewarded }: { isRewarded: boolean }) => {
+			bumpMyDishesRevision();
+			showSnackbar(withRewardNotice(i18n.t("SnsImport.eaten.done"), isRewarded));
+			if (router.canGoBack()) {
+				router.back();
+				return;
+			}
+			router.replace(`/${locale}/my-dishes`);
+		},
+		[locale, showSnackbar],
+	);
 
 	useFocusEffect(
 		useCallback(() => {

@@ -346,7 +346,7 @@ export const useMyDishesFilterStore = createWithEqualityFn<MyDishesFilterStore>(
 `ratings` の個数で数える（複数選択できる作りのため）。
 エリアは効いていれば 1。
 */
-export const countActiveMyDishesFilters = (filter: MyDishesFilter): number => {
+const countRecordFilters = (filter: MyDishesFilter): number => {
 	let count = 0;
 	if (filter.status.length > 0) count += filter.status.length;
 	count += filter.categoryIds.length;
@@ -358,6 +358,13 @@ export const countActiveMyDishesFilters = (filter: MyDishesFilter): number => {
 	return count;
 };
 
+/** #2280 報酬のある店舗を地図から消したときも 1 件に数える（画面に出るものが減るため） */
+export const countActiveMyDishesFilters = (filter: MyDishesFilter): number =>
+	countRecordFilters(filter) + (filter.showsRewards ? 0 : 1);
+
 /** ストアから直接読むためのセレクタ */
 export const selectActiveFilterCount = (state: MyDishesFilterStore): number =>
 	countActiveMyDishesFilters(state.filter);
+
+/** 記録を絞り込んでいる条件の数。報酬のある店舗の切り替えは、記録の件数に影響しないため含めない */
+export const selectRecordFilterCount = (state: MyDishesFilterStore): number => countRecordFilters(state.filter);

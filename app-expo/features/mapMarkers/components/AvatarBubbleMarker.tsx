@@ -65,7 +65,7 @@ type Props = RNMarkerProps & {
 	 * #2280 ピンの下に出す短い文字（報酬の合計）。渡さなければ従来と同じ絵になる。
 	 *
 	 * ⚠️ Android では描かない。マーカーのビットマップの大きさに上限があり（上の «今回の調査で
-	 * わかったこと»）、ピンの下に置いた文字は欠ける。
+	 * わかったこと»）、ピンの下に置いた文字は欠ける。代わりに、縁を地図の凡例と同じ色にする。
 	 */
 	label?: string;
 };
@@ -90,6 +90,8 @@ export function AvatarBubbleMarker({
 	const bubbleSize = Platform.OS === "android" ? Math.min(size, 37) : size;
 	const imageSize = bubbleSize - IMAGE_SIZE_OFFSET;
 	const showsLabel = !!label && Platform.OS !== "android";
+	// #2280 Android は文字を描けない。凡例と同じ色（文字の地の色）の縁で、文字のあるピンと分かるようにする
+	const borderColor = label && !showsLabel && !isActive ? FixedColors.mapMarkerLabel : color;
 	// iOS は容器の外へ出た部分を描かないため、文字のぶんだけ容器を広げる（幅は文字の長さに合わせる）。
 	// web の Marker は容器の下端を座標に合わせるため、広げずに下へはみ出させる
 	const labelRoom = showsLabel && Platform.OS === "ios" ? LABEL_AREA_HEIGHT : 0;
@@ -107,7 +109,7 @@ export function AvatarBubbleMarker({
 	⚠️ **`tracksViewChanges` を消さないこと。** 消すと «マップがすごく重い / 落ちる» が再発する。
 	*/
 	const { tracksViewChanges, onContentReady } = useMarkerViewTracking(
-		`${uri ?? ""}|${color}|${isActive}|${label ?? ""}`,
+		`${uri ?? ""}|${borderColor}|${isActive}|${label ?? ""}`,
 	);
 
 	/*
@@ -164,7 +166,7 @@ export function AvatarBubbleMarker({
 						{
 							width: bubbleSize,
 							height: bubbleSize,
-							borderColor: color,
+							borderColor,
 						},
 					]}>
 					{bubbleContent ? (

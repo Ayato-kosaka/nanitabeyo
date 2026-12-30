@@ -86,6 +86,22 @@ describe("地図に重ねる店舗", () => {
 		expect(seen.current.map(({ restaurant: { id } }) => id)).toEqual(["open"]);
 	});
 
+	it("店舗か報酬の項目が無い要素は、その要素だけを除く", async () => {
+		const { restaurant: _restaurant, ...noRestaurant } = store("no-restaurant", 3);
+		const { reward: _reward, ...noReward } = store("no-reward", 3);
+		mockCallBackend.mockResolvedValue({ items: [noRestaurant, noReward, null, store("open", 3)] });
+		const { seen } = await renderHook(stores, { isShown: true });
+		expect(seen.current.map(({ restaurant: { id } }) => id)).toEqual(["open"]);
+	});
+
+	it("404 は、エラーとして記録しない（報酬の API に未対応のサーバー）", async () => {
+		mockCallBackend.mockResolvedValue({ items: [] });
+		await renderHook(stores, { isShown: true });
+		await renderHook(restaurant, { id: "a" });
+		for (const [, options] of mockCallBackend.mock.calls) expect(options.expectedStatuses).toEqual([404]);
+		expect(mockCallBackend).toHaveBeenCalledTimes(2);
+	});
+
 	it("切り替えをオフにすると空になる", async () => {
 		mockCallBackend.mockResolvedValue({ items: [store("open", 3)] });
 		const { seen, rerender } = await renderHook(stores, { isShown: true });

@@ -112,7 +112,8 @@ jest.mock("@/hooks/useDishCategorySearch", () => ({
 const mockUploadFile = jest.fn();
 jest.mock("@/hooks/useFileUploader", () => ({ useFileUploader: () => ({ uploadFile: mockUploadFile }) }));
 const mockShowSnackbar = jest.fn();
-jest.mock("@/features/rewards/hooks/useRewards", () => ({ useRestaurantReward: () => null }));
+let mockReward: unknown = null;
+jest.mock("@/features/rewards/hooks/useRewards", () => ({ useRestaurantReward: () => mockReward }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("@/features/profile/hooks/useEnsureOwnProfileLoaded", () => ({ useEnsureOwnProfileLoaded: jest.fn() }));
 jest.mock("@/features/profile/stores/useProfileStore", () => ({
@@ -442,7 +443,16 @@ describe("ReviewForm の写真なし投稿（#1398 B4 / R2）", () => {
 		await mountNoMediaReadyToSubmit();
 		await submitNoMedia();
 
-		expect(onSuccess).toHaveBeenCalledWith({ dishMedia: null, dishReviewId: "dish-review-1" });
+		expect(onSuccess).toHaveBeenCalledWith({ dishMedia: null, dishReviewId: "dish-review-1", isRewarded: false });
+	});
+
+	it("写真のない記録は報酬の対象にならないため、報酬の案内を出さない（#2280）", async () => {
+		mockReward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 };
+		await mountNoMediaReadyToSubmit();
+		await submitNoMedia();
+		expect(onSuccess).toHaveBeenLastCalledWith(expect.objectContaining({ isRewarded: false }));
+		for (const [message] of mockShowSnackbar.mock.calls) expect(message).not.toContain("Support.recorded");
+		mockReward = null;
 	});
 });
 
@@ -533,6 +543,24 @@ describe("ReviewForm の新規写真投稿（#1560 1 トランザクション化
 		// dishId / createdDishMediaId はサーバーが決める（クライアントに決めさせない）
 		expect(payload.review).not.toHaveProperty("dishId");
 		expect(payload.review).not.toHaveProperty("createdDishMediaId");
+	});
+
+	it.each([
+		["報酬のある店舗", { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 }, true],
+		["報酬の無い店舗", null, false],
+	])("%s の投稿の完了に、報酬の状況を確認できる場所を添えるか（#2280）", async (_name, reward, isRewarded) => {
+		mockReward = reward;
+		mockShowSnackbar.mockClear();
+		await mountWithNewPhoto();
+		mockCallBackend.mockResolvedValueOnce({ id: "dish-1", restaurant_id: "restaurant-1", category_id: "c-1" });
+		mockCallBackend.mockResolvedValueOnce({ id: "dish-media-1", dish_id: "dish-1", dishReview: { id: "review-1" } });
+		pressSubmit();
+		await act(async () => {});
+		mockReward = null;
+
+		const messages = mockShowSnackbar.mock.calls.map(([message]) => String(message));
+		expect(messages.some((message) => message.includes("reviewSuccess"))).toBe(true);
+		expect(messages.some((message) => message.includes("Support.recorded"))).toBe(isRewarded);
 	});
 
 	it("サーバーがレビューを返さなければ、従来どおり /v1/dish-reviews を投げる（後方互換）", async () => {

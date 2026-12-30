@@ -50,7 +50,8 @@ import { ExistingDishMediaPicker } from "./ExistingDishMediaPicker";
 import { DishCategoryStep } from "./DishCategoryStep";
 import { Image } from "expo-image";
 import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
-import { RewardLine } from "@/features/rewards/components/RewardLine";
+import { RewardLine, withRewardNotice } from "@/features/rewards/components/RewardLine";
+import { useRestaurantReward } from "@/features/rewards/hooks/useRewards";
 import { useProfileStore } from "@/features/profile/stores/useProfileStore";
 import { useEnsureOwnProfileLoaded } from "@/features/profile/hooks/useEnsureOwnProfileLoaded";
 import { mapReviewsKey } from "../constants";
@@ -96,8 +97,14 @@ interface ReviewFormProps {
 	 * #1398 B4 写真なしで記録したときは `dishMedia` が null になる。null のとき
 	 * `/post/[id]` へ遷移してはいけない（その画面はストアのエントリ前提で、写真なしは
 	 * R2 によりストアを通らないためスピナー固着になる）。
+	 *
+	 * #2280 `isRewarded` は、報酬の対象の投稿になったか。呼び出し元が完了の案内を出し直すときに使う
 	 */
-	onSuccess?: (params: { dishMedia: DishMediaEntry["dish_media"] | null; dishReviewId: string }) => void;
+	onSuccess?: (params: {
+		dishMedia: DishMediaEntry["dish_media"] | null;
+		dishReviewId: string;
+		isRewarded: boolean;
+	}) => void;
 }
 
 const { height } = Dimensions.get("window");
@@ -350,6 +357,7 @@ export function ReviewForm({
 
 	const { locale } = useLocale();
 	const router = useRouter();
+	const reward = useRestaurantReward(restaurant.id);
 
 	// #843 店から通貨が引けるとは限らない。オープンデータ由来で作った店舗は
 	// address_components が空なので null になる。以前はここが null のまま
@@ -1196,11 +1204,13 @@ export function ReviewForm({
 				payload: { restaurantId: restaurant?.id, rating, parsedPrice },
 			});
 
-			showSnackbar(i18n.t("Map.alerts.reviewSuccess"));
+			// #2280 報酬の対象になるのは、自分の写真・動画を新しく投稿したときだけ
+			const isRewarded = reward !== null && dish_media !== null && !effectivePrefilledMedia;
+			showSnackbar(withRewardNotice(i18n.t("Map.alerts.reviewSuccess"), isRewarded));
 
 			// #644 【設計】成功時、DishMedia をコールバック経由で親に渡す（画面遷移は呼び出し元が担当）
 			if (onSuccess) {
-				onSuccess({ dishMedia: dish_media, dishReviewId: String(createdDishReview.id) });
+				onSuccess({ dishMedia: dish_media, dishReviewId: String(createdDishReview.id), isRewarded });
 			} else {
 				// #644 【設計】onSuccess が指定されていない場合は従来通りの挙動（onCancel 呼び出し）
 				onCancel();
@@ -1240,6 +1250,7 @@ export function ReviewForm({
 		thumbnailUploadFile,
 		mediumImpact,
 		prefilledMedia,
+		reward,
 		showSnackbar,
 	]);
 
@@ -1339,11 +1350,15 @@ export function ReviewForm({
 					styles.scrollContent,
 					Platform.OS === "android" && keyboardInset > 0 ? { paddingBottom: keyboardInset } : null,
 				]}>
-				{/* #2280 店名の欄の下の 1 行。ほかの人の写真を使う記録は自分の投稿にならないため、出さない */}
-				{!effectivePrefilledMedia && (
+				{/* #2280 店名の欄の下の 1 行。「このお店の写真から選ぶ」でほかの人の写真を選ぶと、写真のない記録と
+				    同じく対象外と伝える。投稿から開いた画面と、自分の写真を選んだときは、新しい投稿にならないため出さない */}
+				{(!effectivePrefilledMedia || (!prefilledMedia && !effectivePrefilledMedia.isMine)) && (
 					<RewardLine
-						restaurantId={restaurant.id}
-						isPhotoSkipped={mediaState.status === "none" && !needsMediaChoiceFirst && !needsDishCategoryFirst}
+						reward={reward}
+						hasNoOwnPhoto={
+							!!effectivePrefilledMedia ||
+							(mediaState.status === "none" && !needsMediaChoiceFirst && !needsDishCategoryFirst)
+						}
 						// 記録フローでは店名の欄が下に余白を持つ。見出しの直下に来る画面だけ、ここで空ける
 						style={mediaPickerMode === "manual" ? undefined : styles.rewardLineBelowHeader}
 					/>

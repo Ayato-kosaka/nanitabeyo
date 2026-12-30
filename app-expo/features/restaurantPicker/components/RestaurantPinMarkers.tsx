@@ -66,10 +66,12 @@ type PinProps = {
 	appearance: PinAppearance;
 	detail: PinDetailLevel;
 	isActive: boolean;
+	/** #2280 ピンの下に出す、報酬の額（«報酬 1,234円»）。報酬の無い店舗では渡さない */
+	label?: string;
 	onPress: (pin: RestaurantPin) => void;
 };
 
-function RestaurantPinMarkerInner({ cluster, appearance, detail, isActive, onPress }: PinProps) {
+function RestaurantPinMarkerInner({ cluster, appearance, detail, isActive, label, onPress }: PinProps) {
 	const pin = cluster.pins[0];
 	const coordinate = useMemo(
 		() => ({ latitude: cluster.latitude, longitude: cluster.longitude }),
@@ -90,6 +92,7 @@ function RestaurantPinMarkerInner({ cluster, appearance, detail, isActive, onPre
 			color={isActive ? FixedColors.mapMarkerBorderActive : FixedColors.mapMarkerSurface}
 			isActive={isActive}
 			uri={pin.restaurant.imageUrls?.sm}
+			label={label}
 		/>
 	);
 }

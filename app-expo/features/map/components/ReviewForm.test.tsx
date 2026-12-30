@@ -69,8 +69,12 @@ jest.mock("./ExistingDishMediaPicker", () => {
 	const ReactActual = jest.requireActual("react");
 	const { View: RNView } = jest.requireActual("react-native");
 	return {
-		ExistingDishMediaPicker: ({ restaurantId }: { restaurantId: string }) =>
-			ReactActual.createElement(RNView, { testID: "review-existing-dish-media-host", "data-restaurant": restaurantId }),
+		ExistingDishMediaPicker: ({ restaurantId, onSelect }: { restaurantId: string; onSelect: unknown }) =>
+			ReactActual.createElement(RNView, {
+				testID: "review-existing-dish-media-host",
+				"data-restaurant": restaurantId,
+				onPress: onSelect,
+			}),
 	};
 });
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
@@ -833,6 +837,13 @@ describe("#2280 店名の欄の下の、報酬の 1 行", () => {
 		// 写真を選ぶ前は、まだ «写真なし» と決まっていない
 		expect(line()).toContain("Rewards.target");
 		press("review-skip-photo");
+		expect(line()).toBe("Rewards.noPhoto");
+	});
+
+	it("「このお店の写真から選ぶ」でほかの人の写真を選ぶと «対象外» に変わる", () => {
+		mount();
+		press("review-dish-category-step-host", { dishCategoryId: "cat-1", label: "ラーメン" });
+		press("review-existing-dish-media-host", makePrefilledMedia("https://cdn.example.test/other.jpg"));
 		expect(line()).toBe("Rewards.noPhoto");
 	});
 

@@ -33,15 +33,27 @@ describe("報酬の残りの日数", () => {
 		expect(isRewardOpen(reward(1), NOW)).toBe(true);
 		expect(isRewardOpen(reward(0), NOW)).toBe(false);
 	});
+
+	it("報酬の項目が無い場合も、出さない", () => {
+		expect(isRewardOpen(null, NOW)).toBe(false);
+		expect(isRewardOpen(undefined, NOW)).toBe(false);
+	});
 });
 
 describe("報酬の書き方", () => {
-	it("日本語は «報酬の合計 1,234円・残り12日»", () => {
+	it("日本語の書き方", () => {
 		i18n.locale = "ja-JP";
 		const format = rewardFormat("ja-JP");
 		expect(format.amount(reward(288))).toBe("1,234円");
 		expect(format.pin(reward(288))).toBe("報酬 1,234円");
-		expect(format.summary(reward(288))).toBe("報酬の合計 1,234円・残り12日");
+		expect(format.headline(reward(288))).toBe("報酬の合計 1,234円・残り12日");
+	});
+
+	it("1 件で全額を受け取れると読まれない書き方にする", () => {
+		i18n.locale = "ja-JP";
+		const format = rewardFormat("ja-JP");
+		expect(format.summary(reward(288))).toBe("合計 1,234円を投稿した人で分配・残り12日");
+		expect(format.rewardSplit(reward(288))).toBe("報酬 1,234円を投稿した人で分配");
 	});
 
 	it.each(["ja-JP", "en-US", "ko-KR", "zh-CN", "es-ES", "fr-FR", "hi-IN", "ar-SA"])(
@@ -60,7 +72,7 @@ describe("報酬の書き方", () => {
 	it("英語は単数と複数を書き分ける", () => {
 		i18n.locale = "en-US";
 		const format = rewardFormat("en-US");
-		expect(format.summary(reward(288))).toBe("Total reward ¥1,234 · 12 days left");
+		expect(format.headline(reward(288))).toBe("Total reward ¥1,234 · 12 days left");
 		expect(format.left(reward(3))).toBe("1 day left");
 	});
 

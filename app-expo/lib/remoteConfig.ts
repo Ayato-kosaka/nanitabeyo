@@ -47,7 +47,7 @@ export type RemoteConfigSource = "default" | "cache" | "network";
  *    ログ経路の外側（`components/SplashHandler.tsx`）で 1 回だけ行う。
  */
 export const DEFAULT_REMOTE_CONFIG: RemoteConfigValues = Object.freeze({
-	// ── (a) app-expo が実際に読むキー（`getRemoteConfig` の参照箇所は以下の 6 つだけ）──
+	// ── (a) app-expo が実際に読むキー（`getRemoteConfig` の参照箇所は以下の 7 つだけ）──
 	//    ここが古いと実害が出うるので config.json と同値を維持すること。
 
 	/**
@@ -67,6 +67,8 @@ export const DEFAULT_REMOTE_CONFIG: RemoteConfigValues = Object.freeze({
 	v1_dish_media_image_completion_threshold_ms: "3000",
 	/** `features/rewards/hooks/useRewards.ts` — 応援と報酬の表示の公開。値が届くまでは出さない（#2280） */
 	v1_rewards_enabled: "false",
+	/** `features/support/hooks/useSupportEntry.ts` — アプリで、支払いをブラウザで受け付ける案内を表示する（#2280） */
+	v1_support_app_guide_enabled: "true",
 
 	// ── (b) app-expo からは 1 箇所も参照されていないキー ──
 	//    バックエンド専用。`RemoteConfigValues` 型を満たすために置いているだけで、

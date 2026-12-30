@@ -221,6 +221,18 @@ describe("表示域による間引きと上限（クラッシュ対策）", () =
 		expect([...lngs].sort((a, b) => a - b)).toEqual(lngs);
 	});
 
+	it("保存・記録した店舗を先に残し、報酬だけの店舗は残りの分だけ描く（#2280）", () => {
+		const near = Array.from({ length: 100 }, (_, i) => cluster(`reward-${i}`, 35.68, 139.76 + i * 0.0001));
+		const far = Array.from({ length: 30 }, (_, i) => cluster(`record-${i}`, 35.68, 139.8 + i * 0.01));
+		const isRecord = ({ restaurant }: MyDishPin) => restaurant.id.startsWith("record-");
+		const ids = capClusters([...near, ...far], CENTERED, MAX_RENDERED_CLUSTERS, isRecord).map((c) => c.id);
+		expect(ids).toHaveLength(MAX_RENDERED_CLUSTERS);
+		expect(ids.filter((id) => id.startsWith("record-"))).toHaveLength(30);
+		// 残りの分は、これまでどおり中心に近い順
+		expect(ids).toContain("reward-0");
+		expect(ids).not.toContain("reward-99");
+	});
+
 	it("上限以下なら同じ配列をそのまま返す（無用な作り直しをしない）", () => {
 		const few = [cluster("a", 35.68, 139.76)];
 		expect(capClusters(few, CENTERED)).toBe(few);

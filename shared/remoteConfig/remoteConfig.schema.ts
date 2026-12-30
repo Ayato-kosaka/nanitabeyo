@@ -88,6 +88,13 @@ export const remoteConfigSchema = z.object({
 	 * ⚠️ 必ず optional + default にすること（上の v1_bulk_import_preflight_enabled と同じ理由）。
 	 */
 	v1_rewards_enabled: z.string().optional().default("false"),
+	/**
+	 * #2280 iOS・Android のアプリで、応援の支払いをブラウザで受け付ける案内を表示する。
+	 * `"false"` で案内と、その入口（この店舗を応援する）を消す。
+	 *
+	 * ⚠️ 必ず optional + default にすること（上の v1_bulk_import_preflight_enabled と同じ理由）。
+	 */
+	v1_support_app_guide_enabled: z.string().optional().default("true"),
 });
 
 export type RemoteConfigValues = z.infer<typeof remoteConfigSchema>;

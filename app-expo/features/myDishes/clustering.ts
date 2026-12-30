@@ -4,7 +4,7 @@ import {
 	type ClusterViewport,
 	type MapPinCluster,
 } from "@/features/map/clustering";
-import type { MyDishMapPin } from "./mapPins";
+import { hasRecord, type MyDishMapPin } from "./mapPins";
 
 /**
  * #1375 my-dishes の Map のクラスタリング。
@@ -38,7 +38,8 @@ export {
 export type MyDishPinCluster = MapPinCluster<MyDishMapPin>;
 
 export function clusterMyDishPins(pins: readonly MyDishMapPin[], region: ClusterViewport | null): MyDishPinCluster[] {
-	return clusterMapPins(pins, region);
+	// #2280 描く数の上限は、保存・記録した店舗から先に使う。報酬のある店舗は残りの分だけ描く
+	return clusterMapPins(pins, region, { isPreferred: hasRecord });
 }
 
 export function cullPinsToViewport(pins: readonly MyDishMapPin[], region: ClusterViewport | null): MyDishMapPin[] {

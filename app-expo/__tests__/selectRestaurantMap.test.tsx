@@ -33,6 +33,8 @@ jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: () => null
 const mockShowSnackbar = jest.fn();
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
+// #2280 報酬のある店舗は無いものとする（報酬の行は features/rewards の試験で確かめる）
+jest.mock("@/features/rewards/hooks/useRewards", () => ({ useRewardStores: () => [] }));
 jest.mock("@/contexts/ThemeProvider", () => ({
 	useAppTheme: () => ({ colors: new Proxy({}, { get: () => "#000000" }) }),
 	useThemedStyles: (factory: (c: Record<string, string>) => unknown) =>

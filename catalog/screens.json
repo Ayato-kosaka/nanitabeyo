@@ -1109,6 +1109,74 @@
 			"note": "予約を受けている店のデータが要るため自動取得の対象外。手元の撮影は scripts/local-business の見本の店で行う。"
 		},
 		{
+			"id": "supports",
+			"name": "店舗を応援する",
+			"route": "/[locale]/support",
+			"url": "/ja-JP/support",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "authenticated"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "authenticated"
+				}
+			},
+			"state": "今月の応援額と、応援した店舗の行。まだ応援が無い場合は、仕組みの 3 行を出す",
+			"description": "自分の応援の一覧（#2280）。",
+			"from": ["マイページ"],
+			"to": [
+				"地図から店を選ぶ（店舗を選ぶ）",
+				"応援額の入力（web）",
+				"ブラウザで開く案内のシート（iOS・Android）",
+				"応援の状況"
+			],
+			"note": "応援の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
+		},
+		{
+			"id": "support-form",
+			"name": "応援額の入力",
+			"route": "/[locale]/support/[restaurantId]",
+			"url": "/ja-JP/support/<restaurantId>",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "authenticated"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "authenticated"
+				}
+			},
+			"state": "内訳とお支払いの合計は、入力のたびに変わる。最低額に満たない間は、支払いへ進めない",
+			"description": "応援額を決めて、支払いのページへ進む（#2280）。web だけで開く。iOS・Android では店舗詳細へ移る。",
+			"from": ["店舗詳細", "店舗を応援する", "アプリの案内からコピーしたリンク"],
+			"to": ["支払いのページ（外部）"],
+			"note": "応援の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
+		},
+		{
+			"id": "support-result",
+			"name": "応援の状況",
+			"route": "/[locale]/support/result/[supportId]",
+			"url": "/ja-JP/support/result/<supportId>",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "authenticated"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "authenticated"
+				}
+			},
+			"state": "支払いの直後（?paid=1）は完了。以降は、集計中 / 分配済み / 全額返金 で切り替わる",
+			"description": "応援 1 件の期間・投稿・地図を開いた人・予約・来店の数と、分配または返金の結果（#2280）。",
+			"from": ["支払いのページ（外部）", "店舗を応援する"],
+			"to": ["店舗詳細"],
+			"note": "応援の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
+		},
+		{
 			"id": "review-post-form",
 			"name": "レビュー投稿フォーム",
 			"route": "/[locale]/restaurant/[restaurantId]/review",

@@ -13,7 +13,13 @@ export function useRewardsApi() {
 	const { callBackend } = useAPICall();
 	return useMemo(() => {
 		const get = <R>(endpoint: string, signal?: AbortSignal, requestPayload: Partial<Area> = {}) =>
-			callBackend<Partial<Area>, R>(endpoint, { method: "GET", requestPayload, signal });
+			callBackend<Partial<Area>, R>(endpoint, {
+				method: "GET",
+				requestPayload,
+				signal,
+				// 報酬の API に未対応のサーバーは 404 を返す。報酬を表示しないだけで済むため、エラーとして記録しない
+				expectedStatuses: [404],
+			});
 		return {
 			mine: (signal?: AbortSignal) => get<MyRewards>("v1/users/me/rewards", signal),
 			open: (signal?: AbortSignal) => get<OpenCampaignList>("v1/post-campaigns", signal),

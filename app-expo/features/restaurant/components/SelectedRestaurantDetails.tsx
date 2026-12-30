@@ -267,6 +267,7 @@ export function SelectedRestaurantDetails({
 						</Text>
 					</View>
 				)}
+				{isClosed ? null : slots.reward}
 				{isClosed ? null : slots.availability}
 			</View>
 
@@ -299,6 +300,7 @@ export function SelectedRestaurantDetails({
 	const footer = (
 		<View>
 			{slots.about}
+			{isClosed ? null : slots.support}
 			{/* #1933 «押せない説明文と同じ見た目» にしない。アイコン + 下線 + 44 の高さで «押せる» を出す */}
 			<TouchableOpacity
 				style={styles.reportEntry}

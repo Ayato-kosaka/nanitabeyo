@@ -7,6 +7,8 @@ import { Carousel, type CarouselRef } from "react-native-reanimated-carousel";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import i18n from "@/lib/i18n";
 import type { QueryMeSavedRestaurantsResponse } from "@shared/api/v1/res";
+import type { RewardOffer } from "@shared/contracts/rewards";
+import { RewardSplitLine } from "@/features/rewards/components/RewardLine";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -72,6 +74,8 @@ export type SavedRestaurantsSheetProps = {
 	savedRestaurants: QueryMeSavedRestaurantsResponse["data"];
 	isLoadingSavedRestaurants: boolean;
 	activeRestaurantId: string | null;
+	/** #2280 店舗 id ごとの報酬。報酬の無い店舗は入れない */
+	rewards?: ReadonlyMap<string, RewardOffer>;
 	onRestaurantCardPress: (restaurant: SavedRestaurant) => void;
 	onRestaurantReviewPress: (restaurant: SavedRestaurant) => void;
 	onSnapToRestaurant?: (restaurant: SavedRestaurant) => void;
@@ -133,6 +137,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 			savedRestaurants,
 			isLoadingSavedRestaurants,
 			activeRestaurantId,
+			rewards,
 			onRestaurantCardPress,
 			onRestaurantReviewPress,
 			onSnapToRestaurant,
@@ -262,6 +267,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 				<View style={[styles.savedRestaurantItemContainer, widthMetrics.savedRestaurantItemContainer]}>
 					<SavedRestaurantRow
 						item={item}
+						reward={rewards?.get(item.restaurant.id)}
 						onPress={() => {
 							if (isDraggingRef.current) return;
 							onRestaurantCardPress(item);
@@ -284,6 +290,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 			[
 				onRestaurantCardPress,
 				onRestaurantReviewPress,
+				rewards,
 				showReviewButton,
 				widthMetrics.savedRestaurantItemContainer,
 				styles,
@@ -404,6 +411,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 										<View key={item.restaurant.id} style={[styles.listItemContainer, widthMetrics.listItemContainer]}>
 											<SavedRestaurantRow
 												item={item}
+												reward={rewards?.get(item.restaurant.id)}
 												onPress={() => onRestaurantCardPress(item)}
 												onReview={showReviewButton ? () => onRestaurantReviewPress(item) : undefined}
 											/>
@@ -438,10 +446,12 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 
 function SavedRestaurantRow({
 	item,
+	reward,
 	onPress,
 	onReview,
 }: {
 	item: SavedRestaurant;
+	reward: RewardOffer | undefined;
 	onPress: () => void;
 	onReview?: () => void;
 }) {
@@ -458,9 +468,12 @@ function SavedRestaurantRow({
 				accessibilityLabel={item.restaurant.name}
 			/>
 			<View style={styles.savedRestaurantInfo}>
-				<Text style={styles.savedRestaurantName} numberOfLines={1} ellipsizeMode="tail">
-					{item.restaurant.name}
-				</Text>
+				<View>
+					<Text style={styles.savedRestaurantName} numberOfLines={1} ellipsizeMode="tail">
+						{item.restaurant.name}
+					</Text>
+					<RewardSplitLine reward={reward} />
+				</View>
 				{onReview && (
 					<PrimaryButton
 						onPress={onReview}

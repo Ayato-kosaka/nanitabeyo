@@ -151,11 +151,15 @@ export function isSameClusterScale(a: ClusterScale, b: ClusterScale): boolean {
  * 入れ替わらない）。表示域が不正（delta が 0 以下）なら畳まず 1 件ずつ返す。
  *
  * @param maxRendered 同時に描くマーカーの上限（既定 `MAX_RENDERED_CLUSTERS`）
+ * @param isPreferred 上限で切るときに先に残すピン。中心からの距離より優先する
  */
 export function clusterMapPins<T extends MapPinLike>(
 	pins: readonly T[],
 	region: ClusterViewport | null,
-	{ maxRendered = MAX_RENDERED_CLUSTERS }: { maxRendered?: number } = {},
+	{
+		maxRendered = MAX_RENDERED_CLUSTERS,
+		isPreferred,
+	}: { maxRendered?: number; isPreferred?: (pin: T) => boolean } = {},
 ): MapPinCluster<T>[] {
 	const finite = pins.filter(
 		(pin) => Number.isFinite(pin.restaurant.latitude) && Number.isFinite(pin.restaurant.longitude),
@@ -197,7 +201,7 @@ export function clusterMapPins<T extends MapPinLike>(
 		target.longitude += (longitude - target.longitude) / n;
 		target.id = `cluster:${target.pins[0].restaurant.id}`;
 	}
-	return capClusters(clusters, region, maxRendered);
+	return capClusters(clusters, region, maxRendered, isPreferred);
 }
 
 /**
@@ -226,27 +230,31 @@ export function cullPinsToViewport<T extends MapPinLike>(pins: readonly T[], reg
  *
  * 間引き（`cullPinsToViewport`）を通しても、密集した都心をズームアウトで見ると
  * 上限を超えることがある。そこで最後に «描く数» そのものを締める。
+ *
+ * #2280 `isPreferred` のピンを含む丸は、遠くても先に残す（自分の記録が、あとから重ねた店舗に
+ * 押し出されて消えないようにする）。
  */
 export function capClusters<T extends MapPinLike>(
 	clusters: MapPinCluster<T>[],
 	region: ClusterViewport | null,
 	maxRendered: number = MAX_RENDERED_CLUSTERS,
+	isPreferred?: (pin: T) => boolean,
 ): MapPinCluster<T>[] {
 	if (clusters.length <= maxRendered) return clusters;
+	const rankOf = (cluster: MapPinCluster<T>) => (isPreferred && !cluster.pins.some(isPreferred) ? 1 : 0);
 	const latitude = region?.latitude;
 	const longitude = region?.longitude;
-	if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-		return clusters.slice(0, maxRendered);
-	}
+	// 中心が無ければ距離を比べられない。受け取った順に残す
+	const hasCenter = Number.isFinite(latitude) && Number.isFinite(longitude);
 	// 近い順に選ぶが、**返す並びは元の順序に戻す**（マーカーの並びが操作のたびに
 	// 入れ替わると、React の再利用が効かず作り直しになる）
 	const byDistance = clusters
 		.map((cluster, index) => {
-			const dLat = cluster.latitude - (latitude as number);
-			const dLng = cluster.longitude - (longitude as number);
-			return { index, distance: dLat * dLat + dLng * dLng };
+			const dLat = hasCenter ? cluster.latitude - (latitude as number) : 0;
+			const dLng = hasCenter ? cluster.longitude - (longitude as number) : 0;
+			return { index, rank: rankOf(cluster), distance: dLat * dLat + dLng * dLng };
 		})
-		.sort((a, b) => a.distance - b.distance)
+		.sort((a, b) => a.rank - b.rank || a.distance - b.distance)
 		.slice(0, maxRendered)
 		.map((entry) => entry.index)
 		.sort((a, b) => a - b);

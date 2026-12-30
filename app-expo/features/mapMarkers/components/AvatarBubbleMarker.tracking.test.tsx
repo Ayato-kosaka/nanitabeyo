@@ -15,6 +15,7 @@ pan が重くなるだけでなくネイティブヒープを食い潰して落�
 import React from "react";
 import { Platform, StyleSheet } from "react-native";
 import { act, create } from "react-test-renderer";
+import { FixedColors } from "@/constants/Palette";
 import { AvatarBubbleMarker } from "./AvatarBubbleMarker";
 import { MARKER_TRACKING_MAX_WAIT_MS, MARKER_TRACKING_SETTLE_MS } from "../hooks/useMarkerViewTracking";
 
@@ -190,11 +191,21 @@ describe("#2280 ピンの下の文字", () => {
 			anchor,
 			width,
 			height,
+			border: tree.root
+				.findAll((node) => typeof node.type === "string")
+				.map((node) => (StyleSheet.flatten(node.props.style) as { borderColor?: string } | undefined)?.borderColor)
+				.find(Boolean),
 		};
 	};
 
 	it("渡さなければ、大きさも位置も従来と同じ", () => {
-		expect(draw("ios")).toEqual({ texts: 0, anchor: { x: 0.5, y: 0.85 }, width: 48, height: 52 });
+		expect(draw("ios")).toEqual({
+			texts: 0,
+			anchor: { x: 0.5, y: 0.85 },
+			width: 48,
+			height: 52,
+			border: FixedColors.mapMarkerSurface,
+		});
 	});
 
 	it("iOS は容器を広げても、ピンの先が同じ座標を指す", () => {
@@ -207,7 +218,16 @@ describe("#2280 ピンの下の文字", () => {
 		expect(labelled.anchor.y * labelled.height).toBeCloseTo(plain.anchor.y * plain.height);
 	});
 
-	it("Android はビットマップの上限で欠けるため、文字を描かず大きさも変えない", () => {
-		expect(draw("android", "1,234円")).toEqual({ ...draw("android"), texts: 0 });
+	it("Android はビットマップの上限で欠けるため、文字を描かず大きさも変えない。縁の色だけを変える", () => {
+		const plain = draw("android");
+		const labelled = draw("android", "1,234円");
+		expect(labelled).toEqual({ ...plain, texts: 0, border: labelled.border });
+		// 凡例の «報酬あり» と同じ色
+		expect(labelled.border).toBe(FixedColors.mapMarkerLabel);
+		expect(plain.border).toBe(FixedColors.mapMarkerSurface);
+	});
+
+	it("文字を描ける iOS では、縁の色を変えない", () => {
+		expect(draw("ios", "1,234円").border).toBe(draw("ios").border);
 	});
 });

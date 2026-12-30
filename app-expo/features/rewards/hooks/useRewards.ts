@@ -29,19 +29,35 @@ export function useRewardStores(
 	const areaKey = area ? `${area.lat},${area.lng},${area.radius}` : "all";
 	const { data } = useLoad(isOn ? `reward-stores:${areaKey}` : null, (signal) => api.stores(area, signal));
 	return useMemo(
-		() => (isOn && data ? asApiList(data.items).filter(({ reward }) => isRewardOpen(reward)) : NO_STORES),
+		() =>
+			isOn && data
+				? // 店舗か報酬の項目が無い要素は、その要素だけを除く（1 件の不備で、地図のほかの店舗を失わない）
+					asApiList(data.items).filter((item) => !!item?.restaurant && isRewardOpen(item.reward))
+				: NO_STORES,
 		[data, isOn],
 	);
 }
 
-/** 1 店舗の報酬。報酬の無い店舗・期間の終了後・取得できないときは null */
-export function useRestaurantReward(restaurantId: string | undefined): RewardOffer | null {
+/**
+ * 1 店舗の報酬と、応答を受け取ったか。
+ *
+ * 報酬の無い店舗・期間の終了後・取得できないときは、どれも reward が null になる。
+ * 報酬が無いことを確かめてから何かを表示する場所だけが isLoaded を見る。
+ */
+export function useRestaurantRewardState(restaurantId: string | undefined): {
+	reward: RewardOffer | null;
+	isLoaded: boolean;
+} {
 	const api = useRewardsApi();
 	const isOn = useRewardsEnabled() && restaurantId !== undefined;
 	const { data, isStale } = useLoad(isOn ? `restaurant-reward:${restaurantId}` : null, (signal) =>
 		api.ofRestaurant(restaurantId!, signal),
 	);
 	// 店舗が替わったあとに、前の店舗の報酬を出さない
-	const reward = isOn && !isStale ? data?.reward : null;
-	return reward && isRewardOpen(reward) ? reward : null;
+	const current = isOn && !isStale ? data : null;
+	return { reward: isRewardOpen(current?.reward) ? current.reward : null, isLoaded: !!current };
 }
+
+/** 1 店舗の報酬だけを使う場所のための短い形 */
+export const useRestaurantReward = (restaurantId: string | undefined): RewardOffer | null =>
+	useRestaurantRewardState(restaurantId).reward;

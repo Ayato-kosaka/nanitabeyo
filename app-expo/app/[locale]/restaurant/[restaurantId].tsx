@@ -10,6 +10,7 @@ import { useRestaurantOpeningHours } from "@/features/restaurant/hooks/useRestau
 import { useRestaurantProfile } from "@/features/restaurant/hooks/useRestaurantProfile";
 import { useStoreActionLog } from "@/features/restaurant/hooks/useStoreActionLog";
 import { useStoreSlots } from "@/features/restaurant/hooks/useStoreSlots";
+import { useStoreSupport } from "@/features/support/hooks/useStoreSupport";
 import { useRestaurantStore, type RestaurantEntry } from "@/stores/useRestaurantStore";
 import { useAPICall } from "@/hooks/useAPICall";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -57,6 +58,8 @@ export default function RestaurantDetailScreen() {
 	const mapUrl = useRestaurantMapUrl(restaurant?.restaurant.google_place_id);
 	// #2194 予約・メニュー・写真集。店が使い始めていない店では何も取りに行かず、空が返る
 	const { slots, isSettled } = useStoreSlots(restaurantId, profile.profile, fromPostId);
+	// #2280 投稿が報酬の対象になることの 1 行と、応援の操作
+	const support = useStoreSupport(restaurantId);
 
 	/**
 	 * #1386 【設計】戻る導線。履歴があれば back（出発点の地図・店舗選択がマウントされたまま
@@ -229,10 +232,11 @@ export default function RestaurantDetailScreen() {
 					// 予約を受けているかが決まるまで、下の主ボタンを出さない（押した瞬間に別のボタンになる）
 					profile={isSettled ? profile : { ...profile, isSettled: false }}
 					mapUrl={mapUrl}
-					slots={slots}
+					slots={{ ...slots, ...support.slots }}
 					onStoreAction={handleStoreAction}
 				/>
 			) : null}
+			{support.sheet}
 		</View>
 	);
 }
