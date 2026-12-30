@@ -547,7 +547,8 @@
 			"message": "رسالة",
 			"searchForReview": "ابحث عن مطعم لتقييمه",
 			"searchByMood": "ابحث حسب مزاجك اليوم",
-			"sendFeedback": "إرسال ملاحظات"
+			"sendFeedback": "إرسال ملاحظات",
+			"edit": "تعديل"
 		},
 		"stats": {
 			"following": "يتابع",
@@ -582,7 +583,9 @@
 		"guestDisplayName": "ضيف",
 		"menu": {
 			"likedPosts": "المنشورات المعجب بها",
-			"savedDishCategories": "فئات الأطباق المحفوظة"
+			"savedDishCategories": "فئات الأطباق المحفوظة",
+			"supportStores": "دعم المطاعم",
+			"supporting": "تدعم: {{n}}"
 		}
 	},
 	"NotFound": {
@@ -1636,7 +1639,7 @@
 		"detailTitle": "تفاصيل الحجز",
 		"cancelHeader": "إلغاء الحجز",
 		"store": "المطعم",
-		"listTitle": "الحجوزات",
+		"listTitle": "سجل الحجوزات",
 		"listComing": "القادمة",
 		"listPast": "السابقة",
 		"listWaiting": "قائمة الانتظار",

@@ -1,10 +1,10 @@
 import React, { useMemo } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Image } from "expo-image";
-import { Pencil as Edit3 } from "lucide-react-native";
+import { ChevronRight } from "lucide-react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Section } from "@/components/Section";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import i18n from "@/lib/i18n";
@@ -21,6 +21,10 @@ import { getCacheKeyForImage } from "@/lib/image";
  *   `isOwnProfile` は呼び出し側で `useMemo(() => true)` と書かれた定数だった。
  *   フォロー・メッセージのボタンは到達不能なコードだったので消してある。
  * - **onLayout**: collapsible-tabs へヘッダー高さを渡すためのものだった（タブごと廃止）。
+ *
+ * #2334 ログインしている人には、写真・名前・編集を 1 行で出す。この画面は «自分の記録と予約を探す» 画面なので、
+ * 下の行を最初の画面に入れる。行のどこを押しても編集の画面へ移る。
+ * ログインしていない人には、案内とログインのボタンを出す。
  */
 interface ProfileHeaderProps {
 	profile: GetUserProfileResponse;
@@ -29,120 +33,102 @@ interface ProfileHeaderProps {
 	onLogin?: () => void;
 }
 
-const formatNumber = (num: number): string => {
-	if (num >= 1000000) {
-		return `${(num / 1000000).toFixed(1)}M`;
-	}
-	if (num >= 1000) {
-		return `${(num / 1000).toFixed(1)}K`;
-	}
-	return num.toString();
-};
-
 export function ProfileHeader({ profile, isGuest = false, onEditProfile, onLogin }: ProfileHeaderProps) {
 	// #1509 テーマ切替はこの画面（マイページ）から行うので、見出しが読めなくならないよう色だけ追従させる
 	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
 	const avatarUrl = useMemo(() => profile.avatarUrls?.md, [profile]);
 
-	return (
-		<View pointerEvents="box-none" style={{ zIndex: 1 }}>
-			{/* Header Navigation */}
-			<View style={styles.header} pointerEvents="box-none">
-				{/* Display Name */}
-				{/* #948 【仕様】ゲストは locale 非依存のダミー値(profileData.ts)ではなく現在言語の「ゲスト」表示にする */}
-				<Text style={[styles.displayName, { color: colors.textPrimary }]} pointerEvents="none">
-					{isGuest ? i18n.t("Profile.guestDisplayName") : profile.display_name}
-				</Text>
-			</View>
-
-			{/* 画像・自己紹介・操作 */}
-			<Section divider style={styles.info} pointerEvents="box-none">
-				{/* Avatar and Stats */}
-				<View style={[styles.profileHeader]} pointerEvents="none">
-					{isGuest ? (
-						// ゲストは従来通りアプリアイコンを表示
-						<Image
-							key={"guest-icon"}
-							source={require("@/assets/images/icon.webp")}
-							style={styles.avatar}
-							contentFit="cover"
-							transition={0}
-							cachePolicy={"disk"}
-							/*
-								#1785 **空の `accessibilityLabel` を «付け忘れ» と読まないこと。**
-								expo-image は web で `alt={accessibilityLabel}` を出すので、未指定だと
-								`alt` の無い `<img>` になり、axe の `image-alt`(critical) で落ちる
-								（実測: マイページの監査。tests/profile/theme.spec.ts）。
-
-								この画像は装飾である。**すぐ隣に表示名（ゲストなら «ゲスト»）が文字で出ている**ので、
-								読み上げに名前を 2 度言わせる意味は無い。WCAG の «装飾画像は空の代替テキスト» に従う。
-								*/
-							accessibilityLabel=""
-						/>
-					) : avatarUrl ? (
-						// avatarUrl がある場合はその画像を表示
+	if (!isGuest) {
+		return (
+			<Section divider>
+				<TouchableOpacity
+					// #1369 編集はモーダルではなくルート（/[locale]/profile/edit）になった。
+					// 「押した先」を E2E から検証できるよう、ログインボタンと同じく testID を持たせる
+					testID="profile-edit-button"
+					style={styles.row}
+					onPress={onEditProfile}
+					accessibilityRole="link"
+					accessibilityLabel={[profile.display_name, i18n.t("Profile.buttons.editProfile")].filter(Boolean).join(" ")}>
+					{avatarUrl ? (
 						<Image
 							key={avatarUrl}
 							source={{ uri: avatarUrl, cacheKey: getCacheKeyForImage(avatarUrl) }}
-							style={styles.avatar}
+							style={styles.rowAvatar}
 							contentFit="cover"
 							transition={0}
 							cachePolicy={"disk"}
-							// #1785 装飾（隣に表示名が出ている）。理由は上の guest-icon 側のコメント
+							// #1785 装飾（隣に表示名が出ている）。理由は下の guest-icon 側のコメント
 							accessibilityLabel=""
 						/>
 					) : (
 						// avatarUrl がない場合のフォールバック
-						<View style={styles.avatarPlaceholder}>
-							<Ionicons name="person-circle-outline" size={48} color={colors.iconPlaceholder} />
+						<View style={[styles.rowAvatar, styles.avatarPlaceholder]}>
+							<Ionicons name="person-circle-outline" size={40} color={colors.iconPlaceholder} />
 						</View>
 					)}
+					<View style={styles.rowText}>
+						<Text style={styles.rowName} numberOfLines={1}>
+							{profile.display_name}
+						</Text>
+						{profile.bio ? (
+							<Text style={styles.rowBio} numberOfLines={2}>
+								{profile.bio}
+							</Text>
+						) : null}
+					</View>
+					<Text style={styles.rowEdit}>{i18n.t("Profile.buttons.edit")}</Text>
+					<ChevronRight size={20} color={colors.textTertiary} />
+				</TouchableOpacity>
+			</Section>
+		);
+	}
 
-					{/* {!isGuest && (
-							<View style={styles.statsContainer}>
-								<View style={styles.statColumn}>
-									<Text style={styles.statNumber}>{formatNumber(profile.followingCount)}</Text>
-									<Text style={styles.statLabel}>{i18n.t("Profile.stats.following")}</Text>
-								</View>
-								<View style={styles.statColumn}>
-									<Text style={styles.statNumber}>{formatNumber(profile.followersCount)}</Text>
-									<Text style={styles.statLabel}>{i18n.t("Profile.stats.followers")}</Text>
-								</View>
-								<View style={styles.statColumn}>
-									<Text style={styles.statNumber}>{formatNumber(profile.totalLikes)}</Text>
-									<Text style={styles.statLabel}>{i18n.t("Profile.stats.likes")}</Text>
-								</View>
-							</View>
-						)} */}
+	return (
+		<View pointerEvents="box-none" style={{ zIndex: 1 }}>
+			{/* Header Navigation */}
+			<View style={styles.header} pointerEvents="box-none">
+				{/* #948 【仕様】ゲストは locale 非依存のダミー値(profileData.ts)ではなく現在言語の「ゲスト」表示にする */}
+				<Text style={[styles.displayName, { color: colors.textPrimary }]} pointerEvents="none">
+					{i18n.t("Profile.guestDisplayName")}
+				</Text>
+			</View>
+
+			{/* 画像・案内・操作 */}
+			<Section divider style={styles.info} pointerEvents="box-none">
+				<View style={[styles.profileHeader]} pointerEvents="none">
+					{/* ゲストはアプリアイコンを表示 */}
+					<Image
+						key={"guest-icon"}
+						source={require("@/assets/images/icon.webp")}
+						style={styles.avatar}
+						contentFit="cover"
+						transition={0}
+						cachePolicy={"disk"}
+						/*
+							#1785 **空の `accessibilityLabel` を «付け忘れ» と読まないこと。**
+							expo-image は web で `alt={accessibilityLabel}` を出すので、未指定だと
+							`alt` の無い `<img>` になり、axe の `image-alt`(critical) で落ちる
+							（実測: マイページの監査。tests/profile/theme.spec.ts）。
+
+							この画像は装飾である。**すぐ隣に表示名（ゲストなら «ゲスト»）が文字で出ている**ので、
+							読み上げに名前を 2 度言わせる意味は無い。WCAG の «装飾画像は空の代替テキスト» に従う。
+							*/
+						accessibilityLabel=""
+					/>
 				</View>
 
-				{/* Bio */}
 				<Text style={[styles.bio]} pointerEvents="none">
-					{isGuest ? i18n.t("Profile.guestBio") : profile.bio}
+					{i18n.t("Profile.guestBio")}
 				</Text>
 
-				{/* Action Buttons */}
 				<View style={styles.actionButtons}>
-					{isGuest ? (
-						<PrimaryButton
-							testID="profile-login-button"
-							style={{ flex: 1 }}
-							onPress={onLogin || (() => {})}
-							label={i18n.t("auth.btn_login")}
-						/>
-					) : (
-						<PrimaryButton
-							// #1369 編集はモーダルではなくルート（/[locale]/profile/edit）になった。
-							// 「押した先」を E2E から検証できるよう、ログインボタンと同じく testID を持たせる
-							testID="profile-edit-button"
-							style={{ flex: 1 }}
-							onPress={onEditProfile || (() => {})}
-							label={i18n.t("Profile.buttons.editProfile")}
-							// PrimaryButton の地は常に濃い（components/PrimaryButton.tsx は未テーマ化）ため文字側も固定
-							icon={<Edit3 size={16} color={FixedColors.onFilled} />}
-						/>
-					)}
+					<PrimaryButton
+						testID="profile-login-button"
+						style={{ flex: 1 }}
+						onPress={onLogin || (() => {})}
+						label={i18n.t("auth.btn_login")}
+					/>
 				</View>
 			</Section>
 		</View>
@@ -152,18 +138,42 @@ export function ProfileHeader({ profile, isGuest = false, onEditProfile, onLogin
 // #1469 【設計】テーマ依存のスタイルはファクトリで組む（contexts/ThemeProvider.tsx の useThemedStyles）
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
+		row: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: 12,
+		},
+		rowAvatar: {
+			width: 56,
+			height: 56,
+			borderRadius: 28,
+		},
+		rowText: {
+			flex: 1,
+			gap: 2,
+		},
+		rowName: {
+			fontSize: 18,
+			lineHeight: 24,
+			fontWeight: "700",
+			color: c.textPrimary,
+		},
+		rowBio: {
+			fontSize: 13,
+			lineHeight: 18,
+			color: c.textSecondary,
+		},
+		rowEdit: {
+			fontSize: 14,
+			color: c.textSecondary,
+			marginEnd: -8,
+		},
 		header: {
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "space-between",
 			paddingHorizontal: 16,
 			paddingVertical: 12,
-		},
-		headerTitle: {
-			fontSize: 20,
-			fontWeight: "700",
-			color: c.textPrimary,
-			letterSpacing: -0.5,
 		},
 		info: {
 			alignItems: "center",
@@ -179,32 +189,9 @@ const createStyles = (c: Palette) =>
 			borderRadius: 20,
 		},
 		avatarPlaceholder: {
-			width: 80,
-			height: 80,
-			borderRadius: 20,
 			backgroundColor: c.surfaceSubtle,
 			justifyContent: "center",
 			alignItems: "center",
-		},
-		statsContainer: {
-			flex: 1,
-			flexDirection: "row",
-			justifyContent: "space-around",
-		},
-		statColumn: {
-			alignItems: "center",
-		},
-		statNumber: {
-			fontSize: 20,
-			fontWeight: "700",
-			color: c.textPrimary,
-			marginBottom: 2,
-			letterSpacing: -0.3,
-		},
-		statLabel: {
-			fontSize: 13,
-			color: c.textSecondary,
-			fontWeight: "500",
 		},
 		displayName: {
 			flexShrink: 1,

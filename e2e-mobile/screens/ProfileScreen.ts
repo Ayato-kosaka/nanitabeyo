@@ -104,9 +104,9 @@ export class ProfileScreen {
 	/**
 	 * 縦リストの行を、見える位置までスクロールしてから押す。
 	 *
-	 * 予約や報酬の行がある利用者には上にカードが 1 枚増え（profile/index.tsx の `profile-bookings` /
-	 * `profile-rewards`）、下の行が画面の下端へ押し出される。Detox の可視の判定（面積の 75% 以上）を
-	 * 満たさず、スクロールせずに待つと 25 秒後に失敗する（run 52641691278 の Android で確認）。
+	 * 予約のある利用者には上に行が 1 つ増え（profile/index.tsx の `profile-bookings`）、下の行が
+	 * 画面の下端へ押し出される。Detox の可視の判定（面積の 75% 以上）を満たさず、
+	 * スクロールせずに待つと 25 秒後に失敗する（run 52641691278 の Android で確認）。
 	 */
 	private async tapRow(matcher: Detox.NativeMatcher): Promise<void> {
 		await new SettingsScreen().expectRowVisible(matcher);

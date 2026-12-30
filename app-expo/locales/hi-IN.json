@@ -547,7 +547,8 @@
 			"message": "संदेश",
 			"searchForReview": "समीक्षा के लिए रेस्तरां खोजें",
 			"searchByMood": "आज के मूड से खोजें",
-			"sendFeedback": "फीडबैक भेजें"
+			"sendFeedback": "फीडबैक भेजें",
+			"edit": "बदलें"
 		},
 		"stats": {
 			"following": "अनुसरण",
@@ -582,7 +583,9 @@
 		"guestDisplayName": "अतिथि",
 		"menu": {
 			"likedPosts": "पसंद की गई पोस्ट",
-			"savedDishCategories": "सहेजी गई व्यंजन श्रेणियाँ"
+			"savedDishCategories": "सहेजी गई व्यंजन श्रेणियाँ",
+			"supportStores": "रेस्टोरेंट का समर्थन करें",
+			"supporting": "समर्थन जारी: {{n}}"
 		}
 	},
 	"NotFound": {
@@ -1636,7 +1639,7 @@
 		"detailTitle": "बुकिंग की जानकारी",
 		"cancelHeader": "बुकिंग रद्द करें",
 		"store": "रेस्तरां",
-		"listTitle": "बुकिंग",
+		"listTitle": "बुकिंग इतिहास",
 		"listComing": "आने वाली",
 		"listPast": "पिछली",
 		"listWaiting": "प्रतीक्षा सूची",

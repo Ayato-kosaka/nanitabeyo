@@ -547,7 +547,8 @@
 			"message": "Message",
 			"searchForReview": "Trouver un restaurant à noter",
 			"searchByMood": "Chercher selon l'humeur du jour",
-			"sendFeedback": "Envoyer Commentaires"
+			"sendFeedback": "Envoyer Commentaires",
+			"edit": "Modifier"
 		},
 		"stats": {
 			"following": "Abonnements",
@@ -582,7 +583,9 @@
 		"guestDisplayName": "Invité",
 		"menu": {
 			"likedPosts": "Publications aimées",
-			"savedDishCategories": "Catégories de plats enregistrées"
+			"savedDishCategories": "Catégories de plats enregistrées",
+			"supportStores": "Soutenir des restaurants",
+			"supporting": "Soutenus : {{n}}"
 		}
 	},
 	"NotFound": {
@@ -1636,7 +1639,7 @@
 		"detailTitle": "Détails de la réservation",
 		"cancelHeader": "Annuler la réservation",
 		"store": "Restaurant",
-		"listTitle": "Réservations",
+		"listTitle": "Historique des réservations",
 		"listComing": "À venir",
 		"listPast": "Passées",
 		"listWaiting": "Liste d’attente",

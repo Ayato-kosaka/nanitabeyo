@@ -547,7 +547,8 @@
 			"message": "メッセージ",
 			"searchForReview": "お店を探してレビュー",
 			"searchByMood": "今日の気分で探す",
-			"sendFeedback": "ご意見・不具合"
+			"sendFeedback": "ご意見・不具合",
+			"edit": "編集"
 		},
 		"stats": {
 			"following": "フォロー中",
@@ -582,7 +583,9 @@
 		"guestDisplayName": "ゲスト",
 		"menu": {
 			"likedPosts": "いいねした投稿",
-			"savedDishCategories": "保存した料理カテゴリ"
+			"savedDishCategories": "保存した料理カテゴリ",
+			"supportStores": "店舗を応援する",
+			"supporting": "応援中 {{n}}店舗"
 		}
 	},
 	"NotFound": {
@@ -1636,7 +1639,7 @@
 		"detailTitle": "予約の詳細",
 		"cancelHeader": "予約のキャンセル",
 		"store": "お店",
-		"listTitle": "予約",
+		"listTitle": "予約履歴",
 		"listComing": "これから",
 		"listPast": "これまで",
 		"listWaiting": "キャンセル待ち",

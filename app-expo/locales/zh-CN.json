@@ -547,7 +547,8 @@
 			"message": "消息",
 			"searchForReview": "寻找店铺撰写评论",
 			"searchByMood": "根据今天的心情寻找",
-			"sendFeedback": "发送反馈"
+			"sendFeedback": "发送反馈",
+			"edit": "编辑"
 		},
 		"stats": {
 			"following": "关注中",
@@ -582,7 +583,9 @@
 		"guestDisplayName": "访客",
 		"menu": {
 			"likedPosts": "点赞的帖子",
-			"savedDishCategories": "已保存的菜品类别"
+			"savedDishCategories": "已保存的菜品类别",
+			"supportStores": "支持店铺",
+			"supporting": "正在支持 {{n}}家"
 		}
 	},
 	"NotFound": {
@@ -1636,7 +1639,7 @@
 		"detailTitle": "预订详情",
 		"cancelHeader": "取消预订",
 		"store": "餐厅",
-		"listTitle": "预订",
+		"listTitle": "预订记录",
 		"listComing": "即将到来",
 		"listPast": "以往",
 		"listWaiting": "候补",

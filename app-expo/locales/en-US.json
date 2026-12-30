@@ -547,7 +547,8 @@
 			"message": "Message",
 			"searchForReview": "Find a restaurant to review",
 			"searchByMood": "Search by today's mood",
-			"sendFeedback": "Send Feedback"
+			"sendFeedback": "Send Feedback",
+			"edit": "Edit"
 		},
 		"stats": {
 			"following": "Following",
@@ -582,7 +583,9 @@
 		"guestDisplayName": "Guest",
 		"menu": {
 			"likedPosts": "Liked posts",
-			"savedDishCategories": "Saved dish categories"
+			"savedDishCategories": "Saved dish categories",
+			"supportStores": "Support restaurants",
+			"supporting": "Supporting {{n}}"
 		}
 	},
 	"NotFound": {
@@ -1636,7 +1639,7 @@
 		"detailTitle": "Booking details",
 		"cancelHeader": "Cancel booking",
 		"store": "Restaurant",
-		"listTitle": "Bookings",
+		"listTitle": "Booking history",
 		"listComing": "Upcoming",
 		"listPast": "Past",
 		"listWaiting": "Waitlist",

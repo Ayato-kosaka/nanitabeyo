@@ -36,10 +36,12 @@
 import React, { useCallback, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, type ExternalPathString } from "expo-router";
 
 import { Section } from "@/components/Section";
 import { useHasBookings } from "@/features/booking/hooks/useBookingsEntry";
+import { useNextBooking } from "@/features/booking/hooks/useNextBooking";
+import { RewardsMenu } from "@/features/rewards/components/RewardsMenu";
 import { SettingsMenuItem } from "@/features/settings/components/SettingsMenuItem";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -99,10 +101,23 @@ export default function ProfileScreen() {
 
 	// #2194 店の予約。予約のある人にだけ行を出す
 	const hasBookings = useHasBookings();
+	const nextBooking = useNextBooking();
 	const handleNavigateToBookings = useCallback(() => {
 		lightImpact();
 		logFrontendEvent({ event_name: "profile_bookings_pressed", error_level: "log", payload: {} });
 		router.push({ pathname: "/[locale]/bookings", params: { locale } });
+	}, [lightImpact, logFrontendEvent, router, locale]);
+
+	// #2334 応援と報酬。ログインが必要な画面だが、ここでは移るだけにする（ログインの案内は、移った先の画面が行う）
+	const handleNavigateToSupports = useCallback(() => {
+		lightImpact();
+		logFrontendEvent({ event_name: "profile_support_pressed", error_level: "log", payload: {} });
+		router.push(`/${locale}/support` as ExternalPathString);
+	}, [lightImpact, logFrontendEvent, router, locale]);
+	const handleNavigateToRewards = useCallback(() => {
+		lightImpact();
+		logFrontendEvent({ event_name: "profile_rewards_pressed", error_level: "log", payload: {} });
+		router.push({ pathname: "/[locale]/rewards", params: { locale } });
 	}, [lightImpact, logFrontendEvent, router, locale]);
 
 	// #1402 【設計】旧「いいね」タブのグリッドを単独ルートとして開く
@@ -289,6 +304,7 @@ export default function ProfileScreen() {
 						<Section rows divider>
 							<SettingsMenuItem
 								label={i18n.t("Booking.listTitle")}
+								description={nextBooking ?? undefined}
 								onPress={handleNavigateToBookings}
 								isLast
 								testID="profile-bookings"
@@ -332,6 +348,12 @@ export default function ProfileScreen() {
 							accessibilityRole="link"
 						/>
 					</Section>
+
+					<RewardsMenu
+						userId={isGuest ? null : (user?.id ?? null)}
+						onOpenSupports={handleNavigateToSupports}
+						onOpenRewards={handleNavigateToRewards}
+					/>
 
 					{/*
 					  #1629 【仕様】2 ブロック目の並びもオーナー指示。

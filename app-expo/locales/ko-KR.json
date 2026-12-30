@@ -547,7 +547,8 @@
 			"message": "메시지",
 			"searchForReview": "리뷰할 가게 찾기",
 			"searchByMood": "오늘 기분으로 찾기",
-			"sendFeedback": "피드백 보내기"
+			"sendFeedback": "피드백 보내기",
+			"edit": "편집"
 		},
 		"stats": {
 			"following": "팔로잉",
@@ -582,7 +583,9 @@
 		"guestDisplayName": "게스트",
 		"menu": {
 			"likedPosts": "좋아요한 게시물",
-			"savedDishCategories": "저장한 요리 카테고리"
+			"savedDishCategories": "저장한 요리 카테고리",
+			"supportStores": "가게 응원하기",
+			"supporting": "응원 중 {{n}}곳"
 		}
 	},
 	"NotFound": {
@@ -1636,7 +1639,7 @@
 		"detailTitle": "예약 상세",
 		"cancelHeader": "예약 취소",
 		"store": "매장",
-		"listTitle": "예약",
+		"listTitle": "예약 내역",
 		"listComing": "예정",
 		"listPast": "지난 예약",
 		"listWaiting": "대기",
