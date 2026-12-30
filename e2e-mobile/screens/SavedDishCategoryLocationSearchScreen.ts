@@ -7,6 +7,7 @@ import {
 	waitUntilExists,
 	waitUntilVisible,
 } from "../fixtures/e2e";
+import { ProfileScreen } from "./ProfileScreen";
 
 /**
  * 📌 保存した料理カテゴリ（マイページ）の地点検索画面の Screen Object（#1133 / #1369）
@@ -106,7 +107,7 @@ export class SavedDishCategoryLocationSearchScreen {
 	 * «保存料理カテゴリからの地点検索» であってディープリンクではないため。
 	 */
 	async openSavedDishCategoriesTab(): Promise<void> {
-		await tapWhenVisible(by.id("profile-saved-dish-categories"));
+		await new ProfileScreen().openSavedDishCategories();
 	}
 
 	/**

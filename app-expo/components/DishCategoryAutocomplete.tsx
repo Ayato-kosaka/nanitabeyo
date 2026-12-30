@@ -14,6 +14,7 @@ import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useDishCategorySearch } from "@/hooks/useDishCategorySearch";
 import { useHaptics } from "@/hooks/useHaptics";
+import { usePendingBlur } from "@/hooks/usePendingBlur";
 import i18n from "@/lib/i18n";
 import type { QueryDishCategoryVariantsResponse } from "@shared/api/v1/res";
 import { ChefHat, X } from "lucide-react-native";
@@ -80,6 +81,7 @@ export function DishCategoryAutocomplete({
 	// #1092 PR3 `number` 決め打ちにしない。@types/node を app-expo の devDependency へ明示したことで
 	// setTimeout の戻り値型が環境によって number / NodeJS.Timeout のどちらにも解決しうるため
 	const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const pendingBlur = usePendingBlur();
 
 	const { suggestions, isSearching, searchDishCategories } = useDishCategorySearch();
 	const { lightImpact } = useHaptics();
@@ -97,6 +99,8 @@ export function DishCategoryAutocomplete({
 	// テキスト変更時のハンドラ（デバウンス付き）
 	const handleTextChange = useCallback(
 		(text: string) => {
+			// 候補を選んだ直後に入力し直したとき、入力の途中でフォーカスを外さない
+			pendingBlur.cancel();
 			onChangeText(text);
 
 			// 前回のデバウンスタイマーをクリア
@@ -127,11 +131,12 @@ export function DishCategoryAutocomplete({
 				});
 			}, DEBOUNCE_DELAY_MS);
 		},
-		[onChangeText, searchDishCategories, isFocused],
+		[onChangeText, searchDishCategories, isFocused, pendingBlur],
 	);
 
 	// フォーカス時のハンドラ
 	const handleFocus = useCallback(() => {
+		pendingBlur.cancel();
 		setIsFocused(true);
 		setShowSuggestions(value.length >= MIN_SEARCH_LENGTH);
 
@@ -139,16 +144,16 @@ export function DishCategoryAutocomplete({
 		if (Platform.OS === "ios" || Platform.OS === "android") {
 			AccessibilityInfo.announceForAccessibility(i18n.t("Map.accessibility.dishCategoryInputFocused"));
 		}
-	}, [value.length]);
+	}, [value.length, pendingBlur]);
 
 	// ブラー時のハンドラ
 	const handleBlur = useCallback(() => {
 		// 候補選択を許可するため、少し遅延させてから非表示
-		setTimeout(() => {
+		pendingBlur.schedule(() => {
 			setIsFocused(false);
 			setShowSuggestions(false);
 		}, 150);
-	}, []);
+	}, [pendingBlur]);
 
 	// 候補選択時のハンドラ
 	const handleSuggestionPress = useCallback(
@@ -170,11 +175,9 @@ export function DishCategoryAutocomplete({
 			}
 
 			// 親の状態更新完了を待ってからブラー
-			setTimeout(() => {
-				inputRef.current?.blur();
-			}, 100);
+			pendingBlur.schedule(() => inputRef.current?.blur(), 100);
 		},
-		[onSelectSuggestion, lightImpact],
+		[onSelectSuggestion, lightImpact, pendingBlur],
 	);
 
 	// クリアボタン押下時のハンドラ
@@ -193,8 +196,11 @@ export function DishCategoryAutocomplete({
 		if (onClear) {
 			onClear();
 		}
+		// 入力欄がフォーカスを持ったままだと、focus() を呼んでも onFocus（＝ handleFocus）は発火しない
+		pendingBlur.cancel();
+		setIsFocused(true);
 		inputRef.current?.focus();
-	}, [onChangeText, onClear, lightImpact]);
+	}, [onChangeText, onClear, lightImpact, pendingBlur]);
 
 	// アンマウント時にデバウンスタイマーをクリーンアップ
 	useEffect(() => {

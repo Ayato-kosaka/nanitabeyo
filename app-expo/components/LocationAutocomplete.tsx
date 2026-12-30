@@ -2,6 +2,8 @@ import React, { useState, useCallback, useEffect, useRef, forwardRef, useImperat
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Keyboard } from "react-native";
 import { useLocationSearch, type LocationSearchStatus } from "@/hooks/useLocationSearch";
 import { useHaptics } from "@/hooks/useHaptics";
+import { usePendingBlur } from "@/hooks/usePendingBlur";
+import { useE2ELocationConfirmationProbe } from "@/lib/e2e/locationConfirmationProbe";
 import i18n from "@/lib/i18n";
 import { type AutocompleteLocation } from "@shared/api/v1/res";
 import { isFoodAndDrinkPlaceForUser } from "@shared/utils/google_places_restaurant_type";
@@ -130,7 +132,9 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 		const debounceRef = useRef<number | null>(null);
 		// #931 【設計】ブラーによる遅延非表示タイマー。フォーカスが戻った場合はキャンセルする必要がある
 		// (例: 再試行ボタン押下でクリック直後に blur→非表示が予約された後、focus() で復帰するケース)
-		const blurTimeoutRef = useRef<number | null>(null);
+		const pendingBlur = usePendingBlur();
+		// E2E(Detox) 専用。通常のビルドでは何も描画しない
+		const confirmationProbe = useE2ELocationConfirmationProbe(testID);
 		// #931 【設計】エラー時の再試行ボタンで直前のクエリを再実行するために保持
 		const lastQueryRef = useRef("");
 
@@ -170,6 +174,8 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 		// Handle text changes with debouncing
 		const handleTextChange = useCallback(
 			(text: string) => {
+				// 候補を選んだ直後に入力し直したとき、入力の途中でフォーカスを外さない
+				pendingBlur.cancel();
 				onChangeText(text);
 
 				const trimmed = text.trim();
@@ -205,7 +211,7 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 					});
 				}, DEBOUNCE_DELAY_MS) as unknown as number;
 			},
-			[onChangeText, searchLocations, isFocused, clearSuggestions],
+			[onChangeText, searchLocations, isFocused, clearSuggestions, pendingBlur],
 		);
 
 		// Handle input focus
@@ -213,11 +219,7 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 			// #931 【修正】直前の blur による遅延非表示予約が残っている場合はキャンセルする。
 			// キャンセルしないと、再フォーカス直後に表示した結果パネルが遅れて閉じてしまう
 			// (再試行ボタン押下 → blur予約 → focus復帰 → 予約がそのまま発火、という不具合があった)
-			if (blurTimeoutRef.current) {
-				clearTimeout(blurTimeoutRef.current);
-				blurTimeoutRef.current = null;
-			}
-
+			pendingBlur.cancel();
 			setIsFocused(true);
 
 			if (autoClearOnFocus && value.length > 0) {
@@ -240,17 +242,16 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 
 			// 通常時はそのまま
 			setShowSuggestions(value.trim().length > 0);
-		}, [autoClearOnFocus, value, onChangeText, onClear]);
+		}, [autoClearOnFocus, value, onChangeText, onClear, pendingBlur]);
 
 		// Handle input blur
 		const handleBlur = useCallback(() => {
 			// Delay hiding suggestions to allow for suggestion selection
-			blurTimeoutRef.current = setTimeout(() => {
+			pendingBlur.schedule(() => {
 				setIsFocused(false);
 				setShowSuggestions(false);
-				blurTimeoutRef.current = null;
-			}, BLUR_SUGGESTION_HIDE_DELAY_MS) as unknown as number;
-		}, []);
+			}, BLUR_SUGGESTION_HIDE_DELAY_MS);
+		}, [pendingBlur]);
 
 		// Handle suggestion selection
 		const handleSuggestionPress = useCallback(
@@ -266,11 +267,9 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 
 				// Delay blur to allow parent state update to complete
 				// （web では Keyboard.dismiss が実質何もしないため、blur はこちらで担保する）
-				setTimeout(() => {
-					inputRef.current?.blur();
-				}, BLUR_AFTER_SELECT_DELAY_MS);
+				pendingBlur.schedule(() => inputRef.current?.blur(), BLUR_AFTER_SELECT_DELAY_MS);
 			},
-			[onSelectSuggestion, lightImpact],
+			[onSelectSuggestion, lightImpact, pendingBlur],
 		);
 
 		// #953 【仕様】最近使った場所は details API を呼び直さず、保存済みの location をそのまま復元する
@@ -282,11 +281,9 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 				onSelectRecentLocation?.(recent);
 				setIsFocused(false);
 
-				setTimeout(() => {
-					inputRef.current?.blur();
-				}, BLUR_AFTER_SELECT_DELAY_MS);
+				pendingBlur.schedule(() => inputRef.current?.blur(), BLUR_AFTER_SELECT_DELAY_MS);
 			},
-			[onSelectRecentLocation, lightImpact],
+			[onSelectRecentLocation, lightImpact, pendingBlur],
 		);
 
 		// Handle clear button press
@@ -306,17 +303,17 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 			if (onClear) {
 				onClear();
 			}
+			// 入力欄がフォーカスを持ったままだと、focus() を呼んでも onFocus（＝ handleFocus）は発火しない
+			pendingBlur.cancel();
+			setIsFocused(true);
 			inputRef.current?.focus();
-		}, [onChangeText, onClear, lightImpact, clearSuggestions]);
+		}, [onChangeText, onClear, lightImpact, clearSuggestions, pendingBlur]);
 
 		// Cleanup debounce timer on unmount
 		useEffect(() => {
 			return () => {
 				if (debounceRef.current) {
 					clearTimeout(debounceRef.current);
-				}
-				if (blurTimeoutRef.current) {
-					clearTimeout(blurTimeoutRef.current);
 				}
 			};
 		}, []);
@@ -375,12 +372,18 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 					    flexDirection:"row" は RTL(ar)で自動反転するため、方向依存の margin を
 					    持たせなければ「右端」は行末(RTLでは左端)に正しく追従する */}
 					{confirmationStatus === "confirming" && (
-						<View style={styles.inputStatusIcon} testID={`${testID}-confirmation-confirming`}>
+						<View
+							style={styles.inputStatusIcon}
+							testID={`${testID}-confirmation-confirming`}
+							{...confirmationProbe.shownProps("confirming")}>
 							<LoadingIndicator size="small" />
 						</View>
 					)}
 					{showConfirmedBadge && (
-						<View style={styles.inputStatusIcon} testID={`${testID}-confirmation-confirmed`}>
+						<View
+							style={styles.inputStatusIcon}
+							testID={`${testID}-confirmation-confirmed`}
+							{...confirmationProbe.shownProps("confirmed")}>
 							<Check size={16} color={colors.success} />
 						</View>
 					)}
@@ -398,6 +401,7 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 					)}
 					{renderInputRight}
 				</View>
+				{confirmationProbe.element}
 
 				{/* #1502 【設計・案A】地点確認でエラーだけが言葉を持つ(現行どおり赤の1行+再試行)。
 				    確認中/確定は入力欄右端のアイコンで表現しており、ここには何も出さない。

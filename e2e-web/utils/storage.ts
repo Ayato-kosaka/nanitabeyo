@@ -1,4 +1,4 @@
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
 /**
  * 💾 localStorage シード用ユーティリティ
@@ -7,6 +7,23 @@ import type { BrowserContext } from "@playwright/test";
  * Web ビルドでは localStorage がバックエンドになる。
  * テストの前提状態（チュートリアル済みなど）は addInitScript で事前にシードする。
  */
+
+/**
+ * アプリが開く前に、localStorage へ 1 件書き込む（遷移のたびに実行される）。
+ *
+ * 【設計】`addInitScript` はページ内の iframe でも実行される。外部サービスの埋め込みが読み込みに失敗すると、
+ * iframe はブラウザのエラーページになり、そこで localStorage に触れると例外になる。その例外は
+ * アプリの失敗として記録され、試験が落ちる。アプリ自身のページ（最上位のフレーム）だけで実行する。
+ * localStorage への書き込みは、個別に `addInitScript` を書かず、必ずこれを使うこと。
+ */
+export async function seedLocalStorage(target: BrowserContext | Page, key: string, value: string): Promise<void> {
+	await target.addInitScript(
+		([itemKey, itemValue]) => {
+			if (window.top === window) window.localStorage.setItem(itemKey, itemValue);
+		},
+		[key, value] as const,
+	);
+}
 
 /**
  * オンボーディングの表示済みフラグのキー。
@@ -45,9 +62,7 @@ export const MY_DISHES_TUTORIAL_STORAGE_KEY = "my_dishes_spotlight_tutorial_seen
  * @param context ブラウザコンテキスト（ページ生成前に呼ぶこと）
  */
 export async function seedTutorialAsSeen(context: BrowserContext): Promise<void> {
-	await context.addInitScript((key) => {
-		window.localStorage.setItem(key, "true");
-	}, TUTORIAL_STORAGE_KEY);
+	await seedLocalStorage(context, TUTORIAL_STORAGE_KEY, "true");
 }
 
 /**
@@ -57,9 +72,7 @@ export async function seedTutorialAsSeen(context: BrowserContext): Promise<void>
  * 専用spec以外ではfixtureから既定で適用する。
  */
 export async function seedDishCategoriesTutorialAsSeen(context: BrowserContext): Promise<void> {
-	await context.addInitScript((key) => {
-		window.localStorage.setItem(key, "true");
-	}, DISH_CATEGORIES_TUTORIAL_STORAGE_KEY);
+	await seedLocalStorage(context, DISH_CATEGORIES_TUTORIAL_STORAGE_KEY, "true");
 }
 
 /**
@@ -69,9 +82,7 @@ export async function seedDishCategoriesTutorialAsSeen(context: BrowserContext):
  * 専用 spec 以外では fixture から既定で適用する。
  */
 export async function seedMyDishesTutorialAsSeen(context: BrowserContext): Promise<void> {
-	await context.addInitScript((key) => {
-		window.localStorage.setItem(key, "true");
-	}, MY_DISHES_TUTORIAL_STORAGE_KEY);
+	await seedLocalStorage(context, MY_DISHES_TUTORIAL_STORAGE_KEY, "true");
 }
 
 /**
@@ -152,12 +163,7 @@ export async function seedRecentLocations(context: BrowserContext, locations: Se
 		);
 	}
 
-	await context.addInitScript(
-		([key, value]) => {
-			window.localStorage.setItem(key as string, value as string);
-		},
-		[RECENT_LOCATIONS_STORAGE_KEY, JSON.stringify(locations)] as const,
-	);
+	await seedLocalStorage(context, RECENT_LOCATIONS_STORAGE_KEY, JSON.stringify(locations));
 }
 
 /**
@@ -180,10 +186,5 @@ export type SeededThemePreference = "system" | "light" | "dark";
  * @param context ブラウザコンテキスト（ページ生成前に呼ぶこと）
  */
 export async function seedThemePreference(context: BrowserContext, preference: SeededThemePreference): Promise<void> {
-	await context.addInitScript(
-		([key, value]) => {
-			window.localStorage.setItem(key as string, value as string);
-		},
-		[THEME_PREFERENCE_STORAGE_KEY, preference] as const,
-	);
+	await seedLocalStorage(context, THEME_PREFERENCE_STORAGE_KEY, preference);
 }

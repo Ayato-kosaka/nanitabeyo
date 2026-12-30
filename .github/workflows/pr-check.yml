@@ -158,6 +158,13 @@ jobs:
             scripts/db-checks/test_explain_opening_status_binds.py \
             scripts/db-checks/test_measure_order_by_posts_indexes.py
 
+      # 料理カテゴリの画像の URL を、Wikimedia Commons のファイル名から組み立てる処理。
+      # ファイル名を途中で切ると、存在しない URL が DB に入り、画像が表示されない。依存なし。
+      - name: 料理カテゴリの画像 URL の組み立てのユニットテスト
+        run: |
+          python3 -m unittest \
+            scripts/20251213T0000_wikidata_food_graph/test_commons_file_name.py
+
       # #1781 «Google へ落ちた率» の測り方。2026-09-16 に `回/日` を依存の減少として
       # 報告した（検索数が半分になっていただけで率は不動だった）。同じ間違いを二度
       # しないよう、«回数が半分でも率が同じなら volume_only» を番人にしてある。

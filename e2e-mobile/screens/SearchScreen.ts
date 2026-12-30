@@ -102,6 +102,8 @@ export class SearchScreen {
 	readonly locationConfirming = by.id("search-location-autocomplete-confirmation-confirming");
 	/** #1502 地点確定済みの表示 */
 	readonly locationConfirmed = by.id("search-location-autocomplete-confirmation-confirmed");
+	/** 確認中・確定の表示が描画された順番（E2E ビルドだけに存在。app-expo/lib/e2e/locationConfirmationProbe.tsx） */
+	readonly locationConfirmationHistory = by.id("search-location-autocomplete-confirmation-history");
 	/**
 	 * #1502 地点確認失敗の表示。
 	 * ⚠️ 現時点では spec から未使用。details API を失敗させる手段が無いため(下記 selectLocationSuggestion
@@ -359,6 +361,12 @@ export class SearchScreen {
 	 */
 	async focusLocationInput(): Promise<void> {
 		await tapWhenVisible(this.locationInput);
+	}
+
+	/** 地点の確認の表示が描画された順番を読む。例: `confirming>confirmed`。何も描画されていなければ `-` */
+	async readLocationConfirmationHistory(): Promise<string> {
+		const attributes = (await element(this.locationConfirmationHistory).getAttributes()) as { text?: string };
+		return attributes.text ?? "";
 	}
 
 	/**

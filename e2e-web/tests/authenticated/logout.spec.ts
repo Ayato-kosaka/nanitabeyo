@@ -4,6 +4,7 @@ import { SettingsPage } from "../../pages/SettingsPage";
 import { TabBar } from "../../pages/TabBar";
 import { MyDishesPage } from "../../pages/MyDishesPage";
 import { readStoredSessionUser, supabaseStorageKey } from "../../utils/auth";
+import { seedLocalStorage } from "../../utils/storage";
 import { loadTestUserCredentials, signInTestUser } from "../../utils/testUserSession";
 
 /**
@@ -71,14 +72,9 @@ test.describe("ログアウト(ログイン済み)", () => {
 		const tabBar = new TabBar(page);
 		const myDishesPage = new MyDishesPage(page);
 
-		// このテスト専用のセッションを注入する（page.addInitScript は以降の遷移すべてで評価される）
+		// このテスト専用のセッションを注入する（以降の遷移すべてで評価される）
 		const session = await signInTestUser(credentials);
-		await page.addInitScript(
-			([key, value]) => {
-				window.localStorage.setItem(key, value);
-			},
-			[supabaseStorageKey(credentials.supabaseUrl), JSON.stringify(session)] as const,
-		);
+		await seedLocalStorage(page, supabaseStorageKey(credentials.supabaseUrl), JSON.stringify(session));
 
 		// ⚠️ `appPage` フィクスチャ（"/" から開始）を使わないこと。
 		// #1124 の「ホームへ戻らない」症状のうち 1 つは、app/index.tsx が

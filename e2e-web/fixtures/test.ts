@@ -2,6 +2,7 @@ import { test as base, expect, type Page } from "@playwright/test";
 import { waitForAnonymousSession } from "../utils/auth";
 import { seedDishCategoriesTutorialAsSeen, seedMyDishesTutorialAsSeen, seedTutorialAsSeen } from "../utils/storage";
 import { mockLocationSearch as installLocationSearchMock } from "../utils/locationSearch";
+import { stubExternalEmbeds, waitForWasmBeforeNavigation } from "../utils/externalResources";
 
 /**
  * 🧩 カスタムフィクスチャ
@@ -171,6 +172,7 @@ export const test = base.extend<AppOptions & AppFixtures>({
 		if (seedMyDishesTutorialSeen) {
 			await seedMyDishesTutorialAsSeen(context);
 		}
+		await stubExternalEmbeds(context);
 		await use(context);
 	},
 
@@ -180,6 +182,7 @@ export const test = base.extend<AppOptions & AppFixtures>({
 		if (shouldMock) {
 			await installLocationSearchMock(page);
 		}
+		waitForWasmBeforeNavigation(page);
 		await use(page);
 	},
 

@@ -47,13 +47,13 @@ describe('buildMapsEmbedSrc', () => {
     expect(url.searchParams.get('q')).toBe('place_id:ChIJplace1');
   });
 
-  it('center / zoom / hl は指定したときだけ含める', () => {
+  it('center / zoom / 言語は指定したときだけ含める', () => {
     const withoutOptional = new URL(
       buildMapsEmbedSrc({ mode: 'search', q: 'ramen', apiKey: 'k' }),
     );
     expect(withoutOptional.searchParams.has('center')).toBe(false);
     expect(withoutOptional.searchParams.has('zoom')).toBe(false);
-    expect(withoutOptional.searchParams.has('hl')).toBe(false);
+    expect(withoutOptional.searchParams.has('language')).toBe(false);
 
     const withOptional = new URL(
       buildMapsEmbedSrc({
@@ -67,7 +67,9 @@ describe('buildMapsEmbedSrc', () => {
     );
     expect(withOptional.searchParams.get('center')).toBe('35.6,139.7');
     expect(withOptional.searchParams.get('zoom')).toBe('15');
-    expect(withOptional.searchParams.get('hl')).toBe('ja');
+    expect(withOptional.searchParams.get('language')).toBe('ja');
+    // Maps Embed API は `hl` を受け付けず、付けると 400 になる
+    expect(withOptional.searchParams.has('hl')).toBe(false);
   });
 });
 
