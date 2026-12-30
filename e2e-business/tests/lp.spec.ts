@@ -4,7 +4,7 @@ import { expectAccessible, expectTidy } from "../support/checks";
 import { openStore } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
 
-/** 店舗向けサイト（紹介・見本の台帳・申込みフォーム）と、運営の「導入の申込み」 */
+/** 店舗向けサイト（紹介・見本の台帳・お問い合わせと申込みのフォーム）と、運営の「導入の申込み」 */
 const inspect = async (page: Page, project: string, shot: string) => {
 	await page.evaluate(() => document.fonts.ready);
 	if (process.env.SHOTS) {
@@ -19,9 +19,6 @@ const inspect = async (page: Page, project: string, shot: string) => {
 
 for (const [name, path] of [
 	["home", "/"],
-	["features", "/features"],
-	["flow", "/flow"],
-	["pricing", "/pricing"],
 	["privacy", "/privacy"],
 	["terms", "/terms"],
 ] as const) {
@@ -32,21 +29,182 @@ for (const [name, path] of [
 	});
 }
 
-test("料金は、公開するまで金額も入口も出さない", async ({ page }) => {
+/** 実際の料金ではない、試験用の値。リンクの形式は app-business/app/features/lp/devPricing.server.tsx */
+const PRICES = {
+	base: 11_100,
+	baseWithSite: 22_200,
+	pos: 3_300,
+	posWithSite: 4_400,
+	supportMonthly: 555,
+	supportMonths: 6,
+	couponMonthly: 777,
+	couponPerParty: 88,
+	couponIntervalDays: 9,
+	creatorShare: 10,
+	contractMonths: 11,
+	startDay: 13,
+};
+const PRICED_HOME = `/#pricing=${Buffer.from(JSON.stringify(PRICES)).toString("base64url")}`;
+const section = (page: Page, id: string) => page.locator(`section#${id}`);
+
+test("料金の設定が無い場合は、料金の節も金額も入口も出さない", async ({ page }) => {
 	await page.goto("/");
+	for (const id of ["price", "benefit", "sim"]) await expect(section(page, id)).toHaveCount(0);
 	await expect(page.getByRole("link", { name: "料金", exact: true })).toHaveCount(0);
-	await page.goto("/pricing");
-	await expect(page.getByText("料金は準備中です")).toBeVisible();
-	await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
-	expect(await page.getByRole("main").innerText()).not.toMatch(/[¥￥]|\d円/);
+	expect(await page.locator("body").innerText()).not.toMatch(/[¥￥]|(?<![\d,])[1-9][\d,]*円|\{\w+\}/);
+});
+
+test("開発環境では、リンクで渡した料金を表示し、URL に残さない @smoke", async ({ page }, info) => {
+	await page.goto(PRICED_HOME);
+	await expect(page).toHaveURL(/\/$/);
+	await expect(section(page, "price")).toContainText("22,200円");
+	await expect(section(page, "benefit")).toContainText("555");
+	expect(await page.locator("body").innerText()).not.toMatch(/\{\w+\}/);
+	await inspect(page, info.project.name, "priced");
+	// 同じタブで開き直しても表示する
+	await page.goto("/");
+	await expect(section(page, "sim")).toHaveCount(1);
+});
+
+test("料金シミュレーションの条件が、見積もりの依頼に引き継がれる", async ({ page }) => {
+	await page.route("**/v1/business/leads", accepted);
+	await page.goto(PRICED_HOME);
+	const sim = section(page, "sim");
+	const total = sim.getByRole("status").filter({ hasText: "円" });
+	await expect(total).toHaveText("11,100円");
+	await sim.getByRole("button", { name: "増やす" }).click();
+	await sim.getByRole("group", { name: "POSとの連携" }).getByRole("button", { name: "する" }).click();
+	await sim.getByRole("group", { name: "サイトコントローラー" }).getByRole("button", { name: "あり" }).click();
+	await expect(total).toHaveText("8,800円");
+	await expect(sim).toContainText("9,680円");
+	await expect(sim).toContainText("対応するPOS・グルメサイトかどうかを");
+	await sim.getByRole("link", { name: "この条件で見積もりを依頼する" }).click();
+	await expect(page).toHaveURL(/#join$/);
+	const type = page.getByRole("combobox", { name: "ご用件" });
+	await expect(type).toHaveValue("estimate");
+	const conditions = "店舗数 2店舗、POSとの連携 する、サイトコントローラー あり";
+	await expect(page.getByText(`見積もりの条件: ${conditions}`)).toBeVisible();
+	await fill(page);
+	const request = page.waitForRequest("**/v1/business/leads");
+	await send(page).click();
+	expect(createLeadInput.parse((await request).postDataJSON()).message).toBe(
+		`ご用件: 見積もりの依頼\n見積もりの条件: ${conditions}`,
+	);
+});
+
+test("ボタンごとに、用件を選択した状態でフォームを開く", async ({ page }) => {
+	await page.goto(PRICED_HOME);
+	const type = page.getByRole("combobox", { name: "ご用件" });
+	const contact = section(page, "contact");
+	for (const [area, name, value] of [
+		[contact, "資料を請求する", "doc"],
+		[contact, "お問い合わせをする", "ask"],
+		[section(page, "price"), "POS連携について相談する", "pos"],
+		[section(page, "sim"), "予約台帳を申し込む", "apply"],
+	] as const) {
+		await area.getByRole("link", { name }).click();
+		await expect(page).toHaveURL(/#join$/);
+		await expect(type, name).toHaveValue(value);
+	}
+	await page.goto("/?type=doc#join");
+	await expect(type).toHaveValue("doc");
+});
+
+test("以前の URL は、トップページの該当する節へ移動し、広告の計測の値を残す", async ({ page }) => {
+	for (const [path, hash] of [
+		["/features", "functions"],
+		["/flow", "flow"],
+		["/pricing", "contact"],
+	] as const) {
+		await page.goto(`${path}?utm_source=flyer`);
+		await page.waitForURL(new RegExp(`/\\?utm_source=flyer#${hash}$`));
+		await expect(section(page, hash)).toBeInViewport();
+	}
+});
+
+test("5 つの幅で、横にはみ出さず、画像がすべて表示される", async ({ page }, info) => {
+	test.skip(info.project.name !== "pc", "幅を変えて確認するため、1 回だけ実行する");
+	test.slow();
+	for (const width of [360, 390, 768, 1024, 1280]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(PRICED_HOME);
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		await page
+			.locator("main details")
+			.evaluateAll((all) => all.forEach((item) => ((item as HTMLDetailsElement).open = true)));
+		const spill = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+		);
+		expect(spill, `幅 ${width}`).toBe(0);
+		for (const image of await page.locator("img:visible").all()) await image.scrollIntoViewIfNeeded();
+		const broken = () =>
+			page.evaluate(() =>
+				[...document.images]
+					.filter((image) => image.checkVisibility() && !(image.complete && image.naturalWidth > 0))
+					.map((image) => image.src),
+			);
+		await expect.poll(broken, { message: `幅 ${width}` }).toEqual([]);
+	}
+});
+
+test("サイトの中のリンクは、すべて開ける", async ({ page, request }) => {
+	const checked = new Set<string>();
+	for (const path of [PRICED_HOME, "/privacy", "/demo"]) {
+		await page.goto(path);
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		const links = await page.locator("a[href]").evaluateAll((all) => all.map((link) => link.getAttribute("href")!));
+		for (const href of new Set(links)) {
+			if (href.startsWith("#")) await expect(page.locator(href), href).toHaveCount(1);
+			else if (href.startsWith("/")) checked.add(href);
+			else expect(href).toMatch(/^https:\/\/app\.nanitabeyo\.net/);
+		}
+	}
+	for (const href of checked) {
+		const { pathname, hash } = new URL(href, "https://site.example");
+		expect((await request.get(pathname)).status(), href).toBe(200);
+		if (!hash) continue;
+		await page.goto(pathname);
+		await expect(page.locator(hash), href).toHaveCount(1);
+	}
+});
+
+test("スマートフォン: メニュー・項目の切り替え・質問・下部のボタンを操作できる", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
+	await page.goto("/");
+	const bar = page.locator("#bottom-bar");
+	await expect(bar).toBeHidden();
+	await page.locator("#menu summary").click();
+	await expectTidy(page);
+	await page.getByRole("navigation", { name: "メニュー" }).getByRole("link", { name: "よくあるご質問" }).click();
+	await expect(page.locator("#menu")).not.toHaveAttribute("open");
+	const faq = section(page, "faq");
+	await expect(faq).toBeInViewport();
+	await expect(bar).toBeVisible();
+	await expect(faq.locator("details:visible")).toHaveCount(5);
+	await faq.getByRole("button", { name: /件をすべて表示する/ }).click();
+	expect(await faq.locator("details:visible").count()).toBeGreaterThan(5);
+
+	const tab = page.getByRole("button", { name: "サイト連携" });
+	await tab.click();
+	await expect(tab).toHaveAttribute("aria-pressed", "true");
+	await expect(page.getByRole("heading", { name: /複数グルメサイトの/ })).toBeInViewport();
+
+	const panel = page.locator(".panel:visible").first();
+	await panel.getByText("すべて表示する").click();
+	await panel.getByRole("button", { name: "閉じる" }).click();
+	await expect(panel.locator("details")).not.toHaveAttribute("open");
+	await expect(panel.locator("summary")).toBeFocused();
+
+	// 申込みのボタンが並ぶ節と、フォームの上には重ねない
+	await section(page, "contact").scrollIntoViewIfNeeded();
+	await send(page).scrollIntoViewIfNeeded();
+	await expect(bar).toBeHidden();
 });
 
 test("見本の台帳で、予約を登録すると配席が変わり、元に戻せる @smoke", async ({ page }, info) => {
 	const requests: string[] = [];
 	page.on("request", (sent) => new URL(sent.url()).pathname.startsWith("/v1/") && requests.push(sent.url()));
-	await page.goto("/");
-	await page.getByRole("link", { name: "見本の台帳を操作する" }).first().click();
-	await expect(page).toHaveURL(/\/demo$/);
+	await page.goto("/demo");
 	const lane = (name: string, moved: string) =>
 		page.locator("[data-card]").filter({ hasText: name }).filter({ hasText: moved });
 	const status = page.getByRole("status").first();
@@ -78,7 +236,7 @@ async function fill(page: Page) {
 }
 const answer = (status: number, body: object) => (route: Route) => route.fulfill({ status, json: body });
 const accepted = answer(202, { success: true, data: { accepted: true } });
-const send = (page: Page) => page.getByRole("button", { name: "申込みを送信する" });
+const send = (page: Page) => page.getByRole("button", { name: "送信する" });
 
 test.describe("導入の申込み", () => {
 	test("入力して送信すると、1件だけ届き、受け付けたことを表示する @smoke", async ({ page }, info) => {
@@ -94,7 +252,7 @@ test.describe("導入の申込み", () => {
 		await field(page, "ご相談の内容").fill("14卓の店舗です。");
 		// 続けて 2 回選択しても、送信は 1 回
 		await send(page).dblclick();
-		await expect(page.getByRole("heading", { name: "申込みを受け付けました" })).toBeInViewport();
+		await expect(page.getByRole("heading", { name: "送信を受け付けました" })).toBeInViewport();
 		await inspect(page, info.project.name, "sent");
 		expect(bodies).toHaveLength(1);
 		const lead = createLeadInput.parse(bodies[0]);
@@ -102,6 +260,7 @@ test.describe("導入の申込み", () => {
 			storeName: "炉ばた 見本",
 			email: "taro@example.com",
 			phone: "+81312345678",
+			message: "ご用件: お問い合わせ\n14卓の店舗です。",
 			hasConsented: true,
 			website: "",
 			landingPath: "/",
@@ -147,7 +306,7 @@ test.describe("導入の申込み", () => {
 		await send(page).click();
 		await expect(page.getByText(/1時間ほどおいて/)).toBeVisible();
 		await send(page).click();
-		await expect(page.getByRole("heading", { name: "申込みを受け付けました" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "送信を受け付けました" })).toBeVisible();
 		expect(new Set(ids).size).toBe(1);
 	});
 

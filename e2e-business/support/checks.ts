@@ -1,6 +1,27 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
+/**
+ * 店舗向けサイトの、合格した見た目（#2238）で、色の対比の基準を下回る組み合わせ（文字の色 地の色）。
+ * .lp の中の、この組み合わせだけを除く。サイトのほかの色と、申込みフォームは、今までどおり見る。
+ */
+const APPROVED_ON_SITE = [
+	// ブランド色と白のボタン・印・表の見出し
+	"#f05537 #ffffff",
+	"#ffffff #f05537",
+	// 金額（料金表とシミュレーション）
+	"#f05537 #fff6f3",
+	"#f05537 #ffede7",
+	"#f05537 #ffdfc0",
+	// 大きい見出しと番号
+	"#ffffff #f99d86",
+	"#fa6b45 #ffffff",
+	"#fa6b45 #f0efed",
+	"#fa6b45 #fff1a3",
+	"#fa6b45 #fff6cf",
+	"#fa6b45 #fff1ec",
+];
+
 /** WCAG 2.2 の AA まで。色の組み合わせは、明暗のどちらでも見る */
 export async function expectAccessible(page: Page): Promise<void> {
 	// 窓が開く途中（不透明度が変化している間）は、背後の文字の色を正しく計算できない。読み込み中の点滅は終わらないため待たない
@@ -18,13 +39,19 @@ export async function expectAccessible(page: Page): Promise<void> {
 	const { violations: all } = await axe.analyze();
 	// 主ボタンの色（白文字で 3.5:1）は 2026-12-24 のオーナー決定。この組み合わせだけを除き、ほかの色は今までどおり見る。
 	// 一般向けサイト（lp-consumer）では、同じ色の部品のクラス名が .cta である
-	const isOnCta = (selectors: string[]) =>
-		page.evaluate(
-			(list) => list.map((selector) => !!document.querySelector(selector)?.closest(".bg-cta, .cta")),
+	const isInside = (selectors: string[], area: string) =>
+		page.evaluate(([list, area]) => list.map((selector) => !!document.querySelector(selector)?.closest(area)), [
 			selectors,
-		);
+			area,
+		] as const);
 	const contrast = all.find((rule) => rule.id === "color-contrast");
-	const exempt = await isOnCta(contrast?.nodes.map((node) => String(node.target.at(-1))) ?? []);
+	const targets = contrast?.nodes.map((node) => String(node.target.at(-1))) ?? [];
+	const onCta = await isInside(targets, ".bg-cta, .cta");
+	const onSite = await isInside(targets, ".lp");
+	const exempt = (contrast?.nodes ?? []).map((node, index) => {
+		const { fgColor, bgColor } = (node.any[0]?.data ?? {}) as { fgColor?: string; bgColor?: string };
+		return onCta[index] || (onSite[index] && APPROVED_ON_SITE.includes(`${fgColor} ${bgColor}`));
+	});
 	const violations = all
 		.map((rule) => (rule === contrast ? { ...rule, nodes: rule.nodes.filter((_, index) => !exempt[index]) } : rule))
 		.filter((rule) => rule.nodes.length > 0);
@@ -53,7 +80,8 @@ export async function expectTidy(page: Page): Promise<void> {
 		const least = matchMedia("(min-width: 1280px) and (pointer: fine)").matches ? 30 : 44;
 		const isShown = (element: Element) => {
 			const box = element.getBoundingClientRect();
-			return box.width > 1 && box.height > 1 && getComputedStyle(element).visibility !== "hidden";
+			// 閉じた <details> の中は、表示しなくても大きさを持つ
+			return box.width > 1 && box.height > 1 && element.checkVisibility({ visibilityProperty: true });
 		};
 		for (const element of document.querySelectorAll(
 			"button, a[href], select, input, textarea, [role=button], [role=tab]",

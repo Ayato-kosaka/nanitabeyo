@@ -668,7 +668,7 @@ export const CHAPTERS: readonly Chapter[] = [
 		color: "#9A6417",
 		tint: "#F8F1E4",
 		users: "導入を検討する飲食店",
-		lead: "予約台帳の特長と提供状況を説明し、見本の台帳の操作と導入の申込みへ案内する。",
+		lead: "店舗ページの無料の掲載と、予約台帳の機能を説明し、登録・デモ画面・お問い合わせへ案内する。",
 		groups: [
 			{
 				title: "紹介と申込み",
@@ -676,23 +676,9 @@ export const CHAPTERS: readonly Chapter[] = [
 					{
 						id: "site-home",
 						title: "トップ",
-						text: "予約台帳の特長を説明し、申込みへ案内する。",
+						text: "無料で掲載できる内容と、予約台帳の機能・利用の流れを説明する。",
 						open: site("/"),
 						stage: "導入の検討",
-						publicAs: PUBLIC_PAGE,
-					},
-					{
-						id: "site-features",
-						title: "機能と提供状況",
-						text: "利用できる機能と、準備中の機能を表示する。",
-						open: site("/features"),
-						publicAs: PUBLIC_PAGE,
-					},
-					{
-						id: "site-flow",
-						title: "導入の流れ",
-						text: "申込みからネット予約の公開までの手順を説明する。",
-						open: site("/flow"),
 						publicAs: PUBLIC_PAGE,
 					},
 					{
@@ -706,7 +692,11 @@ export const CHAPTERS: readonly Chapter[] = [
 			},
 		],
 		omitted: [
-			{ title: "料金", routes: ["/pricing"], reason: "料金を準備中と表示する版のため。" },
+			{
+				title: "以前のページ",
+				routes: ["/features", "/flow", "/pricing"],
+				reason: "トップページの該当する節へ移動するため。",
+			},
 			{
 				title: "利用規約、プライバシーポリシー、特定商取引法に基づく表記",
 				routes: ["/terms", "/privacy", "/tokushoho"],

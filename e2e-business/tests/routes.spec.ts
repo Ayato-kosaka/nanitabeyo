@@ -28,7 +28,8 @@ for (const scope of ["store", "org"] as const) {
 	});
 }
 
-const PUBLIC = ["/", "/features", "/demo", "/pricing", "/flow", "/terms", "/privacy"];
+/** /features・/pricing・/flow は、トップページの節へ移動する（lp.spec.ts が確認する） */
+const PUBLIC = ["/", "/demo", "/terms", "/privacy", "/tokushoho"];
 for (const theme of ["light", "dark"] as const) {
 	test(`ログインの外の画面（${theme === "light" ? "明るい" : "暗い"}）`, async ({ page, guard }) => {
 		test.slow();
