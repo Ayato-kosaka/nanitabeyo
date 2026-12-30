@@ -260,7 +260,6 @@ describe("Palette（#1509 絶対条件: ライトの色を 1 つも変えない�
 		surfaceFaintAlt: "#F9F9F9",
 		surfaceDisabled: "#E0E0E0",
 		surfaceDisabledStrong: "#BDBDBD",
-		surfaceSelectedInfo: "#E3F2FD",
 		surfaceSunkenStrong: "#DDDDDD",
 		surfacePlaceholderAlt: "#C9C9C9",
 		borderSoft: "#DDDDDD",

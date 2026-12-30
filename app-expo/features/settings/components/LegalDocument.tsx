@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
 		paddingBottom: 32,
 	},
 	contentContainer: {
-		paddingHorizontal: 20,
+		paddingHorizontal: 16,
 	},
 });
 
@@ -135,6 +135,9 @@ const createMarkdownStyles = (c: Palette) => ({
 	},
 	link: {
 		color: c.linkAlt,
+	},
+	hr: {
+		backgroundColor: c.borderMuted,
 	},
 	bullet_list: {
 		marginTop: 4,

@@ -92,7 +92,7 @@ const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			backgroundColor: colors.background,
+			backgroundColor: colors.surface,
 		},
 		topBand: {
 			height: CONTENT_TOP,
