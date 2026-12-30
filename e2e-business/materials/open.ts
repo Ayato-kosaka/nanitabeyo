@@ -81,12 +81,15 @@ export const answers = {
 };
 export const PAY = `/pay/${PAY_TOKEN}?next=${NEXT}`;
 
-/** 店舗管理画面のうち、support/screens.ts にある画面。名前で指定し、確認に使う文もそのまま使用する */
-export const store = (name: string): Open => {
+/**
+ * 店舗管理画面のうち、support/screens.ts にある画面。名前で指定する。
+ * 表示の確認に使う文は、見本のデータで文が変わる画面だけ text で指定する
+ */
+export const store = (name: string, text?: string | RegExp): Open => {
 	const screen = SCREENS.find((item) => item.name === name);
 	if (!screen?.see.many) throw new Error(`support/screens.ts に、画面「${name}」の many がありません`);
 	const { path, allows, features, see } = screen;
-	return at(SHOP + path, see.many!, ({ page, allow }) => {
+	return at(SHOP + path, text ?? see.many!, ({ page, allow }) => {
 		if (allows) allow(allows);
 		return openStore(page, { ledger: "many", features });
 	});

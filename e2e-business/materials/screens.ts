@@ -1,7 +1,7 @@
 import catalog from "../../catalog/screens.json";
 import { BILLING_PATH } from "../support/billing";
 import { DAY, KEY, TOKEN, WAIT_TOKEN } from "../support/guestPages";
-import { GUEST_ID, LONG_NAME } from "../support/guests";
+import { GUEST_ID } from "../support/guests";
 import { INVITE_TOKEN } from "../support/org";
 import { SCREENS } from "../support/screens";
 import { STORE_ID } from "../support/store";
@@ -234,7 +234,7 @@ export const CHAPTERS: readonly Chapter[] = [
 						id: "org-members",
 						title: "会社（メンバー）",
 						text: "ログインする担当者と、役割・担当する店舗を一覧で表示する。",
-						open: at("/app/org/members", LONG_NAME, answers.org),
+						open: at("/app/org/members", "高瀬 直人", answers.org),
 						publicAs: "権限と共用端末",
 					},
 					{
@@ -471,7 +471,7 @@ export const CHAPTERS: readonly Chapter[] = [
 						id: "guests",
 						title: "顧客",
 						text: "来店回数・アレルギー・タグで、顧客を検索する。",
-						open: at(`${SHOP}/guests`, LONG_NAME, answers.guests),
+						open: at(`${SHOP}/guests`, "清水 由美", answers.guests),
 						stage: "来店",
 						publicAs: "顧客情報",
 					},
@@ -501,6 +501,7 @@ export const CHAPTERS: readonly Chapter[] = [
 					fromStore("ad-new", "投稿の募集の作成", "期間・予算・紹介を希望する料理を指定して、募集を作成する。"),
 					fromStore("ad", "投稿の募集の詳細", "募集の成果と、参加した投稿を表示する。"),
 					fromStore("coupons", "クーポン", "店舗ページと予約ページに表示するクーポンを作成する。", {
+						open: store("coupons", "平日限定 だし巻き卵1皿無料"),
 						stage: "集客",
 						publicAs: "クーポン",
 					}),

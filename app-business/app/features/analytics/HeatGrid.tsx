@@ -105,7 +105,7 @@ export function HeatGrid({ report, show, figures }: { report: ReservationReport;
 									const look = {
 										className: cx(
 											"relative flex h-10 w-full items-center justify-center rounded-[3px] after:absolute after:-inset-px max-md:h-7 md:pointer-coarse:h-tap",
-											level === 5 ? "text-(--on-heat-5)" : "text-ink",
+											level === 5 ? "text-(--on-heat-5)" : level === 4 ? "text-(--on-heat-4)" : "text-ink",
 											isActive && "outline-2 -outline-offset-1 outline-ink",
 										),
 										style: { backgroundColor: `var(--heat-${level})` },

@@ -4,6 +4,7 @@ import type { Page, Route } from "@playwright/test";
 import type {
 	Breakdown,
 	DayFacts,
+	DayReport,
 	DiscoveryDay,
 	DiscoveryReport,
 	ReservationReport,
@@ -11,6 +12,8 @@ import type {
 	WeekReport,
 } from "@shared/contracts/analytics";
 import type { CouponList } from "@shared/contracts/coupons";
+import type { GuestCard, GuestDetail, GuestList, GuestVisit, GuestVisits } from "@shared/contracts/guests";
+import type { GuestCalendar } from "@shared/contracts/guestBooking";
 import type { StoreHome } from "@shared/contracts/home";
 import type { Me } from "@shared/contracts/identity";
 import type { LedgerCalendar } from "@shared/contracts/ledger";
@@ -20,6 +23,7 @@ import type { MenuItem } from "@shared/domain/menu";
 import { addDays, dayOfWeek } from "@shared/domain/serviceDate";
 import { planFloor, PUBLISH_CHECKS, SETUP_STEPS, type SeatCounts, type SetupStep } from "@shared/domain/storeSetup";
 import { categoryOf, idOf, openDishes, pictureOf, type FakeDishes } from "../support/dishes";
+import { GUEST_ID } from "../support/guests";
 import { insightsData } from "../support/insights";
 import { FakeStore, STORE_ID } from "../support/store";
 import { openSetup } from "../support/storeSetup";
@@ -525,14 +529,121 @@ function sampleCalendar({ days }: LedgerCalendar): LedgerCalendar {
 		}),
 	};
 }
+/** 常連のお客様の来店。履歴・来店回数・最終来店日・利用金額を一致させる（来店 12 回のうち 4 回は移行前の記録） */
+const BILLS: Readonly<Record<string, number>> = {
+	"2026-12-01": 13_800,
+	"2026-11-08": 11_200,
+	"2026-10-16": 12_600,
+	"2026-08-31": 10_900,
+	"2026-08-08": 14_300,
+	"2026-07-16": 11_700,
+	"2026-06-23": 12_100,
+	"2026-05-31": 11_800,
+};
+const CANCELLED_ON = "2026-09-22";
+const eveningOf = (date: string) => Date.parse(`${date}T18:00:00+09:00`);
+function sampleVisits({ items, ...page }: GuestVisits): GuestVisits {
+	const [coming, base] = items;
+	if (!coming || !base) return { items, ...page };
+	const past = [...Object.keys(BILLS), CANCELLED_ON].sort().reverse();
+	return {
+		...page,
+		items: [
+			coming,
+			...past.map((date, index): GuestVisit => {
+				const bill = BILLS[date];
+				return {
+					...base,
+					reservationId: idOf(700 + index),
+					code: `VST${700 + index}`,
+					serviceDate: date,
+					startMs: eveningOf(date),
+					status: bill === undefined ? "cancelled" : "left",
+					tables: index % 4 === 2 ? ["個室"] : ["A1"],
+					courses: index % 3 === 1 ? [] : ["季節のおまかせコース"],
+					bill: bill === undefined ? null : { amount: bill, currency: "JPY" },
+				};
+			}),
+		],
+	};
+}
+function sampleGuest(guest: GuestDetail): GuestDetail {
+	const bills = Object.values(BILLS);
+	return {
+		...guest,
+		visitCount: bills.length + guest.importedVisitCount,
+		noShowCount: 0,
+		cancelCount: 1,
+		lastVisitMs: eveningOf("2026-12-01"),
+		spend: { amount: bills.reduce((sum, bill) => sum + bill, 0), currency: "JPY", visits: bills.length },
+		// 電話番号が一致する顧客として表示するため、末尾をそろえる
+		duplicates: guest.duplicates.map((row) => ({ ...row, phoneLast4: guest.phoneLast4 })),
+	};
+}
+function sampleCard(card: GuestCard): GuestCard {
+	if (card.id === GUEST_ID) return { ...card, lastVisitMs: eveningOf("2026-12-01") };
+	return card.lastVisitMs !== null && card.visitCount === 0 ? { ...card, visitCount: 1 } : card;
+}
+/** 当日の日報。19:10 までの来店と、前週の同じ曜日の実績 */
+function sampleDayReport(report: DayReport): DayReport {
+	if (!report.previous) return report;
+	const people = 64;
+	const facts: DayFacts = { ...scaled(report.facts, people / report.facts.people, ["openSeatMinutes"]), declined: 0 };
+	const previous = factsOf(report.previous.date);
+	const hours = HOURS.map(([hour, share], index): Breakdown => {
+		const row = report.hours[0]!;
+		const now = [14, 32, 18][index] ?? 0;
+		return {
+			key: String(hour),
+			current: scaled(row.current, now / row.current.people, []),
+			previous: scaled(row.current, (previous.people * share) / row.current.people, []),
+		};
+	});
+	const next = bookedOn(report.next.date);
+	const shares = [0.18, 0.24, 0.31, 0.27];
+	return {
+		...report,
+		facts,
+		previous,
+		hours,
+		channels: fitted(report.channels, [facts], [previous]),
+		guests: fitted(report.guests, [facts], [previous]),
+		stay: { averageMinutes: 104, groups: 12 },
+		courses: [
+			{ name: "季節のおまかせコース", quantity: 14, groups: 5 },
+			{ name: "飲み放題つき宴会コース", quantity: 8, groups: 1 },
+		],
+		next: {
+			...report.next,
+			groups: next.count,
+			people: next.covers,
+			hours: shares.map((share, index) => ({
+				hour: 17 + index,
+				groups: Math.round(next.count * share),
+				people: Math.round(next.covers * share),
+			})),
+		},
+	};
+}
 function answerFor(url: URL, data: unknown): unknown {
 	const { pathname, searchParams } = url;
+	if (pathname.endsWith("/booking/calendar")) {
+		// 予約ページの休業日を、店舗の定休日（水曜日）に合わせる
+		const { days } = data as GuestCalendar;
+		return {
+			days: days.map(({ date, state }) => ({
+				date,
+				state: isClosedOn(date) ? "closed" : state === "closed" ? "available" : state,
+			})),
+		};
+	}
 	if (!pathname.startsWith("/v1/business/")) return toSample(data);
 	if (pathname.endsWith("/analytics/week")) return sampleWeek();
 	if (pathname.endsWith("/analytics/discovery")) return sampleDiscovery(searchParams.get("sort"));
 	if (pathname.endsWith("/analytics/reservations")) {
 		return sampleReservations(searchParams.get("from")!, searchParams.get("to")!);
 	}
+	if (pathname.endsWith("/analytics/day")) return toSample(sampleDayReport(data as DayReport));
 	if (pathname.endsWith("/calendar")) return sampleCalendar(data as LedgerCalendar);
 	if (pathname.endsWith("/special-days")) {
 		const calendar = data as StoreCalendar;
@@ -540,6 +651,12 @@ function answerFor(url: URL, data: unknown): unknown {
 			...calendar,
 			days: calendar.days.map((day) => ({ ...day, reservations: bookedOn(day.date) })),
 		};
+	}
+	if (pathname.endsWith(`/guests/${GUEST_ID}/visits`)) return toSample(sampleVisits(data as GuestVisits));
+	if (pathname.endsWith(`/guests/${GUEST_ID}`)) return toSample(sampleGuest(data as GuestDetail));
+	if (pathname.endsWith("/guests")) {
+		const list = data as GuestList;
+		return toSample({ ...list, items: list.items.map(sampleCard) });
 	}
 	if (pathname.endsWith("/home")) return toSample(sampleHome(data as StoreHome));
 	if (pathname.endsWith("/coupons")) {

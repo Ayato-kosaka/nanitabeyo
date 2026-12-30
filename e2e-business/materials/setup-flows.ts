@@ -368,9 +368,10 @@ const guestMessages: Flow = {
 		const dialog = page.getByRole("dialog", { name: "宛先を修正して再送信する" });
 		return async (scene) => {
 			await scene.start();
-			scene.say("予約の一覧で、来店前の確認の結果を確認します");
-			scene.hold(1);
-			await scene.zoom(item);
+			scene.say("予約の一覧で、来店前の確認への回答を確認します");
+			await scene.reveal(item, 0.4);
+			scene.hold(1.4);
+			await scene.zoom(item.getByText("回答なし").first());
 			scene.hold(2.4);
 			await scene.zoom();
 			scene.say("予約の詳細に、通知の種類・日時・結果を表示します");

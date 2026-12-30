@@ -314,7 +314,7 @@ test("通信の切断が長く、席の移動が行われなかった場合は�
 	await expect(created(page)).toHaveCount(0);
 	await strip.getByRole("button", { name: "確認する" }).click();
 	const list = page.getByRole("dialog", { name: "接続の回復後に変更された予約" });
-	await expect(list.getByRole("listitem").filter({ hasText: "久遠寺 透子" })).toContainText("席を確保できていません");
+	await expect(list.getByRole("listitem").filter({ hasText: "久遠寺 透子" })).toContainText("未配席です");
 	const { reservationId, from, to } = found.proposal.moves[0]!;
 	const kept = list.getByRole("listitem").filter({ hasText: nameOf(found, reservationId) });
 	await expect(kept).toContainText(`${namesOf(found.state, to)} → ${namesOf(found.state, from)}`);
@@ -364,7 +364,11 @@ test("高さの低い画面でも、確認画面の操作のボタンがすべ�
 			await expect(review.getByRole("button", { name: label })).toBeInViewport({ ratio: 1 });
 		}
 		// 本文は中でスクロールして最後まで読める
-		await review.getByText("登録後は、「配席」の変更点に表示します").scrollIntoViewIfNeeded();
+		await review.getByText("登録後は、「配席」の変更点に表示します").evaluate((text) => {
+			let box = text.parentElement;
+			while (box && box.scrollHeight <= box.clientHeight) box = box.parentElement;
+			box?.scrollTo(0, box.scrollHeight);
+		});
 		await expect(review.getByText("登録後は、「配席」の変更点に表示します")).toBeInViewport({ ratio: 1 });
 		await inspect(page, `review-${name}`);
 	}
@@ -501,7 +505,7 @@ test("日報からお断りの記録を 1 件ずつ確認し、誤って記録�
 	await ask.getByRole("button", { name: "記録を取り消す" }).click();
 	await expect(staff).toHaveCount(3);
 	// 先の来店日に誤って記録したものも、その日を待たずに確認できる
-	await sheet.getByRole("button", { name: "次の日" }).click();
+	await sheet.getByRole("button", { name: "翌日" }).click();
 	await expect(sheet).toContainText("この来店日のお断りの記録はありません");
 	await sheet.getByRole("button", { name: "閉じる" }).click();
 	await expect(figure).toContainText("5組");

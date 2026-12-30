@@ -281,8 +281,9 @@
 	--heat-1: #e9eef6;
 	--heat-2: #ccd8ea;
 	--heat-3: #a3b8d8;
-	--heat-4: #7592c2;
+	--heat-4: #7f9bc8;
 	--heat-5: #4a6fa8;
+	--on-heat-4: var(--ink);
 	--on-heat-5: #ffffff;
 	--hatch: repeating-linear-gradient(135deg, #f0f0f0 0 1px, #ffffff 1px 6px);
 	/* 増減。向きではなく、店舗にとっての良否で決める */
@@ -429,6 +430,7 @@
 	--heat-3: #315d92;
 	--heat-4: #4a83c4;
 	--heat-5: #8ab8f0;
+	--on-heat-4: #111827;
 	--on-heat-5: #111827;
 	--hatch: repeating-linear-gradient(135deg, #30343a 0 1px, #1d2024 1px 6px);
 	--good: #8fd0a6;
