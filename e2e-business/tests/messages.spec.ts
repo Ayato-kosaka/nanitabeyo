@@ -134,7 +134,7 @@ test("見本の台帳: 通知の結果・来店前の確認の回答・再送信
 	await dialog.getByRole("button", { name: "再送信する" }).click();
 	await expect(page.getByText("通知を記録しました（お試しのため、実際には送信されません）")).toBeVisible();
 	await expect(section).not.toContainText("お客様に未達です");
-	await expect(page.getByTestId("reservation-messages").getByRole("listitem").first()).toContainText("お試し");
+	await expect(page.getByTestId("reservation-messages").getByRole("listitem").first()).toContainText("デモ");
 	// 再送信した項目は、受付管理で対応済みになる
 	await page.getByRole("link", { name: /受付/ }).first().click();
 	await expect(page.getByRole("listitem").filter({ hasText: "通知の未達" })).toHaveCount(0);

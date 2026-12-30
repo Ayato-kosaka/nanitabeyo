@@ -184,10 +184,7 @@ test("役割でできることを変えると、対象の人を見せてから�
 	const { sent } = await openOrg(page);
 	await page.goto("/app/org/roles");
 	if (info.project.name === "phone") await page.getByRole("radio", { name: "スタッフ" }).click();
-	await page
-		.getByRole("checkbox", { name: "スタッフ: 料理とコースの変更" })
-		.first()
-		.click();
+	await page.getByRole("checkbox", { name: "スタッフ: 料理とコースの変更" }).first().click();
 	// 固定の見出しと保存の帯に隠れた行は小さく測られるので、全部の行が見える高さで検査する
 	const size = page.viewportSize()!;
 	await page.setViewportSize({ ...size, height: 4000 });
