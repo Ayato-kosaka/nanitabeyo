@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from "react-native";
 import { Navigation, RotateCw } from "lucide-react-native";
 import MapViewClass from "react-native-maps";
 import MapView, { type Region } from "@/components/MapView";
@@ -28,12 +28,14 @@ import {
 } from "@/features/myDishes/stores/useMyDishesViewportStore";
 import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
-import type { MyDishPin } from "@shared/api/v1/res";
 import { MY_DISHES_EVENTS, buildMapAreaPayload } from "../analytics";
 import { regionToArea } from "../geo";
 import { selectActiveFilterCount, useMyDishesFilterStore } from "../stores/useMyDishesFilterStore";
 import { useMyDishesMapPinsQuery } from "../hooks/useMyDishesMapPinsQuery";
 import { useMyDishesFeedScopeStore } from "../stores/useMyDishesFeedScopeStore";
+import { hasRecord, mergeRewardStores, type MyDishMapPin } from "../mapPins";
+import { useRewardStores } from "@/features/rewards/hooks/useRewards";
+import { useRewardFormat } from "@/features/rewards/lib/format";
 import { MyDishesMapSheet } from "./MyDishesMapSheet";
 import { DeletedMediaTombstone } from "@/components/DeletedMediaTombstone";
 import { MyDishClusterMarker } from "./MyDishClusterMarker";
@@ -78,7 +80,20 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 	// #1629【32】空状態の出し分けに使う。エリアが効いているか / 何か絞り込みが効いているか（下の showEmpty 参照）
 	const hasAreaFilter = useMyDishesFilterStore((s) => s.filter.area !== null);
 	const activeFilterCount = useMyDishesFilterStore(selectActiveFilterCount);
-	const { pins, isLoading, error, hasFetchedInitial, truncated, refresh } = useMyDishesMapPinsQuery({ enabled });
+	const {
+		pins: recordPins,
+		isLoading,
+		error,
+		hasFetchedInitial,
+		truncated,
+		refresh,
+	} = useMyDishesMapPinsQuery({ enabled });
+	// #2280 報酬のある店舗を、記録のピンと同じ地図に重ねる。同じ店舗は 1 つのピンにまとめる
+	const showsRewards = useMyDishesFilterStore((s) => s.filter.showsRewards);
+	const area = useMyDishesFilterStore((s) => s.filter.area);
+	const rewardStores = useRewardStores(enabled && showsRewards, area);
+	const rewardFormat = useRewardFormat();
+	const pins = useMemo(() => mergeRewardStores(recordPins, rewardStores), [recordPins, rewardStores]);
 
 	const initialRegion = useMemo<Region>(() => (isJapanese ? REGION_JP : INITIAL_REGION), [isJapanese]);
 
@@ -303,19 +318,27 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 	}, [visiblePins]);
 
 	const handlePinPress = useCallback(
-		(pin: MyDishPin) => {
+		(pin: MyDishMapPin) => {
 			lightImpact();
 			logFrontendEvent({
 				event_name: MY_DISHES_EVENTS.mapPinSelected,
 				error_level: "log",
 				payload: { restaurantId: pin.restaurant.id },
 			});
+			// #2280 自分の記録が無い店舗には開く Feed が無い。店舗詳細へ移る
+			if (!hasRecord(pin)) {
+				router.push({
+					pathname: "/[locale]/restaurant/[restaurantId]",
+					params: { locale, restaurantId: pin.restaurant.id },
+				});
+				return;
+			}
 			// 縦フリックで «前後の店舗» へ行けるよう、いま出ているピンの並びを置いてから push する。
 			// （#1629 一覧はこの並びを使わない。あちらは listItems へ «行» を置く）
 			// 並びは viewport 依存なので filter store にも URL にも入れない（§3-2 / #1397）
 			useMyDishesFeedScopeStore
 				.getState()
-				.setRestaurantIds(pinsRef.current.map((p) => p.restaurant.id));
+				.setRestaurantIds(pinsRef.current.filter(hasRecord).map((p) => p.restaurant.id));
 			router.push({
 				pathname: "/[locale]/(tabs)/my-dishes/feed",
 				params: { locale, scope: "restaurant", restaurantId: pin.restaurant.id },
@@ -325,10 +348,16 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 	);
 
 	const handleSheetSwipeUp = useCallback(() => {
-		const first = pinsRef.current[0];
+		const first = pinsRef.current.find(hasRecord);
 		if (first) handlePinPress(first);
 	}, [handlePinPress]);
 
+	// #2280 報酬の行のぶんだけシートが高くなる。現在地ボタンがシートに隠れないよう、上端に合わせる
+	const [sheetHeight, setSheetHeight] = useState(0);
+	const handleSheetLayout = useCallback((event: LayoutChangeEvent) => {
+		setSheetHeight(event.nativeEvent.layout.height);
+	}, []);
+	const hasVisibleReward = visiblePins.some((pin) => pin.reward);
 
 	// クラスタを押したら «もう一段ほどく»。中のピンの外接矩形へ寄せる
 	const handleClusterPress = useCallback(
@@ -370,12 +399,13 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 									undefined)
 						}
 						bubbleContent={cluster.pins[0].isOwnMediaDeleted ? <DeletedMediaTombstone variant="pin" /> : undefined}
+						label={cluster.pins[0].reward && rewardFormat.amount(cluster.pins[0].reward)}
 					/>
 				) : (
 					<MyDishClusterMarker key={cluster.id} cluster={cluster} onPress={() => handleClusterPress(cluster)} />
 				),
 			),
-		[clusters, handleClusterPress, handlePinPress],
+		[clusters, handleClusterPress, handlePinPress, rewardFormat],
 	);
 
 	const showInitialLoading = isLoading && !hasFetchedInitial && !error;
@@ -488,7 +518,7 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 			{/* #1375（9 巡目・オーナー指摘）現在地へ戻る口。地図の右下（シートの上）へ置く */}
 			<TouchableOpacity
 				testID="my-dishes-map-current-location"
-				style={styles.currentLocationButton}
+				style={[styles.currentLocationButton, hasVisibleReward && { bottom: Math.max(180, sheetHeight) }]}
 				onPress={handleCurrentLocation}
 				accessibilityRole="button"
 				accessibilityLabel={i18n.t("MyDishes.map.currentLocation")}>
@@ -502,7 +532,8 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 			<MyDishesMapSheet
 				pins={visiblePins}
 				onSelectPin={handlePinPress}
-				onSwipeUp={visiblePins.length > 0 ? handleSheetSwipeUp : undefined}
+				onSwipeUp={visiblePins.some(hasRecord) ? handleSheetSwipeUp : undefined}
+				onLayout={handleSheetLayout}
 			/>
 		</View>
 	);

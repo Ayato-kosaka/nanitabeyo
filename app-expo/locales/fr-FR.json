@@ -1740,13 +1740,14 @@
 		"ruleFree": "Partagez librement votre avis et votre note. Une note basse ne change pas la récompense.",
 		"ruleInvalid": "Les résultats issus de vos propres actions, les publications du personnel du restaurant et les résultats frauduleux ne comptent pas. Si une fraude est constatée ensuite, la récompense est annulée.",
 		"ruleDelete": "Les publications supprimées avant la confirmation ne sont pas prises en compte.",
-		"joinTitle": "Ce restaurant a une campagne en cours",
-		"joinFocus": "Plats à mettre en avant : {{items}}",
-		"joinBody": "Cette publication peut être récompensée et affichera « Sponsorisé ». Partagez librement votre avis et votre note.",
-		"joinUnregistered": "Pour recevoir des récompenses, inscrivez-vous dans « Campagnes et récompenses » sur votre profil.",
-		"joinToggle": "Recevoir une récompense",
-		"joinOff": "Aucune récompense, et « Sponsorisé » ne sera pas affiché",
-		"declare": "J’ai reçu des produits gratuits ou une remise du restaurant",
-		"declareNote": "Activez cette option si c’est le cas. La publication affichera « Sponsorisé »."
+		"yen": "{{amount}} ¥",
+		"total": "Récompense totale {{amount}}",
+		"daysLeft": "{{n}} jours restants",
+		"dayLeft": "1 jour restant",
+		"summary": "{{total}} · {{left}}",
+		"target": "Donne droit à une récompense",
+		"noPhoto": "Sans photo, l'enregistrement ne donne pas droit à une récompense",
+		"legend": "Récompense",
+		"showOnMap": "Afficher sur la carte les restaurants avec récompense"
 	}
 }

@@ -1,0 +1,57 @@
+import i18n from "@/lib/i18n";
+import { isRewardOpen, rewardDaysLeft, rewardFormat } from "./format";
+
+jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
+
+const NOW = Date.parse("2026-12-30T12:00:00Z");
+const HOUR = 3_600_000;
+const reward = (hours: number, totalMinor = 1234, currency = "JPY") => ({
+	totalMinor,
+	currency,
+	endsMs: NOW + hours * HOUR,
+});
+
+beforeAll(() => {
+	jest.useFakeTimers().setSystemTime(NOW);
+});
+afterAll(() => {
+	jest.useRealTimers();
+	i18n.locale = "ja-JP";
+});
+
+describe("報酬の残りの日数", () => {
+	it.each([
+		[24 * 12, 12],
+		[24 * 11 + 1, 12],
+		[24, 1],
+		[1, 1],
+	])("あと %i 時間は、残り %i 日", (hours, days) => {
+		expect(rewardDaysLeft(reward(hours), NOW)).toBe(days);
+	});
+
+	it("終わりの時刻を過ぎた報酬は、出さない", () => {
+		expect(isRewardOpen(reward(1), NOW)).toBe(true);
+		expect(isRewardOpen(reward(0), NOW)).toBe(false);
+	});
+});
+
+describe("報酬の書き方", () => {
+	it("日本語は «報酬の合計 1,234円・残り12日»", () => {
+		i18n.locale = "ja-JP";
+		const format = rewardFormat("ja-JP");
+		expect(format.amount(reward(288))).toBe("1,234円");
+		expect(format.summary(reward(288))).toBe("報酬の合計 1,234円・残り12日");
+	});
+
+	it("英語は単数と複数を書き分ける", () => {
+		i18n.locale = "en-US";
+		const format = rewardFormat("en-US");
+		expect(format.summary(reward(288))).toBe("Total reward ¥1,234 · 12 days left");
+		expect(format.left(reward(3))).toBe("1 day left");
+	});
+
+	it("円以外の通貨は、最小単位の桁を直して出す", () => {
+		i18n.locale = "en-US";
+		expect(rewardFormat("en-US").amount(reward(288, 1234, "USD"))).toBe("$12.34");
+	});
+});

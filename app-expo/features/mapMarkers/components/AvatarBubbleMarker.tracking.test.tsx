@@ -13,6 +13,7 @@ pan が重くなるだけでなくネイティブヒープを食い潰して落�
 理由の全文は `features/mapMarkers/hooks/useMarkerViewTracking.ts`。
 */
 import React from "react";
+import { Platform, StyleSheet } from "react-native";
 import { act, create } from "react-test-renderer";
 import { AvatarBubbleMarker } from "./AvatarBubbleMarker";
 import { MARKER_TRACKING_MAX_WAIT_MS, MARKER_TRACKING_SETTLE_MS } from "../hooks/useMarkerViewTracking";
@@ -157,5 +158,54 @@ describe("AvatarBubbleMarker の tracksViewChanges", () => {
 			tree.update(<AvatarBubbleMarker coordinate={coordinate} uri="https://example.com/a.jpg" />);
 		});
 		expect(latestTracks()).toBe(false);
+	});
+});
+
+describe("#2280 ピンの下の文字", () => {
+	const coordinate = { latitude: 35.68, longitude: 139.76 };
+	const os = Platform.OS;
+	beforeEach(() => {
+		jest.useFakeTimers();
+		markerProps.length = 0;
+	});
+	afterEach(() => {
+		Platform.OS = os;
+		jest.useRealTimers();
+	});
+
+	const draw = (platform: typeof Platform.OS, label?: string) => {
+		Platform.OS = platform;
+		let tree!: ReturnType<typeof create>;
+		act(() => {
+			tree = create(<AvatarBubbleMarker coordinate={coordinate} label={label} />);
+		});
+		const { anchor, children } = markerProps[markerProps.length - 1] as {
+			anchor: { x: number; y: number };
+			children: React.ReactElement<{ style: object }>;
+		};
+		const { width, height } = StyleSheet.flatten(children.props.style) as { width: number; height: number };
+		return {
+			texts: tree.root.findAll((node) => typeof node.type === "string" && node.props.testID === "map-marker-label")
+				.length,
+			anchor,
+			width,
+			height,
+		};
+	};
+
+	it("渡さなければ、大きさも位置も従来と同じ", () => {
+		expect(draw("ios")).toEqual({ texts: 0, anchor: { x: 0.5, y: 0.85 }, width: 48, height: 52 });
+	});
+
+	it("iOS は容器を広げても、ピンの先が同じ座標を指す", () => {
+		const plain = draw("ios");
+		const labelled = draw("ios", "1,234円");
+		expect(labelled.texts).toBe(1);
+		expect(labelled.height).toBeGreaterThan(plain.height);
+		expect(labelled.anchor.y * labelled.height).toBeCloseTo(plain.anchor.y * plain.height);
+	});
+
+	it("Android はビットマップの上限で欠けるため、文字を描かず大きさも変えない", () => {
+		expect(draw("android", "1,234円")).toEqual({ ...draw("android"), texts: 0 });
 	});
 });

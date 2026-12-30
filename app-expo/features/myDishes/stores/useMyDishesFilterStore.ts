@@ -78,6 +78,8 @@ export type MyDishesFilter = {
 	 * 例: `["timeSlot:dinner", "scene:friends"]`。1 軸につき高々 1 件で、複数軸を重ねられる
 	 */
 	featureKeys: string[];
+	/** #2280 報酬のある店舗を地図に重ねるか。地図の表示だけに効き、記録の取得の条件には入れない */
+	showsRewards: boolean;
 };
 
 export type MyDishesFilterStore = {
@@ -100,6 +102,7 @@ export const DEFAULT_MY_DISHES_FILTER: MyDishesFilter = {
 	area: null,
 	sort: "-occurredAt",
 	featureKeys: [],
+	showsRewards: true,
 };
 
 /**

@@ -13,6 +13,7 @@ import TestRenderer from "react-test-renderer";
 
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 jest.mock("expo-image", () => ({ Image: () => null }));
+jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
 jest.mock("@/lib/image", () => ({ getCacheKeyForImage: (uri: string) => uri }));
 
 import { MY_DISH_STATUS_COLORS, countMyDishStatuses } from "./statusColors";
@@ -105,6 +106,21 @@ describe("#1375 / #1834 食べたい=オレンジ / 食べた=緑 の内訳表�
 				),
 		);
 		expect(dots).toHaveLength(2);
+	});
+
+	it("報酬のある店舗が帯にあるときだけ、凡例に «報酬あり» と、店名の下に報酬の行を出す", () => {
+		const reward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 };
+		const labels = (tree: TestRenderer.ReactTestRenderer) =>
+			tree.root.findAllByType(Text).map((node) => node.props.children);
+		const plain = render(<MyDishesMapSheet pins={[pin("記録だけ", 1, 0)]} onSelectPin={jest.fn()} />);
+		expect(labels(plain)).not.toContain("Rewards.legend");
+		expect(countOf(plain, "my-dishes-map-tile-reward")).toBe(0);
+
+		const mixed = render(
+			<MyDishesMapSheet pins={[pin("記録だけ", 1, 0), { ...pin("報酬", 0, 0), reward }]} onSelectPin={jest.fn()} />,
+		);
+		expect(labels(mixed)).toContain("Rewards.legend");
+		expect(countOf(mixed, "my-dishes-map-tile-reward")).toBe(1);
 	});
 
 	it("地図の帯タイルは pin.counts をそのまま出し、0 件の側は描かない", () => {

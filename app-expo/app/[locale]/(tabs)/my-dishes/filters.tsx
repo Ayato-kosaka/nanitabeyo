@@ -21,6 +21,8 @@ import {
 import i18n from "@/lib/i18n";
 import { MY_DISHES_EVENTS, buildFilterAppliedPayload } from "@/features/myDishes/analytics";
 import { buildCategoryFacets } from "@/features/myDishes/categoryFacets";
+import { useRewardsEnabled } from "@/features/rewards/hooks/useRewards";
+import { SettingsToggleItem } from "@/features/settings/components/SettingsToggleItem";
 import { useMyDishesStore, selectMyDishesByQuery } from "@/features/myDishes/stores/useMyDishesStore";
 import { selectFilterQueryKey } from "@/features/myDishes/stores/useMyDishesFilterStore";
 import {
@@ -241,6 +243,7 @@ export default function MyDishesFiltersScreen() {
 	const filter = useMyDishesFilterStore((s) => s.filter);
 	const patch = useMyDishesFilterStore((s) => s.patch);
 	const clearArea = useMyDishesFilterStore((s) => s.clearArea);
+	const isRewardsEnabled = useRewardsEnabled();
 
 	/*
 	#1629【43】【設計】**エリアの絞り込みは、どのビューから開いても出す。**
@@ -618,6 +621,23 @@ export default function MyDishesFiltersScreen() {
 					)}
 				</View>
 
+				{/* #2280 報酬のある店舗は、記録のピンと同じ地図に重なる。消したい人のための切り替え */}
+				{isRewardsEnabled && (
+					<View style={styles.toggleRow}>
+						<SettingsToggleItem
+							label={i18n.t("Rewards.showOnMap")}
+							value={draft.showsRewards}
+							onValueChange={(showsRewards) => {
+								lightImpact();
+								patchDraft({ showsRewards });
+							}}
+							textStyle={styles.toggleLabel}
+							isLast
+							testID="my-dishes-filter-rewards"
+						/>
+					</View>
+				)}
+
 				{/* #1375 実機確認: 期間の絞り込みはこの画面から廃止した。
 				    日付で見たいときは Calendar から Dish Feed へ入る導線が担当する */}
 			</ScrollView>
@@ -653,6 +673,16 @@ const createStyles = (c: Palette) =>
 		},
 		section: {
 			marginTop: 20,
+		},
+		// 行の部品は自分で左右 16・上下 16 の余白を持つ。画面の余白と重ねない
+		toggleRow: {
+			marginTop: 4,
+			marginHorizontal: -16,
+		},
+		toggleLabel: {
+			fontSize: 14,
+			fontWeight: "700",
+			color: c.textPrimaryAlt,
 		},
 		axisChip: {
 			alignSelf: "flex-start",

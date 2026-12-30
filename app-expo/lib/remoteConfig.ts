@@ -47,7 +47,7 @@ export type RemoteConfigSource = "default" | "cache" | "network";
  *    ログ経路の外側（`components/SplashHandler.tsx`）で 1 回だけ行う。
  */
 export const DEFAULT_REMOTE_CONFIG: RemoteConfigValues = Object.freeze({
-	// ── (a) app-expo が実際に読むキー（`getRemoteConfig` の参照箇所は以下の 5 つだけ）──
+	// ── (a) app-expo が実際に読むキー（`getRemoteConfig` の参照箇所は以下の 6 つだけ）──
 	//    ここが古いと実害が出うるので config.json と同値を維持すること。
 
 	/**
@@ -65,6 +65,8 @@ export const DEFAULT_REMOTE_CONFIG: RemoteConfigValues = Object.freeze({
 	v1_dish_comment_review_show_number: "140",
 	/** `features/dishMedia/hooks/useMediaTracking.ts` — 画像の閲覧完了とみなす滞在時間(ms) */
 	v1_dish_media_image_completion_threshold_ms: "3000",
+	/** `features/rewards/hooks/useRewards.ts` — 応援と報酬の表示の公開。値が届くまでは出さない（#2280） */
+	v1_rewards_enabled: "false",
 
 	// ── (b) app-expo からは 1 箇所も参照されていないキー ──
 	//    バックエンド専用。`RemoteConfigValues` 型を満たすために置いているだけで、
@@ -130,6 +132,27 @@ let currentSource: RemoteConfigSource = "default";
 /** AsyncStorage の読み出しを 1 プロセスに 1 回だけにする（`retry()` で再入するため） */
 let hasHydratedFromStorage = false;
 
+const listeners = new Set<() => void>();
+
+/**
+ * #2280 値が差し替わったことを受け取る。
+ *
+ * 描画は CDN の取得を待たないため、`getRemoteConfig()` を描画中に 1 回読むだけでは、
+ * 後から届いた値が画面に反映されない。画面の出し分けに使うキーは、これと組み合わせて読む。
+ */
+export const subscribeRemoteConfig = (listener: () => void): (() => void) => {
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+};
+
+const applyValues = (values: RemoteConfigValues, source: RemoteConfigSource): void => {
+	cachedValues = values;
+	currentSource = source;
+	listeners.forEach((listener) => listener());
+};
+
 /**
  * 未知の値から「文字列の値だけを持つ辞書」を取り出す。
  *
@@ -172,8 +195,7 @@ const hydrateFromStorage = async (): Promise<void> => {
 		// 🛑 読み出しを待っている間に CDN の取得が先に終わっていたら、新しい値を古い値で潰さない
 		if (currentSource === "network") return;
 
-		cachedValues = { ...DEFAULT_REMOTE_CONFIG, ...(values as Partial<RemoteConfigValues>) };
-		currentSource = "cache";
+		applyValues({ ...DEFAULT_REMOTE_CONFIG, ...(values as Partial<RemoteConfigValues>) }, "cache");
 	} catch {
 		// 保存領域が読めなくても既定値で動ける。ここで落ちる理由は無い
 	}
@@ -294,8 +316,7 @@ export const initRemoteConfig = async (): Promise<RemoteConfigValues> => {
 
 	// #1092 CDN 側にキーが欠けていても undefined を配らない（従来は undefined → parseInt で NaN）。
 	// 取得できたキーは常に CDN の値が既定値・保存値を上書きする
-	cachedValues = { ...DEFAULT_REMOTE_CONFIG, ...(config as Partial<RemoteConfigValues>) };
-	currentSource = "network";
+	applyValues({ ...DEFAULT_REMOTE_CONFIG, ...(config as Partial<RemoteConfigValues>) }, "network");
 
 	// 次回起動でこの値を即座に使えるようにする。保存に失敗しても握り潰す（今回の起動には影響しない）
 	await persistToStorage(config);

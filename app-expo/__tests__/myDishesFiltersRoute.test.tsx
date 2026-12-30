@@ -40,6 +40,8 @@ jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: je
 jest.mock("@/hooks/useScreenTrace", () => ({ useScreenTrace: () => {} }));
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
+let mockIsRewardsEnabled = false;
+jest.mock("@/features/rewards/hooks/useRewards", () => ({ useRewardsEnabled: () => mockIsRewardsEnabled }));
 jest.mock("react-native-safe-area-context", () => {
 	const ReactActual = jest.requireActual("react");
 	const { View: RNView } = jest.requireActual("react-native");
@@ -126,6 +128,27 @@ beforeEach(() => {
 afterEach(async () => {
 	await act(async () => {
 		mountedTrees.splice(0).forEach((tree) => tree.unmount());
+	});
+});
+
+describe("#2280 報酬のある店舗の表示の切り替え", () => {
+	afterEach(() => {
+		mockIsRewardsEnabled = false;
+	});
+
+	it("公開していない間は、行を出さない", async () => {
+		expect(exists(await render(<MyDishesFiltersScreen />), "my-dishes-filter-rewards")).toBe(false);
+	});
+
+	it("初期値はオンで、«適用» を押したときに反映する", async () => {
+		mockIsRewardsEnabled = true;
+		const tree = await render(<MyDishesFiltersScreen />);
+		const row = () => tree.root.findAll((node) => node.props?.testID === "my-dishes-filter-rewards")[0];
+		expect(row().props.value).toBe(true);
+		await act(async () => row().props.onValueChange(false));
+		expect(useMyDishesFilterStore.getState().filter.showsRewards).toBe(true);
+		await press(tree, "my-dishes-filter-apply");
+		expect(useMyDishesFilterStore.getState().filter.showsRewards).toBe(false);
 	});
 });
 

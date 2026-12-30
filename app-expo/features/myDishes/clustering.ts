@@ -1,10 +1,10 @@
-import type { MyDishPin } from "@shared/api/v1/res";
 import {
 	clusterMapPins,
 	cullPinsToViewport as cullMapPinsToViewport,
 	type ClusterViewport,
 	type MapPinCluster,
 } from "@/features/map/clustering";
+import type { MyDishMapPin } from "./mapPins";
 
 /**
  * #1375 my-dishes の Map のクラスタリング。
@@ -35,12 +35,12 @@ export {
 	type ClusterViewport,
 } from "@/features/map/clustering";
 
-export type MyDishPinCluster = MapPinCluster<MyDishPin>;
+export type MyDishPinCluster = MapPinCluster<MyDishMapPin>;
 
-export function clusterMyDishPins(pins: readonly MyDishPin[], region: ClusterViewport | null): MyDishPinCluster[] {
+export function clusterMyDishPins(pins: readonly MyDishMapPin[], region: ClusterViewport | null): MyDishPinCluster[] {
 	return clusterMapPins(pins, region);
 }
 
-export function cullPinsToViewport(pins: readonly MyDishPin[], region: ClusterViewport | null): MyDishPin[] {
+export function cullPinsToViewport(pins: readonly MyDishMapPin[], region: ClusterViewport | null): MyDishMapPin[] {
 	return cullMapPinsToViewport(pins, region);
 }

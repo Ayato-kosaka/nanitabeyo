@@ -1740,13 +1740,14 @@
 		"ruleFree": "Share your honest opinion and rating. A low rating does not change your reward.",
 		"ruleInvalid": "Results from your own actions, posts by restaurant staff and fraudulent results are not counted. Rewards may be reversed if fraud is found later.",
 		"ruleDelete": "Posts deleted before rewards are confirmed are not eligible.",
-		"joinTitle": "This restaurant has an open campaign",
-		"joinFocus": "Dishes to feature: {{items}}",
-		"joinBody": "This post is eligible for rewards and will show “Sponsored”. Please share your honest opinion and rating.",
-		"joinUnregistered": "To receive rewards, register under “Campaigns and rewards” on your profile page.",
-		"joinToggle": "Receive rewards",
-		"joinOff": "Not eligible for rewards. “Sponsored” will not be shown.",
-		"declare": "I received free items or a discount from the restaurant",
-		"declareNote": "Turn this on if it applies. Your post will show “Sponsored”."
+		"yen": "¥{{amount}}",
+		"total": "Total reward {{amount}}",
+		"daysLeft": "{{n}} days left",
+		"dayLeft": "1 day left",
+		"summary": "{{total}} · {{left}}",
+		"target": "Eligible for rewards",
+		"noPhoto": "Records without a photo are not eligible for rewards",
+		"legend": "Reward",
+		"showOnMap": "Show restaurants with rewards on the map"
 	}
 }

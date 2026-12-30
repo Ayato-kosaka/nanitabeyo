@@ -16,6 +16,12 @@ jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP", isJ
 jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: jest.fn() }) }));
 jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: () => null }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
+// #2280 取得と公開の切り替えは features/rewards の試験で見る。ここでは、渡した条件と重ね方だけを見る
+let mockRewardStores: RewardStore[] = [];
+const mockUseRewardStores = jest.fn((isShown: boolean, _area: unknown) => (isShown ? mockRewardStores : []));
+jest.mock("@/features/rewards/hooks/useRewards", () => ({
+	useRewardStores: (isShown: boolean, area: unknown) => mockUseRewardStores(isShown, area),
+}));
 
 // #1375 G2: Map の初期表示。既定は «現在地が取れない»（= 権限拒否）にして従来挙動を壊さない
 const mockGetCurrentLocationPosition = jest.fn(() => Promise.reject(new Error("denied")));
@@ -69,6 +75,7 @@ const pinPresses: Array<() => void> = [];
 const pinUris: Array<string | undefined> = [];
 // #1513 墓標のピンは «uri を渡さず bubbleContent を渡す» ので、その有無も拾う
 const pinBubbleContents: Array<unknown> = [];
+const pinLabels: Array<string | undefined> = [];
 jest.mock("@/features/mapMarkers", () => {
 	const ReactActual = jest.requireActual("react");
 	const { View: RNView } = jest.requireActual("react-native");
@@ -78,12 +85,15 @@ jest.mock("@/features/mapMarkers", () => {
 			uri,
 			testID,
 			bubbleContent,
+			label,
 		}: {
 			onPress?: () => void;
 			uri?: string;
 			testID?: string;
 			bubbleContent?: unknown;
+			label?: string;
 		}) => {
+			pinLabels.push(label);
 			if (onPress) pinPresses.push(onPress);
 			pinUris.push(uri);
 			pinBubbleContents.push(bubbleContent);
@@ -128,9 +138,11 @@ import React, { act } from "react";
 import { Text } from "react-native";
 import TestRenderer from "react-test-renderer";
 import type { MyDishPin } from "@shared/api/v1/res";
+import type { RewardStore } from "@shared/contracts/rewards";
 import { MyDishesMapView } from "./MyDishesMapView";
 import { selectFilterQueryKey, useMyDishesFilterStore } from "../stores/useMyDishesFilterStore";
 import { useMyDishesViewportStore } from "../stores/useMyDishesViewportStore";
+import { useMyDishesFeedScopeStore } from "../stores/useMyDishesFeedScopeStore";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -180,6 +192,8 @@ beforeEach(() => {
 	clusterPresses.length = 0;
 	pinUris.length = 0;
 	pinBubbleContents.length = 0;
+	pinLabels.length = 0;
+	mockRewardStores = [];
 	sheetPinLists.length = 0;
 	mockAnimateToRegion.mockClear();
 	mockGetCurrentLocationPosition.mockReset();
@@ -309,6 +323,66 @@ describe("#1375 ピンタップは Dish Feed（restaurant スコープ）へ遷�
 		expect(useMyDishesFilterStore.getState().filter).toBe(filterBefore);
 		expect(selectFilterQueryKey(useMyDishesFilterStore.getState())).toBe(queryKeyBefore);
 		expect(useMyDishesFilterStore.getState().filter).not.toHaveProperty("restaurantId");
+	});
+});
+
+describe("#2280 報酬のある店舗を、記録のピンと同じ地図に重ねる", () => {
+	const reward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 };
+	const rewardStore = (id: string, longitude: number): RewardStore => ({
+		restaurant: { id, name: id, latitude: 35.5, longitude },
+		thumbnailUrl: null,
+		reward,
+	});
+	const queryResult = (pins: MyDishPin[]) => ({
+		pins,
+		queryKey: "default",
+		isLoading: false,
+		error: null,
+		hasFetchedInitial: true,
+		truncated: false,
+		refresh: jest.fn(),
+	});
+	/** 最後の描画で並んだピン。モックは描画のたびに積む累積の配列である */
+	const lastPins = <T,>(list: T[], count: number) => list.slice(-count);
+
+	beforeEach(() => {
+		mockUseMyDishesMapPinsQuery.mockReturnValue(queryResult([mockPin]));
+		// 記録のある店舗と、離れた場所の記録の無い店舗
+		mockRewardStores = [rewardStore(mockPin.restaurant.id, 139.5), rewardStore("reward-only", 130)];
+	});
+
+	it("記録のある店舗は 1 つのピンにまとめ、金額はどちらのピンにも付く", async () => {
+		await render();
+		expect(sheetPinLists.at(-1)).toHaveLength(2);
+		expect(lastPins(pinLabels, 2)).toEqual(["Rewards.yen", "Rewards.yen"]);
+	});
+
+	it("記録の無い店舗を押すと店舗詳細へ、記録のある店舗は従来どおり Feed へ移る", async () => {
+		await render();
+		const [record, rewardOnly] = lastPins(pinPresses, 2);
+		act(() => rewardOnly());
+		expect(mockPush).toHaveBeenLastCalledWith({
+			pathname: "/[locale]/restaurant/[restaurantId]",
+			params: { locale: "ja-JP", restaurantId: "reward-only" },
+		});
+		act(() => record());
+		expect(mockPush).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/[locale]/(tabs)/my-dishes/feed" }));
+		// Feed の並びに、記録の無い店舗を混ぜない（開く記録が無い）
+		expect(useMyDishesFeedScopeStore.getState().restaurantIds).toEqual([mockPin.restaurant.id]);
+	});
+
+	it("絞り込みでオフにすると、地図とシートの両方から消える", async () => {
+		await render();
+		await act(async () => useMyDishesFilterStore.getState().patch({ showsRewards: false }));
+		expect(mockUseRewardStores).toHaveBeenLastCalledWith(false, null);
+		expect(sheetPinLists.at(-1)).toEqual([mockPin]);
+		expect(pinLabels.at(-1)).toBeUndefined();
+	});
+
+	it("記録が 0 件でも、報酬のある店舗が地図にあれば空の案内を重ねない", async () => {
+		mockUseMyDishesMapPinsQuery.mockReturnValue(queryResult([]));
+		const tree = await render();
+		expect(tree.root.findAll((node) => node.props?.testID === "my-dishes-map-empty-overlay")).toHaveLength(0);
 	});
 });
 

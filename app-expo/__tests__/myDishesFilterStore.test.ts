@@ -44,7 +44,18 @@ describe("#1396 useMyDishesFilterStore が持つもの / 持たないもの", ()
 		// ⚠️ このリストを増やすときは、それが «ユーザーが明示的に選んだもの» か必ず確認すること。
 		// Map の region / viewport / delta をここへ足すと、pan のたびに 964MB のテーブルへクエリが飛ぶ。
 		expect(Object.keys(getState().filter).sort()).toEqual(
-			["area", "categoryIds", "featureKeys", "from", "minRating", "ratings", "sort", "status", "to"].sort(),
+			[
+				"area",
+				"categoryIds",
+				"featureKeys",
+				"from",
+				"minRating",
+				"ratings",
+				"showsRewards",
+				"sort",
+				"status",
+				"to",
+			].sort(),
 		);
 	});
 
@@ -68,11 +79,18 @@ describe("#1396 useMyDishesFilterStore が持つもの / 持たないもの", ()
 			to: null,
 			area: null,
 			sort: "-occurredAt",
+			showsRewards: true,
 		});
 	});
 });
 
 describe("#1396 queryKey が変わる条件", () => {
+	it("#2280 報酬のある店舗の表示を切り替えても、記録は取り直さない", () => {
+		const before = queryKey();
+		getState().patch({ showsRewards: false });
+		expect(queryKey()).toBe(before);
+	});
+
 	it("フィルタを変えなければ何度読んでも同じ（ビュー切替では再取得しない）", () => {
 		const before = queryKey();
 		expect(queryKey()).toBe(before);

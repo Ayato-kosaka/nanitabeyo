@@ -50,7 +50,7 @@ import { ExistingDishMediaPicker } from "./ExistingDishMediaPicker";
 import { DishCategoryStep } from "./DishCategoryStep";
 import { Image } from "expo-image";
 import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
-import { PostDisclosureFields, usePostDisclosure } from "@/features/rewards/components/PostCampaign";
+import { RewardLine } from "@/features/rewards/components/RewardLine";
 import { useProfileStore } from "@/features/profile/stores/useProfileStore";
 import { useEnsureOwnProfileLoaded } from "@/features/profile/hooks/useEnsureOwnProfileLoaded";
 import { mapReviewsKey } from "../constants";
@@ -973,11 +973,6 @@ export function ReviewForm({
 		applyTypedDishCategory(dishCategoryResult.name);
 	}, [dishCategoryResult, applyTypedDishCategory]);
 
-	// #2197 写真や動画を新しく投稿するときだけ、投稿の募集への参加と «無料の提供を受けた» の申告を受け付ける
-	const isNewPost = !effectivePrefilledMedia && mediaState.status === "success";
-	const disclosure = usePostDisclosure(restaurant?.id, isNewPost);
-	const disclosureInput = disclosure.input;
-
 	const handleSubmit = useCallback(async () => {
 		// #1398 B4 写真なし（status: "none"）も投稿できる。`isValid`（価格>0 / コメント / ★>0 /
 		// カテゴリ確定）は写真の有無に関係なくそのまま必須なので、ここは条件を足すだけに留める
@@ -1102,7 +1097,6 @@ export function ReviewForm({
 							thumbnailPath,
 							mediaType: mediaState.media.type,
 							videoDurationMs: mediaState.media.durationSec ? mediaState.media.durationSec * 1000 : undefined,
-							...disclosureInput,
 							review: {
 								comment: reviewText,
 								languageCode: locale,
@@ -1246,7 +1240,6 @@ export function ReviewForm({
 		thumbnailUploadFile,
 		mediumImpact,
 		prefilledMedia,
-		disclosureInput,
 		showSnackbar,
 	]);
 
@@ -1346,6 +1339,15 @@ export function ReviewForm({
 					styles.scrollContent,
 					Platform.OS === "android" && keyboardInset > 0 ? { paddingBottom: keyboardInset } : null,
 				]}>
+				{/* #2280 店名の欄の下の 1 行。ほかの人の写真を使う記録は自分の投稿にならないため、出さない */}
+				{!effectivePrefilledMedia && (
+					<RewardLine
+						restaurantId={restaurant.id}
+						isPhotoSkipped={mediaState.status === "none" && !needsMediaChoiceFirst && !needsDishCategoryFirst}
+						// 記録フローでは店名の欄が下に余白を持つ。見出しの直下に来る画面だけ、ここで空ける
+						style={mediaPickerMode === "manual" ? undefined : styles.rewardLineBelowHeader}
+					/>
+				)}
 				{/* #1375 実機確認（5 巡目）: manual（記録フロー）では **高さを固定しない**。
 				    «写真を撮る / ライブラリ / このお店の写真から選ぶ / スキップ» を積むと
 				    `mediaHeight` に収まらず、上の見出しと下のスキップが切れた（撮って気づいた）。
@@ -1714,9 +1716,6 @@ export function ReviewForm({
 									{i18n.t("Map.consent_review_suffix")}
 								</Text>
 
-								{/* #2197 投稿の募集への参加と、お店から無料の提供を受けたときの申告 */}
-								{isNewPost ? <PostDisclosureFields {...disclosure} /> : null}
-
 								{/*
 						#1398 R4 【設計】記録は「非公開の食事ログ」に見えやすいが、実際は公開レビューであり
 						店舗の平均評価にも載る（#1375 追補 決定1）。誤解を招く UI のまま出さないため、同意文言の
@@ -1861,6 +1860,9 @@ const createStyles = (c: Palette) =>
 		},
 		scrollContent: {
 			paddingBottom: 64,
+		},
+		rewardLineBelowHeader: {
+			paddingTop: 12,
 		},
 		// #1629 写真の上へ移した料理カテゴリー行。左右の余白は formContainer と揃える
 		dishCategoryRowAbovePhoto: {

@@ -203,6 +203,19 @@ describe("#1092 PR3 Remote Config の永続キャッシュ（stale-while-revalid
 		expect(getRemoteConfig().v1_min_frontend_log_level).toBe("warn");
 	});
 
+	it("#2280 CDN の値に差し替わったことを知らせる（画面の出し分けが、後から届いた値に追従する）", async () => {
+		const { getRemoteConfig, initRemoteConfig, subscribeRemoteConfig } = loadRemoteConfig();
+		global.fetch = jest.fn().mockResolvedValue(cdnResponse({ v1_rewards_enabled: "true" })) as any;
+		const seen: string[] = [];
+		const unsubscribe = subscribeRemoteConfig(() => seen.push(getRemoteConfig().v1_rewards_enabled));
+		expect(getRemoteConfig().v1_rewards_enabled).toBe("false");
+
+		await initRemoteConfig();
+
+		expect(seen).toEqual(["true"]);
+		unsubscribe();
+	});
+
 	it("AsyncStorage が使えなくても CDN 取得は続行する", async () => {
 		const getItemSpy = jest.spyOn(AsyncStorage, "getItem").mockRejectedValueOnce(new Error("storage unavailable"));
 		const setItemSpy = jest.spyOn(AsyncStorage, "setItem").mockRejectedValueOnce(new Error("storage unavailable"));

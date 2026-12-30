@@ -1,7 +1,7 @@
 // app-expo/features/mapMarkers/components/AvatarBubbleMarker.tsx
 
 import React, { useMemo } from "react";
-import { View, StyleSheet, Platform } from "react-native";
+import { View, Text, StyleSheet, Platform } from "react-native";
 import { Marker } from "@/components/MapView";
 import { useMarkerViewTracking } from "../hooks/useMarkerViewTracking";
 import { getCacheKeyForImage } from "@/lib/image";
@@ -44,6 +44,10 @@ import { FixedColors } from "@/constants/Palette";
 const BORDER_WIDTH = 2;
 const IMAGE_SIZE_OFFSET = BORDER_WIDTH * 2;
 
+/** #2280 ピンの下の文字のために空ける大きさ。桁の多い金額でも 1 行に収まる幅 */
+const LABEL_AREA_WIDTH = 104;
+const LABEL_AREA_HEIGHT = 22;
+
 type Props = RNMarkerProps & {
 	uri?: string;
 	size?: number;
@@ -57,6 +61,13 @@ type Props = RNMarkerProps & {
 	 * 既定は undefined で、渡さなければ従来どおり画像を描く。
 	 */
 	bubbleContent?: React.ReactNode;
+	/**
+	 * #2280 ピンの下に出す短い文字（報酬の合計）。渡さなければ従来と同じ絵になる。
+	 *
+	 * ⚠️ Android では描かない。マーカーのビットマップの大きさに上限があり（上の «今回の調査で
+	 * わかったこと»）、ピンの下に置いた文字は欠ける。
+	 */
+	label?: string;
 };
 
 export function AvatarBubbleMarker({
@@ -72,11 +83,17 @@ export function AvatarBubbleMarker({
 	color = FixedColors.mapMarkerSurface,
 	isActive = false,
 	bubbleContent,
+	label,
 	...props
 }: Props) {
 	// Androidは領域制限のためsize=37が最も安定
 	const bubbleSize = Platform.OS === "android" ? Math.min(size, 37) : size;
 	const imageSize = bubbleSize - IMAGE_SIZE_OFFSET;
+	const showsLabel = !!label && Platform.OS !== "android";
+	// iOS は容器の外へ出た部分を描かないため、文字のぶんだけ容器を広げる。
+	// web の Marker は容器の下端を座標に合わせるため、広げずに下へはみ出させる
+	const labelRoom = showsLabel && Platform.OS === "ios" ? LABEL_AREA_HEIGHT : 0;
+	const containerHeight = bubbleSize + 4;
 
 	/*
 	#1375（実機: マップのクラッシュ / 性能劣化）**焼き直しを絵が変わる間だけに限る。**
@@ -89,7 +106,9 @@ export function AvatarBubbleMarker({
 
 	⚠️ **`tracksViewChanges` を消さないこと。** 消すと «マップがすごく重い / 落ちる» が再発する。
 	*/
-	const { tracksViewChanges, onContentReady } = useMarkerViewTracking(`${uri ?? ""}|${color}|${isActive}`);
+	const { tracksViewChanges, onContentReady } = useMarkerViewTracking(
+		`${uri ?? ""}|${color}|${isActive}|${label ?? ""}`,
+	);
 
 	/*
 	#1375（実機: マップの重さ）**`cacheKey` を必ず付ける。**
@@ -117,9 +136,16 @@ export function AvatarBubbleMarker({
 			//   ・尻尾を描かない前提で、円のやや上側を原点とする必要がある
 			//   ・iOS / Web と同じ y=0.85 を使うと、クリッピングされたビットマップ基準でさらに下にずれて見える
 			// → ビットマップの描画領域制限と視覚的な位置合わせを両立するため、Android だけ y=0.5 を使用する
-			anchor={{ x: 0.5, y: Platform.OS === "android" ? 0.5 : 0.85 }}>
+			// #2280 容器を下へ広げたときは、同じ位置を指すように割合を計算し直す
+			anchor={{
+				x: 0.5,
+				y: Platform.OS === "android" ? 0.5 : 0.85 * (containerHeight / (containerHeight + labelRoom)),
+			}}>
 			<View
-				style={[styles.container, { width: bubbleSize, height: bubbleSize + 4 }]}
+				style={[
+					styles.container,
+					{ width: labelRoom ? LABEL_AREA_WIDTH : bubbleSize, height: containerHeight + labelRoom },
+				]}
 				/*
 				画像が無いマーカーはここで «絵が出揃った» と判断する（読み込み完了が来ないため）。
 
@@ -180,6 +206,13 @@ export function AvatarBubbleMarker({
 						]}
 					/>
 				)}
+				{showsLabel && (
+					<View style={styles.labelArea}>
+						<Text style={styles.label} numberOfLines={1} testID="map-marker-label">
+							{label}
+						</Text>
+					</View>
+				)}
 			</View>
 		</Marker>
 	);
@@ -212,5 +245,20 @@ const styles = StyleSheet.create({
 		borderLeftColor: "transparent",
 		borderRightColor: "transparent",
 		marginTop: -1,
+	},
+	labelArea: {
+		width: LABEL_AREA_WIDTH,
+		alignItems: "center",
+	},
+	// 地図のタイルは常にライトの配色のため、濃い地に白い文字で固定する。影は付けない
+	label: {
+		overflow: "hidden",
+		paddingHorizontal: 6,
+		borderRadius: 4,
+		backgroundColor: FixedColors.mapMarkerLabel,
+		color: FixedColors.onMedia,
+		fontSize: 11,
+		lineHeight: 18,
+		fontWeight: "700",
 	},
 });

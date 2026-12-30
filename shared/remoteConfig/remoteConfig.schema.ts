@@ -82,6 +82,12 @@ export const remoteConfigSchema = z.object({
 	 * キャストしているだけなので無症状のまま——という気づきにくい壊れ方をする。
 	 */
 	v1_bulk_import_preflight_enabled: z.string().optional().default("true"),
+	/**
+	 * #2280 応援と報酬の表示（一般向けアプリ）を公開する。`"true"` だけが公開。
+	 *
+	 * ⚠️ 必ず optional + default にすること（上の v1_bulk_import_preflight_enabled と同じ理由）。
+	 */
+	v1_rewards_enabled: z.string().optional().default("false"),
 });
 
 export type RemoteConfigValues = z.infer<typeof remoteConfigSchema>;

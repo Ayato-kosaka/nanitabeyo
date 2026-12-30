@@ -1,26 +1,30 @@
-import {
-	REWARD_TERMS_VERSION,
-	type MyRewards,
-	type OpenCampaignList,
-	type RestaurantCampaign,
-} from "@shared/contracts/ads";
+import { REWARD_TERMS_VERSION, type MyRewards, type OpenCampaignList } from "@shared/contracts/ads";
+import type { RestaurantReward, RewardStoreList } from "@shared/contracts/rewards";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthProvider";
 import { useAPICall, type ApiError } from "@/hooks/useAPICall";
 import { isGuestUser } from "@/lib/authGuest";
 import i18n from "@/lib/i18n";
 
-/** 投稿の募集と報酬の API（shared/contracts/ads.ts）を呼ぶ所 */
+type Area = { lat: number; lng: number; radius: number };
+
+/** 報酬の API（shared/contracts/rewards.ts・ads.ts）を呼ぶ所 */
 export function useRewardsApi() {
 	const { callBackend } = useAPICall();
 	return useMemo(() => {
-		const get = <R>(endpoint: string, signal?: AbortSignal) =>
-			callBackend<Record<string, never>, R>(endpoint, { method: "GET", requestPayload: {}, signal });
+		const get = <R>(endpoint: string, signal?: AbortSignal, requestPayload: Partial<Area> = {}) =>
+			callBackend<Partial<Area>, R>(endpoint, { method: "GET", requestPayload, signal });
 		return {
 			mine: (signal?: AbortSignal) => get<MyRewards>("v1/users/me/rewards", signal),
 			open: (signal?: AbortSignal) => get<OpenCampaignList>("v1/post-campaigns", signal),
+			stores: (area: Area | null, signal?: AbortSignal) =>
+				get<RewardStoreList>(
+					"v1/reward-stores",
+					signal,
+					area ? { lat: area.lat, lng: area.lng, radius: area.radius } : {},
+				),
 			ofRestaurant: (restaurantId: string, signal?: AbortSignal) =>
-				get<RestaurantCampaign>(`v1/restaurants/${restaurantId}/post-campaign`, signal),
+				get<RestaurantReward>(`v1/restaurants/${restaurantId}/reward`, signal),
 			register: () =>
 				callBackend<Record<string, unknown>, MyRewards>("v1/users/me/reward-account", {
 					method: "POST",

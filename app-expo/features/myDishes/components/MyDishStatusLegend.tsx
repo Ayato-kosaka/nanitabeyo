@@ -4,7 +4,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-na
 import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import i18n from "@/lib/i18n";
-import { MY_DISH_STATUS_COLORS } from "@/features/myDishes/statusColors";
+import { MY_DISH_REWARD_PAINT, MY_DISH_STATUS_COLORS } from "@/features/myDishes/statusColors";
 
 /**
  * #1375 実機確認（5 巡目）: 緑 / 赤の丸だけでは «どちらが食べたいか» が分からない、という指摘への対処。
@@ -17,31 +17,34 @@ import { MY_DISH_STATUS_COLORS } from "@/features/myDishes/statusColors";
  */
 export const MyDishStatusLegend = memo(function MyDishStatusLegend({
 	style,
+	showsReward = false,
 	testID = "my-dish-status-legend",
 }: {
 	style?: StyleProp<ViewStyle>;
+	/** #2280 «報酬あり» を加える。地図に報酬のある店舗が出ているときだけ渡す */
+	showsReward?: boolean;
 	testID?: string;
 }) {
 	const styles = useThemedStyles(createStyles);
+	const items = [
+		...(["want", "eaten"] as const).map((status) => ({
+			key: status,
+			paint: MY_DISH_STATUS_COLORS[status],
+			label: i18n.t(`MyDishes.filters.status.${status}`),
+		})),
+		...(showsReward ? [{ key: "reward", paint: MY_DISH_REWARD_PAINT, label: i18n.t("Rewards.legend") }] : []),
+	];
 
 	return (
 		<View
-			style={[styles.row, style]}
+			style={[styles.row, showsReward && styles.rowOfThree, style]}
 			testID={testID}
 			accessibilityElementsHidden
 			importantForAccessibility="no-hide-descendants">
-			{(["want", "eaten"] as const).map((status) => (
-				<View key={status} style={styles.item}>
-					<View
-						style={[
-							styles.dot,
-							{
-								backgroundColor: MY_DISH_STATUS_COLORS[status].fill,
-								borderColor: MY_DISH_STATUS_COLORS[status].border,
-							},
-						]}
-					/>
-					<Text style={styles.label}>{i18n.t(`MyDishes.filters.status.${status}`)}</Text>
+			{items.map(({ key, paint, label }) => (
+				<View key={key} style={styles.item}>
+					<View style={[styles.dot, { backgroundColor: paint.fill, borderColor: paint.border }]} />
+					<Text style={styles.label}>{label}</Text>
 				</View>
 			))}
 		</View>
@@ -55,6 +58,10 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			justifyContent: "center",
 			gap: 14,
+		},
+		// 3 つ並ぶときは間隔を詰め、見出しと同じ行に収める
+		rowOfThree: {
+			gap: 8,
 		},
 		item: {
 			flexDirection: "row",

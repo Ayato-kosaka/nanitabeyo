@@ -21,6 +21,7 @@ import { Dimensions, StyleSheet, Text } from "react-native";
 import TestRenderer, { type ReactTestInstance } from "react-test-renderer";
 
 import type { MediaData } from "@/lib/mediaSelection";
+import type { RewardOffer } from "@shared/contracts/rewards";
 
 // ---- 観測対象（selectMedia の呼ばれ方と結果の反映）以外はすべてスタブ化する ----
 // lucide のアイコンは名前ごとに export されるため Proxy で一括スタブ化する（searchScreenPreload.test.tsx と同じ）
@@ -136,10 +137,8 @@ jest.mock("@/hooks/useDishCategorySearch", () => ({
 	useDishCategorySearch: () => ({ createDishCategoryVariant: jest.fn() }),
 }));
 jest.mock("@/hooks/useFileUploader", () => ({ useFileUploader: () => ({ uploadFile: jest.fn() }) }));
-jest.mock("@/features/rewards/components/PostCampaign", () => ({
-	usePostDisclosure: () => ({ input: {} }),
-	PostDisclosureFields: () => null,
-}));
+let mockReward: RewardOffer | null = null;
+jest.mock("@/features/rewards/hooks/useRewards", () => ({ useRestaurantReward: () => mockReward }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 jest.mock("@/features/profile/hooks/useEnsureOwnProfileLoaded", () => ({ useEnsureOwnProfileLoaded: jest.fn() }));
 jest.mock("@/features/profile/stores/useProfileStore", () => ({
@@ -793,6 +792,62 @@ describe("#1375 ReviewForm のメディア選択モード", () => {
 選んだメディアは親から渡された `prefilledMedia` と同じ扱いになり、
 料理カテゴリーはそのメディアの料理に固定される（`review-from-media` と同じ仕組み）。
 */
+describe("#2280 店名の欄の下の、報酬の 1 行", () => {
+	let tree: TestRenderer.ReactTestRenderer;
+
+	const mount = (props: Record<string, unknown> = {}) => {
+		act(() => {
+			tree = TestRenderer.create(
+				<ReviewForm restaurant={restaurant} onCancel={jest.fn()} mediaPickerMode="manual" allowNoMedia {...props} />,
+			);
+		});
+	};
+	const press = (testID: string, ...args: unknown[]) => {
+		const node = tree.root
+			.findAll((candidate) => candidate.props?.testID === testID)
+			.find((candidate) => typeof candidate.props.onPress === "function");
+		act(() => node!.props.onPress(...args));
+	};
+	const line = () => {
+		const [node] = tree.root.findAll(
+			(candidate) => typeof candidate.type === "string" && candidate.props?.testID === "review-reward-line",
+		);
+		if (!node) return null;
+		const textOf = (child: ReactTestInstance | string): string =>
+			typeof child === "string" ? child : child.children.map(textOf).join("");
+		return textOf(node);
+	};
+
+	beforeEach(() => {
+		mockReward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 };
+	});
+	afterEach(() => {
+		mockReward = null;
+		act(() => tree?.unmount());
+	});
+
+	it("店舗を選んだ直後から出て、写真なしで進むと «対象外» に変わる", () => {
+		mount();
+		expect(line()).toContain("Rewards.target");
+		press("review-dish-category-step-host", { dishCategoryId: "cat-1", label: "ラーメン" });
+		// 写真を選ぶ前は、まだ «写真なし» と決まっていない
+		expect(line()).toContain("Rewards.target");
+		press("review-skip-photo");
+		expect(line()).toBe("Rewards.noPhoto");
+	});
+
+	it("報酬の無い店舗では、何も出さない", () => {
+		mockReward = null;
+		mount();
+		expect(line()).toBeNull();
+	});
+
+	it("既にある投稿の写真を使う記録では、何も出さない", () => {
+		mount({ prefilledMedia: makePrefilledMedia("https://cdn.example.test/m.jpg") });
+		expect(line()).toBeNull();
+	});
+});
+
 describe("#1375 既存メディアから選ぶ", () => {
 	let tree: TestRenderer.ReactTestRenderer;
 

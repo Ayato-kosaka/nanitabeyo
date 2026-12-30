@@ -105,6 +105,16 @@ export const MY_DISH_STATUS_COLORS: Record<MyDishStatus, MyDishStatusPaint> = {
 	eaten: { fill: MY_DISH_STATUS_GREEN, border: FixedColors.myDishStatusOn, on: FixedColors.myDishStatusOn },
 };
 
+/**
+ * #2280 地図の «報酬あり» の色。ピンの下の金額の地と、シートの凡例の点に同じ組を使う。
+ * 地図のタイルは常にライトの配色のため、テーマに追従させない。
+ */
+export const MY_DISH_REWARD_PAINT: MyDishStatusPaint = {
+	fill: FixedColors.mapMarkerLabel,
+	border: FixedColors.mapMarkerSurface,
+	on: FixedColors.onMedia,
+};
+
 /** 件数の内訳。`countMyDishStatuses` の返り値 */
 export type MyDishStatusCounts = { want: number; eaten: number };
 

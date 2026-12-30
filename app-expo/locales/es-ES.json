@@ -1740,13 +1740,14 @@
 		"ruleFree": "Comparte tu opinión y valoración con total libertad. Una valoración baja no cambia la recompensa.",
 		"ruleInvalid": "No cuentan los resultados de tus propias acciones, las publicaciones del personal del restaurante ni los resultados fraudulentos. Si se detecta un fraude más tarde, la recompensa se anulará.",
 		"ruleDelete": "Las publicaciones eliminadas antes de confirmar la recompensa no participan.",
-		"joinTitle": "Este restaurante tiene una campaña abierta",
-		"joinFocus": "Platos que desea destacar: {{items}}",
-		"joinBody": "Esta publicación puede recibir recompensa y mostrará «Patrocinado». Comparte tu opinión con total libertad.",
-		"joinUnregistered": "Para recibir recompensas, regístrate en «Campañas y recompensas» en tu perfil.",
-		"joinToggle": "Recibir recompensa",
-		"joinOff": "No participa y no se mostrará «Patrocinado»",
-		"declare": "He recibido productos gratis o un descuento del restaurante",
-		"declareNote": "Actívalo si es tu caso. La publicación mostrará «Patrocinado»."
+		"yen": "{{amount}} ¥",
+		"total": "Recompensa total {{amount}}",
+		"daysLeft": "Quedan {{n}} días",
+		"dayLeft": "Queda 1 día",
+		"summary": "{{total}} · {{left}}",
+		"target": "Con recompensa",
+		"noPhoto": "Los registros sin foto no tienen recompensa",
+		"legend": "Con recompensa",
+		"showOnMap": "Mostrar en el mapa los restaurantes con recompensa"
 	}
 }

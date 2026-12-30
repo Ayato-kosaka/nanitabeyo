@@ -14,6 +14,7 @@ jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP", isJ
 jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: jest.fn() }) }));
 jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: () => null }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
+jest.mock("@/features/rewards/hooks/useRewards", () => ({ useRewardStores: () => [] }));
 jest.mock("expo-router", () => ({
 	router: { push: jest.fn() },
 	// #1450 M-1: MyDishesRestaurantSheet が useFocusEffect / useNavigation を呼ぶようになったため、
