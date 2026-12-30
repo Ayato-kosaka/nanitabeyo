@@ -202,6 +202,8 @@ describe("#2280 ピンの下の文字", () => {
 		const labelled = draw("ios", "1,234円");
 		expect(labelled.texts).toBe(1);
 		expect(labelled.height).toBeGreaterThan(plain.height);
+		// 幅を固定すると、長い言語で文字が欠ける
+		expect(labelled.width).toBeUndefined();
 		expect(labelled.anchor.y * labelled.height).toBeCloseTo(plain.anchor.y * plain.height);
 	});
 

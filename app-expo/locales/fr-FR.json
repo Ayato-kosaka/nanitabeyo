@@ -1741,6 +1741,7 @@
 		"ruleInvalid": "Les résultats issus de vos propres actions, les publications du personnel du restaurant et les résultats frauduleux ne comptent pas. Si une fraude est constatée ensuite, la récompense est annulée.",
 		"ruleDelete": "Les publications supprimées avant la confirmation ne sont pas prises en compte.",
 		"yen": "{{amount}} ¥",
+		"pin": "Récompense {{amount}}",
 		"total": "Récompense totale {{amount}}",
 		"daysLeft": "{{n}} jours restants",
 		"dayLeft": "1 jour restant",

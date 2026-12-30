@@ -399,7 +399,7 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 									undefined)
 						}
 						bubbleContent={cluster.pins[0].isOwnMediaDeleted ? <DeletedMediaTombstone variant="pin" /> : undefined}
-						label={cluster.pins[0].reward && rewardFormat.amount(cluster.pins[0].reward)}
+						label={cluster.pins[0].reward && rewardFormat.pin(cluster.pins[0].reward)}
 					/>
 				) : (
 					<MyDishClusterMarker key={cluster.id} cluster={cluster} onPress={() => handleClusterPress(cluster)} />

@@ -44,8 +44,8 @@ import { FixedColors } from "@/constants/Palette";
 const BORDER_WIDTH = 2;
 const IMAGE_SIZE_OFFSET = BORDER_WIDTH * 2;
 
-/** #2280 ピンの下の文字のために空ける大きさ。桁の多い金額でも 1 行に収まる幅 */
-const LABEL_AREA_WIDTH = 104;
+/** #2280 ピンの下の文字のために空ける大きさ。幅は web だけで使い、最も長い言語でも 1 行に収まる値にする */
+const LABEL_AREA_WIDTH = 160;
 const LABEL_AREA_HEIGHT = 22;
 
 type Props = RNMarkerProps & {
@@ -90,7 +90,7 @@ export function AvatarBubbleMarker({
 	const bubbleSize = Platform.OS === "android" ? Math.min(size, 37) : size;
 	const imageSize = bubbleSize - IMAGE_SIZE_OFFSET;
 	const showsLabel = !!label && Platform.OS !== "android";
-	// iOS は容器の外へ出た部分を描かないため、文字のぶんだけ容器を広げる。
+	// iOS は容器の外へ出た部分を描かないため、文字のぶんだけ容器を広げる（幅は文字の長さに合わせる）。
 	// web の Marker は容器の下端を座標に合わせるため、広げずに下へはみ出させる
 	const labelRoom = showsLabel && Platform.OS === "ios" ? LABEL_AREA_HEIGHT : 0;
 	const containerHeight = bubbleSize + 4;
@@ -144,7 +144,8 @@ export function AvatarBubbleMarker({
 			<View
 				style={[
 					styles.container,
-					{ width: labelRoom ? LABEL_AREA_WIDTH : bubbleSize, height: containerHeight + labelRoom },
+					labelRoom ? { minWidth: bubbleSize } : { width: bubbleSize },
+					{ height: containerHeight + labelRoom },
 				]}
 				/*
 				画像が無いマーカーはここで «絵が出揃った» と判断する（読み込み完了が来ないため）。
@@ -207,7 +208,7 @@ export function AvatarBubbleMarker({
 					/>
 				)}
 				{showsLabel && (
-					<View style={styles.labelArea}>
+					<View style={Platform.OS === "web" && styles.labelAreaWeb}>
 						<Text style={styles.label} numberOfLines={1} testID="map-marker-label">
 							{label}
 						</Text>
@@ -246,9 +247,11 @@ const styles = StyleSheet.create({
 		borderRightColor: "transparent",
 		marginTop: -1,
 	},
-	labelArea: {
+	// 容器の幅（写真の丸）からはみ出させる。文字の左右の空きは、隣のピンの操作を妨げないよう押せなくする
+	labelAreaWeb: {
 		width: LABEL_AREA_WIDTH,
 		alignItems: "center",
+		pointerEvents: "box-none",
 	},
 	// 地図のタイルは常にライトの配色のため、濃い地に白い文字で固定する。影は付けない
 	label: {

@@ -351,10 +351,10 @@ describe("#2280 報酬のある店舗を、記録のピンと同じ地図に重�
 		mockRewardStores = [rewardStore(mockPin.restaurant.id, 139.5), rewardStore("reward-only", 130)];
 	});
 
-	it("記録のある店舗は 1 つのピンにまとめ、金額はどちらのピンにも付く", async () => {
+	it("記録のある店舗は 1 つのピンにまとめ、報酬の額はどちらのピンにも付く", async () => {
 		await render();
 		expect(sheetPinLists.at(-1)).toHaveLength(2);
-		expect(lastPins(pinLabels, 2)).toEqual(["Rewards.yen", "Rewards.yen"]);
+		expect(lastPins(pinLabels, 2)).toEqual(["Rewards.pin", "Rewards.pin"]);
 	});
 
 	it("記録の無い店舗を押すと店舗詳細へ、記録のある店舗は従来どおり Feed へ移る", async () => {

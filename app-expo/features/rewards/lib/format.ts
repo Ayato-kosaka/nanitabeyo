@@ -15,6 +15,8 @@ export const rewardDaysLeft = ({ endsMs }: RewardOffer, nowMs = Date.now()): num
 export type RewardFormat = {
 	/** 1,234円 */
 	amount: (reward: RewardOffer) => string;
+	/** 報酬 1,234円。料理の写真の下に出すため、料理の値段と読まれないよう «報酬» を必ず付ける */
+	pin: (reward: RewardOffer) => string;
 	/** 報酬の合計 1,234円 */
 	total: (reward: RewardOffer) => string;
 	/** 残り12日 */
@@ -42,6 +44,7 @@ export function rewardFormat(locale: string): RewardFormat {
 	};
 	return {
 		amount,
+		pin: (reward) => i18n.t("Rewards.pin", { amount: amount(reward) }),
 		total,
 		left,
 		summary: (reward) => i18n.t("Rewards.summary", { total: total(reward), left: left(reward) }),

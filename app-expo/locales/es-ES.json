@@ -1741,6 +1741,7 @@
 		"ruleInvalid": "No cuentan los resultados de tus propias acciones, las publicaciones del personal del restaurante ni los resultados fraudulentos. Si se detecta un fraude más tarde, la recompensa se anulará.",
 		"ruleDelete": "Las publicaciones eliminadas antes de confirmar la recompensa no participan.",
 		"yen": "{{amount}} ¥",
+		"pin": "Recompensa {{amount}}",
 		"total": "Recompensa total {{amount}}",
 		"daysLeft": "Quedan {{n}} días",
 		"dayLeft": "Queda 1 día",

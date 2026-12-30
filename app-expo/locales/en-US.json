@@ -1741,6 +1741,7 @@
 		"ruleInvalid": "Results from your own actions, posts by restaurant staff and fraudulent results are not counted. Rewards may be reversed if fraud is found later.",
 		"ruleDelete": "Posts deleted before rewards are confirmed are not eligible.",
 		"yen": "¥{{amount}}",
+		"pin": "Reward {{amount}}",
 		"total": "Total reward {{amount}}",
 		"daysLeft": "{{n}} days left",
 		"dayLeft": "1 day left",
