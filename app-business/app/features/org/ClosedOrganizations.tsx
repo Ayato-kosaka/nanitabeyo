@@ -11,7 +11,7 @@ import { useWhen } from "./when";
 
 const PATH = "/v1/business/me/closed-organizations";
 
-/** 解約から 30 日のあいだだけ、オーナーだった方に出す。ほかの人・ほかの会社では何も出ない */
+/** 解約から CLOSING_GRACE_DAYS のあいだだけ、オーナーだった方に出す。ほかの人・ほかの会社では何も出ない */
 export function ClosedOrganizations() {
 	const t = useT(companyMessages);
 	const when = useWhen("Asia/Tokyo");

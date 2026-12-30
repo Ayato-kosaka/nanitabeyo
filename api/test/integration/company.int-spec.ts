@@ -5,15 +5,16 @@ import type {
   SupportThreadDetail,
 } from '@shared/contracts/alerts';
 import type { Page } from '@shared/contracts/common';
-import type {
-  ClosedOrganization,
-  ClosingStatus,
-  DataExport,
-  OrganizationProfile,
-  OwnershipStatus,
-  OwnerTransfer,
-  SsoStatus,
-  StoreCopyPreview,
+import {
+  CLOSING_GRACE_DAYS,
+  type ClosedOrganization,
+  type ClosingStatus,
+  type DataExport,
+  type OrganizationProfile,
+  type OwnershipStatus,
+  type OwnerTransfer,
+  type SsoStatus,
+  type StoreCopyPreview,
 } from '@shared/contracts/company';
 import type { Me, MemberSummary } from '@shared/contracts/identity';
 import { ClosingService } from '../../src/v1/business/company/closing.service';
@@ -545,16 +546,16 @@ describe('書き出し・解約・再開・削除', () => {
     ]);
   });
 
-  it('30 日が過ぎたら、お客様の情報を消し、履歴は残す。再開もできない', async () => {
+  it('CLOSING_GRACE_DAYS が過ぎたら、お客様の情報を消し、履歴は残す。再開もできない', async () => {
     const { store, guest } = await withGuest();
     await close(store);
     const purge = (after: number) =>
       api.get(ClosingService).purgeDue(new Date(Date.now() + after));
-    await purge(29 * DAY);
+    await purge((CLOSING_GRACE_DAYS - 1) * DAY);
     const read = () =>
       api.db.guests.findUniqueOrThrow({ where: { id: guest.id } });
     expect((await read()).phone_e164).toBe(PHONE);
-    await purge(31 * DAY);
+    await purge((CLOSING_GRACE_DAYS + 1) * DAY);
     expect(await read()).toMatchObject({
       phone_e164: null,
       note: null,

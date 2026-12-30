@@ -8,6 +8,7 @@
  *   設定に触れていない店へそのまま効く。
  * - メールの文面に、お客様の電話番号・メール・フルネーム・アレルギーを書かない。転送されるため。
  */
+import { CLOSING_GRACE_DAYS } from "../contracts/company";
 import type { InboxKind } from "./ledger/types";
 
 /** always = 停止できない / on = 既定で送る / off = 既定で送らない / none = 送らない種類 */
@@ -250,7 +251,7 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	}),
 	"organization.closed": (p) => ({
 		title: "解約の手続きが完了しました",
-		body: `${by(p.actorName)}手続きしました。30 日以内は、データの書き出しと利用の再開ができます。`,
+		body: `${by(p.actorName)}手続きしました。${CLOSING_GRACE_DAYS} 日以内は、データの書き出しと利用の再開ができます。`,
 	}),
 	"organization.restored": (p) => ({ title: "利用を再開しました", body: `${by(p.actorName)}再開しました。` }),
 	"security.updated": (p) => ({

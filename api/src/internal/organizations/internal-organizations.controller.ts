@@ -19,7 +19,7 @@ export class InternalOrganizationsController {
     return this.transfers.settleDue();
   }
 
-  /** 1 日 1 回。解約から 30 日が過ぎた会社の、お客様の情報を削除する */
+  /** 1 日 1 回。解約から CLOSING_GRACE_DAYS が過ぎた会社の、お客様の情報を削除する */
   @Post('purge')
   @HttpCode(200)
   purge() {
