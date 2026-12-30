@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { LedgerCoreModule } from '../../../core/ledger';
+import { MessagingModule } from '../messaging/messaging.module';
 import { CompanyController } from './company.controller';
 import { DevicesController } from './devices.controller';
 import { DevicesService } from './devices.service';
@@ -27,7 +28,7 @@ import { StoresTodayService } from './stores-today.service';
 
 /** #2194 事業者・店・人・共用端末 */
 @Module({
-  imports: [LedgerCoreModule],
+  imports: [LedgerCoreModule, MessagingModule],
   controllers: [
     MeController,
     OrganizationsController,

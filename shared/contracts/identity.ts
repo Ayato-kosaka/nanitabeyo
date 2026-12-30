@@ -214,8 +214,8 @@ export type InvitationSent = {
 	/** `/invite/<token>` で開く。7 日で切れ、送り直すと前のものは使えなくなる */
 	token: string;
 	expiresAt: string;
-	/** practice = メールの送り先がまだつながっていない。リンクを写して渡す */
-	delivery: "sent" | "practice";
+	/** practice = メールを送信しない環境。failed = 送信できなかった。どちらも、リンクをコピーして渡す */
+	delivery: "sent" | "practice" | "failed";
 };
 /** `GET /v1/business/invitations/:token`（鍵なし）。見るだけでは受けたことにならない（メールの検査がリンクを開くため） */
 export type InvitationPreview = {

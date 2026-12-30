@@ -38,6 +38,8 @@ const GROUP = id(20);
 
 export type OrgKind = "many" | "one" | "empty";
 type Options = {
+	/** 招待メールの送信の結果 */
+	delivery?: InvitationSent["delivery"];
 	kind?: OrgKind;
 	permissions?: readonly BusinessPermission[];
 	/** 人と会社の口がずっと 500 を返す（自分のことは読める） */
@@ -336,7 +338,12 @@ export async function openOrg(
 	const org = `/v1/business/organizations/${ORG_ID}`;
 	const base = `/v1/business/stores/${STORE_ID}`;
 	const factor: SecondFactorStatus = { isEnrolled: true, enrolledAt: ago(60), recoveryCodesLeft: 2 };
-	const invited: InvitationSent = { id: id(310), token: INVITE_TOKEN, expiresAt: ago(-7), delivery: "practice" };
+	const invited: InvitationSent = {
+		id: id(310),
+		token: INVITE_TOKEN,
+		expiresAt: ago(-7),
+		delivery: options.delivery ?? "practice",
+	};
 	/** この画面から招待した人。次の読み直しで一覧に増える */
 	const invitations: InvitationSummary[] = [];
 	const invite = () => {

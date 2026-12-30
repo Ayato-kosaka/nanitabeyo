@@ -156,6 +156,27 @@ test("メンバーを招待する → リンクを渡す", async ({ page }, info
 	});
 });
 
+test("招待メールの送信の結果: 送信したことと、送信できなかったときの渡し方を表示する（#2267）", async ({
+	page,
+}, info) => {
+	for (const [delivery, text] of [
+		["sent", "sumire@example.com に送信しました。未達の場合は、下のリンクを本人へ送付してください。"],
+		["failed", "sumire@example.com にメールを送信できませんでした。下のリンクをコピーして、本人に送ってください。"],
+	] as const) {
+		await openOrg(page, { delivery });
+		await page.goto("/app/org/members");
+		await press(page, "メンバーを招待する");
+		const sheet = page.getByRole("dialog");
+		await sheet.getByLabel("名前").fill("朝倉 すみれ");
+		await sheet.getByLabel("メールアドレス", { exact: true }).fill("sumire@example.com");
+		await sheet.getByRole("combobox", { name: "担当する店舗" }).selectOption({ label: "灯り 梅田" });
+		await sheet.getByRole("button", { name: "招待リンクを作成する" }).click();
+		await expect(sheet.getByText(text)).toBeVisible();
+		await expect(sheet.getByRole("button", { name: "リンクをコピーする" })).toBeVisible();
+		await inspect(page, info.project.name, `org-members/invited-${delivery}`);
+	}
+});
+
 test("メンバーの役割を変える・理由を選んで利用を停止する", async ({ page }, info) => {
 	const { sent } = await openOrg(page);
 	await page.goto("/app/org/members");

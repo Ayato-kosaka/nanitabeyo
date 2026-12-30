@@ -1,7 +1,7 @@
 import { Copy } from "lucide-react";
 import type { InvitationSent } from "@shared/contracts/identity";
 import { useT } from "../../lib/i18n";
-import { Button, DemoBadge, Field, Input, showToast } from "../../ui";
+import { Button, DemoBadge, Field, Input, Notice, showToast } from "../../ui";
 import { orgMessages } from "./messages";
 import { useWhen } from "./when";
 
@@ -18,7 +18,13 @@ export function InvitationLink({ sent, email, timeZone }: { sent: InvitationSent
 					<DemoBadge />
 				</div>
 			)}
-			<p className="text-body">{isPractice ? t("linkPractice") : t("linkSent", { email })}</p>
+			{sent.delivery === "failed" ? (
+				<Notice tone="danger">
+					<p>{t("linkFailed", { email })}</p>
+				</Notice>
+			) : (
+				<p className="text-body">{isPractice ? t("linkPractice") : t("linkSent", { email })}</p>
+			)}
 			<Field label={t("linkLabel")} hint={t("linkOnce", { date: when.date(sent.expiresAt) })}>
 				<Input readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
 			</Field>
