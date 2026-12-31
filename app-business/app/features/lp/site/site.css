@@ -2961,7 +2961,7 @@ html:has(.lp) {
 .lp-sp .about ol {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 20px 12px;
+	gap: 20px var(--sp-gap);
 	margin-top: 24px;
 }
 .lp-sp .about li:first-child {

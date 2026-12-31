@@ -452,7 +452,9 @@ test("スマートフォン: 折りたたむ欄をすべて開いても、文字
 	}
 });
 
-test("スマートフォン: 吹き出し・通信の結果・解決の札に、余白があり、文字が重ならない", async ({ page }, info) => {
+test("スマートフォン: 吹き出し・通信の結果・アプリの画面・解決の札に、余白があり、文字が重ならない", async ({
+	page,
+}, info) => {
 	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
 	await page.goto(PRICED_HOME);
 	await page.evaluate(() => document.fonts.ready);
@@ -492,6 +494,9 @@ test("スマートフォン: 吹き出し・通信の結果・解決の札に、
 				need(text(value).left - text(name).right >= 8, `${name.textContent}: 項目と値の間`);
 				need(Math.abs(text(value).top - text(name).top) < 4, `${name.textContent}: 行`);
 			}
+			const screens = all(".about .screen").map((item) => item.getBoundingClientRect());
+			need(screens.length === 3, "アプリの画面の数");
+			need(screens[2]!.left - screens[1]!.right >= 16, "アプリの画面の間隔");
 			const answers = all(".answers article");
 			need(answers.length === 5, "解決の項目の数");
 			for (const item of answers) {
