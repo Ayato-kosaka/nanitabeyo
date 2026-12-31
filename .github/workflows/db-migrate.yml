@@ -353,8 +353,16 @@ jobs:
           SUPABASE_CLI_VERSION: "2.115.0"
         run: |
           set -euo pipefail
-          npx --yes "supabase@${SUPABASE_CLI_VERSION}" gen types typescript \
-            --db-url "${DATABASE_URL}" --schema "${DB_SCHEMA}" > /tmp/database.types.ts
+          # CLI の既定の配布元（public.ecr.aws）は、共用の runner からの取得を通信量で拒否することがある
+          # （2026-12-31 に 2 回続けて Data limit exceeded で失敗した）。同じ版を ghcr.io から先に取り、
+          # 取れないときだけ既定の配布元を使う。どちらも失敗した場合は、下の検査で止まる
+          for registry in ghcr.io public.ecr.aws; do
+            if SUPABASE_INTERNAL_IMAGE_REGISTRY="$registry" npx --yes "supabase@${SUPABASE_CLI_VERSION}" gen types typescript \
+              --db-url "${DATABASE_URL}" --schema "${DB_SCHEMA}" > /tmp/database.types.ts; then
+              break
+            fi
+            echo "::warning::${registry} の部品で型を生成できませんでした"
+          done
           if ! grep -q "^export type Database = {" /tmp/database.types.ts; then
             echo "::error::supabase gen types の出力が想定の形ではありません。生成を中止します。"
             head -20 /tmp/database.types.ts
