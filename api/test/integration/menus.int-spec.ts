@@ -422,6 +422,37 @@ describe('料理の変更', () => {
     ]);
   });
 
+  it('POS の商品と料理の対応は、料理の変更・削除・取り消しの後も残る (番号 12・82・84・138)', async () => {
+    const { store } = await openShop(api);
+    const { id } = await newDish(store);
+    const connection = await api.db.channel_connections.create({
+      data: { store_id: store.storeId, kind: 'pos', adapter: 'mock-pos' },
+    });
+    // 並と大が別の商品でも、1 つの料理に対応する
+    await api.db.channel_mappings.createMany({
+      data: ['P1', 'P2'].map((externalId) => ({
+        connection_id: connection.id,
+        kind: 'menu_item',
+        external_id: externalId,
+        internal_id: id,
+        mapped_by: 'manual',
+      })),
+    });
+    for (const set of [
+      { servingSlots: ['dinner'] },
+      { servingSlots: [] },
+      { isDeleted: true },
+      { isDeleted: false },
+    ]) {
+      expect((await changeDish(store, id, set)).status).toBe(200);
+      expect(
+        await api.db.channel_mappings.count({
+          where: { connection_id: connection.id, internal_id: id },
+        }),
+      ).toBe(2);
+    }
+  });
+
   it('複製は、サイズ・翻訳まで同じ非公開の料理になり、元の料理の直後に入る', async () => {
     const { store } = await openShop(api);
     const [source] = await newDishes(store, [
