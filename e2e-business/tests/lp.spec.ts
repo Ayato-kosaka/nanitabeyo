@@ -218,7 +218,6 @@ test("スマートフォン: メニュー・項目の切り替え・質問・下
 	await expect(page.locator("#menu")).not.toHaveAttribute("open");
 	const faq = section(page, "faq");
 	await expect(faq).toBeInViewport();
-	await expect(bar).toBeVisible();
 	await expect(faq.locator("details:visible")).toHaveCount(3);
 	await faq.getByRole("button", { name: /件をすべて表示する/ }).click();
 	expect(await faq.locator("details:visible").count()).toBeGreaterThan(3);
@@ -227,6 +226,8 @@ test("スマートフォン: メニュー・項目の切り替え・質問・下
 	await tab.click();
 	await expect(tab).toHaveAttribute("aria-pressed", "true");
 	await expect(page.getByRole("heading", { name: /複数グルメサイトの/ })).toBeInViewport();
+	// 質問の節では、お問い合わせの節も画面に入るため、下部のボタンを表示しない
+	await expect(bar).toBeVisible();
 
 	const all = section(page, "functions").locator("details:visible");
 	await all.getByText("すべて表示する").click();
@@ -543,7 +544,8 @@ test("スマートフォン: 下部のボタンは、同じボタンが画面の
 		await plans.getByRole("link", { name }).locator("visible=true").scrollIntoViewIfNeeded();
 		await expect(bar, name).toBeHidden();
 	}
-	await section(page, "faq").getByRole("heading", { level: 2 }).locator("visible=true").scrollIntoViewIfNeeded();
+	// 同じボタンが無く、お問い合わせの節も画面に入らない位置
+	await section(page, "flow").getByRole("heading", { level: 2 }).locator("visible=true").scrollIntoViewIfNeeded();
 	await expect(bar).toBeVisible();
 });
 
