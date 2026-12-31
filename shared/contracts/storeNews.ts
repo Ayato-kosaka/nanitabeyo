@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { MenuLanguage } from "../domain/menu";
 import { MENU_LANGUAGES } from "../domain/menu";
 import type { StoreImage } from "../domain/storeImage";
+import { isStorableText } from "../domain/storableText";
 import { idSchema, instantMsSchema, optionalTextSchema, textSchema } from "./common";
 
 export const NEWS_TITLE_MAX = 60;
@@ -55,8 +56,8 @@ const translationsSchema = z
 				language,
 				z
 					.object({
-						title: z.string().trim().max(200).optional(),
-						body: z.string().trim().max(3000).optional(),
+						title: z.string().trim().max(200).refine(isStorableText, "not_storable").optional(),
+						body: z.string().trim().max(3000).refine(isStorableText, "not_storable").optional(),
 						isDraft: z.boolean().optional(),
 					})
 					.strict()

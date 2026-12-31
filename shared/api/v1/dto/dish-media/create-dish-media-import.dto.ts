@@ -1,4 +1,5 @@
 import { IsString, IsUUID, MaxLength, MinLength } from "class-validator";
+import { IsStorableText } from "../is-storable-text";
 
 /**
  * `POST /v1/dish-media/imports` のリクエスト。
@@ -36,5 +37,6 @@ export class CreateDishMediaImportDto {
 	@IsString()
 	@MinLength(1)
 	@MaxLength(64)
+	@IsStorableText()
 	dishCategoryId!: string;
 }

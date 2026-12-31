@@ -4,6 +4,7 @@ import {
 	RESTAURANT_REPORT_PROPOSED_VALUE_MAX_LENGTH,
 	type RestaurantReportField,
 } from "../../constants/restaurantReports";
+import { IsStorableText } from "../is-storable-text";
 
 /**
  * 🏪 `POST /v1/restaurant-reports` のリクエスト（#1933 / 決定元: #1827）。
@@ -43,5 +44,6 @@ export class CreateRestaurantReportDto {
 	@IsOptional()
 	@IsString()
 	@MaxLength(RESTAURANT_REPORT_PROPOSED_VALUE_MAX_LENGTH)
+	@IsStorableText()
 	proposedValue?: string;
 }

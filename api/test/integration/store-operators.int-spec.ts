@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { DishCardMedia } from '@shared/contracts/dishes';
 import type { InboxList } from '@shared/contracts/inbox';
 import type {
@@ -1890,6 +1891,56 @@ describe('同時の操作', () => {
         select: { owner_store_id: true },
       }),
     ).toEqual([{ owner_store_id: after.store.storeId }]);
+  });
+});
+
+describe('保存できない文字', () => {
+  it('U+0000 と、途中で切れた絵文字を含む投稿・料理・報告の入力は、500 ではなく 400 とする', async () => {
+    const shop = await openShop();
+    const { restaurantId, store } = shop;
+    const dish = await newDish(store, { name: '鶏' });
+    const reader = await createReader(api);
+    const manager = (method: 'post' | 'patch', path: string, body: object) =>
+      store.manager.call(method, store.path(path), body);
+    const answers: Record<string, unknown> = {};
+    for (const text of ['a\0', 'a\uD83D']) {
+      const replies = {
+        'restaurant-reports proposedValue': visitorOf(api)(
+          'post',
+          '/v1/restaurant-reports',
+          { restaurantId, field: 'name', proposedValue: text },
+        ),
+        'dish-media/imports dishCategoryId': importPost(
+          shop,
+          'stored',
+          text,
+          reader,
+        ),
+        'videos dishCategoryId': manager('post', '/videos', {
+          url: urlOf('stored'),
+          dishCategoryId: text,
+        }),
+        'menu-items dishCategoryId': changeDish(store, dish.id, {
+          dishCategoryId: text,
+        }),
+        'menu-items translations': changeDish(store, dish.id, {
+          translations: { en: { name: text } },
+        }),
+        'news translations': manager('post', '/news', {
+          id: randomUUID(),
+          title: 'お知らせ',
+          body: '本文',
+          startsMs: Date.now(),
+          endsMs: Date.now() + 86_400_000,
+          translations: { en: { body: text } },
+        }),
+      };
+      for (const [name, reply] of Object.entries(replies))
+        answers[`${name} ${JSON.stringify(text)}`] = (await reply).status;
+    }
+    expect(answers).toEqual(
+      Object.fromEntries(Object.keys(answers).map((name) => [name, 400])),
+    );
   });
 });
 

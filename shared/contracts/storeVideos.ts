@@ -10,6 +10,7 @@
  *   投稿者の選択を優先する（LINKED_BY_AUTHOR）。前の運営者の料理と、削除した料理の選択は、優先しない。
  */
 import { z } from "zod";
+import { isStorableText } from "../domain/storableText";
 import { idSchema, pageInput, textSchema, type Page } from "./common";
 
 export const SOCIAL_PLATFORMS = ["instagram", "tiktok", "youtube", "x", "facebook"] as const;
@@ -94,7 +95,7 @@ export const addVideoInput = z.object({
 	url: urlSchema,
 	menuItemIds: itemIdsSchema.default([]),
 	/** 料理を選択しない場合だけ必要 */
-	dishCategoryId: z.string().min(1).max(64).optional(),
+	dishCategoryId: z.string().min(1).max(64).refine(isStorableText, "not_storable").optional(),
 });
 export type AddVideoInput = z.input<typeof addVideoInput>;
 /**

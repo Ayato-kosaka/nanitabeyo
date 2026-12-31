@@ -27,6 +27,7 @@ import {
 	type Translations,
 } from "../domain/menu";
 import type { StoreImage } from "../domain/storeImage";
+import { isStorableText } from "../domain/storableText";
 import type { PhotoKind } from "./storeMedia";
 import { dateSchema, idSchema, optionalTextSchema, pageInput, type Page, textSchema } from "./common";
 import type { GuestPost } from "./storeVideos";
@@ -53,8 +54,8 @@ export const translationsSchema = z
 				language,
 				z
 					.object({
-						name: z.string().trim().max(200).optional(),
-						description: z.string().trim().max(2000).optional(),
+						name: z.string().trim().max(200).refine(isStorableText, "not_storable").optional(),
+						description: z.string().trim().max(2000).refine(isStorableText, "not_storable").optional(),
 						isDraft: z.boolean().optional(),
 					})
 					.strict()
@@ -167,7 +168,7 @@ const itemFields = z.object({
 	serveFromMinute: minuteSchema,
 	serveUntilMinute: minuteSchema,
 	translations: translationsSchema,
-	dishCategoryId: z.string().max(40).nullable(),
+	dishCategoryId: z.string().max(40).refine(isStorableText, "not_storable").nullable(),
 	options: z.array(optionSchema).max(30),
 });
 type ItemFields = Partial<z.output<typeof itemFields>>;

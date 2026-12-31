@@ -795,11 +795,14 @@ describe('口コミへの返信', () => {
   it('通報は運営に届き、口コミの表示は変わらない', async () => {
     const { store, restaurantId } = await linkedStore();
     const review = await createReview(restaurantId, await createUser('A'), 1);
-    const flag = () =>
+    const flag = (detail = '来店の記録がありません') =>
       store.manager.call('post', store.path(`/voices/review/${review}/flag`), {
         reason: 'misinformation',
-        detail: '来店の記録がありません',
+        detail,
       });
+    // DB に保存できない文字
+    for (const text of ['a\0', 'a\uD83D'])
+      expect((await flag(text)).status).toBe(400);
     expect((await flag()).status).toBe(204);
     expect((await flag()).status).toBe(204);
     expect(

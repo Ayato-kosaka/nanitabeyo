@@ -13,6 +13,7 @@ import { z } from "zod";
 import { CONTENT_REPORT_REASON_CODES } from "../api/v1/constants/contentReports";
 import type { RestaurantReportField, RestaurantReportStatus } from "../api/v1/constants/restaurantReports";
 import { COMMENT_MAX, isCommentBody } from "../domain/reviewComment";
+import { isStorableText } from "../domain/storableText";
 import { idSchema, pageInput, queryBoolean, textSchema, type Page } from "./common";
 
 export const REPLY_MAX = COMMENT_MAX;
@@ -92,7 +93,7 @@ export type FlagKind = (typeof FLAG_KINDS)[number];
 /** `POST voices/:kind/:id/flag` */
 export const flagInput = z.object({
 	reason: z.enum(CONTENT_REPORT_REASON_CODES),
-	detail: z.string().trim().max(1000).optional(),
+	detail: z.string().trim().max(1000).refine(isStorableText, "not_storable").optional(),
 });
 export type FlagInput = z.input<typeof flagInput>;
 
