@@ -266,7 +266,10 @@ test("スマートフォン: 料金の枠から、予約台帳を申し込める
 		await expect(row.locator("dd"), name).toHaveText([...value]);
 	}
 	await expect(price.getByText("POS連携・サイトコントローラーを追加する場合")).toBeVisible();
-	// 当日に申し込む場合の料金の発生日は、申込みの手順の欄と、計算の結果に書く
+	// 月の初日に申し込む場合は当日から始まることを、ご利用の流れでも、欄を開かない状態で示す
+	const flow = section(page, "flow").locator(".start");
+	await expect(flow.getByText("13日のお申し込みは当日から始まります。")).toBeVisible();
+	// 詳しい説明は、申込みの手順の欄と、計算の結果に書く
 	const exception = page.getByText(/13日のお申し込みは、当日から利用でき/).locator("visible=true");
 	await expect(exception).toHaveCount(0);
 	await unfold(section(page, "flow"));

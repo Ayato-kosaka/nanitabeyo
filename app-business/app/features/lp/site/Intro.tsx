@@ -466,7 +466,9 @@ export function Demo({ d }: { d: Width }) {
 						<i />
 					</span>
 				</a>
-				<p className="body">{DEMO.body.sp}</p>
+				<p className="body">
+					<Rich text={DEMO.body.sp} />
+				</p>
 			</div>
 		);
 	return (

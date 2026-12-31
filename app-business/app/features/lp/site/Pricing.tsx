@@ -267,7 +267,7 @@ const BenefitSp = ({ price }: { price: PriceText }) => (
 			)}
 		</p>
 		<div className="perk-list">
-			{[BENEFIT.support, BENEFIT.coupon].map(({ id, label, title, amount, unit, sp }) => (
+			{[BENEFIT.support, BENEFIT.coupon].map(({ id, label, title, amount, unit, term, soonTerm, sp }) => (
 				<article key={id}>
 					<p className="perk-label">
 						<b>{label}</b>
@@ -283,8 +283,13 @@ const BenefitSp = ({ price }: { price: PriceText }) => (
 						</b>
 						<span>{unit}</span>
 					</p>
-					<p>{sp.about}</p>
-					<Terms rows={[[BENEFIT.termLabel, isPreparing(id) ? sp.soonTerm : sp.term]]} price={price} />
+					<p>
+						<Rich text={sp.about} price={price} />
+					</p>
+					<Terms
+						rows={[[BENEFIT.termLabel, ...(isPreparing(id) ? ("soonTerm" in sp ? sp.soonTerm : soonTerm) : [term])]]}
+						price={price}
+					/>
 				</article>
 			))}
 			<Fold title={BENEFIT.conditionsTitle}>

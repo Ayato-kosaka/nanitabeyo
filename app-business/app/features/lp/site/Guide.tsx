@@ -203,6 +203,12 @@ export function Flow({ d, price }: BlockProps) {
 				<h3 className="start-name">{ledger.title.sp}</h3>
 				<p>
 					<Rich text={ledger.start[which]} price={price} />
+					{price && (
+						<>
+							<br />
+							<Rich text={ledger.firstDay} price={price} />
+						</>
+					)}
 				</p>
 				<Fold title={ledger.open}>
 					<div className="flow-group">

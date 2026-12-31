@@ -179,6 +179,23 @@ it("パソコンとスマートフォンで、同じ機能・質問・ボタン�
 	expect(read(".lp-sp .feature.is-ledger li")).toContain("自動配席");
 });
 
+it("スマートフォンでは、申込みと準備の判断に必要な条件を、折りたたむ欄の外に書く", () => {
+	const read = (price: typeof PRICE | null, id: string) => {
+		const root = render(price);
+		for (const details of root.querySelectorAll("details")) details.remove();
+		return root.querySelector(`#${id} .lp-sp`)!.textContent!;
+	};
+	const flow = read(PRICE, "flow");
+	expect(flow).toContain("料理カテゴリー・価格と、縦長の料理写真5枚以上を登録します。");
+	expect(flow).toContain(`${PRICE.startDay}日のお申し込みは当日から始まります。`);
+	expect(read(null, "flow")).not.toContain("日のお申し込みは");
+	const benefit = read(PRICE, "benefit");
+	expect(benefit).toContain(`月額料金の発生月から${PRICE.supportMonths}か月間`);
+	expect(benefit).toContain(`特典の開始前にご契約の店舗は、特典の開始月から${PRICE.supportMonths}か月間`);
+	expect(benefit).toContain(`1組につき${PRICE.couponPerParty}円まで`);
+	expect(read(PRICE, "demo")).toContain("席の移動と、通信が切れた場合の動作も確認できます。");
+});
+
 it("表示する文字が、すべて書体に入っている", () => {
 	const chars = new Set(readFileSync(path.join(import.meta.dirname, "font-chars.txt"), "utf8"));
 	const missing = [...new Set(render(PRICE).textContent)].filter((char) => !chars.has(char));

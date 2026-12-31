@@ -131,7 +131,7 @@ export const DEMO = {
 	title: "登録せずに操作できる|予約台帳の*デモ*",
 	body: {
 		pc: "見本の店舗の予約台帳を、パソコンとスマートフォンのブラウザーで操作できます。",
-		sp: "通信が切れた場合の動作も確認できます。",
+		sp: "席の移動と、通信が切れた場合の|動作も確認できます。",
 	},
 	/** パソコンの表示だけ。スマートフォンでは body に書く */
 	steps: ["予約を登録する", "自動配席の結果を確認する", "通信が切れた場合の動作を確認する"],
@@ -154,7 +154,8 @@ export const CONNECTIONS = {
 
 /** 掲載の条件。どの節でも、同じ書き方にする */
 const MENU_NEEDS = "10品以上（10品未満の店舗は全品）";
-const PUBLISH_NEEDS = `メニュー${MENU_NEEDS}と、縦長の料理写真5枚以上`;
+const PHOTO_NEEDS = "縦長の料理写真5枚以上";
+const PUBLISH_NEEDS = `メニュー${MENU_NEEDS}と、${PHOTO_NEEDS}`;
 const CONNECTIONS_NOTE = connectionNote("gourmet-sites", "pos");
 /** 金額に（仮）を付けている間だけ、料金の注記に加える */
 export const PROVISIONAL_NOTE = "（仮）の金額は確定前です。確定後にご案内します。";
@@ -224,7 +225,7 @@ const SUPPORT_ABOUT =
 	"応援とは、アプリの利用者がお店に応援費を支払うと、そのお店の料理の写真・動画を投稿した人に報酬が分配され、投稿が増える仕組みです。";
 /**
  * soonTerm は、特典の提供を準備している間だけ、term の代わりに表示する期間。
- * スマートフォンの枠（sp）には、今から契約する店舗に当てはまる期間だけを書き、条件ごとの期間は conditions に書く
+ * スマートフォンの枠には、sp の文と、パソコンと同じ期間を書く。sp に soonTerm がある場合は、短くした期間を書く
  */
 export const BENEFIT = {
 	title: "ご契約店舗への*特典*",
@@ -251,8 +252,6 @@ export const BENEFIT = {
 		],
 		about: SUPPORT_ABOUT,
 		sp: {
-			term: "月額料金の発生月から~{supportMonths}か月間~",
-			soonTerm: "特典の開始月から~{supportMonths}か月間~",
 			about: "応援費は、料理の写真・動画を投稿した人への報酬などに充てます。店舗へのお支払いではありません。",
 		},
 	},
@@ -267,9 +266,8 @@ export const BENEFIT = {
 		about:
 			"アプリで配布するクーポンです。「ビール1杯無料」などの内容を登録すると、ネット予約の受付中に、お客様がお店を選ぶ画面に表示されます。",
 		sp: {
-			term: "予約台帳の契約期間中",
-			soonTerm: "開始日から、契約期間中",
-			about: "お客様が来店時に利用したクーポンの割引額だけを、翌月の月額から引きます。",
+			soonTerm: ["開始日から、契約期間中"],
+			about: "お客様が来店時に利用したクーポンの割引額（1組につき{couponPerParty}円まで）を、翌月の月額から引きます。",
 		},
 	},
 	termLabel: "期間",
@@ -354,7 +352,7 @@ export const FLOW = {
 		note: `※店舗ページとネット予約の公開には、${PUBLISH_NEEDS}の登録が必要です。`,
 		/** スマートフォンでは、公開の条件を、手順の説明に書く。ネット予約の条件は、予約台帳の注記に書く */
 		bodies: {
-			camera: `${PUBLISH_NEEDS}を登録します。`,
+			camera: `${MENU_NEEDS}の料理カテゴリー・価格と、${PHOTO_NEEDS}を登録します。`,
 			smartphone: "本人確認が済み次第、アプリに店舗ページが表示されます。",
 		} as Partial<Record<IconName, string>>,
 	},
@@ -374,6 +372,8 @@ export const FLOW = {
 			priced: "お申し込みの~翌月{startDay}日~から利用でき、料金も同じ日に発生します。",
 			unpriced: "お申し込みの翌月から利用できます。",
 		},
+		/** スマートフォンの表示だけ。料金の設定がある場合に、start の文に続ける */
+		firstDay: "{startDay}日のお申し込みは当日から始まります。",
 		note: {
 			priced:
 				"※{startDay}日のお申し込みは、当日から利用でき、料金も当日に発生します。サイトコントローラーとPOS連携は、対応の確認後に開始日をご案内します。",

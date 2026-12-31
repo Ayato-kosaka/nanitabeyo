@@ -3214,6 +3214,10 @@ html:has(.lp) {
 .lp-sp .fee-listing .terms div {
 	flex-wrap: nowrap;
 }
+/* 利用開始日が 2 桁の場合も、項目の名前と日を 1 行に収める */
+.lp-sp .fee-ledger .terms div {
+	column-gap: 6px;
+}
 .lp-sp .fee-listing .terms dt {
 	flex: none;
 	width: 5.6em;
@@ -3459,6 +3463,10 @@ html:has(.lp) {
 .lp-sp .perk-list .terms {
 	margin-top: 10px;
 }
+/* 特典の開始前に契約した店舗の期間 */
+.lp-sp .perk-list .terms dd + dd {
+	font-size: 14px;
+}
 .lp-sp .perk-list > .fold {
 	border-bottom: 0;
 }
@@ -3561,7 +3569,7 @@ html:has(.lp) {
 	grid-template-columns: calc(var(--u) * 42) minmax(0, 1fr);
 	align-items: center;
 	gap: 12px;
-	padding: 9px 0;
+	padding: 8px 0;
 	border-bottom: 1px solid var(--sp-rule);
 }
 .lp-sp .start > ol b {
@@ -3757,7 +3765,7 @@ html:has(.lp) {
 	word-break: auto-phrase;
 	text-wrap: pretty;
 }
-/* 幅 360px の端末。札を 2 つ並べる項目を 1 行に収め、機能の名前と画面の間を空ける */
+/* 幅 360px の端末。解決の文の幅を広げ、札を 2 つ並べる項目を 1 行に収め、機能の名前と画面の間を空ける */
 @media (max-width: 375px) {
 	.lp-sp .feature.is-ledger {
 		grid-template-columns: minmax(0, 1fr) 207px;
@@ -3768,6 +3776,9 @@ html:has(.lp) {
 	.lp-sp .feature.is-ledger .icon {
 		width: 19px;
 		height: 19px;
+	}
+	.lp-sp .answers article {
+		width: calc(100% - 20px);
 	}
 	.lp-sp .answers .tags .tag {
 		padding: 7px 10px;
