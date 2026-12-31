@@ -13,23 +13,27 @@ export const IS_KEPT_COMMENT = Prisma.sql`
  * #2377 `comment` を、お客様に表示してよいか。一覧・店舗ページの返信・通知のすべてで、この条件を使う。
  *
  * 【設計】
+ * - 削除されたレビューと、退会した人のレビューのコメントは、レビューと一緒に表示しない。
  * - 店舗の返信は、レビューの店舗のページを公開している運営者のものだけを表示する。運営者が替わると、前の運営者の返信は
  *   表示しない（新しい運営者の発言と誤解されるため）。
  * - 参照するのは一般向けのスキーマの表だけ。店舗向けのスキーマが無い DB でも動作する。
  */
 export const IS_SHOWN_COMMENT = Prisma.sql`
   ${IS_KEPT_COMMENT}
+  AND EXISTS (SELECT 1 FROM dish_reviews replied
+    WHERE replied.id = comment.dish_review_id AND replied.deleted_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM users reviewer WHERE reviewer.id = replied.user_id AND reviewer.deleted_at IS NOT NULL))
   AND (comment.owner_store_id IS NULL OR EXISTS (
     SELECT 1 FROM dish_reviews replied
     JOIN dishes replied_dish ON replied_dish.id = replied.dish_id
     JOIN restaurant_profiles page ON page.restaurant_id = replied_dish.restaurant_id
       AND page.owner_store_id = comment.owner_store_id AND page.is_published
-    WHERE replied.id = comment.dish_review_id AND replied.deleted_at IS NULL))`;
+    WHERE replied.id = comment.dish_review_id))`;
 
-/** `comment` を書いた利用者と viewer の、どちらかが相手をブロックしているか。店舗の返信は対象にしない */
+/** `comment` を書いた利用者と viewer の、どちらかが相手をブロックしているか。自分のコメントと、店舗の返信は対象にしない */
 export const isBlockedBetween = (viewer: Prisma.Sql) => Prisma.sql`
   EXISTS (SELECT 1 FROM reactions block
-    WHERE block.target_type = 'users' AND block.action_type = 'block' AND (
+    WHERE block.target_type = 'users' AND block.action_type = 'block' AND comment.user_id <> ${viewer} AND (
       (block.user_id = ${viewer} AND block.target_id = comment.user_id::text)
       OR (block.user_id = comment.user_id AND block.target_id = (${viewer})::text)))`;
 

@@ -19,7 +19,9 @@ test("空白だけの本文を断り、先頭の字下げと改行はそのま�
 		const input = { id: "00000000-0000-4000-8000-000000000001", body };
 		assert.equal(commentReplyInput.parse(input).body, body);
 	}
-	for (const body of [null, undefined, 1, "保存できない文字\0"]) assert.equal(isCommentBody(body), false);
+	// 対になっていないサロゲートは、文字として保存できない
+	for (const body of [null, undefined, 1, "保存できない文字\0", "途中で切れた絵文字\uD83C", "\uDF63"])
+		assert.equal(isCommentBody(body), false, JSON.stringify(body));
 });
 
 test("文字数は、絵文字を 1 文字と数える", () => {

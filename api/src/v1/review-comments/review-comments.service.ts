@@ -75,25 +75,34 @@ export class ReviewCommentsService {
       !(await this.read(reviewId, parentCommentId, userId))
     )
       throw new NotFoundException('Parent comment not found');
-    // 同じ ID の送信し直しは、1 回目の結果を返す
-    await this.db.dish_review_comments.createMany({
-      data: {
-        id,
-        dish_review_id: reviewId,
-        user_id: userId,
-        parent_comment_id: parentCommentId,
-        body,
-        written_by: userId,
+    const row = await this.prisma.withTransaction(
+      async (tx) => {
+        // 同じ ID の送信し直しは、1 回目の結果を返す
+        const { count } = await tx.dish_review_comments.createMany({
+          data: {
+            id,
+            dish_review_id: reviewId,
+            user_id: userId,
+            parent_comment_id: parentCommentId,
+            body,
+            written_by: userId,
+          },
+          skipDuplicates: true,
+        });
+        const saved = await this.read(reviewId, id, userId, tx);
+        if (
+          saved?.user_id === userId &&
+          saved.parent_comment_id === parentCommentId &&
+          saved.body === body
+        )
+          return saved;
+        // 本人に表示できないコメント（退会した人のものなど）は、断るだけでなく、登録も取り消す
+        throw count > 0
+          ? new NotFoundException('Review not found')
+          : new ConflictException('Comment ID is already used');
       },
-      skipDuplicates: true,
-    });
-    const row = await this.read(reviewId, id, userId);
-    if (
-      row?.user_id !== userId ||
-      row.parent_comment_id !== parentCommentId ||
-      row.body !== body
-    )
-      throw new ConflictException('Comment ID is already used');
+      { isPrivate: true },
+    );
     this.logger.log('ReviewCommentCreated', 'create', {
       commentId: id,
       reviewId,
@@ -140,13 +149,12 @@ export class ReviewCommentsService {
     reviewId: string,
     commentId: string,
     viewerId: string,
+    db: Parameters<typeof readComments>[0] = this.db,
   ): Promise<CommentRow | undefined> {
-    const { rows } = await readComments(
-      this.db,
-      reviewId,
-      isShownTo(viewerId),
-      { limit: 1, only: commentId },
-    );
+    const { rows } = await readComments(db, reviewId, isShownTo(viewerId), {
+      limit: 1,
+      only: commentId,
+    });
     return rows[0];
   }
 

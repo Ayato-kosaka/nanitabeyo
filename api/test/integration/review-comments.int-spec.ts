@@ -247,6 +247,7 @@ describe('利用者のコメント', () => {
       '\u00A0\u200B',
       '😀'.repeat(1001),
       'a\0',
+      'a\uD83D',
     ]) {
       expect((await comment(guest, reviewId, blank)).status).toBe(400);
       const input = { lockNo: store.data.lockNo };
@@ -267,6 +268,17 @@ describe('利用者のコメント', () => {
     expect((await comment(guest, reviewId, '違う', { id })).status).toBe(409);
     expect((await comment(other, reviewId, '同じ', { id })).status).toBe(409);
     expect(await rowsOf(reviewId)).toHaveLength(1);
+  });
+
+  it('登録したコメントを本人に表示できない場合は、断って、保存しない。自分をブロックした記録は、自分のコメントに影響しない', async () => {
+    const { reviewId } = await reviewed();
+    const [gone, self] = [await createPerson(), await createPerson()];
+    await leave(gone);
+    expect((await comment(gone, reviewId, '退会の後')).status).toBe(404);
+    expect(await rowsOf(reviewId)).toEqual([]);
+    await block(self, self);
+    expect((await comment(self, reviewId, 'コメント')).status).toBe(201);
+    expect(await bodiesFor(self.call, reviewId)).toEqual(['コメント']);
   });
 
   it('自分のコメントだけを削除できる。残った返信には、返信先が無いことを示す', async () => {
@@ -549,6 +561,47 @@ describe('店舗の返信', () => {
     expect(await rowsOf(shop.reviewId)).toMatchObject([{ body: '先' }]);
   });
 
+  it('同じ人が同じ返信を送信し直すと、保存済みの返信を返す。版を進めず、もう一度知らせない (番号 8)', async () => {
+    const shop = await reviewed();
+    const { reviewId, author, store } = shop;
+    const [first, second] = await inOrder(
+      api,
+      (tx) => lockStoreMedia(tx, store.storeId),
+      [
+        () => reply(shop, reviewId, '返信'),
+        () => reply(shop, reviewId, '返信'),
+      ],
+    );
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(second.data).toEqual(first.data);
+    const input = { lockNo: first.data.lockNo };
+    const edited = await reply(shop, reviewId, '修正', input);
+    expect((await reply(shop, reviewId, '修正', input)).data).toEqual(
+      edited.data,
+    );
+    // ほかの人が書いた返信は、本文が同じでも、ほかの人が書いたことを返す
+    const others = await store.owner.call<StoreReply>(
+      'put',
+      store.path(`/voices/review/${reviewId}/reply`),
+      { body: '修正' },
+    );
+    expect(others.code).toBe('EDITED_BY_OTHERS');
+    expect(await kindsOf(author)).toEqual(['store_reply']);
+  });
+
+  it('レビューの投稿者が退会すると、レビューへの返信も、店舗ページに返さない', async () => {
+    const shop = await reviewed();
+    const { reviewId, author, restaurantId } = shop;
+    const guest = await createPerson();
+    const { data: asked } = await comment(guest, reviewId, '質問');
+    await reply(shop, reviewId, '返信');
+    await settle();
+    expect(await repliesOf(restaurantId)).toHaveLength(1);
+    await leave(author);
+    expect(await repliesOf(restaurantId)).toEqual([]);
+    expect((await replyTo(shop, asked.id, '回答')).status).toBe(404);
+  });
+
   it('返信の修正と削除が重なると、後の修正は断り、削除した返信を戻さない (番号 8)', async () => {
     const shop = await reviewed();
     const { store, reviewId } = shop;
@@ -647,6 +700,68 @@ describe('通知', () => {
       guest.userId,
       { title: author.name, body: 'あなたのコメントに返信しました' },
     ]);
+  });
+
+  it('同じコメントの送信し直しと、通知の処理の再実行では、既読の通知を未読に戻さない', async () => {
+    const { reviewId, author } = await reviewed();
+    const guest = await createPerson();
+    const id = randomUUID();
+    const unread = async () =>
+      (
+        (await author.call('get', '/v1/notifications/unread-count')).body
+          .data as { unread: number }
+      ).unread;
+    await comment(guest, reviewId, 'コメント', { id });
+    expect(await unread()).toBe(1);
+    await author.call('post', '/v1/notifications/mark-all-read');
+    const before = await noticesOf(author);
+    expect((await comment(guest, reviewId, 'コメント', { id })).status).toBe(
+      201,
+    );
+    // 通知の処理は、成功した後に、もう一度実行される場合がある
+    const [payload] = jest.mocked(
+      CloudTasksService.prototype.enqueueNotification,
+    ).mock.calls[0];
+    await CloudTasksService.prototype.enqueueNotification(payload);
+    expect(await unread()).toBe(0);
+    expect(await noticesOf(author)).toEqual(before);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('通知の依頼に失敗したコメントは、送信し直すと知らせる', async () => {
+    const { reviewId, author } = await reviewed();
+    const guest = await createPerson();
+    const id = randomUUID();
+    jest
+      .mocked(CloudTasksService.prototype.enqueueNotification)
+      .mockRejectedValueOnce(new Error('unavailable'));
+    for (let i = 0; i < 2; i++)
+      expect((await comment(guest, reviewId, 'コメント', { id })).status).toBe(
+        201,
+      );
+    expect(await kindsOf(author)).toEqual(['comment']);
+  });
+
+  it('同じ投稿への反応の通知を同時に処理しても、失敗せず、1 件の通知にまとめる', async () => {
+    const { mediaId, author } = await reviewed();
+    const actors = await Promise.all(Array.from({ length: 8 }, createPerson));
+    const like = ({ userId }: Person) =>
+      CloudTasksService.prototype.enqueueNotification({
+        actionType: 'like',
+        targetTable: 'dish_media',
+        targetId: mediaId,
+        actorId: userId,
+        idempotencyKey: `like:dish_media:${mediaId}`,
+      });
+    const results = await Promise.allSettled(actors.map(like));
+    expect(results.map(({ status }) => status)).toEqual(
+      Array(8).fill('fulfilled'),
+    );
+    const [notice, ...rest] = await noticesOf(author);
+    expect(rest).toEqual([]);
+    expect(new Set(notice.actors.map(({ id }) => id)).size).toBe(3);
+    // 同時に処理しても、最後に処理した人を先頭にし、途中の人を失わない
+    expect(push).toHaveBeenCalledTimes(8);
   });
 
   it('返信の修正では知らせない。設定で受け取らない人には、一覧にだけ残す', async () => {

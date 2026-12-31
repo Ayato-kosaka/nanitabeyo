@@ -222,6 +222,9 @@ export class VoicesService {
       });
       const where = directReply(store.storeId, reviewId);
       const before = await tx.dish_review_comments.findFirst({ where });
+      // 同じ人の送信し直しは、1 回目の結果を返す
+      if (before?.body === body && before.written_by === personOf(actor))
+        return { row: before, isNew: false };
       // 開いている間に、ほかの人が返信を書いたか直した
       if (before ? before.lock_no !== lockNo : lockNo !== undefined)
         throw conflict('EDITED_BY_OTHERS');
