@@ -1,7 +1,8 @@
-import React, { type ReactNode } from "react";
+import React, { useEffect, useRef, type ReactNode } from "react";
 import type { RestaurantDetailSlots } from "@/features/restaurant/slots";
 import { useRestaurantRewardState } from "@/features/rewards/hooks/useRewards";
 import { StoreRewardLine, StoreSupportRow } from "@/features/support/components/StoreSupportRows";
+import { useSupportEntry } from "@/features/support/hooks/useSupportEntry";
 import { useSupportSheet } from "@/features/support/hooks/useSupportSheet";
 
 /**
@@ -14,6 +15,8 @@ export function useStoreSupport(
 	restaurantId: string,
 	/** 読み込むまでは undefined。行は店舗の情報と一緒に描くため、押せる時点では必ずある */
 	restaurantName: string | undefined,
+	/** アプリで応援のリンクを開いた。案内のシートを、店舗の情報がそろったときに 1 回だけ開く */
+	{ isGuideRequested = false }: { isGuideRequested?: boolean } = {},
 ): {
 	slots: Pick<RestaurantDetailSlots, "reward" | "support">;
 	sheet: ReactNode;
@@ -21,6 +24,15 @@ export function useStoreSupport(
 	const { reward, isLoaded } = useRestaurantRewardState(restaurantId);
 	const { support, explain, sheet } = useSupportSheet();
 	const store = { id: restaurantId, name: restaurantName ?? "" };
+
+	const canOpenGuide = useSupportEntry() === "guide" && restaurantName !== undefined;
+	const hasOpenedGuide = useRef(false);
+	useEffect(() => {
+		if (!isGuideRequested || !canOpenGuide || hasOpenedGuide.current) return;
+		hasOpenedGuide.current = true;
+		support?.({ id: restaurantId, name: restaurantName ?? "" });
+	}, [canOpenGuide, isGuideRequested, restaurantId, restaurantName, support]);
+
 	return {
 		slots: {
 			reward: reward ? <StoreRewardLine reward={reward} onPress={() => explain(store, reward)} /> : null,

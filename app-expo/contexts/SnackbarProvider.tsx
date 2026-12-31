@@ -20,6 +20,8 @@ export type ShowSnackbarOptions = {
 	action?: SnackbarAction;
 	/** 表示時間(ms)。未指定時は既存の4000msを維持する */
 	duration?: number;
+	/** 画面の下に主要な操作を固定している画面で true にする。操作に重ならない高さまで上げる */
+	isAboveBottomAction?: boolean;
 };
 
 /**
@@ -52,6 +54,7 @@ export const SnackbarProvider = ({ children }: { children: ReactNode }) => {
 	const [message, setMessage] = useState("");
 	const [action, setAction] = useState<SnackbarAction | undefined>(undefined);
 	const [duration, setDuration] = useState(4000);
+	const [isAboveBottomAction, setIsAboveBottomAction] = useState(false);
 	const insets = useSafeAreaInsets();
 	// #1509 Snackbar の地は PaperTheme の inverseSurface（ライトで暗面・ダークで明面に反転）。
 	// 同じ反転パターンを持つ ctaLabel を文字色に使う
@@ -60,7 +63,10 @@ export const SnackbarProvider = ({ children }: { children: ReactNode }) => {
 	// タブバーのおおよその高さ（必要に応じて調整）
 	const TAB_BAR_HEIGHT = 32;
 
-	const bottomOffset = insets.bottom + TAB_BAR_HEIGHT + 8;
+	// 下部に固定した主要な操作の高さ（上下の余白 12・ボタン 50・罫線 1）
+	const BOTTOM_ACTION_HEIGHT = 75;
+
+	const bottomOffset = insets.bottom + (isAboveBottomAction ? BOTTOM_ACTION_HEIGHT : TAB_BAR_HEIGHT) + 8;
 
 	/**
 	 * スナックバーを表示する。
@@ -72,6 +78,7 @@ export const SnackbarProvider = ({ children }: { children: ReactNode }) => {
 		setMessage(message);
 		setAction(options?.action);
 		setDuration(options?.duration ?? 4000);
+		setIsAboveBottomAction(options?.isAboveBottomAction ?? false);
 		setVisible(true);
 	}, []);
 

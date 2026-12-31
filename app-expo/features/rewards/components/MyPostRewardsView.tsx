@@ -110,8 +110,11 @@ export function MyPostRewardsView({
 					</View>
 				}
 				ListFooterComponent={
-					<View style={[styles.footer, { paddingBottom: needsAccount ? 0 : insets.bottom }]}>
-						{isLoadingMore ? <LoadingIndicator size="small" /> : null}
+					<View style={{ paddingBottom: needsAccount ? 0 : insets.bottom }}>
+						{/* 自分の投稿の区画の終わり。ほかの区画と同じ罫線を引く */}
+						<Section divider style={styles.gridEnd}>
+							{isLoadingMore ? <LoadingIndicator size="small" /> : null}
+						</Section>
 						<Section rows style={styles.links}>
 							{link("payouts", i18n.t("Rewards.history"))}
 							{link("payout-account", i18n.t("Rewards.account"), {
@@ -148,6 +151,6 @@ const styles = StyleSheet.create({
 	gridTitle: { paddingBottom: 8 },
 	gridRow: { gap: 1, paddingHorizontal: 16 },
 	empty: { paddingVertical: 24 },
-	footer: { paddingTop: 16 },
+	gridEnd: { paddingTop: 16, paddingBottom: 0 },
 	links: { paddingBottom: 24 },
 });

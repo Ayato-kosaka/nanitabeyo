@@ -1795,7 +1795,7 @@
 		"supportStore": "Soutenir ce restaurant",
 		"supportNamed": "Soutenir {{name}}",
 		"target": "Publier ici peut donner droit à une récompense",
-		"howReward": "Une partie des soutiens versés devient une récompense pour les personnes qui publient une photo ou une vidéo d’un plat. Aucune inscription à faire.",
+		"howReward": "70 % du soutien devient une récompense pour les personnes qui publient une photo ou une vidéo d’un plat. Aucune inscription à faire.",
 		"howCount": "Pendant {{days}} jours à partir du début du soutien, nous comptons les ouvertures de la carte depuis les publications, ainsi que les réservations et visites si l’application prend les réservations. Les récompenses sont réparties selon ces nombres.",
 		"howRefund": "S’il n’y a aucune publication, ou si les nombres sont à 0, les soutiens sont intégralement remboursés. Le soutien n’est pas versé au restaurant.",
 		"guide": "Le paiement s’effectue dans le navigateur. Copiez le lien et ouvrez-le dans votre navigateur.",

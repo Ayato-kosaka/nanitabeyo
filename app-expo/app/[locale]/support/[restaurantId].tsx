@@ -13,7 +13,8 @@ import i18n from "@/lib/i18n";
 /**
  * #2280 応援額の入力。アプリの案内からコピーしたリンクも、ブラウザでこの画面を開く。
  *
- * アプリでこのリンクを開いた場合は、店舗詳細へ移る（支払いを受け付けるのはブラウザ版だけ）。
+ * アプリでこのリンクを開いた場合は、店舗詳細へ移り、その店舗の案内（リンクをコピー）を開く。支払いを受け付けるのは
+ * ブラウザ版だけのため。iOS は、このリンクをアプリで開く対象から外している（public/apple-app-site-association）。
  */
 export default function SupportScreen() {
 	const { locale } = useLocale();
@@ -21,7 +22,9 @@ export default function SupportScreen() {
 	const isEnabled = useRewardsEnabled();
 	const entry = useSupportEntry();
 	const store = { pathname: "/[locale]/restaurant/[restaurantId]", params: { locale, restaurantId } } as const;
-	if (isEnabled && entry !== "pay") return <Redirect href={store} />;
+	if (isEnabled && entry !== "pay") {
+		return <Redirect href={{ ...store, params: { ...store.params, support: "1" } }} />;
+	}
 	return (
 		<RewardsFrame title={i18n.t("Support.title")} parent={store} testID="support-screen">
 			{() => <SupportForm key={restaurantId} restaurantId={restaurantId} />}
@@ -59,7 +62,7 @@ function SupportForm({ restaurantId }: { restaurantId: string }) {
 		} catch {
 			isStarting.current = false;
 			setIsBusy(false);
-			showSnackbar(i18n.t("Support.payFailed"));
+			showSnackbar(i18n.t("Support.payFailed"), { isAboveBottomAction: true });
 		}
 	};
 

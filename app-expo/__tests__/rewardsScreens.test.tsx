@@ -10,6 +10,7 @@
 import type { MyPostRewards, PostReward, PostRewardDetail, PostedStoreSupports } from "@shared/contracts/rewards";
 import React, { act } from "react";
 import TestRenderer, { type ReactTestInstance } from "react-test-renderer";
+import { useMyDishesFilterStore } from "@/features/myDishes/stores/useMyDishesFilterStore";
 import i18n from "@/lib/i18n";
 import RewardsScreen from "../app/[locale]/rewards/index";
 import PostRewardScreen from "../app/[locale]/rewards/[dishMediaId]";
@@ -251,7 +252,10 @@ describe("投稿の報酬", () => {
 		const root = await render(<RewardsScreen />);
 		// 今月の応援が無いときは、行だけを出す
 		expect(textOf(root, "rewards-open-supports")).toBe("今月、投稿した店舗への応援");
+		// 絞り込みで報酬の表示を消していても、移った先の地図には出す
+		useMyDishesFilterStore.getState().patch({ showsRewards: false });
 		await press(root, "rewards-empty-action");
+		expect(useMyDishesFilterStore.getState().filter.showsRewards).toBe(true);
 		expect(mockPush).toHaveBeenLastCalledWith({
 			pathname: "/[locale]/(tabs)/my-dishes",
 			params: { locale: "ja-JP", view: "map" },

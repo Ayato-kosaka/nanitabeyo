@@ -12,6 +12,7 @@ import type { GetRestaurantByIdResponse, DishMediaEntry } from "@shared/api/v1/r
 import i18n from "@/lib/i18n";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useLocale } from "@/hooks/useLocale";
+import { useLoginGate } from "@/hooks/useLoginGate";
 import { bumpMyDishesRevision } from "@/features/myDishes/stores/useMyDishesRevisionStore";
 import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -101,6 +102,9 @@ export default function ReviewScreen() {
 	useAndroidHardwareBack(handleBack);
 
 	const handleReviewCancel = handleBack;
+
+	// 記録は公開の投稿なので、ログインが要る。入力の後ではなく、開いた時点で求める
+	const isLoggedIn = useLoginGate(handleBack) !== null;
 
 	/*
 	 * #1264 【設計】**画面が開いたことを、無条件に 1 回だけ記録する。**
@@ -201,8 +205,9 @@ export default function ReviewScreen() {
 				testID="restaurant-review-screen"
 			/>
 
-			{/* #644 【設計】ローディング表示（キャッシュがない場合のみ） */}
-			{isLoading && !restaurant ? (
+			{/* #644 【設計】ローディング表示（キャッシュがない場合のみ）。ログインを確かめるまでもフォームを描かない
+			    （フォームは開いた時点で写真の選択を始めるため） */}
+			{!isLoggedIn || (isLoading && !restaurant) ? (
 				<View style={styles.loadingContainer}>
 					<LoadingIndicator size="large" />
 				</View>

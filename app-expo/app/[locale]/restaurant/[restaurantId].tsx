@@ -39,7 +39,11 @@ import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 export default function RestaurantDetailScreen() {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
-	const { restaurantId, post } = useLocalSearchParams<{ restaurantId: string; post?: string }>();
+	const {
+		restaurantId,
+		post,
+		support: supportParam,
+	} = useLocalSearchParams<{ restaurantId: string; post?: string; support?: string }>();
 	// #2194 どの投稿を見て来たか。予約の画面と同じ読み方で、形の違う値は無かったことにする
 	const { dishMediaId: fromPostId } = readBookingLink(new URLSearchParams({ post: post ?? "" }).toString());
 	const { lightImpact } = useHaptics();
@@ -59,7 +63,10 @@ export default function RestaurantDetailScreen() {
 	// #2194 予約・メニュー・写真集。店が使い始めていない店では何も取りに行かず、空が返る
 	const { slots, isSettled } = useStoreSlots(restaurantId, profile.profile, fromPostId);
 	// #2280 投稿が報酬の対象になることの 1 行と、応援の操作
-	const support = useStoreSupport(restaurantId, restaurant?.restaurant.name);
+	const support = useStoreSupport(restaurantId, restaurant?.restaurant.name, {
+		// アプリで応援のリンクを開いたとき。閉店した店舗では応援の操作を出さないため、閉店かが決まってから開く
+		isGuideRequested: supportParam === "1" && profile.isSettled && profile.profile?.isClosed !== true,
+	});
 
 	/**
 	 * #1386 【設計】戻る導線。履歴があれば back（出発点の地図・店舗選択がマウントされたまま

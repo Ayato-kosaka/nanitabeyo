@@ -21,9 +21,25 @@ const loadConfig = (): ExpoConfig => require("../app.config").default({ config: 
 
 const ASSETLINKS_PATH = join(__dirname, "../public/.well-known/assetlinks.json");
 
+describe("#2280 iOS でアプリが開くリンク", () => {
+	const read = (path: string) => readFileSync(join(__dirname, "../public", path), "utf8");
+	const FILES = ["apple-app-site-association", ".well-known/apple-app-site-association"];
+
+	// iOS のバージョンで探しに行く場所が違うため、2 か所に同じものを置く
+	it("2 か所の内容が同じ", () => {
+		expect(read(FILES[1]!)).toBe(read(FILES[0]!));
+	});
+
+	// 先に当てはまった行が使われるため、すべてを受け取る行より前に置く
+	it("応援の画面のリンクは、アプリではなくブラウザで開く", () => {
+		const { paths } = JSON.parse(read(FILES[0]!)).applinks.details[0];
+		expect(paths[0]).toBe("NOT /*/support/*");
+		expect(paths.at(-1)).toBe("/*");
+	});
+});
+
 describe("#1660 App Links の対象ドメイン", () => {
-	const autoVerifyFilters = () =>
-		(loadConfig().android?.intentFilters ?? []).filter((filter) => filter.autoVerify);
+	const autoVerifyFilters = () => (loadConfig().android?.intentFilters ?? []).filter((filter) => filter.autoVerify);
 
 	it("autoVerify の https ホストは app.nanitabeyo.net だけ", () => {
 		const httpsHosts = autoVerifyFilters().flatMap((filter) =>

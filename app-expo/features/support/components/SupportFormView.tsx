@@ -110,30 +110,35 @@ export function SupportFormView({
 						</View>
 
 						<View>
-							<Txt tone="strong" style={styles.heading} accessibilityRole="header">
-								{i18n.t("Support.breakdown")}
-							</Txt>
-							<FactRows
-								isCompact
-								items={[
-									{
-										label: i18n.t("Support.creators", { percent: percentOf(form.creatorRateBp) }),
-										value: yen(breakdown.creatorsMinor),
-										testID: "support-creators",
-									},
-									{
-										label: i18n.t("Support.operator", { percent: percentOf(10_000 - form.creatorRateBp) }),
-										value: yen(breakdown.operatorMinor),
-										testID: "support-operator",
-									},
-									{
-										label: i18n.t("Support.fee", { percent: percentOf(form.feeRateBp) }),
-										value: yen(breakdown.feeMinor),
-										testID: "support-fee",
-									},
-									{ label: i18n.t("Support.charge"), value: charge, isTotal: true, testID: "support-charge" },
-								]}
-							/>
+							{/* 受け付けられない額の計算を見せない */}
+							{problem === "too_small" ? null : (
+								<View testID="support-breakdown">
+									<Txt tone="strong" style={styles.heading} accessibilityRole="header">
+										{i18n.t("Support.breakdown")}
+									</Txt>
+									<FactRows
+										isCompact
+										items={[
+											{
+												label: i18n.t("Support.creators", { percent: percentOf(form.creatorRateBp) }),
+												value: yen(breakdown.creatorsMinor),
+												testID: "support-creators",
+											},
+											{
+												label: i18n.t("Support.operator", { percent: percentOf(10_000 - form.creatorRateBp) }),
+												value: yen(breakdown.operatorMinor),
+												testID: "support-operator",
+											},
+											{
+												label: i18n.t("Support.fee", { percent: percentOf(form.feeRateBp) }),
+												value: yen(breakdown.feeMinor),
+												testID: "support-fee",
+											},
+											{ label: i18n.t("Support.charge"), value: charge, isTotal: true, testID: "support-charge" },
+										]}
+									/>
+								</View>
+							)}
 							<Txt>{i18n.t("Support.notToStore")}</Txt>
 							<Txt testID="support-refund-rule">{i18n.t("Support.refundRule")}</Txt>
 							<View style={styles.period}>

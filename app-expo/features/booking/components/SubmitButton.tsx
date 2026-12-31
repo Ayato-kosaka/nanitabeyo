@@ -1,5 +1,5 @@
 import React from "react";
-import { PrimaryButton } from "@/components/PrimaryButton";
+import { PrimaryButton, type PrimaryButtonProps } from "@/components/PrimaryButton";
 
 /** 画面に 1 つだけの赤いボタン。高さと角の丸みを予約の画面でそろえる */
 export function SubmitButton(props: {
@@ -7,15 +7,17 @@ export function SubmitButton(props: {
 	onPress: () => void;
 	isBusy?: boolean;
 	isDisabled?: boolean;
+	colors?: PrimaryButtonProps["colors"];
 	testID?: string;
 }) {
-	const { label, onPress, isBusy, isDisabled, testID } = props;
+	const { label, onPress, isBusy, isDisabled, colors, testID } = props;
 	return (
 		<PrimaryButton
 			label={label}
 			onPress={onPress}
 			loading={isBusy}
 			disabled={isDisabled || isBusy}
+			colors={colors}
 			borderRadius={12}
 			contentStyle={{ minHeight: 50 }}
 			testID={testID}

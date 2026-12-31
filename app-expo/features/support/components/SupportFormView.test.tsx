@@ -1,6 +1,7 @@
 import type { SupportForm } from "@shared/contracts/supports";
 import React, { act } from "react";
 import TestRenderer from "react-test-renderer";
+import { Palettes } from "@/constants/Palette";
 import i18n from "@/lib/i18n";
 import { SupportFormView } from "./SupportFormView";
 
@@ -69,6 +70,30 @@ it("補助の選択に無い額も入力でき、内訳がすぐに変わる", (
 	expect(labelOf("support-charge")).toBe("お支払いの合計 1,296円");
 	act(() => node("support-pay-button", "label").props.onPress());
 	expect(onPay).toHaveBeenCalledWith(1234);
+});
+
+it("最低額に満たない間は、内訳とお支払いの合計を出さない。最低額以上に戻すと、再び出す", () => {
+	expect(has("support-breakdown")).toBe(true);
+	for (const text of ["1199", ""]) {
+		type(text);
+		expect(has("support-breakdown")).toBe(false);
+		expect(has("support-charge")).toBe(false);
+		expect(has("support-amount-problem")).toBe(true);
+		expect(node("support-pay-button", "label").props.isDisabled).toBe(true);
+	}
+	type("1200");
+	expect(has("support-breakdown")).toBe(true);
+	expect(labelOf("support-charge")).toBe("お支払いの合計 1,260円");
+	expect(node("support-pay-button", "label").props.isDisabled).toBe(false);
+});
+
+it("押せない間だけ、ボタンを食べたを記録と同じ灰色にする", () => {
+	const { ctaBackgroundDisabled } = Palettes.light;
+	expect(node("support-pay-button", "disabled").props.colors).toBeUndefined();
+	type("1199");
+	expect(node("support-pay-button", "disabled").props.colors).toEqual([ctaBackgroundDisabled, ctaBackgroundDisabled]);
+	type("1200");
+	expect(node("support-pay-button", "disabled").props.colors).toBeUndefined();
 });
 
 it("入力欄を押すと額の全体を選択し、表示を変えない（続けて入力した数字が、元の額の後ろに付かない）", () => {

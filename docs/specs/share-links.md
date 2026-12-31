@@ -146,6 +146,8 @@ SNS は **URL 単位で OGP をキャッシュする**ため、同じ URL が閲
 
 - AASA / assetlinks は **`app-expo/public/` から静的配信される**（API 側では配信していない）。
   `public/` 直下と `public/.well-known/` の両方に AASA を置いてあるのは、iOS のバージョンで探しに行く場所が違うため
+- **応援の画面（`/<言語>/support/*`）は、ブラウザで開く。** 支払いを受け付けるのがブラウザ版だけのため、
+  AASA の `paths` の先頭で除外している。Android はすべてのパスをアプリで受け取るため、アプリが店舗詳細へ移し、リンクをコピーする案内を開く
 - Android の指紋は**リリース署名鍵のもの**。Play App Signing を使っている場合、
   ローカルビルドの debug 鍵とは一致しないので、実機検証は必ずリリース版で行う
 - **`autoVerify: true` の intent filter へ他社のドメインを足さない。** App Links の検証は

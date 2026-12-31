@@ -18,6 +18,8 @@ import i18n from "@/lib/i18n";
 import type { QueryDishMediaByIdsDto } from "@shared/api/v1/dto";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useLocale } from "@/hooks/useLocale";
+import { useLoginGate } from "@/hooks/useLoginGate";
+import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { bumpMyDishesRevision } from "@/features/myDishes/stores/useMyDishesRevisionStore";
 import { MY_DISHES_EVENTS, buildMarkAsEatenCompletedPayload } from "@/features/myDishes/analytics";
 import { takeMarkAsEaten } from "@/features/myDishes/markAsEatenFunnel";
@@ -88,8 +90,18 @@ export default function ReviewFromMediaScreen() {
 
 	// #1127 同上
 	const handleReviewCancel = useCallback(() => {
-		router.back();
-	}, []);
+		if (router.canDismiss()) {
+			router.back();
+			return;
+		}
+		// 履歴の無い着地では戻る先が無いため、店舗詳細へ移る（review.tsx と同じ）
+		router.replace({ pathname: "/[locale]/restaurant/[restaurantId]", params: { locale, restaurantId } });
+	}, [locale, restaurantId]);
+
+	useAndroidHardwareBack(handleReviewCancel);
+
+	// 記録は公開の投稿なので、ログインが要る（review.tsx と同じ）
+	const isLoggedIn = useLoginGate(handleReviewCancel) !== null;
 
 	// #644 【設計】restaurant.id と dishMediaId でデータを取得
 	/*
@@ -194,14 +206,14 @@ export default function ReviewFromMediaScreen() {
 	);
 
 	// #644 【設計】ローディング表示
-	if (isLoading) {
+	if (isLoading || !isLoggedIn) {
 		return (
 			<View style={styles.container}>
 				<ScreenHeader
 					title={i18n.t("Restaurant.review.title")}
 					onPressBack={() => {
 						lightImpact();
-						router.back();
+						handleReviewCancel();
 					}}
 				/>
 				<View style={styles.loadingContainer}>
@@ -219,7 +231,7 @@ export default function ReviewFromMediaScreen() {
 					title={i18n.t("Restaurant.review.title")}
 					onPressBack={() => {
 						lightImpact();
-						router.back();
+						handleReviewCancel();
 					}}
 				/>
 				<View style={styles.errorContainer}>
@@ -235,7 +247,7 @@ export default function ReviewFromMediaScreen() {
 				title={restaurantEntry.restaurant.name}
 				onPressBack={() => {
 					lightImpact();
-					router.back();
+					handleReviewCancel();
 				}}
 			/>
 

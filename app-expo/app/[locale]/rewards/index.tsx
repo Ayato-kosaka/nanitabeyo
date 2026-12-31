@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import React from "react";
+import { useMyDishesFilterStore } from "@/features/myDishes/stores/useMyDishesFilterStore";
 import { MyPostRewardsView, type RewardsPage } from "@/features/rewards/components/MyPostRewardsView";
 import { RewardsFrame, RewardsLoaded } from "@/features/rewards/components/RewardsFrame";
 import { useMyPostRewards } from "@/features/rewards/hooks/useMyPostRewards";
@@ -47,7 +48,11 @@ function Rewards({ userId }: { userId: string }) {
 					onOpenPost={(dishMediaId) =>
 						router.push({ pathname: "/[locale]/rewards/[dishMediaId]", params: { locale, dishMediaId } })
 					}
-					onFindStores={() => router.push({ pathname: "/[locale]/(tabs)/my-dishes", params: { locale, view: "map" } })}
+					onFindStores={() => {
+						// 絞り込みで報酬の表示を消していると、移った先の地図に報酬のある店舗が 1 件も出ない
+						useMyDishesFilterStore.getState().patch({ showsRewards: true });
+						router.push({ pathname: "/[locale]/(tabs)/my-dishes", params: { locale, view: "map" } });
+					}}
 				/>
 			)}
 		</RewardsLoaded>

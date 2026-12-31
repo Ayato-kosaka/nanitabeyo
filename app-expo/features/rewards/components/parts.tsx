@@ -262,6 +262,7 @@ export function BottomAction({
 	testID: string;
 }) {
 	const styles = useThemedStyles(createStyles);
+	const { colors } = useAppTheme();
 	const insets = useSafeAreaInsets();
 	return (
 		<View style={[styles.bottom, { paddingBottom: 12 + insets.bottom }]}>
@@ -270,7 +271,11 @@ export function BottomAction({
 					{problem}
 				</Txt>
 			) : null}
-			<SubmitButton {...button} />
+			<SubmitButton
+				{...button}
+				// 押せない間は、食べたを記録と同じ灰色にする
+				colors={button.isDisabled ? [colors.ctaBackgroundDisabled, colors.ctaBackgroundDisabled] : undefined}
+			/>
 		</View>
 	);
 }

@@ -5,6 +5,7 @@
 			{
 				"appID": "JC3HSJZJH5.com.nanitabeyo",
 				"paths": [
+					"NOT /*/support/*",
 					"/*/restaurant/*",
 					"/*/profile/*",
 					"/*/food/*",

@@ -1,10 +1,29 @@
 import type { RewardOffer } from "@shared/contracts/rewards";
 import React from "react";
-import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { localeTextProps, withWritingDirection } from "@/features/restaurant/lib/writingDirection";
 import { useRewardFormat } from "@/features/rewards/lib/format";
+import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
+import { isRtlLocale } from "@/lib/rtlLocales";
+
+/**
+ * 太字の見出しと本文の 1 行。幅が足りないときは、本文をまとめて次の行へ送る。
+ *
+ * 【設計】1 つの文字列にすると、日本語はどの字の間でも改行されるため、「残り」と「12日」が別の行に分かれる。
+ */
+export function LeadLine({ lead, text, style }: { lead: string; text: string; style?: StyleProp<ViewStyle> }) {
+	const styles = useThemedStyles(createStyles);
+	const { locale } = useLocale();
+	return (
+		<View {...withWritingDirection(isRtlLocale(locale) ? "rtl" : "ltr", [styles.lead, style])}>
+			<Text {...localeTextProps(locale, [styles.text, styles.target])}>{lead}</Text>
+			<Text {...localeTextProps(locale, styles.text)}>{text}</Text>
+		</View>
+	);
+}
 
 /**
  * 食べたを記録の、店名の欄の下に出す 1 行。報酬の無い店舗では何も描かない。
@@ -18,22 +37,19 @@ export function RewardLine({
 }: {
 	reward: RewardOffer | null;
 	hasNoOwnPhoto: boolean;
-	style?: StyleProp<TextStyle>;
+	style?: StyleProp<ViewStyle>;
 }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useRewardFormat();
 	if (!reward) return null;
 	return (
-		<Text style={[styles.line, style]} testID="review-reward-line" accessibilityLiveRegion="polite">
+		<View style={[styles.line, style]} testID="review-reward-line" accessibilityLiveRegion="polite">
 			{hasNoOwnPhoto ? (
-				i18n.t("Rewards.noPhoto")
+				<Text style={styles.text}>{i18n.t("Rewards.noPhoto")}</Text>
 			) : (
-				<>
-					<Text style={styles.target}>{i18n.t("Rewards.target")}</Text>
-					{`\u2003${format.summary(reward)}`}
-				</>
+				<LeadLine lead={i18n.t("Rewards.target")} text={format.summary(reward)} />
 			)}
-		</Text>
+		</View>
 	);
 }
 
@@ -55,7 +71,9 @@ export const withRewardNotice = (message: string, isRewarded: boolean): string =
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		line: { paddingHorizontal: 16, fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
+		line: { paddingHorizontal: 16 },
+		lead: { flexDirection: "row", flexWrap: "wrap", columnGap: 13 },
+		text: { maxWidth: "100%", fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
 		splitLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 8 },
 		split: { fontSize: 12, lineHeight: 18, color: c.textSecondaryStrong },
 		target: { fontWeight: "700", color: c.textPrimaryAlt },

@@ -83,6 +83,23 @@ it("ログインせずに戻った場合は、もう一度ログイン画面を�
 	expect(leave).toHaveBeenCalledTimes(1);
 });
 
+it("ブラウザの戻るで画面が作り直されても、1 つ前へ戻る。次に開いたときは、もう一度ログインを求める", async () => {
+	mockAuth = guest;
+	await draw();
+	expect(mockPush).toHaveBeenCalledTimes(1);
+	const reopen = async () => {
+		await act(async () => tree.unmount());
+		round = 0;
+		await draw();
+	};
+	await reopen();
+	expect(mockPush).toHaveBeenCalledTimes(1);
+	expect(leave).toHaveBeenCalledTimes(1);
+	await reopen();
+	expect(mockPush).toHaveBeenCalledTimes(2);
+	expect(leave).toHaveBeenCalledTimes(1);
+});
+
 it("認証の確認が終わるまでは、移らずに待つ", async () => {
 	mockAuth = { user: null, isAuthResolved: false };
 	await draw();

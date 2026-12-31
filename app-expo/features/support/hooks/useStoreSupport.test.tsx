@@ -42,8 +42,9 @@ jest.mock("@/features/support/lib/entry", () => {
 
 const reward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 11.5 * 86_400_000, periodDays: 14 };
 
-function Store({ id = "store-1" }: { id?: string }) {
-	const { slots, sheet } = useStoreSupport(id, "見本酒場");
+type StoreProps = { id?: string; name?: string; isGuideRequested?: boolean };
+function Store({ id = "store-1", name, isGuideRequested }: StoreProps) {
+	const { slots, sheet } = useStoreSupport(id, name, { isGuideRequested });
 	return (
 		<>
 			{slots.reward}
@@ -53,10 +54,10 @@ function Store({ id = "store-1" }: { id?: string }) {
 	);
 }
 let tree: TestRenderer.ReactTestRenderer;
-async function open(response: () => Promise<unknown>) {
+async function open(response: () => Promise<unknown>, props: StoreProps = { name: "見本酒場" }) {
 	mockCallBackend.mockImplementation(response);
 	await act(async () => {
-		tree = TestRenderer.create(<Store />);
+		tree = TestRenderer.create(<Store {...props} />);
 	});
 }
 const has = (testID: string) => tree.root.findAllByProps({ testID }).length > 0;
@@ -166,7 +167,32 @@ describe("この店舗を応援する", () => {
 		expect(url!.props.onPress).toBeUndefined();
 		await press("support-copy-button");
 		expect(mockCopy).toHaveBeenCalledWith("https://example.test/ja-JP/support/store-1");
-		expect(mockShowSnackbar).toHaveBeenCalledWith("リンクをコピーしました\nブラウザで開いてください");
+		expect(mockShowSnackbar).toHaveBeenCalledWith("リンクをコピーしました\nブラウザで開いてください", {
+			isAboveBottomAction: true,
+		});
+		expect(mockPush).not.toHaveBeenCalled();
+	});
+
+	it("アプリで応援のリンクを開くと、店舗の情報がそろったときに案内を 1 回だけ開く", async () => {
+		await open(async () => ({ reward: null }), { isGuideRequested: true });
+		expect(has("support-guide-sheet")).toBe(false);
+		await act(async () => tree.update(<Store name="見本酒場" isGuideRequested />));
+		expect(has("support-guide-sheet")).toBe(true);
+		expect(texts()).toContain("https://example.test/ja-JP/support/store-1");
+		await press("support-sheet-close");
+		expect(has("support-guide-sheet")).toBe(false);
+		await act(async () => tree.update(<Store name="見本酒場 駅前店" isGuideRequested />));
+		expect(has("support-guide-sheet")).toBe(false);
+	});
+
+	it.each([
+		["ブラウザ版", () => (mockEntryOs = "web")],
+		["案内を消す設定", () => (mockFlags.v1_support_app_guide_enabled = "false")],
+		["公開していない間", () => (mockFlags.v1_rewards_enabled = "false")],
+	])("%sでは、応援のリンクから開いても案内を出さない", async (_name, prepare) => {
+		prepare();
+		await open(async () => ({ reward: null }), { name: "見本酒場", isGuideRequested: true });
+		expect(has("support-guide-sheet")).toBe(false);
 		expect(mockPush).not.toHaveBeenCalled();
 	});
 
