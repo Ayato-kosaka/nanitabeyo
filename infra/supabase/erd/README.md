@@ -32,10 +32,10 @@ pnpm db:erd --base <コミット> --head <コミット>   # 2 つの時点の差
 
 ## 領域の一覧
 
-- [予約台帳](#領域-予約台帳)（43 表）: 予約の受付、配席、顧客、通知、外部サイトとの連携
-- [応援と報酬](#領域-応援と報酬)（17 表）: 投稿の募集、投稿者への報酬、振込、クーポン、効果の集計
+- [予約台帳](#領域-予約台帳)（44 表）: 予約の受付、配席、顧客、通知、外部サイトとの連携
+- [応援と報酬](#領域-応援と報酬)（18 表）: 投稿の募集、投稿者への報酬、振込、クーポン、効果の集計
 - [事業者・店舗・権限](#領域-事業者店舗権限)（40 表）: 契約の主体、店舗、従業員、ログイン、権限、監査の記録
-- [メニュー・店舗ページ](#領域-メニュー店舗ページ)（17 表）: 一般向けアプリに表示する料理・写真・店舗の情報
+- [メニュー・店舗ページ](#領域-メニュー店舗ページ)（16 表）: 一般向けアプリに表示する料理・写真・店舗の情報
 - [料理・投稿](#領域-料理投稿)（16 表）: 料理カテゴリー、店舗ごとの料理、写真・動画、レビュー、投票
 - [利用者・通知](#領域-利用者通知)（10 表）: 一般向けアプリの利用者、反応、通報、通知、共有
 - [決済・利用料](#領域-決済利用料)（18 表）: 予約の事前決済と、店舗へ請求する利用料
@@ -374,6 +374,12 @@ erDiagram
     text kind "通知の種類"
     text channel "送信方法"
   }
+  booking_guest_links["通知用の短縮 URL（booking.guest_links）"] {
+    text code_hash PK "URL コードの照合値"
+    uuid store_id FK "店舗 ID"
+    text kind "対象の種別"
+    uuid target_id "対象の ID"
+  }
   booking_message_templates["通知の文面（booking.message_templates）"] {
     uuid store_id PK, FK "店舗 ID"
     text kind PK "通知の種類"
@@ -415,6 +421,7 @@ erDiagram
   booking_reservations |o--o{ booking_messages : "予約 ID"
   business_stores ||--o{ booking_messages : "店舗 ID"
   booking_waitlist |o--o{ booking_messages : "空席待ち ID"
+  business_stores ||--o{ booking_guest_links : "店舗 ID"
   business_stores ||--o{ booking_message_templates : "店舗 ID"
   business_staff |o--o{ booking_inbox_items : "担当の従業員 ID"
   booking_reservations |o--o{ booking_inbox_items : "予約 ID"
@@ -635,12 +642,21 @@ erDiagram
   }
   ads_creator_accounts["報酬の受取登録（ads.creator_accounts）"] {
     uuid user_id PK "投稿者 ID"
+    uuid terms_rule_version_id FK "同意した規則の版 ID"
     boolean is_adult_confirmed "18 歳以上の申告"
     char resident_country "居住国"
     text payout_method "振込の方法"
     text provider_account_id "決済会社の口座 ID"
     bytea payout_details_encrypted "振込先の口座"
-    text status "登録の状態"
+  }
+  ads_creator_consents["報酬の条件への同意（ads.creator_consents）"] {
+    uuid id PK "同意 ID"
+    uuid rule_version_id FK "規則の版 ID"
+    uuid creator_user_id "投稿者 ID"
+    text terms_version "同意した条件の版"
+    boolean is_adult_confirmed "18 歳以上の申告"
+    char resident_country "居住国"
+    timestamptz agreed_at "同意日時"
   }
   ads_disclosures["投稿に表示する文章（ads.disclosures）"] {
     uuid id PK "表示 ID"
@@ -663,6 +679,8 @@ erDiagram
   ads_campaigns |o--o{ ads_reward_ledger : "投稿の募集 ID"
   public_dish_media |o--o{ ads_reward_ledger : "投稿 ID"
   ads_payout_batches ||--o{ ads_payout_items : "振込 ID"
+  ads_rule_versions |o--o{ ads_creator_accounts : "同意した規則の版 ID"
+  ads_rule_versions ||--o{ ads_creator_consents : "規則の版 ID"
   ads_campaigns |o--o{ ads_disclosures : "投稿の募集 ID"
   public_dish_media ||--o{ ads_disclosures : "投稿 ID"
   public_restaurants |o--o{ ads_disclosures : "対価を出した店舗 ID"
@@ -1212,22 +1230,14 @@ erDiagram
 
 ### メニュー
 
-メニュー、区分、品目の 3 段で持つ。写真は利用者の投稿と同じ表に置き、品目に対応させる。
+店舗が登録した品目と、一覧を区切る見出しを持つ。写真・動画は利用者の投稿と同じ表に置き、品目に対応させる。
 
 ```mermaid
 erDiagram
-  public_restaurant_menus["メニュー（restaurant_menus）"] {
-    uuid id PK "メニュー ID"
-    uuid restaurant_id FK "店舗マスター ID"
-    uuid owner_store_id "登録元の店舗 ID"
-    text name "メニュー名"
-    text kind "メニュー区分"
-    text description "説明"
-    boolean is_published "公開"
-  }
   public_restaurant_menu_sections["メニュー分類（restaurant_menu_sections）"] {
     uuid id PK "メニュー分類 ID"
-    uuid menu_id FK "メニュー ID"
+    uuid restaurant_id FK "店舗マスター ID"
+    uuid owner_store_id "登録元の店舗 ID"
     text name "分類名"
     jsonb translations "翻訳"
     integer sort_order "表示順"
@@ -1235,9 +1245,9 @@ erDiagram
   public_restaurant_menu_items["メニュー品目（restaurant_menu_items）"] {
     uuid id PK "メニュー品目 ID"
     uuid restaurant_id FK "店舗マスター ID"
-    uuid menu_id FK "メニュー ID"
     uuid section_id FK "メニュー分類 ID"
     text dish_category_id FK "料理カテゴリー ID"
+    uuid owner_store_id "登録元の店舗 ID"
     text name "品目名"
     text description "説明"
   }
@@ -1253,6 +1263,7 @@ erDiagram
   public_restaurant_menu_item_media["品目の写真・動画（restaurant_menu_item_media）"] {
     uuid menu_item_id PK, FK "メニュー品目 ID"
     uuid dish_media_id PK, FK "料理メディア ID"
+    text kind "対応の種類"
     integer sort_order "表示順"
     uuid linked_by "対応付けた人の ID"
   }
@@ -1269,10 +1280,8 @@ erDiagram
   public_dish_categories["料理カテゴリー（dish_categories）"]
   booking_courses["コース（booking.courses）"]
   public_dishes["店舗ごとの料理（dishes）"]
-  public_restaurants ||--o{ public_restaurant_menus : "店舗マスター ID"
-  public_restaurant_menus ||--o{ public_restaurant_menu_sections : "メニュー ID"
+  public_restaurants ||--o{ public_restaurant_menu_sections : "店舗マスター ID"
   public_dish_categories |o--o{ public_restaurant_menu_items : "料理カテゴリー ID"
-  public_restaurant_menus ||--o{ public_restaurant_menu_items : "メニュー ID"
   public_restaurants ||--o{ public_restaurant_menu_items : "店舗マスター ID"
   public_restaurant_menu_sections |o--o{ public_restaurant_menu_items : "メニュー分類 ID"
   public_restaurant_menu_items ||--o{ public_restaurant_menu_item_options : "メニュー品目 ID"

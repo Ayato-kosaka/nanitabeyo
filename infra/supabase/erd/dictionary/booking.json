@@ -188,7 +188,8 @@
 			"reason": { "name": "受付不可の理由", "note": "満席・受付人数の上限など" },
 			"offered": { "name": "提示した代替案", "note": "別の時刻や系列店舗" },
 			"recovered_reservation_id": { "name": "成立した予約 ID", "note": "その後に成立した予約。空欄は不成立" },
-			"created_at": { "name": "作成日時" }
+			"created_at": { "name": "作成日時" },
+			"request_id": { "name": "対応の識別子", "note": "店舗が記録した場合に設定。同じ対応を二重に数えないための値" }
 		}
 	},
 	"duration_rules": {
@@ -259,6 +260,19 @@
 			"text_sha256": { "name": "文面の照合値", "note": "表示した文面の同一性を確認する値" },
 			"is_granted": { "name": "同意の有無" },
 			"channel": { "name": "同意の取得経路", "note": "ネット・従業員の操作など" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"guest_links": {
+		"name": "通知用の短縮 URL",
+		"description": "通知に記載する短い URL 1 件と、表示対象の対応",
+		"reason": "お客様が、通知の短い URL から予約や支払いの画面を開けるようにするため",
+		"personalData": false,
+		"columns": {
+			"code_hash": { "name": "URL コードの照合値", "note": "コードの原文は保存しない" },
+			"store_id": { "name": "店舗 ID" },
+			"kind": { "name": "対象の種別", "note": "m=予約、w=順番・空席待ち、p=支払い" },
+			"target_id": { "name": "対象の ID", "note": "予約・空席待ち・支払いの ID" },
 			"created_at": { "name": "作成日時" }
 		}
 	},
@@ -446,7 +460,7 @@
 	},
 	"messages": {
 		"name": "通知の送信記録",
-		"description": "お客様へ送信するメール・SMS 1 件と、その送信結果",
+		"description": "お客様へ送信するメール 1 件と、その送信結果",
 		"reason": "送信内容・到達状況・費用を確認し、二重送信を防ぐため",
 		"personalData": true,
 		"columns": {
@@ -456,7 +470,7 @@
 			"waitlist_id": { "name": "空席待ち ID", "note": "順番待ち・空席待ちへの参照" },
 			"batch_id": { "name": "一斉送信 ID", "note": "休業の連絡など、一括送信の単位" },
 			"kind": { "name": "通知の種類", "note": "予約確定・変更・取消・事前確認など" },
-			"channel": { "name": "送信方法", "note": "メール、または SMS" },
+			"channel": { "name": "送信方法", "note": "メール。SMS は過去の記録だけ" },
 			"language": { "name": "言語", "note": "初期値は日本語" },
 			"recipient_masked": { "name": "宛先（伏せ字）", "note": "電話番号の下 4 桁など、一部だけを表示" },
 			"subject": { "name": "件名" },
@@ -468,7 +482,10 @@
 			"cost_milli": { "name": "送信費用", "note": "最小通貨単位の 1,000 分の 1" },
 			"cost_currency": { "name": "費用の通貨", "note": "送信サービスの請求通貨" },
 			"sent_at": { "name": "送信日時", "note": "送信サービスが受け付けた日時" },
-			"created_at": { "name": "作成日時" }
+			"created_at": { "name": "作成日時" },
+			"sending_at": { "name": "送信開始日時", "note": "送信サービスへの依頼を開始した日時" },
+			"result_at": { "name": "結果の確定日時", "note": "到達・不達・苦情の発生日時" },
+			"segments": { "name": "SMS の通数", "note": "現在は設定しない。通知はメールだけで送信" }
 		}
 	},
 	"outbox": {

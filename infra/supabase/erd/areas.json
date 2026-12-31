@@ -70,6 +70,7 @@
 					"description": "お客様への通知、店舗が対応する案件、従業員の引き継ぎを記録する。",
 					"tables": [
 						"booking.messages",
+						"booking.guest_links",
 						"booking.message_templates",
 						"booking.inbox_items",
 						"booking.handover_notes",
@@ -132,6 +133,7 @@
 						"ads.payout_items",
 						"ads.rule_versions",
 						"ads.creator_accounts",
+						"ads.creator_consents",
 						"ads.disclosures"
 					],
 					"related": ["public.dish_media", "public.restaurants", "business.stores"]
@@ -246,9 +248,8 @@
 				{
 					"id": "c1",
 					"name": "メニュー",
-					"description": "メニュー、区分、品目の 3 段で持つ。写真は利用者の投稿と同じ表に置き、品目に対応させる。",
+					"description": "店舗が登録した品目と、一覧を区切る見出しを持つ。写真・動画は利用者の投稿と同じ表に置き、品目に対応させる。",
 					"tables": [
-						"public.restaurant_menus",
 						"public.restaurant_menu_sections",
 						"public.restaurant_menu_items",
 						"public.restaurant_menu_item_options",
@@ -684,7 +685,7 @@
 				"x": 516,
 				"y": 832,
 				"name": "通知",
-				"note": "メール・SMS の記録",
+				"note": "メールの送信記録",
 				"diagram": "b5",
 				"table": "booking.messages"
 			},

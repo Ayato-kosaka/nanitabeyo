@@ -38,7 +38,10 @@
 			"created_by": { "name": "作成者 ID" },
 			"created_at": { "name": "作成日時" },
 			"updated_at": { "name": "更新日時" },
-			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" },
+			"terms_version": { "name": "同意した条件の版" },
+			"terms_agreed_by": { "name": "同意した担当者 ID" },
+			"terms_agreed_at": { "name": "条件への同意日時" }
 		}
 	},
 	"coupon_redemptions": {
@@ -106,7 +109,23 @@
 			"terms_version": { "name": "同意した条件の版" },
 			"terms_agreed_at": { "name": "条件への同意日時" },
 			"created_at": { "name": "作成日時" },
-			"updated_at": { "name": "更新日時" }
+			"updated_at": { "name": "更新日時" },
+			"terms_rule_version_id": { "name": "同意した規則の版 ID" }
+		}
+	},
+	"creator_consents": {
+		"name": "報酬の条件への同意",
+		"description": "投稿者が報酬の条件に同意した記録 1 件。追記だけ",
+		"reason": "どの条件に同意したかを、履歴として残すため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "同意 ID" },
+			"creator_user_id": { "name": "投稿者 ID", "note": "投稿した利用者" },
+			"terms_version": { "name": "同意した条件の版" },
+			"rule_version_id": { "name": "規則の版 ID", "note": "画面に数値を示した規則" },
+			"is_adult_confirmed": { "name": "18 歳以上の申告" },
+			"resident_country": { "name": "居住国" },
+			"agreed_at": { "name": "同意日時" }
 		}
 	},
 	"daily_metrics": {
@@ -270,7 +289,10 @@
 			"hold_days": { "name": "確定までの日数", "note": "募集の終了から報酬の確定まで" },
 			"min_payout_minor": { "name": "最低の振込額", "note": "未満の額は繰り越す" },
 			"valid_from": { "name": "適用の開始日時" },
-			"created_at": { "name": "作成日時" }
+			"created_at": { "name": "作成日時" },
+			"payout_day": { "name": "振込日", "note": "締めた月の翌月の日" },
+			"payout_fee_fixed_minor": { "name": "振込手数料の固定額", "note": "投稿者の負担" },
+			"payout_fee_rate_bp": { "name": "振込手数料の率", "note": "1/10000 単位" }
 		}
 	},
 	"settlements": {
