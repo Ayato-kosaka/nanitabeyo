@@ -26,6 +26,10 @@ const REBUILT = new Set([
 	"restaurant_menu_items",
 	"restaurant_menu_item_options",
 	"restaurant_menu_item_media",
+	"restaurant_social_accounts",
+	"restaurant_featured_media",
+	"restaurant_replies",
+	"courses",
 ]);
 
 const MODEL = /^model (\w+) \{\n([\s\S]*?)^\}/gm;
@@ -42,13 +46,13 @@ for (const [name, old] of before) {
 	if (REBUILT.has(name)) continue;
 	const now = after.get(name);
 	if (!now) throw new Error(`model ${name} が introspect の結果にありません（表の名前が別スキーマと重複した可能性）`);
-	// 廃止した表への関係の欄は、表と一緒に無くなる
+	const nowFields = new Map(now.lines.filter(isField).map((line) => [fieldName(line), line]));
+	// 上の一覧の表との関係の欄は、表の廃止か、外部キーの変更で無くなる
 	const oldFields = old.lines.filter(isField).filter((line) => {
 		const type = line.trim().split(/\s+/)[1].replace(/[[\]?]/g, "");
-		return !(REBUILT.has(type) && !after.has(type));
+		return nowFields.has(fieldName(line)) || !REBUILT.has(type);
 	});
 	const oldNames = new Set(oldFields.map(fieldName));
-	const nowFields = new Map(now.lines.filter(isField).map((line) => [fieldName(line), line]));
 	const lost = [...oldNames].filter((field) => !nowFields.has(field));
 	if (lost.length > 0) throw new Error(`model ${name} の欄が消えています: ${lost.join(", ")}`);
 

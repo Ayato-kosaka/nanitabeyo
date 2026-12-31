@@ -95,12 +95,12 @@ model dish_categories {
   created_at                          DateTime                              @default(now()) @db.Timestamptz(6)
   macro_genre_qid                     String?
   synced_at                           DateTime?                             @db.Timestamptz(6)
+  daily_metrics                       daily_metrics[]
   dish_category_features              dish_category_features[]
   dish_category_group_vote_candidates dish_category_group_vote_candidates[]
   dish_category_localized_text        dish_category_localized_text[]
   dish_category_variants              dish_category_variants[]
   dishes                              dishes[]
-  restaurant_menu_items               restaurant_menu_items[]
 
   @@index([tags], map: "idx_dish_categories_tags", type: Gin)
   @@schema("dev")
@@ -247,6 +247,7 @@ model dish_media {
   render_type                    String                          @default("stored")
   deleted_at                     DateTime?                       @db.Timestamptz(6)
   owner_store_id                 String?                         @db.Uuid
+  added_by_store_id              String?                         @db.Uuid
   campaign_posts                 campaign_posts[]
   daily_metrics                  daily_metrics[]
   disclosures                    disclosures[]
@@ -261,9 +262,7 @@ model dish_media {
   dish_media_likes               dish_media_likes[]
   dish_media_views               dish_media_views[]
   payouts                        payouts[]
-  restaurant_featured_media      restaurant_featured_media[]
   restaurant_menu_item_media     restaurant_menu_item_media[]
-  restaurant_replies             restaurant_replies[]
 
   @@unique([id, dish_id], map: "uq_dish_media_id_dish_id")
   @@index([dish_id], map: "idx_dish_media_dish")
@@ -394,9 +393,9 @@ model dish_reviews {
   deleted_at             DateTime?                @db.Timestamptz(6)
   updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
   lock_no                Int                      @default(0)
+  dish_review_comments   dish_review_comments[]
   dishes                 dishes                   @relation(fields: [dish_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users                  users?                   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  restaurant_replies     restaurant_replies[]
 
   @@index([created_at], map: "idx_dish_reviews_created_at")
   @@index([dish_id], map: "idx_dish_reviews_dish")
@@ -408,19 +407,21 @@ model dish_reviews {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model dishes {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  restaurant_id   String          @db.Uuid
-  category_id     String
-  created_at      DateTime        @default(now()) @db.Timestamptz(6)
-  updated_at      DateTime        @default(now()) @db.Timestamptz(6)
-  lock_no         Int             @default(0)
-  synced_at       DateTime?       @db.Timestamptz(6)
-  dish_media      dish_media[]
-  dish_reviews    dish_reviews[]
-  dish_categories dish_categories @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  restaurants     restaurants     @relation(fields: [restaurant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurant_id         String                  @db.Uuid
+  category_id           String
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  lock_no               Int                     @default(0)
+  synced_at             DateTime?               @db.Timestamptz(6)
+  dish_media            dish_media[]
+  dish_reviews          dish_reviews[]
+  dish_categories       dish_categories         @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  restaurants           restaurants             @relation(fields: [restaurant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  restaurant_menu_items restaurant_menu_items[]
 
   @@unique([restaurant_id, category_id], map: "dishes_restaurant_category_unique")
+  @@unique([id, restaurant_id], map: "uq_dishes_id_restaurant")
   @@index([category_id], map: "idx_dishes_category")
   @@index([restaurant_id], map: "idx_dishes_restaurant")
   @@schema("dev")
@@ -763,18 +764,16 @@ model restaurants {
   stores                      stores[]
   dishes                      dishes[]
   restaurant_bids             restaurant_bids[]
-  restaurant_featured_media   restaurant_featured_media[]
   restaurant_hours_exceptions restaurant_hours_exceptions[]
   restaurant_links            restaurant_links[]
+  restaurant_media_stops      restaurant_media_stops[]
   restaurant_menu_items       restaurant_menu_items[]
   restaurant_menu_sections    restaurant_menu_sections[]
   restaurant_news             restaurant_news[]
   restaurant_opening_hours    restaurant_opening_hours[]
   restaurant_photos           restaurant_photos[]
   restaurant_profiles         restaurant_profiles[]
-  restaurant_replies          restaurant_replies[]
   restaurant_reports          restaurant_reports[]
-  restaurant_social_accounts  restaurant_social_accounts[]
 
   @@index([created_by_source], map: "idx_restaurants_created_by_source")
   @@index([location], map: "idx_restaurants_location", type: Gist)
@@ -890,21 +889,22 @@ model user_roles {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model users {
-  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  display_name     String?
-  bio              String?
-  last_login_at    DateTime?          @db.Timestamptz(6)
-  created_at       DateTime           @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
-  lock_no          Int                @default(0)
-  username         String             @unique(map: "uq_users_username") @db.Citext
-  preferred_locale String
-  avatar_path      String?
-  deleted_at       DateTime?          @db.Timestamptz(6)
-  dish_media       dish_media[]
-  dish_media_likes dish_media_likes[]
-  dish_reviews     dish_reviews[]
-  restaurant_bids  restaurant_bids[]
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  display_name         String?
+  bio                  String?
+  last_login_at        DateTime?              @db.Timestamptz(6)
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  lock_no              Int                    @default(0)
+  username             String                 @unique(map: "uq_users_username") @db.Citext
+  preferred_locale     String
+  avatar_path          String?
+  deleted_at           DateTime?              @db.Timestamptz(6)
+  dish_media           dish_media[]
+  dish_media_likes     dish_media_likes[]
+  dish_review_comments dish_review_comments[]
+  dish_reviews         dish_reviews[]
+  restaurant_bids      restaurant_bids[]
 
   @@schema("dev")
 }
@@ -1055,22 +1055,24 @@ model creator_consents {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model daily_metrics {
-  restaurant_id String      @db.Uuid
-  dish_media_id String      @db.Uuid
-  date          DateTime    @db.Date
-  impressions   Int         @default(0)
-  viewers       Int         @default(0)
-  completes     Int         @default(0)
-  saves         Int         @default(0)
-  page_views    Int         @default(0)
-  map_opens     Int         @default(0)
-  phone_calls   Int         @default(0)
-  site_opens    Int         @default(0)
-  reservations  Int         @default(0)
-  visits        Int         @default(0)
-  updated_at    DateTime    @default(now()) @db.Timestamptz(6)
-  dish_media    dish_media  @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  restaurants   restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurant_id    String           @db.Uuid
+  dish_media_id    String           @db.Uuid
+  date             DateTime         @db.Date
+  impressions      Int              @default(0)
+  viewers          Int              @default(0)
+  completes        Int              @default(0)
+  saves            Int              @default(0)
+  page_views       Int              @default(0)
+  map_opens        Int              @default(0)
+  phone_calls      Int              @default(0)
+  site_opens       Int              @default(0)
+  reservations     Int              @default(0)
+  visits           Int              @default(0)
+  dish_category_id String?
+  updated_at       DateTime         @default(now()) @db.Timestamptz(6)
+  dish_categories  dish_categories? @relation(fields: [dish_category_id], references: [id], onUpdate: NoAction)
+  dish_media       dish_media       @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurants      restaurants      @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([restaurant_id, date, dish_media_id])
   @@schema("ads")
@@ -1386,39 +1388,37 @@ model connection_keys {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model courses {
-  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  store_id              String                 @db.Uuid
-  menu_item_id          String?                @db.Uuid
-  name                  String
-  description           String?
-  price_amount          BigInt?
-  price_currency        String                 @default("JPY") @db.Char(3)
-  price_unit            String                 @default("person")
-  duration_minutes      Int?
-  min_party             Int                    @default(1)
-  max_party             Int                    @default(100)
-  lead_minutes          Int                    @default(0)
-  cutoff_days           Int?
-  cutoff_minute         Int?
-  daily_limit           Int?
-  days_of_week          Int[]                  @default([]) @db.SmallInt
-  image_paths           String[]               @default([])
-  translations          Json                   @default("{}")
-  available_from        DateTime?              @db.Date
-  available_until       DateTime?              @db.Date
-  service_period_ids    String[]               @default([]) @db.Uuid
-  seat_type_ids         String[]               @default([]) @db.Uuid
-  is_web_visible        Boolean                @default(true)
-  is_active             Boolean                @default(true)
-  sort_order            Int                    @default(0)
-  created_at            DateTime               @default(now()) @db.Timestamptz(6)
-  updated_at            DateTime               @default(now()) @db.Timestamptz(6)
-  lock_no               Int                    @default(0)
-  restaurant_menu_items restaurant_menu_items? @relation(fields: [menu_item_id], references: [id], onUpdate: NoAction)
-  stores                stores                 @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  entry_links           entry_links[]
-  reservation_courses   reservation_courses[]
-  waitlist              waitlist[]
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id            String                @db.Uuid
+  name                String
+  description         String?
+  price_amount        BigInt?
+  price_currency      String                @default("JPY") @db.Char(3)
+  price_unit          String                @default("person")
+  duration_minutes    Int?
+  min_party           Int                   @default(1)
+  max_party           Int                   @default(100)
+  lead_minutes        Int                   @default(0)
+  cutoff_days         Int?
+  cutoff_minute       Int?
+  daily_limit         Int?
+  days_of_week        Int[]                 @default([]) @db.SmallInt
+  image_paths         String[]              @default([])
+  translations        Json                  @default("{}")
+  available_from      DateTime?             @db.Date
+  available_until     DateTime?             @db.Date
+  service_period_ids  String[]              @default([]) @db.Uuid
+  seat_type_ids       String[]              @default([]) @db.Uuid
+  is_web_visible      Boolean               @default(true)
+  is_active           Boolean               @default(true)
+  sort_order          Int                   @default(0)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  lock_no             Int                   @default(0)
+  stores              stores                @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  entry_links         entry_links[]
+  reservation_courses reservation_courses[]
+  waitlist            waitlist[]
 
   @@schema("booking")
 }
@@ -1808,6 +1808,7 @@ model reservation_courses {
   unit_amount    BigInt?
   currency       String       @default("JPY") @db.Char(3)
   note           String?
+  content        String?
   courses        courses?     @relation(fields: [course_id], references: [id], onUpdate: NoAction)
   reservations   reservations @relation(fields: [reservation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -2724,9 +2725,11 @@ model restaurant_menu_items {
   restaurant_id                String                         @db.Uuid
   owner_store_id               String                         @db.Uuid
   section_id                   String?                        @db.Uuid
+  dish_id                      String?                        @db.Uuid
   name                         String
   description                  String?
   price_amount                 BigInt?
+  lunch_price_amount           BigInt?
   takeout_price_amount         BigInt?
   delivery_price_amount        BigInt?
   price_currency               String                         @default("JPY") @db.Char(3)
@@ -2747,19 +2750,18 @@ model restaurant_menu_items {
   serve_until_minute           Int?
   translations                 Json                           @default("{}")
   is_available                 Boolean                        @default(true)
-  sold_out_on                  DateTime?                      @db.Date
-  dish_category_id             String?
+  lunch_sold_out_on            DateTime?                      @db.Date
+  dinner_sold_out_on           DateTime?                      @db.Date
   sort_order                   Int                            @default(0)
   deleted_at                   DateTime?                      @db.Timestamptz(6)
   created_at                   DateTime                       @default(now()) @db.Timestamptz(6)
   updated_at                   DateTime                       @default(now()) @db.Timestamptz(6)
   lock_no                      Int                            @default(0)
-  courses                      courses[]
   restaurant_menu_item_media   restaurant_menu_item_media[]
   restaurant_menu_item_options restaurant_menu_item_options[]
-  dish_categories              dish_categories?               @relation(fields: [dish_category_id], references: [id], onUpdate: NoAction)
+  dishes                       dishes?                        @relation(fields: [dish_id, restaurant_id], references: [id, restaurant_id], onDelete: NoAction, onUpdate: NoAction, map: "restaurant_menu_items_dish_fk")
   restaurants                  restaurants                    @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  restaurant_menu_sections     restaurant_menu_sections?      @relation(fields: [section_id], references: [id], onUpdate: NoAction)
+  restaurant_menu_sections     restaurant_menu_sections?      @relation(fields: [section_id, owner_store_id], references: [id, owner_store_id], onDelete: SetNull, onUpdate: NoAction, map: "restaurant_menu_items_section_fk")
 
   @@index([owner_store_id, section_id, sort_order], map: "idx_restaurant_menu_items_owner")
   @@schema("dev")
@@ -2780,6 +2782,7 @@ model restaurant_menu_sections {
   restaurants           restaurants             @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([owner_store_id, name], map: "uq_restaurant_menu_sections_name")
+  @@unique([id, owner_store_id], map: "uq_restaurant_menu_sections_id_owner")
   @@index([owner_store_id, sort_order], map: "idx_restaurant_menu_sections_owner")
   @@schema("dev")
 }
@@ -2814,6 +2817,7 @@ model restaurant_profiles {
   restaurant_id            String      @db.Uuid
   owner_store_id           String      @db.Uuid
   is_published             Boolean     @default(false)
+  paused_slots             String[]    @default([])
   headline                 String?
   description              String?
   access_note              String?
@@ -3843,27 +3847,6 @@ model support_threads {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model restaurant_featured_media {
-  owner_store_id             String                      @db.Uuid
-  dish_media_id              String                      @db.Uuid
-  restaurant_id              String                      @db.Uuid
-  social_account_id          String?                     @db.Uuid
-  pinned_order               Int?                        @db.SmallInt
-  is_published               Boolean                     @default(false)
-  added_by                   String                      @db.Uuid
-  created_at                 DateTime                    @default(now()) @db.Timestamptz(6)
-  dish_media                 dish_media                  @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  restaurants                restaurants                 @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  restaurant_social_accounts restaurant_social_accounts? @relation(fields: [social_account_id], references: [id], onUpdate: NoAction)
-
-  @@id([owner_store_id, dish_media_id])
-  @@index([dish_media_id], map: "idx_restaurant_featured_media_media")
-  @@schema("dev")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model restaurant_menu_item_options {
   id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3871,6 +3854,7 @@ model restaurant_menu_item_options {
   kind                  String
   name                  String
   price_delta_amount    BigInt                @default(0)
+  serving_slot          String?
   translations          Json                  @default("{}")
   sort_order            Int                   @default(0)
   created_at            DateTime              @default(now()) @db.Timestamptz(6)
@@ -3901,52 +3885,6 @@ model restaurant_news {
   restaurants      restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([owner_store_id, created_at(sort: Desc)], map: "idx_restaurant_news_owner")
-  @@schema("dev")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model restaurant_replies {
-  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  restaurant_id  String        @db.Uuid
-  owner_store_id String        @db.Uuid
-  dish_media_id  String?       @db.Uuid
-  dish_review_id String?       @db.Uuid
-  body           String
-  is_published   Boolean       @default(false)
-  written_by     String        @db.Uuid
-  created_at     DateTime      @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime      @default(now()) @db.Timestamptz(6)
-  lock_no        Int           @default(0)
-  dish_media     dish_media?   @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  dish_reviews   dish_reviews? @relation(fields: [dish_review_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  restaurants    restaurants   @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([restaurant_id], map: "idx_restaurant_replies_restaurant")
-  @@schema("dev")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model restaurant_social_accounts {
-  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  restaurant_id             String                      @db.Uuid
-  owner_store_id            String                      @db.Uuid
-  platform                  String
-  handle                    String
-  url                       String
-  external_account_id       String?
-  verified_at               DateTime?                   @db.Timestamptz(6)
-  verified_by               String?
-  created_by                String                      @db.Uuid
-  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
-  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
-  restaurant_featured_media restaurant_featured_media[]
-  restaurants               restaurants                 @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
-  @@unique([owner_store_id, platform, handle], map: "uq_restaurant_social_accounts_owner")
-  @@index([restaurant_id], map: "idx_restaurant_social_accounts_restaurant")
   @@schema("dev")
 }
 
@@ -4033,6 +3971,48 @@ model guest_links {
   stores     stores   @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model dish_review_comments {
+  id                         String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dish_review_id             String                 @db.Uuid
+  user_id                    String?                @db.Uuid
+  owner_store_id             String?                @db.Uuid
+  parent_comment_id          String?                @db.Uuid
+  body                       String
+  written_by                 String                 @db.Uuid
+  deleted_at                 DateTime?              @db.Timestamptz(6)
+  created_at                 DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime               @default(now()) @db.Timestamptz(6)
+  lock_no                    Int                    @default(0)
+  dish_reviews               dish_reviews           @relation(fields: [dish_review_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  dish_review_comments       dish_review_comments?  @relation("dish_review_commentsTodish_review_comments", fields: [parent_comment_id, dish_review_id], references: [id, dish_review_id], onDelete: NoAction, onUpdate: NoAction, map: "dish_review_comments_parent_fk")
+  other_dish_review_comments dish_review_comments[] @relation("dish_review_commentsTodish_review_comments")
+  users                      users?                 @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id, dish_review_id], map: "uq_dish_review_comments_id_review")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_media_stops {
+  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurant_id       String      @db.Uuid
+  owner_store_id      String?     @db.Uuid
+  media_path          String?
+  provider            String?
+  external_content_id String?
+  reason              String?
+  stopped_by          String?     @db.Uuid
+  stopped_at          DateTime    @default(now()) @db.Timestamptz(6)
+  restaurants         restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("dev")
 }
 
 enum backend_event_logs_error_level {

@@ -127,7 +127,7 @@ export type DishMediaEntry = {
 		 */
 		priceBand: PriceBand | null;
 	};
-	dish_media: Omit<SupabaseDishMedia, "owner_store_id"> & {
+	dish_media: Omit<SupabaseDishMedia, "owner_store_id" | "added_by_store_id"> & {
 		/**
 		 * #2247 店舗が、自店の料理に登録した写真・動画か。利用者の投稿と区別できるように、
 		 * 表示するすべての場所で «店舗が登録した写真» と分かるようにする（景品表示法の表示のため）。
@@ -214,7 +214,7 @@ export type QueryDishMediaByIdsResponse = {
  * 書かれたもの**なので、これが返っていれば «写真だけ残ってレビューが無い» は起こり得ない。
  * 送らなかった従来の呼び出しでは `undefined`（形は後方互換）。
  */
-export type CreateDishMediaResponse = Omit<SupabaseDishMedia, "owner_store_id"> & {
+export type CreateDishMediaResponse = Omit<SupabaseDishMedia, "owner_store_id" | "added_by_store_id"> & {
 	/** #2280 アプリは投稿の直後、取り直さずにこの応答を表示する。«PR» を欠かさないため、付けた結果を返す */
 	sponsorship?: DishMediaEntry["dish_media"]["sponsorship"];
 	/** #2246 menuItemId を送った場合だけ入る。関連付けなかった場合は null */

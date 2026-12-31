@@ -448,6 +448,7 @@ export type Database = {
       }
       dish_media: {
         Row: {
+          added_by_store_id: string | null
           created_at: string
           deleted_at: string | null
           dish_id: string
@@ -465,6 +466,7 @@ export type Database = {
           video_duration_ms: number | null
         }
         Insert: {
+          added_by_store_id?: string | null
           created_at?: string
           deleted_at?: string | null
           dish_id: string
@@ -482,6 +484,7 @@ export type Database = {
           video_duration_ms?: number | null
         }
         Update: {
+          added_by_store_id?: string | null
           created_at?: string
           deleted_at?: string | null
           dish_id?: string

@@ -258,7 +258,8 @@ exports.Prisma.Dish_mediaScalarFieldEnum = {
   thumbnail_processing_status: 'thumbnail_processing_status',
   render_type: 'render_type',
   deleted_at: 'deleted_at',
-  owner_store_id: 'owner_store_id'
+  owner_store_id: 'owner_store_id',
+  added_by_store_id: 'added_by_store_id'
 };
 
 exports.Prisma.Dish_media_analysis_resultsScalarFieldEnum = {
@@ -744,6 +745,7 @@ exports.Prisma.Daily_metricsScalarFieldEnum = {
   site_opens: 'site_opens',
   reservations: 'reservations',
   visits: 'visits',
+  dish_category_id: 'dish_category_id',
   updated_at: 'updated_at'
 };
 
@@ -947,7 +949,6 @@ exports.Prisma.Connection_keysScalarFieldEnum = {
 exports.Prisma.CoursesScalarFieldEnum = {
   id: 'id',
   store_id: 'store_id',
-  menu_item_id: 'menu_item_id',
   name: 'name',
   description: 'description',
   price_amount: 'price_amount',
@@ -1241,7 +1242,8 @@ exports.Prisma.Reservation_coursesScalarFieldEnum = {
   quantity: 'quantity',
   unit_amount: 'unit_amount',
   currency: 'currency',
-  note: 'note'
+  note: 'note',
+  content: 'content'
 };
 
 exports.Prisma.Reservation_eventsScalarFieldEnum = {
@@ -1784,9 +1786,11 @@ exports.Prisma.Restaurant_menu_itemsScalarFieldEnum = {
   restaurant_id: 'restaurant_id',
   owner_store_id: 'owner_store_id',
   section_id: 'section_id',
+  dish_id: 'dish_id',
   name: 'name',
   description: 'description',
   price_amount: 'price_amount',
+  lunch_price_amount: 'lunch_price_amount',
   takeout_price_amount: 'takeout_price_amount',
   delivery_price_amount: 'delivery_price_amount',
   price_currency: 'price_currency',
@@ -1807,8 +1811,8 @@ exports.Prisma.Restaurant_menu_itemsScalarFieldEnum = {
   serve_until_minute: 'serve_until_minute',
   translations: 'translations',
   is_available: 'is_available',
-  sold_out_on: 'sold_out_on',
-  dish_category_id: 'dish_category_id',
+  lunch_sold_out_on: 'lunch_sold_out_on',
+  dinner_sold_out_on: 'dinner_sold_out_on',
   sort_order: 'sort_order',
   deleted_at: 'deleted_at',
   created_at: 'created_at',
@@ -1846,6 +1850,7 @@ exports.Prisma.Restaurant_profilesScalarFieldEnum = {
   restaurant_id: 'restaurant_id',
   owner_store_id: 'owner_store_id',
   is_published: 'is_published',
+  paused_slots: 'paused_slots',
   headline: 'headline',
   description: 'description',
   access_note: 'access_note',
@@ -2543,23 +2548,13 @@ exports.Prisma.Support_threadsScalarFieldEnum = {
   updated_at: 'updated_at'
 };
 
-exports.Prisma.Restaurant_featured_mediaScalarFieldEnum = {
-  owner_store_id: 'owner_store_id',
-  dish_media_id: 'dish_media_id',
-  restaurant_id: 'restaurant_id',
-  social_account_id: 'social_account_id',
-  pinned_order: 'pinned_order',
-  is_published: 'is_published',
-  added_by: 'added_by',
-  created_at: 'created_at'
-};
-
 exports.Prisma.Restaurant_menu_item_optionsScalarFieldEnum = {
   id: 'id',
   menu_item_id: 'menu_item_id',
   kind: 'kind',
   name: 'name',
   price_delta_amount: 'price_delta_amount',
+  serving_slot: 'serving_slot',
   translations: 'translations',
   sort_order: 'sort_order',
   created_at: 'created_at'
@@ -2581,35 +2576,6 @@ exports.Prisma.Restaurant_newsScalarFieldEnum = {
   created_at: 'created_at',
   updated_at: 'updated_at',
   lock_no: 'lock_no'
-};
-
-exports.Prisma.Restaurant_repliesScalarFieldEnum = {
-  id: 'id',
-  restaurant_id: 'restaurant_id',
-  owner_store_id: 'owner_store_id',
-  dish_media_id: 'dish_media_id',
-  dish_review_id: 'dish_review_id',
-  body: 'body',
-  is_published: 'is_published',
-  written_by: 'written_by',
-  created_at: 'created_at',
-  updated_at: 'updated_at',
-  lock_no: 'lock_no'
-};
-
-exports.Prisma.Restaurant_social_accountsScalarFieldEnum = {
-  id: 'id',
-  restaurant_id: 'restaurant_id',
-  owner_store_id: 'owner_store_id',
-  platform: 'platform',
-  handle: 'handle',
-  url: 'url',
-  external_account_id: 'external_account_id',
-  verified_at: 'verified_at',
-  verified_by: 'verified_by',
-  created_by: 'created_by',
-  created_at: 'created_at',
-  updated_at: 'updated_at'
 };
 
 exports.Prisma.LeadsScalarFieldEnum = {
@@ -2669,6 +2635,32 @@ exports.Prisma.Guest_linksScalarFieldEnum = {
   kind: 'kind',
   target_id: 'target_id',
   created_at: 'created_at'
+};
+
+exports.Prisma.Dish_review_commentsScalarFieldEnum = {
+  id: 'id',
+  dish_review_id: 'dish_review_id',
+  user_id: 'user_id',
+  owner_store_id: 'owner_store_id',
+  parent_comment_id: 'parent_comment_id',
+  body: 'body',
+  written_by: 'written_by',
+  deleted_at: 'deleted_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at',
+  lock_no: 'lock_no'
+};
+
+exports.Prisma.Restaurant_media_stopsScalarFieldEnum = {
+  id: 'id',
+  restaurant_id: 'restaurant_id',
+  owner_store_id: 'owner_store_id',
+  media_path: 'media_path',
+  provider: 'provider',
+  external_content_id: 'external_content_id',
+  reason: 'reason',
+  stopped_by: 'stopped_by',
+  stopped_at: 'stopped_at'
 };
 
 exports.Prisma.SortOrder = {
@@ -2905,15 +2897,14 @@ exports.Prisma.ModelName = {
   support_grants: 'support_grants',
   support_messages: 'support_messages',
   support_threads: 'support_threads',
-  restaurant_featured_media: 'restaurant_featured_media',
   restaurant_menu_item_options: 'restaurant_menu_item_options',
   restaurant_news: 'restaurant_news',
-  restaurant_replies: 'restaurant_replies',
-  restaurant_social_accounts: 'restaurant_social_accounts',
   leads: 'leads',
   static_master_changes: 'static_master_changes',
   daily_store_metrics: 'daily_store_metrics',
-  guest_links: 'guest_links'
+  guest_links: 'guest_links',
+  dish_review_comments: 'dish_review_comments',
+  restaurant_media_stops: 'restaurant_media_stops'
 };
 
 /**
