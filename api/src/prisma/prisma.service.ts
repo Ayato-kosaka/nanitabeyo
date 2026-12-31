@@ -10,14 +10,14 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { withMetrics, withPoolMetrics } from './middlewares/metrics.middleware';
 import { env } from 'src/core/config/env';
-import { describeErrorForLog } from 'src/core/logger/payload-log-policy';
+import {
+  describeErrorForLog,
+  queryParamsForLog,
+} from 'src/core/logger/payload-log-policy';
 
 // グローバルなシングルトンインスタンスを作成
 // これにより複数のインスタンス作成を防ぎます
 const globalForPrisma = global as unknown as { prisma: PrismaClient };
-
-/** 店向けのスキーマに触る SQL（ORM は "booking"."guests"、生 SQL は booking.guests と書く） */
-const BUSINESS_SQL = /\b"?(business|booking|payments|ads|voice)"?\./i;
 
 /**
  * PrismaService
@@ -115,10 +115,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
           message: 'Prisma query',
           duration_ms: e.duration,
           query: e.query.substring(0, 200),
-          // #2194 店向けの表への問い合わせは、引数に客の氏名・電話・PIN のハッシュが載る
-          params: BUSINESS_SQL.test(e.query)
-            ? '[not logged]'
-            : e.params.substring(0, 200),
+          params: queryParamsForLog(e.query, e.params),
           target: e.target,
           timestamp: new Date().toISOString(),
         };

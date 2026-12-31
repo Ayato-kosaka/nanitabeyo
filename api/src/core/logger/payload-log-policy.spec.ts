@@ -2,6 +2,7 @@ import {
   describeErrorForLog,
   NOT_LOGGED,
   payloadForLog,
+  queryParamsForLog,
 } from './payload-log-policy';
 
 describe('#2194 ログに残すもの', () => {
@@ -36,10 +37,39 @@ describe('#2194 ログに残すもの', () => {
     '/mcp',
     '/mcp/business',
     '/oauth/authorize?code_challenge=a',
+    // 経路の照合は、大文字・小文字と、末尾の «/» を区別しない
+    '/v1/dish-reviews/x/comments/',
+    '/V1/Dish-Reviews/x/Comments',
+    '/v1/restaurants/x/replies/',
+    '/v1/restaurants/x/REPLIES',
+    '/v1/content-reports/',
+    '/v1/Content-Reports',
+    '/v1/restaurant-reports/?a=1',
+    '/V1/RESTAURANT-REPORTS/',
+    '/v1/Business/stores/x/guests',
   ])('%s は本文もクエリも出さない', (url) => {
     const logged = payloadForLog(url, { guestName: '山田' });
     expect(logged.payload).toBe(NOT_LOGGED);
     expect(logged.url).not.toContain('?');
+  });
+
+  it('お客様の情報と、コメント・通報・報告の本文を扱う SQL の引数は出さない', () => {
+    for (const query of [
+      'INSERT INTO "dev"."dish_review_comments" ("id","body") VALUES ($1,$2)',
+      'INSERT INTO "public"."content_reports" ("reason_text") VALUES ($1)',
+      'UPDATE "dev"."restaurant_reports" SET "resolution_note" = $1',
+      'SELECT 1 FROM dish_review_comments comment WHERE comment.body = $1',
+      'SELECT "booking"."guests"."id" FROM "booking"."guests" WHERE "phone" = $1',
+      'SELECT 1 FROM business.audit_logs log WHERE log.target_id = $1',
+    ])
+      expect([query, queryParamsForLog(query, '["本文"]')]).toEqual([
+        query,
+        NOT_LOGGED,
+      ]);
+    const query = 'SELECT 1 FROM "dev"."dish_media" WHERE "id" = $1';
+    expect(queryParamsForLog(query, `["${'a'.repeat(300)}"]`)).toHaveLength(
+      200,
+    );
   });
 
   it('パスの中の合言葉を伏せ、店や予約の ID は残す', () => {

@@ -365,12 +365,32 @@ describe('利用者のコメント', () => {
     const logs = (['log', 'warn', 'error', 'debug'] as const).map((level) =>
       jest.spyOn(api.get(AppLoggerService), level),
     );
+    // SQL の引数の記録（本番以外）
+    const queries = jest.spyOn(console, 'log').mockImplementation();
     const secret = '本文の目印';
     const { data } = await comment(guest, shop.reviewId, secret);
     await replyTo(shop, data.id, secret);
     await settle();
+    await guest.call('post', '/v1/content-reports/', {
+      targetType: 'dish_review_comments',
+      targetId: data.id,
+      reasonCode: 'other',
+      reasonText: secret,
+    });
+    const report = {
+      restaurantId: shop.restaurantId,
+      field: 'name',
+      proposedValue: secret,
+    };
+    for (const path of ['/v1/restaurant-reports', '/V1/Restaurant-Reports/'])
+      await guest.call('post', path, report);
+    const reports = await api.db.restaurant_reports.findMany({
+      where: { restaurant_id: shop.restaurantId },
+    });
+    expect(reports).toMatchObject([{ proposed_value: secret }]);
+    expect(queries.mock.calls.some(([line]) => /INSERT/.test(line))).toBe(true);
     expect(logs.some((log) => log.mock.calls.length > 0)).toBe(true);
-    for (const log of logs)
+    for (const log of [...logs, queries])
       expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
   });
 });
