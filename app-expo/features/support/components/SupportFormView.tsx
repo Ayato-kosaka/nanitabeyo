@@ -20,10 +20,13 @@ const FIELDS = ["amount"] as const;
 export function SupportFormView({
 	form,
 	isBusy,
+	hasFailed = false,
 	onPay,
 }: {
 	form: SupportForm;
 	isBusy: boolean;
+	/** 支払いのページを開けなかった。知らせは本文を隠すため、ボタンの上に書く */
+	hasFailed?: boolean;
 	onPay: (amountMinor: number) => void;
 }) {
 	const { money, date } = useRewardFormat();
@@ -47,7 +50,9 @@ export function SupportFormView({
 			? i18n.t("Support.tooSmall", { amount: yen(form.minMinor) })
 			: problem === "too_large"
 				? i18n.t("Support.tooLarge", { amount: yen(form.chargeLimitMinor) })
-				: null;
+				: hasFailed
+					? i18n.t("Support.payFailed")
+					: null;
 
 	return (
 		<KeyboardAwareForm
@@ -59,7 +64,7 @@ export function SupportFormView({
 					isBusy={isBusy}
 					isDisabled={problem !== null}
 					problem={problemText}
-					problemTestID="support-amount-problem"
+					problemTestID={problem ? "support-amount-problem" : "support-pay-failed"}
 					testID="support-pay-button"
 				/>
 			}>
@@ -95,16 +100,21 @@ export function SupportFormView({
 							</View>
 							<Txt tone="note">{i18n.t("Support.amountHint", { amount: yen(form.minMinor) })}</Txt>
 							<View style={styles.chips} accessibilityRole="radiogroup">
-								{suggested.map((minor) => (
-									<Chip
-										key={minor}
-										role="radio"
-										label={yen(minor)}
-										isSelected={minor === amountMinor}
-										onPress={() => setDigits(String(minor))}
-										style={styles.chip}
-										testID={`support-suggested-${minor}`}
-									/>
+								{[suggested.slice(0, 2), suggested.slice(2)].map((pair, index) => (
+									<View key={index} style={[styles.chipPair, { flex: pair.length }]}>
+										{pair.map((minor) => (
+											<Chip
+												key={minor}
+												role="radio"
+												label={yen(minor)}
+												isOneLine
+												isSelected={minor === amountMinor}
+												onPress={() => setDigits(String(minor))}
+												style={styles.chip}
+												testID={`support-suggested-${minor}`}
+											/>
+										))}
+									</View>
 								))}
 							</View>
 						</View>
@@ -172,8 +182,10 @@ const styles = StyleSheet.create({
 	// web の入力欄は既定の幅を持つため、0 まで縮められるようにして、後ろの «円» を画面の中に収める
 	input: { flex: 1, minWidth: 0, minHeight: 52, fontSize: 22, fontWeight: "700" },
 	unit: { fontSize: 17, lineHeight: 24, fontWeight: "700" },
-	chips: { flexDirection: "row", gap: 8 },
-	chip: { flex: 1, paddingHorizontal: 4 },
+	// 1 行に並べる。額が収まらない言語では、2 つずつ 2 行に分ける。minWidth の auto は、この画面を表示する web で効く
+	chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+	chipPair: { minWidth: "auto", flexDirection: "row", gap: 8 },
+	chip: { flex: 1, minWidth: "auto", paddingHorizontal: 4 },
 	heading: { marginBottom: 4 },
 	period: { marginTop: 8 },
 });

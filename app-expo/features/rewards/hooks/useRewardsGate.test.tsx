@@ -1,4 +1,5 @@
 import React, { act } from "react";
+import { Platform } from "react-native";
 import TestRenderer from "react-test-renderer";
 import { useRewardsGate } from "./useRewardsGate";
 
@@ -83,21 +84,51 @@ it("ログインせずに戻った場合は、もう一度ログイン画面を�
 	expect(leave).toHaveBeenCalledTimes(1);
 });
 
-it("ブラウザの戻るで画面が作り直されても、1 つ前へ戻る。次に開いたときは、もう一度ログインを求める", async () => {
-	mockAuth = guest;
-	await draw();
-	expect(mockPush).toHaveBeenCalledTimes(1);
+describe("ブラウザ版", () => {
+	const platform = Platform.OS;
+	const browser = window as unknown as { location?: { pathname: string }; history?: { state: { id: string } } };
+	const { location, history } = browser;
+	let entries = 0;
+	/** ブラウザの履歴に、新しい 1 件ができた */
+	const visit = (pathname: string) => {
+		browser.location = { pathname };
+		browser.history = { state: { id: `entry-${++entries}` } };
+	};
 	const reopen = async () => {
 		await act(async () => tree.unmount());
 		round = 0;
 		await draw();
 	};
-	await reopen();
-	expect(mockPush).toHaveBeenCalledTimes(1);
-	expect(leave).toHaveBeenCalledTimes(1);
-	await reopen();
-	expect(mockPush).toHaveBeenCalledTimes(2);
-	expect(leave).toHaveBeenCalledTimes(1);
+	beforeEach(async () => {
+		Platform.OS = "web";
+		mockAuth = guest;
+		visit("/ja-JP/support/store-1");
+		await draw();
+		expect(mockPush).toHaveBeenCalledTimes(1);
+	});
+	afterEach(() => {
+		Platform.OS = platform;
+		Object.assign(browser, { location, history });
+	});
+
+	it("ブラウザの戻るで画面が作り直されても、1 つ前へ戻る。次に開いたときは、もう一度ログインを求める", async () => {
+		await reopen();
+		expect(mockPush).toHaveBeenCalledTimes(1);
+		expect(leave).toHaveBeenCalledTimes(1);
+		await reopen();
+		expect(mockPush).toHaveBeenCalledTimes(2);
+		expect(leave).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		["履歴がまだ前の画面を指している", "/ja-JP/restaurant/store-1"],
+		["履歴がこの画面に変わっている", "/ja-JP/support/store-1"],
+	])("ログインせずに別の画面へ移り、もう一度開いたときは、もう一度ログインを求める（%s）", async (_name, pathname) => {
+		visit(pathname);
+		await reopen();
+		expect(mockPush).toHaveBeenCalledTimes(2);
+		expect(leave).not.toHaveBeenCalled();
+	});
 });
 
 it("認証の確認が終わるまでは、移らずに待つ", async () => {

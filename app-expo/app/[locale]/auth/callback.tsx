@@ -23,6 +23,8 @@
   web の OAuth は全画面リダイレクトでページごと作り直されるため、これが唯一の引き継ぎ手段です。
 - 受け取った `next` は必ず lib/authNext.ts の resolveNextPath を通してから遷移します（open redirect 対策）。
   採用できない場合は従来どおり /[locale]/profile です。
+- ネイティブでは、ログインを求めた画面が履歴に残っています。`next` がその画面を指すときは、
+  新しく開かずにその画面へ戻ります（#2280。開き直すと、同じ画面が 2 枚重なる）。
 
 補足
 - セッションを確立できなかった場合は oauth_callback_no_result を記録し、
@@ -33,7 +35,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { View, Text, StyleSheet, Linking } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useAuth } from "@/contexts/AuthProvider";
 import { useDialog } from "@/contexts/DialogProvider";
 import { useLogger } from "@/hooks/useLogger";
@@ -41,7 +43,7 @@ import i18n from "@/lib/i18n";
 import { Provider } from "@supabase/supabase-js";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { describeOAuthUrl, pickOAuthResultUrl, type OAuthUrlCandidate } from "@/lib/oauthResultUrl";
-import { resolveNextPath } from "@/lib/authNext";
+import { countStepsBackToNext, resolveNextPath, type HistoryRoute } from "@/lib/authNext";
 import { toErrorLogMessage } from "@/lib/errorMessage";
 import type { ExternalPathString } from "expo-router";
 import { type Palette } from "@/constants/Palette";
@@ -61,6 +63,7 @@ const ROUTER_PARAM_URL_BASE = "nanitabeyo://oauth-result";
  */
 export default function AuthCallbackScreen() {
 	const router = useRouter();
+	const navigation = useNavigation();
 	const { handleOAuthResultUrl, signInWithOAuth } = useAuth();
 	const { createUserProfile } = useProfile();
 	const { logFrontendEvent } = useLogger();
@@ -93,13 +96,20 @@ export default function AuthCallbackScreen() {
 	 */
 	const goAfterCallback = useCallback(() => {
 		if (nextPath) {
+			const history = navigation.getState() as { index: number; routes: HistoryRoute[] } | undefined;
+			const steps = history ? countStepsBackToNext(history, nextPath, locale) : null;
+			if (steps !== null) {
+				// 0 は、処理を待つ間に、利用者がすでに元の画面へ戻っている
+				if (steps > 0) router.dismiss(steps);
+				return;
+			}
 			// resolveNextPath が「先頭 / の内部パス」まで絞り込んだ後の値なので、typed routes の
 			// 型と一致しないことを承知でキャストする（app/[locale]/auth/login.tsx と同じ扱い）
 			router.replace(nextPath as ExternalPathString);
 			return;
 		}
 		router.replace({ pathname: "/[locale]/profile", params: { locale } });
-	}, [router, nextPath, locale]);
+	}, [router, navigation, nextPath, locale]);
 
 	/**
 	 * プロバイダ競合（identity_already_exists）を告知し、選ばれた方へ決着させる。

@@ -66,6 +66,7 @@ export function Chip({
 	onPress,
 	isSelected,
 	isDisabled,
+	isOneLine,
 	role = "button",
 	style,
 	accessibilityLabel,
@@ -76,6 +77,8 @@ export function Chip({
 	onPress: () => void;
 	isSelected?: boolean;
 	isDisabled?: boolean;
+	/** 途中で改行しない */
+	isOneLine?: boolean;
 	role?: "button" | "radio" | "checkbox";
 	style?: StyleProp<ViewStyle>;
 	accessibilityLabel?: string;
@@ -101,7 +104,9 @@ export function Chip({
 				pressed && styles.pressed,
 				style,
 			]}>
-			<Text style={[styles.chipLabel, isSelected && styles.chipLabelSelected, isDisabled && styles.chipLabelDisabled]}>
+			<Text
+				numberOfLines={isOneLine ? 1 : undefined}
+				style={[styles.chipLabel, isSelected && styles.chipLabelSelected, isDisabled && styles.chipLabelDisabled]}>
 				{label}
 			</Text>
 			{note ? <Text style={[styles.chipNote, isDisabled && styles.chipLabelDisabled]}>{note}</Text> : null}

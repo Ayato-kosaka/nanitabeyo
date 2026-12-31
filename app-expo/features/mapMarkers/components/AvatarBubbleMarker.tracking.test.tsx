@@ -227,6 +227,17 @@ describe("#2280 ピンの下の文字", () => {
 		expect(plain.border).toBe(FixedColors.mapMarkerSurface);
 	});
 
+	it("文字の箱には幅の上限を設け、語の間で折り返す（長い言語で、画面の端のピンの箱が大きく切れない）", () => {
+		Platform.OS = "ios";
+		let tree!: ReturnType<typeof create>;
+		act(() => {
+			tree = create(<AvatarBubbleMarker coordinate={coordinate} label={"Recompensa total\n¥1,234"} />);
+		});
+		const text = tree.root.findAll((node) => typeof node.type === "string" && node.props.testID === "map-marker-label");
+		expect(text[0]!.props.numberOfLines).toBe(3);
+		expect(StyleSheet.flatten(text[0]!.props.style)).toMatchObject({ maxWidth: 84 });
+	});
+
 	it("文字を描ける iOS では、縁の色を変えない", () => {
 		expect(draw("ios", "1,234円").border).toBe(draw("ios").border);
 	});

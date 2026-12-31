@@ -20,9 +20,19 @@ export type ShowSnackbarOptions = {
 	action?: SnackbarAction;
 	/** 表示時間(ms)。未指定時は既存の4000msを維持する */
 	duration?: number;
-	/** 画面の下に主要な操作を固定している画面で true にする。操作に重ならない高さまで上げる */
-	isAboveBottomAction?: boolean;
+	/** 画面の下に固定した操作に重ならない高さまで上げる。未指定時は、これまでの位置 */
+	above?: keyof typeof ABOVE_HEIGHT;
 };
+
+/** 知らせの下に空ける高さ（safe area を除く） */
+const ABOVE_HEIGHT = {
+	/** タブバーのおおよその高さ（必要に応じて調整） */
+	tabBar: 32,
+	/** 下部に固定した主要な操作（上下の余白 12・ボタン 50・罫線 1） */
+	bottomAction: 75,
+	/** 食べたい/食べたの «＋»（タブバー 49・下の余白 16・ボタン 56） */
+	addButton: 121,
+} as const;
 
 /**
  * Snackbar の表示制御用 Context の型定義。
@@ -54,19 +64,13 @@ export const SnackbarProvider = ({ children }: { children: ReactNode }) => {
 	const [message, setMessage] = useState("");
 	const [action, setAction] = useState<SnackbarAction | undefined>(undefined);
 	const [duration, setDuration] = useState(4000);
-	const [isAboveBottomAction, setIsAboveBottomAction] = useState(false);
+	const [above, setAbove] = useState<keyof typeof ABOVE_HEIGHT>("tabBar");
 	const insets = useSafeAreaInsets();
 	// #1509 Snackbar の地は PaperTheme の inverseSurface（ライトで暗面・ダークで明面に反転）。
 	// 同じ反転パターンを持つ ctaLabel を文字色に使う
 	const { colors } = useAppTheme();
 
-	// タブバーのおおよその高さ（必要に応じて調整）
-	const TAB_BAR_HEIGHT = 32;
-
-	// 下部に固定した主要な操作の高さ（上下の余白 12・ボタン 50・罫線 1）
-	const BOTTOM_ACTION_HEIGHT = 75;
-
-	const bottomOffset = insets.bottom + (isAboveBottomAction ? BOTTOM_ACTION_HEIGHT : TAB_BAR_HEIGHT) + 8;
+	const bottomOffset = insets.bottom + ABOVE_HEIGHT[above] + 8;
 
 	/**
 	 * スナックバーを表示する。
@@ -78,7 +82,7 @@ export const SnackbarProvider = ({ children }: { children: ReactNode }) => {
 		setMessage(message);
 		setAction(options?.action);
 		setDuration(options?.duration ?? 4000);
-		setIsAboveBottomAction(options?.isAboveBottomAction ?? false);
+		setAbove(options?.above ?? "tabBar");
 		setVisible(true);
 	}, []);
 

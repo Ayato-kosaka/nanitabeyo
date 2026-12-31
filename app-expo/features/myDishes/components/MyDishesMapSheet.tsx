@@ -172,7 +172,8 @@ export function MyDishesMapSheet({
 				renderItem={renderItem}
 				horizontal
 				showsHorizontalScrollIndicator={false}
-				contentContainerStyle={styles.listContent}
+				style={showsReward && styles.listBesideAdd}
+				contentContainerStyle={[styles.listContent, showsReward && styles.listContentBesideAdd]}
 				// ピンは最大 300 件来る。画面に見えるのは数枚なので、マウントを絞らないと
 				// Map と合わせて同じサムネイルを二重に一括取得してしまう（独立レビュー指摘）
 				initialNumToRender={5}
@@ -243,6 +244,13 @@ const createStyles = (c: Palette) =>
 			// #1375（5 巡目・デザインレビュー #8）右下の FAB（＋、56pt + 右余白 16）が
 			// 最後のタイルと店名を隠していた。タイルが FAB の下へ入らないよう右を空ける
 			paddingRight: 88,
+		},
+		// #2280 途中で止めたタイルの報酬の額が ＋ に隠れないよう、一覧ごと ＋ の手前で終える
+		listBesideAdd: {
+			marginRight: 80,
+		},
+		listContentBesideAdd: {
+			paddingRight: 8,
 		},
 		tile: {
 			width: TILE_WIDTH,

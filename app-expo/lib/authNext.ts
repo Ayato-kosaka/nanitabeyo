@@ -177,3 +177,43 @@ export const resolvePostLoginTarget = (params: {
 	const next = resolveNextPath(params.next, params.locale);
 	return { type: "replace", href: next ?? `/${params.locale}/profile` };
 };
+
+/** 履歴の 1 枚。`navigation.getState()` のうち、パスの組み立てに使う部分だけ */
+export type HistoryRoute = {
+	name: string;
+	params?: object;
+	state?: { index?: number; routes: readonly HistoryRoute[] };
+};
+
+/** 履歴の 1 枚が表示しているパスを、区切りごとに返す（`(tabs)` のような束ねる名前と `index` はパスに出ない） */
+const toSegments = ({ name, params, state }: HistoryRoute): string[] => {
+	const own = name
+		.split("/")
+		.filter((segment) => segment !== "index" && !segment.startsWith("("))
+		.map((segment) =>
+			segment.startsWith("[") ? String((params as Record<string, unknown>)?.[segment.slice(1, -1)]) : segment,
+		);
+	const child = state?.routes[state.index ?? state.routes.length - 1];
+	return child ? [...own, ...toSegments(child)] : own;
+};
+
+/**
+ * ログインの後に、履歴に残っている元の画面へ戻るまでの枚数。元の画面が履歴に無ければ null を返す。
+ *
+ * #2280 端末の OAuth では、ログイン画面を開いた画面が履歴に残っている。`next` がその画面を指すときに
+ * `next` を新しく開くと、同じ画面が 2 枚重なる。ログインの画面（`auth/`）を除いた最初の 1 枚だけを見る。
+ * それより前の画面まで戻すと、ログインを求めた画面が履歴から消えるため。
+ *
+ * @param history `navigation.getState()` の値
+ * @param next `resolveNextPath` を通した行き先
+ */
+export const countStepsBackToNext = (
+	history: { index: number; routes: readonly HistoryRoute[] },
+	next: string,
+	locale: string,
+): number | null => {
+	const opened = history.routes.slice(0, history.index + 1);
+	const origin = opened.findLastIndex(({ name }) => !name.startsWith("auth/"));
+	if (origin < 0 || `/${[locale, ...toSegments(opened[origin])].join("/")}` !== next) return null;
+	return history.index - origin;
+};

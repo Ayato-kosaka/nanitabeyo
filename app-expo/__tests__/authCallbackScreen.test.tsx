@@ -34,6 +34,8 @@ let mockParams: Record<string, string> = { locale: "ja-JP" };
 const mockReplace = jest.fn();
 jest.mock("expo-router", () => ({
 	useRouter: () => ({ replace: (href: unknown) => mockReplace(href) }),
+	// 履歴に元の画面が残っていない場合。残っている場合は loginReturn.test.tsx で固定する
+	useNavigation: () => ({ getState: () => ({ index: 0, routes: [{ name: "auth/callback" }] }) }),
 	useLocalSearchParams: () => mockParams,
 }));
 

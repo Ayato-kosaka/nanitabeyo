@@ -34,7 +34,7 @@ function Account({ userId }: { userId: string }) {
 			// 登録のページを閉じたら、登録の結果を取り直す
 			loaded.reload();
 		} catch (error) {
-			showSnackbar(rewardsProblem(error), { isAboveBottomAction: true });
+			showSnackbar(rewardsProblem(error), { above: "bottomAction" });
 		} finally {
 			setIsStarting(false);
 		}

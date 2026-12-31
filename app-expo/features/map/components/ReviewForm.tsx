@@ -1206,7 +1206,11 @@ export function ReviewForm({
 
 			// #2280 報酬の対象になるのは、自分の写真・動画を新しく投稿したときだけ
 			const isRewarded = reward !== null && dish_media !== null && !effectivePrefilledMedia;
-			showSnackbar(withRewardNotice(i18n.t("Map.alerts.reviewSuccess"), isRewarded));
+			showSnackbar(
+				withRewardNotice(i18n.t("Map.alerts.reviewSuccess"), isRewarded),
+				// 写真なしの記録は、投稿の画面を開かずに «＋» のある一覧へ戻る
+				dish_media ? undefined : { above: "addButton" },
+			);
 
 			// #644 【設計】成功時、DishMedia をコールバック経由で親に渡す（画面遷移は呼び出し元が担当）
 			if (onSuccess) {
