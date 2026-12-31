@@ -6,6 +6,7 @@
  */
 
 import type { GuestReason } from "../contracts/errors";
+import { cutText } from "./storableText";
 
 const MINUTE = 60_000;
 
@@ -295,7 +296,7 @@ export const toAllergyList = (chosen: readonly Allergen[], others: string): stri
 		...chosen.map((key) => ALLERGENS[key]),
 		...others
 			.split(/[、,，\n]/)
-			.map((item) => item.trim().slice(0, 100))
+			.map((item) => cutText(item.trim(), 100))
 			.filter(Boolean),
 	]),
 ];

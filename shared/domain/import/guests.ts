@@ -1,4 +1,5 @@
 /** #2194 客の表を読む。 */
+import { cutText } from "../storableText";
 import { parseCount, parseFlag, parseList } from "./amounts";
 import type { ColumnMap } from "./columns";
 import { convertRows, type RowEdits, type RowReader } from "./convert";
@@ -133,7 +134,7 @@ export function convertGuests(
 		let preferences = reader.get("preferences");
 		if (preferences.length > LIMITS.preferences) {
 			remarks.push(`好み: ${preferences}`);
-			reader.note("fixed", "preferences", "kept_in_note", preferences.slice(0, 50));
+			reader.note("fixed", "preferences", "kept_in_note", cutText(preferences, 50));
 			preferences = "";
 		}
 		const extras = reader.extras();

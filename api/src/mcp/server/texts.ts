@@ -5,6 +5,7 @@ import {
   formatMinute,
   toServiceTime,
 } from '@shared/domain/serviceDate';
+import { cutText } from '@shared/domain/storableText';
 
 /** #2281 AI サービスへ返す文。店舗・お客様の画面と同じ用語と書式を使う */
 
@@ -76,7 +77,7 @@ export function externalText(
     .replace(/\s+/g, ' ')
     .trim();
   if (text === '') return null;
-  return text.length > max ? `${text.slice(0, max)}…` : text;
+  return text.length > max ? `${cutText(text, max)}…` : text;
 }
 
 /** 表の 1 マス。入力された文章で、表の形・リンク・画像を作れないようにする */

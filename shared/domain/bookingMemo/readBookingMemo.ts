@@ -13,6 +13,7 @@ import { MAX_ALLERGY_LENGTH } from "../ledger/commands";
 import { periodsFor, type ServicePeriod } from "../availability";
 import { japaneseHolidayName } from "../holidays";
 import { addDays, dayOfWeek } from "../serviceDate";
+import { cutText } from "../storableText";
 import { hear, type Hearing } from "../voice/hear";
 import { voiceClock, type DateWhy } from "../voice/hearDate";
 import { checkJapanesePhone, type PhoneWhy } from "../voice/hearContact";
@@ -579,7 +580,7 @@ function foodsOf(pieces: readonly MemoPiece[], hearItems: (text: string) => read
 
 /** 予約に登録できる長さに収める。全文は申し送りに残す */
 const shortened = (item: string) =>
-	item.length > MAX_ALLERGY_LENGTH ? `${item.slice(0, MAX_ALLERGY_LENGTH - 1)}…` : item;
+	item.length > MAX_ALLERGY_LENGTH ? `${cutText(item, MAX_ALLERGY_LENGTH - 1)}…` : item;
 
 function readAllergies(records: readonly FoodRecord[]): MemoRead<readonly string[]> {
 	if (records.length === 0) return missing();

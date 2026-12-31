@@ -7,6 +7,7 @@
  *   `000-0000-0000`）。見出しが無いファイルでは 1 行目が客の情報なので、列の名前も置き換える。
  * - AI の答えは下書きにすぎない。知らない項目・範囲の外の列・重なりは捨てる。
  */
+import { cutText } from "../storableText";
 import { parseCount, parseFlag, parseParty, parsePrice, readTaxMark } from "./amounts";
 import { parseDate, parseDays, parseTime, parseTimeRanges } from "./dateTime";
 import {
@@ -413,7 +414,7 @@ export function buildAiColumnRequest(table: ImportTable, kind: ImportKind): AiCo
 			}
 			return {
 				index,
-				header: isTrusted && !looksLikeContent(header, values) ? header.slice(0, 40) : maskValue(header),
+				header: isTrusted && !looksLikeContent(header, values) ? cutText(header, 40) : maskValue(header),
 				samples: [...shapes]
 					.sort(([, a], [, b]) => b - a)
 					.slice(0, 3)

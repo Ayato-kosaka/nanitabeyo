@@ -13,6 +13,7 @@
  */
 import type { TaxCategory } from "./billing";
 import { applyRate, mulDiv } from "./money";
+import { cutText } from "./storableText";
 
 // ---- 公開・掲載期間・提供の時間帯 ----
 
@@ -308,14 +309,14 @@ export function parsePastedMenu(text: string): PastedLine[] {
 		.filter(Boolean)
 		.map((line): PastedLine => {
 			const heading = HEADING.exec(line);
-			if (heading) return { kind: "section", name: heading[1].slice(0, 100) };
+			if (heading) return { kind: "section", name: cutText(heading[1], 100) };
 			const priced = PRICES[0].exec(line) ?? PRICES[1].exec(line);
 			const name = priced?.[1].trim();
 			// 名前が残らない行（数字だけ）は、価格ではなく名前として扱う
-			if (!priced || !name) return { kind: "item", name: line.slice(0, 100), price: null };
+			if (!priced || !name) return { kind: "item", name: cutText(line, 100), price: null };
 			const price = Number(toDigits(priced[2]));
 			return Number.isSafeInteger(price) && price < 10_000_000
-				? { kind: "item", name: name.slice(0, 100), price }
-				: { kind: "item", name: line.slice(0, 100), price: null };
+				? { kind: "item", name: cutText(name, 100), price }
+				: { kind: "item", name: cutText(line, 100), price: null };
 		});
 }

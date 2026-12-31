@@ -8,6 +8,7 @@
  * - 相手の答えは型も範囲も信用しない。使えない値は捨てる。
  */
 import { addDays } from "../serviceDate";
+import { cutText } from "../storableText";
 import { isAboutHealth } from "./memoFood";
 import { HONORIFIC, splitMemo } from "./memoText";
 import type { BookingMemo, MemoKey, MemoRead } from "./types";
@@ -87,7 +88,7 @@ export function completeMemo(
 	}
 	if (memo.course.state === "missing" && courses.some(({ id }) => id === courseId)) next.course = filled(courseId!);
 	if (memo.request.state === "missing" && typeof request === "string" && request.trim() !== "") {
-		next.request = filled(request.trim().slice(0, 200));
+		next.request = filled(cutText(request.trim(), 200));
 	}
 	return next;
 }
