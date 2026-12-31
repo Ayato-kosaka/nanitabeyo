@@ -10,6 +10,8 @@ import {
   type GuestBookingPage,
   type GuestBookingSummary,
   type GuestCalendar,
+  type GuestCourseList,
+  guestCoursesInput,
   guestCreateInput,
   type GuestCreateResult,
   type GuestHold,
@@ -35,6 +37,7 @@ import {
   type GuestCaller,
   OptionalGuestAuthGuard,
 } from './guest-caller';
+import { GuestCourses } from './guest-courses';
 import { StoreKey, isStoreKey } from './guest-params';
 import { GuestStores } from './guest-stores';
 import { GuestWaitlistService } from './guest-waitlist.service';
@@ -48,6 +51,7 @@ import { GuestWaitlistService } from './guest-waitlist.service';
 export class GuestBookingController {
   constructor(
     private readonly availability: GuestAvailability,
+    private readonly courseChoices: GuestCourses,
     private readonly stores: GuestStores,
     private readonly booking: GuestBookingService,
     private readonly waitlist: GuestWaitlistService,
@@ -72,6 +76,17 @@ export class GuestBookingController {
     @Caller() caller: GuestCaller,
   ): Promise<GuestBookingPage> {
     return this.availability.page(key, caller.language);
+  }
+
+  /** コースの選択。選んだ料理の記載があるコースを先に並べ、選べないコースには理由を付ける */
+  @Get('courses')
+  @ThrottleGuest()
+  courses(
+    @StoreKey() key: string,
+    @ZodQuery(guestCoursesInput) input: z.output<typeof guestCoursesInput>,
+    @Caller() caller: GuestCaller,
+  ): Promise<GuestCourseList> {
+    return this.courseChoices.list(key, input, caller.language);
   }
 
   @Get('calendar')

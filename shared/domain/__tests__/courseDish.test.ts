@@ -1,0 +1,305 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+	type CourseText,
+	type DishItem,
+	type DishTerm,
+	dishesInCourse,
+	dishFinder,
+	findDishInCourse,
+	groupCourses,
+} from "../courseDish";
+import type { CourseProblem } from "../availability";
+
+// 設計の場面（final-scenes の番号）と同じ辞書・同じ文章で確かめる
+const PARENTS: Record<string, string[]> = { tsukune: ["yakitori"] };
+const WORDS: Record<string, string[]> = {
+	karaage: ["唐揚げ", "から揚げ", "からあげ", "唐揚"],
+	nanban: ["チキン南蛮"],
+	ramen: ["ラーメン"],
+	udon: ["うどん"],
+	nabe: ["鍋", "もつ鍋"],
+	yakitori: ["焼き鳥", "焼鳥", "やきとり"],
+	tsukune: ["つくね"],
+	salad: ["サラダ"],
+	beer: ["ビール"],
+	tempura: ["天ぷら"],
+	sushi: ["寿司", "すし", "定食"],
+	sashimi: ["刺身"],
+	nabeudon: ["鍋焼きうどん"],
+	cake: ["ケーキ"],
+	pizza: ["ピザ", "pizza"],
+	soba: ["そば", "蕎麦"],
+};
+const TERMS: DishTerm[] = Object.entries(WORDS).flatMap(([categoryId, surfaces]) =>
+	surfaces.map((surface) => ({ categoryId, parentIds: PARENTS[categoryId] ?? [], surface })),
+);
+const item = (name: string, categoryId: string): DishItem => ({
+	name,
+	categoryId,
+	parentIds: PARENTS[categoryId] ?? [],
+});
+const dictionaryOf = (storeName: string, items: DishItem[] = []) => ({ terms: TERMS, items, storeName });
+const course = (name: string, description: string | null = null): CourseText => ({ name, description });
+
+/** 見出しと、コースの並び */
+function blocks(
+	storeName: string,
+	courses: readonly CourseText[],
+	dish: string,
+	options: { items?: DishItem[]; problems?: Record<string, CourseProblem> } = {},
+) {
+	const find = dishFinder(dictionaryOf(storeName, options.items));
+	return groupCourses(
+		courses.map((row) => ({
+			course: row,
+			mention: findDishInCourse(find, row, dish),
+			problem: options.problems?.[row.name] ?? null,
+		})),
+	).map(({ kind, itemName, choices }) => ({
+		kind,
+		itemName,
+		courses: choices.map(({ course: { name }, mention }) => (mention ? `${name}: ${mention.excerpt}` : name)),
+	}));
+}
+/** 一致した文章だけを返す */
+const hits = (dish: string, ...texts: string[]) => {
+	const find = dishFinder(dictionaryOf("照合の店", [item("皮", "yakitori")]));
+	return texts.filter((text) => find(text, dish) !== null);
+};
+const allHit = (dish: string, ...texts: string[]) => assert.deepEqual(hits(dish, ...texts), texts);
+const noHit = (dish: string, ...texts: string[]) => assert.deepEqual(hits(dish, ...texts), []);
+
+const BIRDS = [
+	course("大人の宴会コース", "もつ鍋、焼き鳥2本、〆の雑炊"),
+	course("鳥づくしコース", "焼き鳥5本、唐揚げ、サラダ"),
+	course("おまかせコース", "季節の料理をお出しします"),
+	course("飲み放題 120分", "ビール、サワー、ソフトドリンク"),
+];
+
+test("選んだ料理の記載があるコースを先に出し、選べないコースは区分の最後に、ほかのコースも隠さずに続ける (番号 85・86・88・89)", () => {
+	const problems = { 大人の宴会コース: { kind: "min_party", minParty: 4 } as const };
+	assert.deepEqual(blocks("鳥の店", BIRDS, "yakitori", { problems }), [
+		{ kind: "dish", itemName: null, courses: ["鳥づくしコース: 焼き鳥5本", "大人の宴会コース: 焼き鳥2本"] },
+		{ kind: "other", itemName: null, courses: ["おまかせコース", "飲み放題 120分"] },
+	]);
+	assert.deepEqual(blocks("鳥の店", BIRDS, "karaage")[0].courses, ["鳥づくしコース: 唐揚げ"]);
+	assert.deepEqual(blocks("鳥の店", BIRDS, "salad")[0].courses, ["鳥づくしコース: サラダ"]);
+	assert.deepEqual(blocks("鳥の店", BIRDS, "nabe")[0].courses, ["大人の宴会コース: もつ鍋"]);
+});
+
+test("コースの編集画面に、先に表示される料理を示せる (番号 87)", () => {
+	const dictionary = dictionaryOf("鳥の店", [item("自家製とりだんご", "tsukune")]);
+	const find = dishFinder(dictionary);
+	const dishes = (row: CourseText) => dishesInCourse(find, dictionary, row).sort();
+	assert.deepEqual(dishes(BIRDS[1]), ["karaage", "salad", "yakitori"]);
+	assert.deepEqual(dishes(BIRDS[2]), []);
+	// 下位の料理（つくね）が書かれているコースは、上位の料理（焼き鳥）を選んだお客様にも先に出る
+	assert.deepEqual(dishes(course("つくね食べ比べコース")), ["tsukune", "yakitori"]);
+	assert.deepEqual(dishes(course("会", "自家製とりだんご、雑炊")), ["tsukune", "yakitori"]);
+	assert.deepEqual(dishes(course("唐揚げ抜きコース", "唐揚げなし。サラダ、うどん")), ["salad", "udon"]);
+});
+
+test("選択式・抜き・別料金・「＃」の後の語・品目名・コース名だけの記載 (番号 90〜95)", () => {
+	const courses = [
+		...BIRDS,
+		course("旬の魚コース", "旬の魚、サラダ"),
+		course("選べる主菜コース", "サラダ、選べる主菜（焼き鳥または唐揚げ）"),
+		course("とりだんごの会", "自家製とりだんご、雑炊"),
+		course("唐揚げ抜きコース", "唐揚げなし。サラダ、うどん"),
+		course("すし中心", "寿司。焼き鳥は別料金で追加できます"),
+		course("宴会 ＃タグ", "刺身、天ぷら ＃焼き鳥 ＃唐揚げ"),
+		course("焼鳥盛り合わせコース", "ねぎま、皮、せせり"),
+	];
+	const items = [item("自家製とりだんご", "tsukune"), item("焼き鳥", "yakitori")];
+	const found = blocks("鳥の店", courses, "yakitori", { items });
+	assert.deepEqual(found, [
+		{
+			kind: "dish",
+			itemName: null,
+			courses: [
+				"焼鳥盛り合わせコース: 焼鳥盛り合わせコース",
+				"大人の宴会コース: 焼き鳥2本",
+				"鳥づくしコース: 焼き鳥5本",
+				"選べる主菜コース: 選べる主菜（焼き鳥または唐揚げ）",
+			],
+		},
+		{ kind: "menu_item", itemName: "自家製とりだんご", courses: ["とりだんごの会: 自家製とりだんご"] },
+		{
+			kind: "other",
+			itemName: null,
+			courses: ["おまかせコース", "飲み放題 120分", "旬の魚コース", "唐揚げ抜きコース", "すし中心", "宴会 ＃タグ"],
+		},
+	]);
+	assert.equal(found.flatMap((block) => block.courses).length, courses.length);
+	// どの料理を選んでも、表示されるコースの件数は同じ (番号 158)
+	for (const dish of Object.keys(WORDS))
+		assert.equal(blocks("鳥の店", courses, dish, { items }).flatMap((block) => block.courses).length, courses.length);
+});
+
+test("記載のあるコースが 1 件も無い場合は、全件を 1 つの区分で、店舗の順に出す (番号 98・99・329)", () => {
+	const courses = [
+		course("季節の会席", "先付、椀物、焼き物、食事"),
+		course("おまかせ 8 品"),
+		course("飲み放題 120 分"),
+	];
+	assert.deepEqual(blocks("記載なしの店", courses, "yakitori"), [
+		{ kind: "all", itemName: null, courses: ["季節の会席", "おまかせ 8 品", "飲み放題 120 分"] },
+	]);
+	assert.deepEqual(blocks("記載なしの店", [], "yakitori"), []);
+});
+
+test("取り込んだコースは、説明文があれば表記の違いも含めて一致する。名前だけのコースも残る (番号 101・102)", () => {
+	const courses = [
+		course("【飲放題付】宴会プラン", "■料理：から揚げ／ポテト\n■飲み放題 120 分"),
+		course("スペシャルプラン"),
+	];
+	assert.deepEqual(blocks("海の店", courses, "karaage"), [
+		{ kind: "dish", itemName: null, courses: ["【飲放題付】宴会プラン: ■料理：から揚げ／ポテト"] },
+		{ kind: "other", itemName: null, courses: ["スペシャルプラン"] },
+	]);
+});
+
+test("1 名で焼き鳥: 誤って先に出るコースは無く、記載の無い「おまかせ串」は「そのほか」に残る (番号 161〜164)", () => {
+	const courses = [
+		course("大人の宴会コース", "もつ鍋、焼き鳥2本、〆の雑炊"),
+		course("鳥づくしコース", "焼き鳥5本、唐揚げ、サラダ"),
+		course("飲み放題 120分", "ビール"),
+		course("串コース", "ももねぎま皮つくね"),
+		course("おまかせ串 10 本", "その日の仕入れの鶏を炭火で焼きます"),
+		course("焼鳥盛り合わせコース", "ねぎま、皮、せせり"),
+		course("選べる主菜コース", "サラダ、選べる主菜（焼き鳥または唐揚げ）"),
+		course("唐揚げ抜きコース", "唐揚げなし。サラダ、うどん"),
+		course("すし中心", "寿司。焼き鳥は別料金で追加できます"),
+		course("サラダ会", "サラダ、別料金の焼き鳥"),
+		course("つくね食べ比べコース"),
+	];
+	const problems = { 鳥づくしコース: { kind: "min_party", minParty: 2 } as const };
+	const names = (rows: readonly string[]) => rows.map((row) => row.split(":")[0]);
+	const [dish, other] = blocks("反例の店", courses, "yakitori", { problems });
+	assert.deepEqual(
+		names(dish.courses).sort(),
+		[
+			"つくね食べ比べコース",
+			"串コース",
+			"大人の宴会コース",
+			"焼鳥盛り合わせコース",
+			"選べる主菜コース",
+			"鳥づくしコース",
+		].sort(),
+	);
+	assert.equal(names(dish.courses).at(-1), "鳥づくしコース");
+	assert.deepEqual(names(other.courses), [
+		"飲み放題 120分",
+		"おまかせ串 10 本",
+		"唐揚げ抜きコース",
+		"すし中心",
+		"サラダ会",
+	]);
+	assert.deepEqual(names(blocks("反例の店", courses, "karaage")[0].courses), ["鳥づくしコース", "選べる主菜コース"]);
+	allHit("yakitori", "その日の仕入れの焼き鳥を炭火で焼きます");
+});
+
+test("別料金の「＋2000円で」に続く料理では一致しない (番号 160)", () => {
+	noHit("cake", "サラダ、寿司、単品＋2000円でホールケーキをご用意");
+});
+
+test("書いてあれば一致する: かな 2 文字の料理名、「#」の次の行、「おもてなし」「骨なし」 (番号 234〜238)", () => {
+	allHit("pizza", "ピザ食べ放題コース", "本格ピザ", "PIZZA 2種", "Pizza party", "マルゲリータ ピザ");
+	allHit("soba", "先付、天ぷら、締めのそば", "そばと天ぷらの会");
+	allHit("sushi", "にぎりすし8貫", "握り寿司");
+	allHit(
+		"yakitori",
+		"#女子会におすすめ\n焼き鳥5本\nサラダ",
+		"大満足のおもてなし焼き鳥コース",
+		"焼き鳥5本（+500円で2本追加）",
+	);
+	allHit("karaage", "骨なし唐揚げ");
+});
+
+test("出さない意味・別料金の文では一致しない。ほかの項目についての「別途」では除かない (番号 239・240)", () => {
+	noHit(
+		"yakitori",
+		"こちらのコースに焼き鳥は付きません",
+		"焼き鳥はご提供しておりません",
+		"焼き鳥を除いた鶏料理",
+		"焼き鳥コースとの併用不可",
+		"焼き鳥以外の鶏料理",
+		"焼き鳥なし",
+		"焼き鳥抜きも可",
+		"+800円で焼き鳥2本",
+		"+1,000円で焼き鳥2本",
+		"別料金の焼き鳥",
+		"焼き鳥（別料金）",
+		"焼き鳥（塩）は付きません",
+	);
+	allHit(
+		"yakitori",
+		"焼き鳥コース（延長は別途料金）",
+		"焼き鳥8本※ドリンクは別料金",
+		"飲み放題（+1,000円で延長可）焼き鳥5本",
+		"焼き鳥定食",
+	);
+});
+
+test("別の料理の名前の一部では一致せず、後ろの料理で一致する (番号 241・242)", () => {
+	noHit("nabe", "鍋焼きうどん", "土鍋ご飯");
+	noHit("ramen", "ラーメンサラダ");
+	noHit("tempura", "天ぷらうどん");
+	allHit("udon", "鍋焼きうどん", "天ぷらうどん");
+	allHit("salad", "ラーメンサラダ");
+	allHit("nabe", "もつ鍋", "寄せ鍋と雑炊");
+});
+
+test("送り仮名の無い表記が辞書にあっても、長い表記の後ろの語で判定する", () => {
+	noHit("karaage", "唐揚げ抜きコース", "唐揚げなし", "唐揚げは付きません", "唐揚げサラダ");
+	allHit("karaage", "鶏の唐揚5個", "唐揚げ5個", "唐揚げ定食");
+	allHit("salad", "唐揚げサラダ");
+});
+
+test("分かっている限界: 区切りの無い併記は一致せず、読点をまたぐ「付きません」は前の料理を除かない (番号 243・244)", () => {
+	noHit("pizza", "マルゲリータピザ");
+	noHit("sushi", "寿司天ぷら盛り合わせ");
+	allHit("yakitori", "焼き鳥、唐揚げは付きません");
+});
+
+test("「の代わりに」の前の料理は、出さない料理とする (番号 324・325)", () => {
+	noHit("yakitori", "焼き鳥の代わりに串カツ", "焼き鳥（5本）の代わりにサラダ", "焼き鳥に代えて串カツ");
+	allHit("yakitori", "焼き鳥5本、サラダの代わりに枝豆", "唐揚げの代わりに焼き鳥");
+	noHit("karaage", "唐揚げの代わりに焼き鳥");
+});
+
+test("店舗の名前は料理の記載とみなさない。料理名と同じ名前・料理名の一部である名前は除かない (番号 166・246・247・341・342)", () => {
+	const kindOf = (storeName: string, row: CourseText) => blocks(storeName, [row], "yakitori")[0].kind;
+	assert.equal(kindOf("焼き鳥太郎", course("焼き鳥太郎の海鮮コース", "刺身、天ぷら")), "all");
+	assert.equal(kindOf("焼き鳥次郎", course("焼き鳥次郎の春コース", "刺身、天ぷら")), "all");
+	assert.equal(kindOf("焼き鳥とり吉", course("焼き鳥とり吉の宴会", "刺身、サラダ")), "all");
+	assert.equal(kindOf("焼き鳥", course("おまかせ", "焼き鳥10本、鶏スープ")), "dish");
+	assert.equal(kindOf("鳥", course("焼き鳥コース", "サラダ")), "dish");
+	assert.equal(kindOf("鳥", course("宴会", "焼き鳥5本、サラダ")), "dish");
+	assert.equal(kindOf("とり", course("宴会", "やきとり5本、サラダ")), "dish");
+	assert.equal(kindOf("", course("宴会", "焼き鳥5本")), "dish");
+});
+
+test("品目名は 2 文字以上だけを使い、品目名だけで一致したコースの見出しは品目名とする (番号 248・249)", () => {
+	const items = [item("皮", "yakitori"), item("せせり", "yakitori")];
+	const courses = [
+		course("点心コース", "皮から手作りの水餃子"),
+		course("部位の会", "せせり、砂肝"),
+		course("希少部位の会", "ぼんじり、砂肝"),
+		course("鳥コース", "焼き鳥5本、サラダ"),
+		course("北京ダックの会", "北京ダックの皮、水餃子"),
+	];
+	assert.deepEqual(
+		blocks("照合の店", courses, "yakitori", { items }).map(({ kind, itemName, courses: names }) => [
+			kind,
+			itemName,
+			names.length,
+		]),
+		[
+			["dish", null, 1],
+			["menu_item", "せせり", 1],
+			["other", null, 3],
+		],
+	);
+});

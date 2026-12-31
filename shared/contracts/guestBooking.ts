@@ -10,8 +10,9 @@
  * - 台帳の中の事情（卓・ほかの予約・断った細かい理由）は返さない。
  */
 import { z } from "zod";
-import type { ShortStay } from "../domain/availability";
+import type { CourseProblem, ShortStay } from "../domain/availability";
 import type { CancelPreview } from "../domain/cancellationFee";
+import type { CourseGroupKind } from "../domain/courseDish";
 import type { CancelledBy, CourseLine, ReservationPaymentStatus } from "../domain/ledger/types";
 import type { ReservationStatus } from "../domain/reservationStatus";
 import { isWithin, partyQuery, rangeProblem } from "./booking";
@@ -116,6 +117,42 @@ export type GuestBookingPage = {
 	cancelPolicyText: string | null;
 	/** これより前なら、客が自分で変更・取消できる（来店の何分前か） */
 	changeDeadlineMinutes: number;
+};
+
+/**
+ * `GET /v1/restaurants/:key/booking/courses`。コースの選択。選んだ料理の記載があるコースを先に、ほかの全件を続けて返す。
+ * 「席のみ予約する」は、画面が常に先頭に置く。選べないコースも、理由を付けて返す
+ */
+export const guestCoursesInput = z.object({
+	date: dateSchema,
+	partySize: queryInt(1, 1000),
+	/** 選んだ時刻（0 時からの分）。渡すと、時間帯と「来店の何分前まで」も判定する */
+	minute: queryInt(0, 2160).optional(),
+	seatTypeId: idSchema.optional(),
+	/** お客様が選んだ料理カテゴリー */
+	dishCategoryId: textSchema(100).optional(),
+	/** 予約のもとになった投稿。dishCategoryId が無いときに、この投稿の料理を使う */
+	sourceDishMediaId: idSchema.optional(),
+	/** お客様が今、席を押さえている予約。1 日の上限に数えない */
+	holdId: idSchema.optional(),
+});
+export type GuestCoursesInput = z.output<typeof guestCoursesInput>;
+export type GuestCourseChoice = GuestCourse & {
+	/** 選んだ料理が書かれている文章（例: 焼き鳥5本）。店舗が書いたまま表示する。記載が無ければ null */
+	excerpt: string | null;
+	/** 選べない理由。選べるときは null */
+	problem: CourseProblem | null;
+};
+export type GuestCourseList = {
+	/** 選んだ料理。分からないときは null */
+	dish: { id: string; name: string } | null;
+	groups: readonly {
+		/** 見出しの種類。all の見出しは「コース」とし、「焼き鳥のコースはありません」とは書かない */
+		kind: CourseGroupKind;
+		/** kind が menu_item のときの、見出しに示す品目名 */
+		itemName: string | null;
+		courses: readonly GuestCourseChoice[];
+	}[];
 };
 
 /** `GET /v1/restaurants/:key/booking/calendar`。月の暦に «空き・残りわずか・満席・休み» を出す */
@@ -319,7 +356,10 @@ export type GuestReservation = {
 	partySize: number;
 	childCount: number;
 	seatType: { id: string; name: string } | null;
-	courses: readonly Pick<CourseLine, "courseId" | "name" | "quantity" | "unitAmount" | "currency">[];
+	courses: readonly (Pick<CourseLine, "courseId" | "name" | "quantity" | "unitAmount" | "currency"> & {
+		/** 予約した時点のコースの説明文。店舗が後で内容を変えても、変わらない */
+		content: string | null;
+	})[];
 	guestName: string | null;
 	/** メールアドレスの登録がある。無いお客様に「メールでお知らせします」と表示しない */
 	hasEmail: boolean;

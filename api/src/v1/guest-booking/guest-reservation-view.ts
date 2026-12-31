@@ -49,6 +49,7 @@ export const GUEST_RESERVATION_SELECT = {
       quantity: true,
       unit_amount: true,
       currency: true,
+      content: true,
     },
   },
 } satisfies Prisma.reservationsSelect;
@@ -123,6 +124,7 @@ export function toGuestReservation(
       quantity: line.quantity,
       unitAmount: line.unit_amount === null ? null : Number(line.unit_amount),
       currency: line.currency,
+      content: line.content,
     })),
     guestName: row.guest_name,
     hasEmail: row.guest_email !== null,

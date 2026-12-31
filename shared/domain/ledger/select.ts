@@ -5,8 +5,12 @@
  * 画面の «空き時間の表»・客の予約ページ・decide が同じ材料で同じ答えを出す。
  */
 import {
+	courseCoversPeriod,
+	courseProblemOn,
 	findSlots,
 	judgeStart,
+	periodAt,
+	periodsFor,
 	rejectCourse,
 	type AvailabilityCourse,
 	type AvailabilityDay,
@@ -14,6 +18,7 @@ import {
 	type AvailabilityResult,
 	type AvailabilityRules,
 	type BookingChannel,
+	type CourseProblem,
 	type MoveProposal,
 	type ProposedMove,
 	type StartJudgement,
@@ -27,7 +32,7 @@ import {
 	type SeatingMove,
 	type SeatingRequest,
 } from "../seating";
-import { toServiceTime } from "../serviceDate";
+import { toInstant, toServiceTime } from "../serviceDate";
 import type { CourseOrder } from "./commands";
 import type {
 	DayReport,
@@ -435,6 +440,40 @@ function rejectMixedCourse(state: LedgerState, p: Prepared, exceptId?: string) {
 }
 function rejectCourseRule(p: Prepared, course: LedgerCourse, quantity: number, sold: number) {
 	return rejectCourse(p.rules, { ...p.query, course, courseQuantity: quantity }, { ...p.day, courseSoldCount: sold });
+}
+
+/**
+ * コースの一覧に示す、選べない理由。空席は見ない（席の有無は slotsOf が答える）。
+ * @param input.minute 選んだ時刻（その日の 0 時からの分）。省くと、日と人数だけで判定する
+ * @param input.exceptId 数えない予約（お客様が今、席を押さえている予約）
+ */
+export function courseProblemOf(
+	state: LedgerState,
+	course: LedgerCourse,
+	input: { nowMs: number; partySize: number; seatTypeId?: string | null; minute?: number; exceptId?: string },
+): CourseProblem | null {
+	const { nowMs, partySize, seatTypeId = null, minute, exceptId } = input;
+	const rules = rulesOf(state, { nowMs });
+	const onDay = courseProblemOn(
+		rules,
+		{
+			serviceDate: state.serviceDate,
+			nowMs,
+			partySize,
+			seatTypeId,
+			course,
+			courseQuantity: course.priceUnit === "person" ? partySize : 1,
+		},
+		{ isHoliday: state.isHoliday, courseSoldCount: soldCount(state, course.id, exceptId) },
+	);
+	if (onDay || minute === undefined) return onDay;
+	const periods = periodsFor(rules.periods, state.serviceDate, state.overrides, {
+		isHoliday: state.isHoliday,
+		rule: rules.holidayRule,
+	});
+	if (!courseCoversPeriod(course, periodAt(periods, minute)?.id ?? null)) return { kind: "service_period" };
+	const untilMs = toInstant(state.serviceDate, minute, state.timeZone).getTime() - course.leadMinutes * MINUTE;
+	return nowMs > untilMs ? { kind: "cutoff", untilMs } : null;
 }
 
 export type LedgerJudgement = StartJudgement & {

@@ -18,10 +18,9 @@ import { judgePlacement, slotsOf } from '@shared/domain/ledger/select';
 import type { LedgerSettings, LedgerState } from '@shared/domain/ledger/types';
 import { nearestOpenSlots } from '@shared/domain/guestBooking';
 import { addDays, toInstant, toServiceTime } from '@shared/domain/serviceDate';
-import { storeImageOf } from '@shared/domain/storeImage';
 import { BusinessTransaction } from '../../core/business';
-import { env } from '../../core/config/env';
 import { LedgerRepository } from '../../core/ledger';
+import { readGuestCourses, toGuestCourse } from './guest-course-view';
 import { type GuestStore, GuestStores } from './guest-stores';
 import { translate } from './translate';
 
@@ -172,7 +171,6 @@ export class GuestAvailability {
   async page(key: string, language: string): Promise<GuestBookingPage> {
     const store = await this.stores.get(key);
     const { db } = this.transaction;
-    const where = { store_id: store.storeId, is_active: true };
     const [settings, texts, courses, seatTypes, questions] = await Promise.all([
       this.settingsOf(store),
       db.store_settings.findUniqueOrThrow({
@@ -182,10 +180,7 @@ export class GuestAvailability {
           guest_note_prompt: true,
         },
       }),
-      db.courses.findMany({
-        where: { ...where, is_web_visible: true },
-        orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
-      }),
+      readGuestCourses(db, store.storeId),
       db.seat_types.findMany({
         // ネットで売る卓が 1 つも無い種類は、選んでも必ず «満席» になる
         where: {
@@ -213,26 +208,7 @@ export class GuestAvailability {
       minParty: settings.webMinParty,
       maxParty: settings.webMaxParty,
       isWaitlistOpen: state !== 'off' && settings.waitlistEnabled,
-      courses: courses.map((course) => {
-        const text = translate(course.translations, language);
-        return {
-          id: course.id,
-          name: text.name ?? course.name,
-          description: text.description ?? course.description,
-          priceAmount:
-            course.price_amount === null ? null : Number(course.price_amount),
-          priceCurrency: course.price_currency,
-          priceUnit: course.price_unit as 'person' | 'group',
-          durationMinutes: course.duration_minutes,
-          minParty: course.min_party,
-          maxParty: course.max_party,
-          imageUrls: course.image_paths.flatMap(
-            (path) =>
-              storeImageOf(path, `https://${env.CDN_PUBLIC_HOST}`)?.mediumUrl ??
-              [],
-          ),
-        };
-      }),
+      courses: courses.map((course) => toGuestCourse(course, language)),
       seatTypes,
       questions,
       notePrompt: texts.guest_note_prompt,
