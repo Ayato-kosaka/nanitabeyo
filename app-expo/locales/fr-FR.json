@@ -1700,7 +1700,7 @@
 		"reviewBody": "Vous pouvez publier des photos de vos plats ou un avis."
 	},
 	"Rewards": {
-		"title": "Récompenses des publications",
+		"title": "Vos récompenses",
 		"failed": "Chargement impossible. Veuillez réessayer plus tard.",
 		"minimum": "Versement minimum",
 		"posts": "Vos publications",
@@ -1720,7 +1720,7 @@
 		"summary": "{{total}} · {{left}}",
 		"target": "Donne droit à une récompense",
 		"noPhoto": "Sans votre propre photo ou vidéo, pas de récompense",
-		"recorded": "Consultez vos récompenses dans Profil, rubrique « Récompenses des publications »",
+		"recorded": "Consultez vos récompenses dans Profil, rubrique « Vos récompenses »",
 		"legend": "Récompense",
 		"showOnMap": "Afficher sur la carte les restaurants avec récompense",
 		"confirmed": "Récompenses confirmées",

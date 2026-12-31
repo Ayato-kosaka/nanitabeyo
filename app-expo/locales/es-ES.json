@@ -1731,7 +1731,7 @@
 		"payoutFee": "Comisión del pago",
 		"payoutFeeExample": "Unos {{fee}} (para {{amount}})",
 		"payoutFeeNote": "La comisión del pago se descuenta de la recompensa.",
-		"payoutDetail": "Recompensa {{amount}} · Comisión {{fee}}",
+		"payoutDetail": "{{amount}} − comisión {{fee}}",
 		"needsAccount": "Para recibir el pago, registra una cuenta bancaria.",
 		"registerAccount": "Registrar cuenta",
 		"monthSupports": "Apoyo de este mes a los restaurantes de tus publicaciones",
