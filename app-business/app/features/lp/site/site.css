@@ -2641,7 +2641,7 @@ html:has(.lp) {
 }
 /* 幅の広い人物は、吹き出しの 1 行（11 文字）が折り返さない大きさまでにする */
 .lp-sp .voices li:last-child img {
-	max-width: calc(100% - 226px);
+	max-width: calc(100% - 230px);
 }
 .lp-sp .voices p {
 	position: relative;
@@ -3818,6 +3818,16 @@ html:has(.lp) {
 	.lp-sp .answers .tags .tag {
 		padding: 7px 10px;
 		font-size: 13px;
+	}
+	/* 文字の幅は、ブラウザによってわずかに異なる。行の幅に余裕を持たせ、最後の 1 文字だけが折り返すことを防ぐ */
+	.lp-sp .faq-list summary {
+		gap: 8px;
+	}
+	.lp-sp :is(.about h2, .perks .lead) {
+		margin-inline: -8px;
+	}
+	.lp-sp .talk .photo img {
+		height: calc(var(--u) * 276);
 	}
 }
 /* 幅 320px の端末 */
