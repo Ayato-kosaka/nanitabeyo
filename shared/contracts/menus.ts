@@ -21,6 +21,7 @@ import {
 	STOCK_STATES,
 	type MenuItem,
 	type MenuSection,
+	type ServingSlot,
 	type StockState,
 	type TaxToday,
 	type Translations,
@@ -116,6 +117,8 @@ const optionSchema = z.object({
 	kind: z.enum(["size", "addition"]),
 	name: textSchema(50),
 	priceDelta: z.number().int().min(-9_999_999).max(9_999_999),
+	/** この時間帯だけで選べる。省略は昼と夜の両方 */
+	servingSlot: z.enum(SERVING_SLOTS).nullable().default(null),
 });
 const uploadPathSchema = z.string().max(300);
 /**
@@ -134,7 +137,10 @@ const itemFields = z.object({
 	sectionId: idSchema.nullable(),
 	name: textSchema(100),
 	description: optionalTextSchema(1000),
+	/** 店内の価格。昼の価格を別に登録する場合は、夜の価格 */
 	priceAmount: amountSchema,
+	/** 店内の昼の価格。null は priceAmount と同じ。priceAmount が無い料理には登録できない */
+	lunchPriceAmount: amountSchema,
 	takeoutPriceAmount: amountSchema,
 	deliveryPriceAmount: amountSchema,
 	priceIncludesTax: z.boolean(),
@@ -168,6 +174,9 @@ type ItemFields = Partial<z.output<typeof itemFields>>;
 /** 一緒に送らないと意味が決まらない項目を、片方だけ送らせない */
 function checkTogether(item: ItemFields, ctx: z.RefinementCtx): void {
 	const { allergenStatus, allergens, mayContain, serveFromMinute: from, serveUntilMinute: until } = item;
+	// 片方だけの変更は、保存済みの価格と合わせてサーバーが確かめる
+	if (item.priceAmount === null && typeof item.lunchPriceAmount === "number")
+		ctx.addIssue({ code: "custom", path: ["lunchPriceAmount"], message: "lunch_price_alone" });
 	const allergenFields = [allergenStatus, allergens, mayContain].filter((value) => value !== undefined).length;
 	const listed = (allergens?.length ?? 0) + (mayContain?.length ?? 0) > 0;
 	if (
@@ -207,7 +216,10 @@ export const updateItemsInput = z.object({
 });
 export type UpdateItemsInput = z.input<typeof updateItemsInput>;
 export type MenuItemChange = z.input<typeof itemChangeSchema>;
-/** `POST menu-items/copy`。複製は非公開で、元の料理の直後に入る。関連付けた投稿は引き継がない */
+/**
+ * `POST menu-items/copy`。複製は非公開で、元の料理の直後に入る。写真・動画と、店舗が関連付けた投稿を引き継ぐ。
+ * 投稿者が選択した関連付けは引き継がない（投稿者が選択できる料理は、投稿 1 件に 1 つのため）
+ */
 export const copyItemsInput = z.object({
 	items: z
 		.array(z.object({ sourceId: idSchema, id: idSchema }))
@@ -217,13 +229,24 @@ export const copyItemsInput = z.object({
 });
 export type CopyItemsInput = z.input<typeof copyItemsInput>;
 /** `POST menu-items/stock` */
-export const stockInput = z.object({
-	itemIds: z.array(idSchema).min(1).max(MAX_ITEMS_PER_REQUEST),
-	state: z.enum(STOCK_STATES),
-});
-export type StockInput = { itemIds: readonly string[]; state: StockState };
+export const stockInput = z
+	.object({
+		itemIds: z.array(idSchema).min(1).max(MAX_ITEMS_PER_REQUEST),
+		state: z.enum(STOCK_STATES),
+		/** 本日売り切れにする時間帯。省略は昼と夜の両方。指定した時間帯だけが売り切れになる */
+		slot: z.enum(SERVING_SLOTS).nullable().optional(),
+	})
+	.refine((input) => !input.slot || input.state === "today", { path: ["slot"], message: "slot_without_today" });
+export type StockInput = { itemIds: readonly string[]; state: StockState; slot?: ServingSlot | null };
 /** 変更後の料理。削除した料理は items に入らない */
-export type ItemsResult = { items: readonly MenuItem[] };
+export type ItemsResult = {
+	items: readonly MenuItem[];
+	/**
+	 * 料理の種類を変更したときに、元の種類に残した SNS の投稿の件数。無ければ省略する。
+	 * 移す先に、非表示になった同じ投稿がある場合に残る
+	 */
+	keptPostCount?: number;
+};
 /** `GET menu-items/deleted`。30 日以内に削除した料理。`PATCH menu-items` の `isDeleted: false` で復元する */
 export type DeletedItem = { id: string; name: string; deletedMs: number };
 

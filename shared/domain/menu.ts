@@ -5,7 +5,9 @@
  * - お客様に見せる価格は必ず税込。店舗が税抜で入れた価格は、表示する時点の税率で計算する（税率は引数で受け取る）。
  *   税率は «店内 / 持ち帰り・配達» と «酒類か» で決まり、店舗に選択させない。
  * - 公開・掲載期間・提供の時間帯は料理ごとに持つ（#2246）。掲載中かは読み取り時に判定し、定期処理で切り替えない。
- * - 売り切れは «本日売り切れ»（営業日が変わると自動で解除）と «解除するまで» の 2 つ。
+ * - 店内の価格は昼と夜で変えられる。昼の価格が無い料理は、昼も夜と同じ価格とする。昼と夜のどちらの価格かは
+ *   priceAt だけで決め、列（priceAmount・lunchPriceAmount）を直接表示しない。
+ * - 売り切れは «本日売り切れ»（営業日が変わると自動で解除）と «解除するまで» の 2 つ。本日売り切れは昼と夜に分けられる。
  * - アレルギーは «未確認» と «使用していない» を分ける。未確認を «使用していない» と読める形で表示しない。
  * - 1 枚の表示と並び順は dishCards.ts にある。
  */
@@ -17,6 +19,14 @@ import { applyRate, mulDiv } from "./money";
 /** 提供の時間帯。空の一覧は «終日» */
 export const SERVING_SLOTS = ["lunch", "dinner"] as const;
 export type ServingSlot = (typeof SERVING_SLOTS)[number];
+/** 料理を提供する時間帯。店舗が全体を止めている時間帯（pausedSlots）は含めない */
+export const servedSlots = (
+	servingSlots: readonly ServingSlot[],
+	pausedSlots: readonly ServingSlot[] = [],
+): ServingSlot[] =>
+	SERVING_SLOTS.filter(
+		(slot) => (servingSlots.length === 0 || servingSlots.includes(slot)) && !pausedSlots.includes(slot),
+	);
 
 export type Listing = { isPublished: boolean; listedFrom: string | null; listedUntil: string | null };
 /** listed: 掲載中 / upcoming: 掲載開始日の前 / ended: 掲載終了日の後 / unpublished: 非公開 */
@@ -83,17 +93,33 @@ export type AllergenStatus = (typeof ALLERGEN_STATUSES)[number];
 
 export const STOCK_STATES = ["available", "today", "until_back"] as const;
 export type StockState = (typeof STOCK_STATES)[number];
+type SoldOutColumns = { isAvailable: boolean; lunchSoldOutOn: string | null; dinnerSoldOutOn: string | null };
+/**
+ * 売り切れの状態。soldOutSlots は、提供する時間帯のうち本日売り切れのもの。
+ * すべての時間帯が売り切れの場合だけ stock を today とする（昼だけ売り切れの料理は、夜に提供するため available）
+ */
 export function stockOf(
-	item: { isAvailable: boolean; soldOutOn: string | null },
-	/** 店のいまの営業日 */
+	item: SoldOutColumns & { servingSlots: readonly ServingSlot[] },
+	/** 店舗のいまの営業日 */
 	serviceDate: string,
-): StockState {
-	if (!item.isAvailable) return "until_back";
-	return item.soldOutOn !== null && item.soldOutOn >= serviceDate ? "today" : "available";
+): { stock: StockState; soldOutSlots: ServingSlot[] } {
+	const slots = servedSlots(item.servingSlots);
+	const soldOutSlots = slots.filter((slot) => {
+		const soldOutOn = slot === "lunch" ? item.lunchSoldOutOn : item.dinnerSoldOutOn;
+		return soldOutOn !== null && soldOutOn >= serviceDate;
+	});
+	const stock = !item.isAvailable ? "until_back" : soldOutSlots.length === slots.length ? "today" : "available";
+	return { stock, soldOutSlots };
 }
-export const stockColumns = (state: StockState, serviceDate: string) => ({
+export const stockColumns = (
+	state: StockState,
+	serviceDate: string,
+	/** 本日売り切れにする時間帯。null は昼と夜の両方 */
+	slot: ServingSlot | null = null,
+): SoldOutColumns => ({
 	isAvailable: state !== "until_back",
-	soldOutOn: state === "today" ? serviceDate : null,
+	lunchSoldOutOn: state === "today" && slot !== "dinner" ? serviceDate : null,
+	dinnerSoldOutOn: state === "today" && slot !== "lunch" ? serviceDate : null,
 });
 
 // ---- 価格 ----
@@ -103,6 +129,17 @@ export type PriceChannel = "store" | "takeout" | "delivery";
 export type TaxToday = Readonly<Record<TaxCategory, number>>;
 export const taxCategoryOf = (channel: PriceChannel, isAlcohol: boolean): TaxCategory =>
 	channel === "store" || isAlcohol ? "standard" : "food";
+
+/** 店内の価格。lunchPriceAmount の null は «昼も夜と同じ» */
+export type StorePrices = { priceAmount: number | null; lunchPriceAmount: number | null };
+/** その時間帯の店内の価格。画面・API・表の出力は、すべてこの処理で昼と夜の価格を決める */
+export const priceAt = ({ priceAmount, lunchPriceAmount }: StorePrices, slot: ServingSlot): number | null =>
+	slot === "lunch" ? (lunchPriceAmount ?? priceAmount) : priceAmount;
+/** 昼と夜の価格から、保存する値を作る。夜と同じ昼の価格は保存しない（夜の価格を変えたときに、昼だけが残らないように） */
+export const toStorePrices = (lunch: number | null, dinner: number | null): StorePrices => ({
+	priceAmount: dinner,
+	lunchPriceAmount: lunch === dinner ? null : lunch,
+});
 
 /** お客様に表示する税込の価格 */
 export function guestPrice(
@@ -128,6 +165,14 @@ export function changePrice(amount: number | null, change: PriceChange, roundTo 
 	const rate = Math.max(0, 10_000 + change.bp);
 	return mulDiv([amount, rate], 10_000 * roundTo, "round") * roundTo;
 }
+/** 店内の価格の一括変更。昼の価格を別に登録している料理は、昼と夜の両方に適用する */
+export const changeStorePrices = (item: StorePrices, change: PriceChange, roundTo = 1): StorePrices =>
+	item.lunchPriceAmount === null
+		? { priceAmount: changePrice(item.priceAmount, change, roundTo), lunchPriceAmount: null }
+		: toStorePrices(
+				changePrice(item.lunchPriceAmount, change, roundTo),
+				changePrice(item.priceAmount, change, roundTo),
+			);
 
 // ---- 料理 ----
 
@@ -136,6 +181,8 @@ export type MenuOption = {
 	name: string;
 	/** 料理の価格との差 */
 	priceDelta: number;
+	/** この時間帯だけで選べる。null は昼と夜の両方 */
+	servingSlot: ServingSlot | null;
 };
 /** 1 品に登録できる写真と動画の合計 */
 export const MAX_MENU_MEDIA = 10;
@@ -168,7 +215,10 @@ export type MenuItem = {
 	sectionId: string | null;
 	name: string;
 	description: string | null;
+	/** 店内の価格。昼の価格を別に登録した料理では、夜の価格 */
 	priceAmount: number | null;
+	/** 店内の昼の価格。null は priceAmount と同じ */
+	lunchPriceAmount: number | null;
 	takeoutPriceAmount: number | null;
 	deliveryPriceAmount: number | null;
 	priceCurrency: string;
@@ -185,6 +235,8 @@ export type MenuItem = {
 	labels: readonly MenuLabel[];
 	isSignature: boolean;
 	stock: StockState;
+	/** 提供する時間帯のうち、本日売り切れのもの */
+	soldOutSlots: readonly ServingSlot[];
 	isPublished: boolean;
 	/** 掲載期間（営業日）。null は指定なし */
 	listedFrom: string | null;

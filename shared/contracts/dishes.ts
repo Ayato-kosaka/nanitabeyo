@@ -34,8 +34,8 @@ export type DishCardSummary = {
 		dishMediaId: string;
 		thumbnailUrl: string | null;
 		isVideo: boolean;
-		/** «公式» を表示する */
-		isOfficial: boolean;
+		/** added は «店舗が追加» と表示する */
+		origin: MediaOrigin;
 		/** «PR» を表示する */
 		isSponsored: boolean;
 	};
@@ -46,6 +46,8 @@ export type DishCardSummary = {
 	isDrink: boolean;
 	/** «売り切れ» を重ねて表示する */
 	isSoldOut: boolean;
+	/** 本日売り切れの時間帯。昼だけの売り切れでは isSoldOut は false */
+	soldOutSlots: readonly ServingSlot[];
 };
 export type RestaurantDishes = {
 	/** 表示する順 */
@@ -65,8 +67,7 @@ export const dishCardMediaInput = restaurantDishesInput.extend({
 export type DishCardMedia = Page<{
 	/** 素材 1 点ごとの出所 */
 	origin: MediaOrigin;
-	isOfficial: boolean;
-	/** 再生中の表示。お客様の投稿では price が null */
+	/** 再生中の表示。price は、店舗が登録した写真・動画だけに入る */
 	name: string;
 	price: GuestPrice | null;
 	/** 投稿の内容。`GET /v1/dish-media?ids=` と同じ形 */

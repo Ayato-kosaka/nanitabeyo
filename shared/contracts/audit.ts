@@ -323,6 +323,7 @@ const MENU_ITEM_FIELDS: Readonly<Record<string, string>> = {
 	name: "料理名",
 	description: "説明",
 	priceAmount: "価格",
+	lunchPriceAmount: "価格",
 	takeoutPriceAmount: "価格",
 	deliveryPriceAmount: "価格",
 	priceIncludesTax: "価格",

@@ -1,13 +1,15 @@
 /**
- * #2246 一般向けの «この店の料理» の規則（正本）。1 枚の単位・表示名・価格・公式・表紙・並び順・絞り込みを決める。
+ * #2246 一般向けの «この店の料理» の規則（正本）。1 枚の単位・表示名・価格・出所・表紙・並び順・絞り込みを決める。
  *
  * 【設計】
  * - 1 枚は «掲載中の料理» か、«料理に関連付いていない投稿を料理の種類ごとにまとめたもの» のどちらか。
  *   名称や種類の一致では関連付けない（誤った料理名と価格を表示しないため）。
  * - 種類ごとにまとめ、種類の順は «店舗提案で選択した種類 → いいねの合計 → 店舗の表示順» とする。
- *   公式の素材であることや広告を、順位の理由にしない。
+ *   店舗が追加した投稿であることや広告を、順位の理由にしない。
  * - 登録した料理には価格、登録していない種類には評価を付ける。1 枚に両方を付けない。
- * - お客様の投稿を再生している間は、店舗の価格を表示しない（店舗が登録した内容と、投稿の内容を区別するため）。
+ * - 店舗の価格は、店舗が登録した写真・動画だけに付ける。投稿には、店舗が追加したものを含めて付けない
+ *   （写っている料理が、店舗の登録した料理と同じとは限らないため）。
+ * - 価格と売り切れは、店舗が提供を止めている時間帯（pausedSlots）を除いて決める。
  */
 import {
 	type AllergenStatus,
@@ -18,6 +20,8 @@ import {
 	type MenuLabel,
 	type MenuOption,
 	type MenuSection,
+	priceAt,
+	servedSlots,
 	type ServingSlot,
 	type TaxToday,
 } from "./menu";
@@ -25,8 +29,10 @@ import {
 // ---- 登録した料理 ----
 
 export type GuestPrice = {
-	/** 税込。null の場合は note（«時価» など）を表示し、それも無ければ店舗への確認を案内する */
+	/** 税込。昼と夜で異なる場合は夜の価格。null の場合は note（«時価» など）を表示し、それも無ければ店舗への確認を案内する */
 	amount: number | null;
+	/** 昼の価格。夜と異なる場合だけ入る。両方を並べて表示する */
+	lunch: { amount: number; isFrom: boolean } | null;
 	currency: string;
 	/** サイズによって価格が異なる。amount は最も低い価格で、«〜» を付けて表示する */
 	isFrom: boolean;
@@ -50,7 +56,10 @@ export type GuestDish = {
 	listedUntil: string | null;
 	labels: readonly MenuLabel[];
 	isSignature: boolean;
+	/** 提供する時間帯のすべてが売り切れ */
 	isSoldOut: boolean;
+	/** 本日売り切れの時間帯。昼だけの売り切れでは isSoldOut は false */
+	soldOutSlots: readonly ServingSlot[];
 	isDrink: boolean;
 	/** status が unchecked の場合は、店舗への確認を案内する。空の一覧を «使用していない» と読まない */
 	allergens: {
@@ -70,36 +79,62 @@ export const isDrinkCategory = (category: { id: string; tags: readonly string[] 
 
 export function toGuestDish(
 	item: MenuItem & { dishCategory: NonNullable<MenuItem["dishCategory"]> },
-	{ tax, language = "ja", isDrink = false }: { tax: TaxToday; language?: string; isDrink?: boolean },
+	{
+		tax,
+		language = "ja",
+		isDrink = false,
+		pausedSlots = [],
+	}: {
+		tax: TaxToday;
+		language?: string;
+		isDrink?: boolean;
+		/** 店舗が全体を止めている時間帯 */
+		pausedSlots?: readonly ServingSlot[];
+	},
 ): GuestDish {
+	const served = servedSlots(item.servingSlots, pausedSlots);
+	const soldOutSlots = item.soldOutSlots.filter((slot) => served.includes(slot));
 	const options = item.options.map((option) => ({
 		...option,
 		// サイズ・追加の差額も、料理の価格と同じ税の扱いで表示する
 		priceDelta:
 			Math.sign(option.priceDelta) * (guestPrice(Math.abs(option.priceDelta), item, "store", tax) as number) || 0,
 	}));
-	const sizes = options.filter((option) => option.kind === "size").map((option) => option.priceDelta);
-	const amount = guestPrice(item.priceAmount, item, "store", tax);
+	const priceIn = (slot: ServingSlot): { amount: number | null; isFrom: boolean } => {
+		const amount = guestPrice(priceAt(item, slot), item, "store", tax);
+		if (amount === null) return { amount, isFrom: false };
+		const sizes = options
+			.filter((option) => option.kind === "size" && (option.servingSlot === null || option.servingSlot === slot))
+			.map((option) => option.priceDelta);
+		// 差額が 0 円未満のサイズがあれば、その価格が最も低い
+		return { amount: Math.max(0, amount + Math.min(0, ...sizes)), isFrom: sizes.some((delta) => delta !== 0) };
+	};
+	const [lunch, dinner] = [priceIn("lunch"), priceIn("dinner")];
+	const isLunchOnly = served.length === 1 && served[0] === "lunch";
+	const isSamePrice = lunch.amount === dinner.amount && lunch.isFrom === dinner.isFrom;
 	return {
 		id: item.id,
 		...localized(item, language),
 		dishCategoryId: item.dishCategory.id,
 		price: {
-			// 差額が 0 円未満のサイズがあれば、その価格が最も低い
-			amount: amount === null ? null : Math.max(0, amount + Math.min(0, ...sizes)),
+			...(isLunchOnly ? lunch : dinner),
+			lunch:
+				served.length === 2 && !isSamePrice && lunch.amount !== null
+					? { amount: lunch.amount, isFrom: lunch.isFrom }
+					: null,
 			currency: item.priceCurrency,
-			isFrom: amount !== null && sizes.some((delta) => delta !== 0),
 			note: item.priceNote,
 		},
 		takeoutPrice: guestPrice(item.takeoutPriceAmount, item, "takeout", tax),
 		deliveryPrice: guestPrice(item.deliveryPriceAmount, item, "delivery", tax),
-		servingSlots: item.servingSlots,
+		servingSlots: pausedSlots.length > 0 ? served : item.servingSlots,
 		serveFromMinute: item.serveFromMinute,
 		serveUntilMinute: item.serveUntilMinute,
 		listedUntil: item.listedUntil,
 		labels: item.labels,
 		isSignature: item.isSignature,
-		isSoldOut: item.stock !== "available",
+		isSoldOut: item.stock !== "available" || served.every((slot) => soldOutSlots.includes(slot)),
+		soldOutSlots,
 		isDrink: isDrink || item.isAlcohol,
 		allergens: {
 			status: item.allergenStatus,
@@ -113,10 +148,13 @@ export function toGuestDish(
 
 // ---- 素材 ----
 
-/** store: 店舗が登録した写真・動画 / official: 確認済みの公式アカウントの投稿 / guest: そのほかの投稿 */
-export type MediaOrigin = "store" | "official" | "guest";
-/** «公式» と表示する素材か */
-export const isOfficialOrigin = (origin: MediaOrigin): boolean => origin !== "guest";
+/**
+ * 素材の出所。
+ * store: 店舗が登録した写真・動画 / added: 店舗が追加した SNS の投稿（«店舗が追加» と表示する。投稿した人が
+ * 店舗であるとは限らないため、«公式» とは表示しない） / guest: そのほかの投稿
+ */
+export const MEDIA_ORIGINS = ["store", "added", "guest"] as const;
+export type MediaOrigin = (typeof MEDIA_ORIGINS)[number];
 
 /** 一般向けに表示できる素材 1 点。いいねが同数の場合の順に並べて渡す */
 export type CardMedia = {
@@ -132,7 +170,7 @@ export type CardMedia = {
 };
 
 const byLikes = (a: CardMedia, b: CardMedia) => b.likeCount - a.likeCount;
-/** 料理 1 品の素材。店舗の写真・動画（店舗の表示順）→ 関連付いた投稿（いいねの多い順。公式アカウントの投稿を優先しない） */
+/** 料理 1 品の素材。店舗の写真・動画（店舗の表示順）→ 関連付いた投稿（いいねの多い順。店舗が追加した投稿を優先しない） */
 function mediaOfItem(menuItemId: string, media: readonly CardMedia[]): CardMedia[] {
 	const linked = media.filter((one) => one.links.some((link) => link.menuItemId === menuItemId));
 	const orderOf = (one: CardMedia) => one.links.find((link) => link.menuItemId === menuItemId)?.sortOrder ?? 0;
@@ -142,14 +180,14 @@ function mediaOfItem(menuItemId: string, media: readonly CardMedia[]): CardMedia
 	];
 }
 
-/** 素材を再生している間の表示。お客様の投稿には店舗の価格を付けない */
+/** 素材を再生している間の表示。店舗の価格は、店舗が登録した写真・動画だけに付ける */
 export const captionOf = (
 	media: Pick<CardMedia, "origin">,
 	dish: Pick<GuestDish, "name" | "price"> | null,
 	categoryName: string,
 ): { name: string; price: GuestPrice | null } => ({
 	name: dish?.name ?? categoryName,
-	price: dish && isOfficialOrigin(media.origin) ? dish.price : null,
+	price: dish && media.origin === "store" ? dish.price : null,
 });
 
 // ---- 1 枚 ----
@@ -169,11 +207,10 @@ export type DishCard = {
 	dish: GuestDish | null;
 	/** 再生する順。先頭が表紙 */
 	media: readonly CardMedia[];
-	/** 表紙が «公式» の素材か */
-	isOfficial: boolean;
 	servingSlots: readonly ServingSlot[];
 	isDrink: boolean;
 	isSoldOut: boolean;
+	soldOutSlots: readonly ServingSlot[];
 };
 
 const totalOf = (media: Iterable<CardMedia>) => [...media].reduce((sum, one) => sum + one.likeCount, 0);
@@ -201,10 +238,10 @@ export function buildDishCards({
 				name: dish.name,
 				dish,
 				media: own,
-				isOfficial: isOfficialOrigin(own[0].origin),
 				servingSlots: dish.servingSlots,
 				isDrink: dish.isDrink,
 				isSoldOut: dish.isSoldOut,
+				soldOutSlots: dish.soldOutSlots,
 			},
 		];
 	});
@@ -217,7 +254,7 @@ export function buildDishCards({
 	}
 	const posts = [...unlinked].map(([dishId, own]): DishCard => {
 		const sorted = [...own].sort(byLikes);
-		const { dishCategoryId, origin } = sorted[0];
+		const { dishCategoryId } = sorted[0];
 		const category = categories.get(dishCategoryId);
 		return {
 			id: cardIdOf.dish(dishId),
@@ -225,10 +262,10 @@ export function buildDishCards({
 			name: category?.name ?? "",
 			dish: null,
 			media: sorted,
-			isOfficial: isOfficialOrigin(origin),
 			servingSlots: [],
 			isDrink: category?.isDrink ?? false,
 			isSoldOut: false,
+			soldOutSlots: [],
 		};
 	});
 

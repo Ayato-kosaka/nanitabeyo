@@ -10,6 +10,8 @@ const item = (name: string, price: number | null, part: Partial<ReadItem> = {}):
 	description: null,
 	price,
 	priceWithTax: null,
+	lunchPrice: null,
+	servingSlots: [],
 	priceNote: null,
 	isAlcohol: false,
 	isNameUnsure: false,
@@ -92,6 +94,28 @@ describe("写真から読み取った料理", () => {
 		assert.deepEqual(
 			rows.map((row) => row.issues),
 			[[], ["price_missing"], [], ["name_unsure", "duplicate"]],
+		);
+	});
+});
+
+describe("昼と夜で価格の違う料理の読み取り", () => {
+	it("昼の価格と提供の時間帯を引き継ぐ。夜の価格が無い料理の昼の価格は使わず、確認を求める", () => {
+		const rows = read([
+			item("唐揚げ", 900, { lunchPrice: 800 }),
+			item("冷奴", 300, { lunchPrice: 300 }),
+			item("日替わり定食", 1000, { servingSlots: ["lunch"] }),
+			item("お造り", null, { lunchPrice: 1200, priceNote: "時価" }),
+			item("煮魚", null, { lunchPrice: 900 }),
+		]);
+		assert.deepEqual(
+			rows.map(({ price, lunchPrice, servingSlots, issues }) => [price, lunchPrice, servingSlots, issues]),
+			[
+				[900, 800, [], []],
+				[300, null, [], []],
+				[1000, null, ["lunch"], []],
+				[null, null, [], ["price_unsure"]],
+				[null, null, [], ["price_missing"]],
+			],
 		);
 	});
 });

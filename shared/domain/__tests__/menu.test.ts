@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	changePrice,
+	changeStorePrices,
 	groupItems,
 	guestPrice,
 	listingOf,
 	localized,
 	parsePastedMenu,
+	priceAt,
+	servedSlots,
 	stockColumns,
 	stockOf,
+	toStorePrices,
 	type MenuItem,
 	type MenuSection,
 } from "../menu";
@@ -21,6 +25,7 @@ const item = (extra: Partial<MenuItem> = {}): MenuItem => ({
 	name: "唐揚げ",
 	description: null,
 	priceAmount: 680,
+	lunchPriceAmount: null,
 	takeoutPriceAmount: null,
 	deliveryPriceAmount: null,
 	priceCurrency: "JPY",
@@ -35,6 +40,7 @@ const item = (extra: Partial<MenuItem> = {}): MenuItem => ({
 	labels: [],
 	isSignature: false,
 	stock: "available",
+	soldOutSlots: [],
 	isPublished: true,
 	listedFrom: null,
 	listedUntil: null,
@@ -70,11 +76,63 @@ test("まとめて値上げは、決めた単位へ丸める。価格の無い�
 });
 
 test("«今日だけ» の売り切れは営業日が変わると戻り、«戻すまで» は残る", () => {
-	const today = stockColumns("today", "2026-12-24");
-	assert.equal(stockOf(today, "2026-12-24"), "today");
-	assert.equal(stockOf(today, "2026-12-25"), "available");
-	assert.equal(stockOf(stockColumns("until_back", "2026-12-24"), "2027-01-01"), "until_back");
-	assert.equal(stockOf(stockColumns("available", "2026-12-24"), "2026-12-24"), "available");
+	const allDay = { servingSlots: [] };
+	const today = { ...stockColumns("today", "2026-12-24"), ...allDay };
+	assert.deepEqual(stockOf(today, "2026-12-24"), { stock: "today", soldOutSlots: ["lunch", "dinner"] });
+	assert.deepEqual(stockOf(today, "2026-12-25"), { stock: "available", soldOutSlots: [] });
+	const untilBack = { ...stockColumns("until_back", "2026-12-24"), ...allDay };
+	assert.equal(stockOf(untilBack, "2027-01-01").stock, "until_back");
+	const available = { ...stockColumns("available", "2026-12-24"), ...allDay };
+	assert.equal(stockOf(available, "2026-12-24").stock, "available");
+});
+
+test("«昼だけ» の売り切れ: 夜も提供する料理は売り切れとしない。昼だけの料理は売り切れになる", () => {
+	const lunch = stockColumns("today", "2026-12-24", "lunch");
+	assert.deepEqual(lunch, { isAvailable: true, lunchSoldOutOn: "2026-12-24", dinnerSoldOutOn: null });
+	assert.deepEqual(stockOf({ ...lunch, servingSlots: [] }, "2026-12-24"), {
+		stock: "available",
+		soldOutSlots: ["lunch"],
+	});
+	assert.deepEqual(stockOf({ ...lunch, servingSlots: ["lunch"] }, "2026-12-24"), {
+		stock: "today",
+		soldOutSlots: ["lunch"],
+	});
+	// 提供していない時間帯の売り切れは数えない
+	assert.deepEqual(stockOf({ ...lunch, servingSlots: ["dinner"] }, "2026-12-24"), {
+		stock: "available",
+		soldOutSlots: [],
+	});
+});
+
+test("提供する時間帯: 空の一覧は昼と夜の両方。店舗が全体を止めている時間帯は除く", () => {
+	assert.deepEqual(servedSlots([]), ["lunch", "dinner"]);
+	assert.deepEqual(servedSlots([], ["lunch"]), ["dinner"]);
+	assert.deepEqual(servedSlots(["lunch"], ["lunch"]), []);
+});
+
+test("昼と夜の価格: 昼の価格が無い料理は、昼も同じ価格。夜と同じ昼の価格は保存しない", () => {
+	const both = toStorePrices(980, 1280);
+	assert.deepEqual(both, { priceAmount: 1280, lunchPriceAmount: 980 });
+	assert.deepEqual([priceAt(both, "lunch"), priceAt(both, "dinner")], [980, 1280]);
+	const same = toStorePrices(980, 980);
+	assert.deepEqual(same, { priceAmount: 980, lunchPriceAmount: null });
+	assert.deepEqual([priceAt(same, "lunch"), priceAt(same, "dinner")], [980, 980]);
+});
+
+test("まとめて値上げは、昼の価格も同じ規則で変える (番号 65・146・153)", () => {
+	const raise = { kind: "rate" as const, bp: 1000 };
+	assert.deepEqual(changeStorePrices({ priceAmount: 1280, lunchPriceAmount: 980 }, raise, 10), {
+		priceAmount: 1410,
+		lunchPriceAmount: 1080,
+	});
+	assert.deepEqual(changeStorePrices({ priceAmount: 1000, lunchPriceAmount: null }, raise), {
+		priceAmount: 1100,
+		lunchPriceAmount: null,
+	});
+	assert.deepEqual(changeStorePrices({ priceAmount: 1280, lunchPriceAmount: 980 }, { kind: "set", amount: 1000 }), {
+		priceAmount: 1000,
+		lunchPriceAmount: null,
+	});
 });
 
 test("掲載中か: 公開中で、店舗の営業日が掲載期間に入っている（開始日と終了日を含む）", () => {

@@ -8,7 +8,7 @@
  * - アレルギーは読み取らない。追加した料理は必ず «未確認» から始まる。
  */
 import { applyRate } from "./money";
-import type { TaxToday } from "./menu";
+import type { ServingSlot, TaxToday } from "./menu";
 
 export const READING_PROBLEMS = ["not_menu", "unreadable", "cut_off"] as const;
 export type ReadingProblem = (typeof READING_PROBLEMS)[number];
@@ -22,6 +22,10 @@ export type ReadItem = {
 	price: number | null;
 	/** 税込の価格が別に並んでいるとき */
 	priceWithTax: number | null;
+	/** 昼と夜の価格が分かれているときの、昼の価格。price は夜の価格。税込の価格が書かれていれば税込 */
+	lunchPrice: number | null;
+	/** 昼だけ・夜だけの提供と書かれているとき。書かれていなければ空 */
+	servingSlots: readonly ServingSlot[];
 	/** «時価» «2名様から» */
 	priceNote: string | null;
 	isAlcohol: boolean;
@@ -53,6 +57,9 @@ export type ReadingRow = {
 	name: string;
 	description: string | null;
 	price: number | null;
+	/** 昼の価格。null は price と同じ */
+	lunchPrice: number | null;
+	servingSlots: readonly ServingSlot[];
 	priceNote: string | null;
 	isAlcohol: boolean;
 	isTaxIncluded: boolean;
@@ -88,9 +95,11 @@ export function toReadingRows(
 	const rows = pages.flatMap(({ page, reading }) =>
 		reading.items.map((item): ReadingRow => {
 			const { price, priceWithTax } = item;
+			// 昼の価格だけを持つ料理は登録できないため、価格の確認を求める
+			const isLunchPriceAlone = price === null && priceWithTax === null && item.lunchPrice !== null;
 			const issues: RowIssue[] = [];
 			if (item.isNameUnsure) issues.push("name_unsure");
-			if (item.isPriceUnsure) issues.push("price_unsure");
+			if (item.isPriceUnsure || (isLunchPriceAlone && item.priceNote)) issues.push("price_unsure");
 			if (price !== null && priceWithTax !== null && !matchesTax(price, priceWithTax, tax)) issues.push("tax_mismatch");
 			if (price === null && priceWithTax === null && !item.priceNote) issues.push("price_missing");
 			return {
@@ -101,6 +110,8 @@ export function toReadingRows(
 				description: item.description,
 				// お客様に表示する価格は税込のため、税込が書かれていればそちらを使う
 				price: priceWithTax ?? price,
+				lunchPrice: isLunchPriceAlone || item.lunchPrice === (priceWithTax ?? price) ? null : item.lunchPrice,
+				servingSlots: item.servingSlots,
 				priceNote: item.priceNote,
 				isAlcohol: item.isAlcohol,
 				isTaxIncluded: priceWithTax !== null || (reading.isTaxIncluded ?? true),
