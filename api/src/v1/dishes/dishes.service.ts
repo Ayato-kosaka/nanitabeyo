@@ -588,6 +588,7 @@ export class DishesService {
           dish_id: dish.id,
           user_id: null, // Google からのインポートなので null
           owner_store_id: null,
+          added_by_store_id: null,
           media_path: mediaPath,
           // #1395 この経路は Google の写真を自ストレージへ保存するので常に 'stored'。
           // 'external_embed' は SNS の公式埋め込み（#1399 の取り込み）だけが使う

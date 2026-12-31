@@ -4,12 +4,13 @@
 計測スクリプトはこのファイルを読んで測る（全体像は
 [`../README.md`](../README.md) の図）。
 
-| ファイル | 正本 | 読む側 |
-| --- | --- | --- |
-| `search_nearby_restaurants.*.sql` | `api/src/v1/restaurants/restaurants.repository.ts` | `measure_order_by_posts.py` |
-| `opening_status.*.sql` | `api/src/v1/restaurants/restaurant-opening-status.ts` | `explain_opening_status.py` |
-| `usable_dish_media_conditions.sql` | `api/src/v1/dish-media/usable-dish-media-filter.ts` | `dish_media_coverage_sql.py` |
-| `dish_media_search.sql` | `api/src/v1/dish-media/dish-media.repository.ts`（`findDishMediaIds`） | `explain_dish_media_search.py` |
+| ファイル                           | 正本                                                                                            | 読む側                                                  |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `search_nearby_restaurants.*.sql`  | `api/src/v1/restaurants/restaurants.repository.ts`                                              | `measure_order_by_posts.py`                             |
+| `opening_status.*.sql`             | `api/src/v1/restaurants/restaurant-opening-status.ts`                                           | `explain_opening_status.py`                             |
+| `usable_dish_media_conditions.sql` | `api/src/v1/dish-media/usable-dish-media-filter.ts`                                             | `dish_media_coverage_sql.py`・`assert_store_content.py` |
+| `menu_item_of_dish_media.sql`      | `api/src/v1/dish-media/store-media.ts`（`IS_ITEM_OF_DM`。写真・投稿に品目名と価格を付ける条件） | `assert_store_content.py`                               |
+| `dish_media_search.sql`            | `api/src/v1/dish-media/dish-media.repository.ts`（`findDishMediaIds`）                          | `explain_dish_media_search.py`                          |
 
 ## なぜファイルにするのか
 

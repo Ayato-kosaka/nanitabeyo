@@ -28,7 +28,10 @@ FORGOTTEN = """AND EXISTS (
   SELECT 1 FROM restaurant_menu_item_media rmim JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
   WHERE rmim.dish_media_id = dm.id AND rmi.is_published)"""
 CORRECT = FORGOTTEN.replace("AND rmi.is_published", "AND rmi.dish_id = dm.dish_id AND rmi.is_published")
+FORGOTTEN_ITEM = "rmi.is_published"
+CORRECT_ITEM = "rmi.dish_id = dm.dish_id AND rmi.is_published"
 POSTS, PHOTOS = "認証済みでない店舗が登録元の投稿", "品目と料理が一致しないまま表示される写真"
+NAMES = "料理の異なる品目名が付く写真・投稿"
 USER = "a0000000-0000-0000-0000-0000000000a2"
 
 
@@ -80,7 +83,7 @@ class StoreContentTest(unittest.TestCase):
     def post(self, store: str) -> str:
         return self.media("udon", added_by_store_id=store, render_type="external_embed", media_path=None)
 
-    def item(self, dish: str, photo: str, **values: object) -> None:
+    def item(self, dish: str, photo: str, kind: str = "photo", **values: object) -> None:
         item = self.add(
             "restaurant_menu_items",
             **{
@@ -88,11 +91,11 @@ class StoreContentTest(unittest.TestCase):
                 "name": "品目", "is_published": True, **values,
             },
         )
-        link = {"menu_item_id": item, "dish_media_id": photo, "kind": "photo", "linked_by": USER}
+        link = {"menu_item_id": item, "dish_media_id": photo, "kind": kind, "linked_by": USER}
         self.add("restaurant_menu_item_media", "menu_item_id", **link)
 
-    def find(self, conditions: str = CORRECT) -> dict[str, list[str]]:
-        return target.find_violations(self.cur, conditions)
+    def find(self, conditions: str = CORRECT, item_condition: str = CORRECT_ITEM) -> dict[str, list[str]]:
+        return target.find_violations(self.cur, conditions, item_condition)
 
     def test_登録元が認証済みでない投稿だけを見つける(self) -> None:
         self.post(self.store)
@@ -119,6 +122,15 @@ class StoreContentTest(unittest.TestCase):
         self.item("soba", photo)
         self.item("udon", photo)
         self.assertEqual(self.find(FORGOTTEN)[PHOTOS], [])
+
+    def test_料理の異なる品目名が付く写真と投稿を見つける(self) -> None:
+        photo = self.media("udon", owner_store_id=self.store)
+        post = self.media("udon", user_id=USER)
+        for media, kind in ((photo, "photo"), (post, "store_post")):
+            self.item("soba", media, kind)
+            self.item("udon", media, kind)
+        self.assertEqual(self.find(item_condition=FORGOTTEN_ITEM)[NAMES], sorted([photo, post]))
+        self.assertEqual(self.find()[NAMES], [])
 
     def test_条件が対応の表を読まなくなったら止まる(self) -> None:
         with self.assertRaises(ValueError):

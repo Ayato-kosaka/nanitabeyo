@@ -5,13 +5,15 @@
 
 1. SNS の投稿の登録元（dish_media.added_by_store_id）は、認証済みの店舗だけである。
    認証済みでない店舗の投稿が残ると、別の事業者の操作が、店舗のページの表示に影響する。
-2. 品目と写真の料理が一致しない対応（restaurant_menu_item_media）を、表示に使わない。
-   品目の料理を変えても対応の行は残る（元に戻したときに写真を戻すため）。一致しない間に表示すると、
-   写真と異なる料理名が出る。
+2. 品目と写真・投稿の料理が一致しない対応（restaurant_menu_item_media）を、表示に使わない。
+   品目の料理を変えても、移す先に同じ写真・投稿がある場合などに、対応の行が残る。一致しない間に使うと、
+   写真と異なる料理名と価格が出る。
 
-表示の条件は写さずに、API から書き出した sql/usable_dish_media_conditions.sql を読む。同じ条件を
-「すべての対応」と「料理が一致する対応だけ」で実行し、前者だけで表示される写真を違反とする。
-対象は、店舗の写真が一覧と提案に出る条件である。投稿に付く品目名の条件（menu-item-links.ts）は対象にしない。
+表示の条件は写さずに、API から書き出したものを読む。
+- 店舗の写真が一覧と提案に出る条件（sql/usable_dish_media_conditions.sql）: 同じ条件を「すべての対応」と
+  「料理が一致する対応だけ」で実行し、前者だけで表示される写真を違反とする。
+- 写真・投稿に品目名と価格を付ける条件（sql/menu_item_of_dish_media.sql）: 条件を満たす品目の料理が、
+  写真・投稿の料理と異なる場合を違反とする。
 
     python scripts/db-checks/assert_store_content.py --schema dev
 
@@ -28,12 +30,13 @@ import sys
 
 import psycopg2
 
-from dish_media_coverage_sql import usable_dish_media_conditions_sql
+from dish_media_coverage_sql import SQL_DIR, read_exported_condition, usable_dish_media_conditions_sql
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
 
 LINK_TABLE = "restaurant_menu_item_media"
+MENU_ITEM_CONDITION_PATH = SQL_DIR / "menu_item_of_dish_media.sql"
 SHOWN_IDS = 10
 
 # 店舗の行が無い場合も、認証済みと確かめられないため違反とする
@@ -65,11 +68,23 @@ SELECT id::text FROM (
 ORDER BY id"""
 
 
-def find_violations(cur, conditions: str) -> dict[str, list[str]]:
+def mismatched_names_sql(item_condition: str) -> str:
+    """料理が異なる品目の名前と価格が付く、写真・投稿"""
+    return f"""
+SELECT DISTINCT dm.id::text
+FROM dish_media dm
+JOIN {LINK_TABLE} rmim ON rmim.dish_media_id = dm.id
+JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id AND ({item_condition})
+WHERE dm.deleted_at IS NULL AND rmi.dish_id IS DISTINCT FROM dm.dish_id
+ORDER BY 1"""
+
+
+def find_violations(cur, conditions: str, item_condition: str) -> dict[str, list[str]]:
     found = {}
     for label, statement in (
         ("認証済みでない店舗が登録元の投稿", UNVERIFIED_POSTS_SQL),
         ("品目と料理が一致しないまま表示される写真", mismatched_photos_sql(conditions)),
+        ("料理の異なる品目名が付く写真・投稿", mismatched_names_sql(item_condition)),
     ):
         cur.execute(statement)
         found[label] = [row[0] for row in cur.fetchall()]
@@ -90,7 +105,9 @@ def main() -> int:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('search_path', quote_ident(%s) || ', extensions', false)", (args.schema,))
             try:
-                found = find_violations(cur, usable_dish_media_conditions_sql())
+                found = find_violations(
+                    cur, usable_dish_media_conditions_sql(), read_exported_condition(MENU_ITEM_CONDITION_PATH)
+                )
             except (psycopg2.errors.UndefinedTable, psycopg2.errors.UndefinedColumn) as error:
                 logger.error("❌ 確認できません。DB の形と、API から書き出した条件が一致していません: %s", error.diag.message_primary)
                 return 1

@@ -327,7 +327,7 @@ class RemapTest(unittest.TestCase):
 
     def test_lock_name_is_the_same_as_api(self) -> None:
         """鍵の名前が API と違うと、鍵を取っていないのと同じになる"""
-        api = (HERE.parents[1] / "api/src/v1/business/menus/menu-media.service.ts").read_text("utf-8")
+        api = (HERE.parents[1] / "api/src/v1/dish-media/store-media-writes.ts").read_text("utf-8")
         self.assertIn("pg_advisory_xact_lock(hashtextextended(${`menu-media:${storeId}`}, 0))", api)
 
 

@@ -310,7 +310,7 @@ def lock_stores(cur, restaurant_id: str, tables: Set[str]) -> List[str]:
     """
     この店の写真・品目を操作する店舗の鍵を、ID の順にすべて取る。
 
-    鍵の名前と順序は店舗向け API（api/src/v1/business/menus/menu-media.service.ts の lockMedia）と同じにする。
+    鍵の名前と順序は店舗向け API（api/src/v1/dish-media/store-media-writes.ts の lockStoreMedia）と同じにする。
     """
     queries = []
     if "restaurant_menu_items" in tables:

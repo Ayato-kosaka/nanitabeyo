@@ -81,8 +81,10 @@ const NESTED_EXCLUSIONS: Readonly<Record<string, string>> = {
     '#829 Google 取り込みの再利用探索（completed）。user_id: null の行は削除されない',
   'src/v1/dishes/dishes.repository.ts:287':
     '#829 Google 取り込みの再利用探索（未完了）。user_id: null の行は削除されない',
-  'src/v1/business/menus/menu-media.service.ts:57':
-    '#2247 料理に登録した写真・動画。対になる where（同じ定数の先頭）で deleted_at を絞っている',
+  'src/v1/business/menus/menu-media.service.ts:89':
+    '#2377 種類の変更で移す素材。対になる where で deleted_at を絞り、移す直前に deleted_at を読み直す',
+  'src/v1/business/content/store-posts.ts:77':
+    '#2377 投稿の鍵を取るための店舗の ID だけを読む。表示中かどうかは、鍵を取った後に確かめる',
 };
 
 /**

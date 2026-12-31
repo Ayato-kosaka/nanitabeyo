@@ -16,21 +16,58 @@ AND dm.deleted_at IS NULL
     WHERE dmee.dish_media_id = dm.id
       AND dmee.playback_status = 'not_playable'
   )
-  AND (dm.owner_store_id IS NULL OR EXISTS (
-    SELECT 1 
-    FROM restaurant_menu_item_media rmim
-    JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
-      AND rmi.owner_store_id = dm.owner_store_id
-      AND 
+  AND 
+  (dm.added_by_store_id IS NULL OR (
+    EXISTS (SELECT 1 FROM dishes added_dish
+      JOIN restaurant_profiles rp ON rp.restaurant_id = added_dish.restaurant_id
+        AND rp.owner_store_id = dm.added_by_store_id
+        AND rp.is_published
+      WHERE added_dish.id = dm.dish_id)
+    AND COALESCE((SELECT bool_or(
       rmi.is_published
-      AND rmi.dish_category_id IS NOT NULL
       AND (rmi.listed_from IS NULL OR rmi.listed_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
       AND (rmi.listed_until IS NULL OR rmi.listed_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
-      AND EXISTS (SELECT 1 FROM restaurant_profiles rp
+      AND EXISTS (SELECT 1 
+        FROM restaurant_profiles rp
+        CROSS JOIN unnest(CASE WHEN rmi.serving_slots = '{}' THEN ARRAY['lunch', 'dinner']
+          ELSE rmi.serving_slots END) AS served(slot)
         WHERE rp.restaurant_id = rmi.restaurant_id
           AND rp.owner_store_id = rmi.owner_store_id
-          AND rp.is_published)
+          AND rp.is_published
+          AND served.slot <> ALL (rp.paused_slots)))
+      FROM restaurant_menu_item_media rmim
+      JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
+        AND rmi.owner_store_id = dm.added_by_store_id
+        AND rmi.deleted_at IS NULL
+      WHERE rmim.dish_media_id = dm.id), true)))
+  AND (dm.owner_store_id IS NULL OR EXISTS (SELECT 1 
+    FROM restaurant_menu_item_media rmim
+    JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
+      AND 
+      rmi.dish_id = dm.dish_id
+      AND (dm.owner_store_id IS NULL OR rmi.owner_store_id = dm.owner_store_id)
+      AND 
+      rmi.is_published
+      AND (rmi.listed_from IS NULL OR rmi.listed_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND (rmi.listed_until IS NULL OR rmi.listed_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND EXISTS (SELECT 1 
+        FROM restaurant_profiles rp
+        CROSS JOIN unnest(CASE WHEN rmi.serving_slots = '{}' THEN ARRAY['lunch', 'dinner']
+          ELSE rmi.serving_slots END) AS served(slot)
+        WHERE rp.restaurant_id = rmi.restaurant_id
+          AND rp.owner_store_id = rmi.owner_store_id
+          AND rp.is_published
+          AND served.slot <> ALL (rp.paused_slots))
     WHERE rmim.dish_media_id = dm.id
-      AND rmi.is_available
-      AND (rmi.sold_out_on IS NULL OR rmi.sold_out_on < ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
-  ))
+      AND 
+      rmi.is_available
+      AND EXISTS (SELECT 1 
+        FROM restaurant_profiles rp
+        CROSS JOIN unnest(CASE WHEN rmi.serving_slots = '{}' THEN ARRAY['lunch', 'dinner']
+          ELSE rmi.serving_slots END) AS served(slot)
+        WHERE rp.restaurant_id = rmi.restaurant_id
+          AND rp.owner_store_id = rmi.owner_store_id
+          AND rp.is_published
+          AND served.slot <> ALL (rp.paused_slots)
+          AND COALESCE(CASE served.slot WHEN 'lunch' THEN rmi.lunch_sold_out_on
+            ELSE rmi.dinner_sold_out_on END < ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date, true))))
