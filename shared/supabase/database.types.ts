@@ -2054,6 +2054,7 @@ export type Database = {
           reporter_user_id: string
           resolution_note: string | null
           resolved_at: string | null
+          resolved_by: string | null
           restaurant_id: string
           status: string
           store_answer: string | null
@@ -2074,6 +2075,7 @@ export type Database = {
           reporter_user_id: string
           resolution_note?: string | null
           resolved_at?: string | null
+          resolved_by?: string | null
           restaurant_id: string
           status?: string
           store_answer?: string | null
@@ -2094,6 +2096,7 @@ export type Database = {
           reporter_user_id?: string
           resolution_note?: string | null
           resolved_at?: string | null
+          resolved_by?: string | null
           restaurant_id?: string
           status?: string
           store_answer?: string | null

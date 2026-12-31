@@ -806,6 +806,10 @@
 			"proposed_value": { "name": "正しい値", "note": "報告者の入力。閉店の場合は空" },
 			"status": { "name": "処理状態", "note": "未処理・反映済み・反映しない" },
 			"resolved_at": { "name": "処理日時" },
+			"resolved_by": {
+				"name": "対応した担当者 ID",
+				"note": "運営の担当者。店舗の回答で完了した報告と、記録していない対応では空。報告者には非表示"
+			},
 			"resolution_note": { "name": "対応の記録", "note": "報告者には非表示" },
 			"github_issue_number": { "name": "チケット番号" },
 			"created_version": { "name": "アプリの版", "note": "報告時の版" },

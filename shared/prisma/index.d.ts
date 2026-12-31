@@ -59490,6 +59490,7 @@ export namespace Prisma {
     store_answer: string | null
     store_answered_by: string | null
     store_answered_at: Date | null
+    resolved_by: string | null
     store_answer_value: string | null
   }
 
@@ -59511,6 +59512,7 @@ export namespace Prisma {
     store_answer: string | null
     store_answered_by: string | null
     store_answered_at: Date | null
+    resolved_by: string | null
     store_answer_value: string | null
   }
 
@@ -59532,6 +59534,7 @@ export namespace Prisma {
     store_answer: number
     store_answered_by: number
     store_answered_at: number
+    resolved_by: number
     store_answer_value: number
     _all: number
   }
@@ -59565,6 +59568,7 @@ export namespace Prisma {
     store_answer?: true
     store_answered_by?: true
     store_answered_at?: true
+    resolved_by?: true
     store_answer_value?: true
   }
 
@@ -59586,6 +59590,7 @@ export namespace Prisma {
     store_answer?: true
     store_answered_by?: true
     store_answered_at?: true
+    resolved_by?: true
     store_answer_value?: true
   }
 
@@ -59607,6 +59612,7 @@ export namespace Prisma {
     store_answer?: true
     store_answered_by?: true
     store_answered_at?: true
+    resolved_by?: true
     store_answer_value?: true
     _all?: true
   }
@@ -59715,6 +59721,7 @@ export namespace Prisma {
     store_answer: string | null
     store_answered_by: string | null
     store_answered_at: Date | null
+    resolved_by: string | null
     store_answer_value: string | null
     _count: Restaurant_reportsCountAggregateOutputType | null
     _avg: Restaurant_reportsAvgAggregateOutputType | null
@@ -59755,6 +59762,7 @@ export namespace Prisma {
     store_answer?: boolean
     store_answered_by?: boolean
     store_answered_at?: boolean
+    resolved_by?: boolean
     store_answer_value?: boolean
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["restaurant_reports"]>
@@ -59777,6 +59785,7 @@ export namespace Prisma {
     store_answer?: boolean
     store_answered_by?: boolean
     store_answered_at?: boolean
+    resolved_by?: boolean
     store_answer_value?: boolean
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["restaurant_reports"]>
@@ -59799,6 +59808,7 @@ export namespace Prisma {
     store_answer?: boolean
     store_answered_by?: boolean
     store_answered_at?: boolean
+    resolved_by?: boolean
     store_answer_value?: boolean
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["restaurant_reports"]>
@@ -59821,10 +59831,11 @@ export namespace Prisma {
     store_answer?: boolean
     store_answered_by?: boolean
     store_answered_at?: boolean
+    resolved_by?: boolean
     store_answer_value?: boolean
   }
 
-  export type restaurant_reportsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "restaurant_id" | "reporter_user_id" | "field" | "proposed_value" | "status" | "resolved_at" | "resolution_note" | "github_issue_number" | "created_version" | "created_at" | "updated_at" | "lock_no" | "store_id" | "store_answer" | "store_answered_by" | "store_answered_at" | "store_answer_value", ExtArgs["result"]["restaurant_reports"]>
+  export type restaurant_reportsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "restaurant_id" | "reporter_user_id" | "field" | "proposed_value" | "status" | "resolved_at" | "resolution_note" | "github_issue_number" | "created_version" | "created_at" | "updated_at" | "lock_no" | "store_id" | "store_answer" | "store_answered_by" | "store_answered_at" | "resolved_by" | "store_answer_value", ExtArgs["result"]["restaurant_reports"]>
   export type restaurant_reportsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
   }
@@ -59858,6 +59869,7 @@ export namespace Prisma {
       store_answer: string | null
       store_answered_by: string | null
       store_answered_at: Date | null
+      resolved_by: string | null
       store_answer_value: string | null
     }, ExtArgs["result"]["restaurant_reports"]>
     composites: {}
@@ -60300,6 +60312,7 @@ export namespace Prisma {
     readonly store_answer: FieldRef<"restaurant_reports", 'String'>
     readonly store_answered_by: FieldRef<"restaurant_reports", 'String'>
     readonly store_answered_at: FieldRef<"restaurant_reports", 'DateTime'>
+    readonly resolved_by: FieldRef<"restaurant_reports", 'String'>
     readonly store_answer_value: FieldRef<"restaurant_reports", 'String'>
   }
     
@@ -236661,6 +236674,7 @@ export namespace Prisma {
     store_answer: 'store_answer',
     store_answered_by: 'store_answered_by',
     store_answered_at: 'store_answered_at',
+    resolved_by: 'resolved_by',
     store_answer_value: 'store_answer_value'
   };
 
@@ -242143,6 +242157,7 @@ export namespace Prisma {
     store_answer?: StringNullableFilter<"restaurant_reports"> | string | null
     store_answered_by?: UuidNullableFilter<"restaurant_reports"> | string | null
     store_answered_at?: DateTimeNullableFilter<"restaurant_reports"> | Date | string | null
+    resolved_by?: UuidNullableFilter<"restaurant_reports"> | string | null
     store_answer_value?: StringNullableFilter<"restaurant_reports"> | string | null
     restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
   }
@@ -242165,6 +242180,7 @@ export namespace Prisma {
     store_answer?: SortOrderInput | SortOrder
     store_answered_by?: SortOrderInput | SortOrder
     store_answered_at?: SortOrderInput | SortOrder
+    resolved_by?: SortOrderInput | SortOrder
     store_answer_value?: SortOrderInput | SortOrder
     restaurants?: restaurantsOrderByWithRelationInput
   }
@@ -242191,6 +242207,7 @@ export namespace Prisma {
     store_answer?: StringNullableFilter<"restaurant_reports"> | string | null
     store_answered_by?: UuidNullableFilter<"restaurant_reports"> | string | null
     store_answered_at?: DateTimeNullableFilter<"restaurant_reports"> | Date | string | null
+    resolved_by?: UuidNullableFilter<"restaurant_reports"> | string | null
     store_answer_value?: StringNullableFilter<"restaurant_reports"> | string | null
     restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
   }, "id" | "reporter_user_id_restaurant_id_field">
@@ -242213,6 +242230,7 @@ export namespace Prisma {
     store_answer?: SortOrderInput | SortOrder
     store_answered_by?: SortOrderInput | SortOrder
     store_answered_at?: SortOrderInput | SortOrder
+    resolved_by?: SortOrderInput | SortOrder
     store_answer_value?: SortOrderInput | SortOrder
     _count?: restaurant_reportsCountOrderByAggregateInput
     _avg?: restaurant_reportsAvgOrderByAggregateInput
@@ -242242,6 +242260,7 @@ export namespace Prisma {
     store_answer?: StringNullableWithAggregatesFilter<"restaurant_reports"> | string | null
     store_answered_by?: UuidNullableWithAggregatesFilter<"restaurant_reports"> | string | null
     store_answered_at?: DateTimeNullableWithAggregatesFilter<"restaurant_reports"> | Date | string | null
+    resolved_by?: UuidNullableWithAggregatesFilter<"restaurant_reports"> | string | null
     store_answer_value?: StringNullableWithAggregatesFilter<"restaurant_reports"> | string | null
   }
 
@@ -259050,6 +259069,7 @@ export namespace Prisma {
     store_answer?: string | null
     store_answered_by?: string | null
     store_answered_at?: Date | string | null
+    resolved_by?: string | null
     store_answer_value?: string | null
     restaurants: restaurantsCreateNestedOneWithoutRestaurant_reportsInput
   }
@@ -259072,6 +259092,7 @@ export namespace Prisma {
     store_answer?: string | null
     store_answered_by?: string | null
     store_answered_at?: Date | string | null
+    resolved_by?: string | null
     store_answer_value?: string | null
   }
 
@@ -259092,6 +259113,7 @@ export namespace Prisma {
     store_answer?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolved_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answer_value?: NullableStringFieldUpdateOperationsInput | string | null
     restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_reportsNestedInput
   }
@@ -259114,6 +259136,7 @@ export namespace Prisma {
     store_answer?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolved_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answer_value?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
@@ -259135,6 +259158,7 @@ export namespace Prisma {
     store_answer?: string | null
     store_answered_by?: string | null
     store_answered_at?: Date | string | null
+    resolved_by?: string | null
     store_answer_value?: string | null
   }
 
@@ -259155,6 +259179,7 @@ export namespace Prisma {
     store_answer?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolved_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answer_value?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
@@ -259176,6 +259201,7 @@ export namespace Prisma {
     store_answer?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolved_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answer_value?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
@@ -277031,6 +277057,7 @@ export namespace Prisma {
     store_answer?: SortOrder
     store_answered_by?: SortOrder
     store_answered_at?: SortOrder
+    resolved_by?: SortOrder
     store_answer_value?: SortOrder
   }
 
@@ -277057,6 +277084,7 @@ export namespace Prisma {
     store_answer?: SortOrder
     store_answered_by?: SortOrder
     store_answered_at?: SortOrder
+    resolved_by?: SortOrder
     store_answer_value?: SortOrder
   }
 
@@ -277078,6 +277106,7 @@ export namespace Prisma {
     store_answer?: SortOrder
     store_answered_by?: SortOrder
     store_answered_at?: SortOrder
+    resolved_by?: SortOrder
     store_answer_value?: SortOrder
   }
 
@@ -307732,6 +307761,7 @@ export namespace Prisma {
     store_answer?: string | null
     store_answered_by?: string | null
     store_answered_at?: Date | string | null
+    resolved_by?: string | null
     store_answer_value?: string | null
   }
 
@@ -307752,6 +307782,7 @@ export namespace Prisma {
     store_answer?: string | null
     store_answered_by?: string | null
     store_answered_at?: Date | string | null
+    resolved_by?: string | null
     store_answer_value?: string | null
   }
 
@@ -308345,6 +308376,7 @@ export namespace Prisma {
     store_answer?: StringNullableFilter<"restaurant_reports"> | string | null
     store_answered_by?: UuidNullableFilter<"restaurant_reports"> | string | null
     store_answered_at?: DateTimeNullableFilter<"restaurant_reports"> | Date | string | null
+    resolved_by?: UuidNullableFilter<"restaurant_reports"> | string | null
     store_answer_value?: StringNullableFilter<"restaurant_reports"> | string | null
   }
 
@@ -375216,6 +375248,7 @@ export namespace Prisma {
     store_answer?: string | null
     store_answered_by?: string | null
     store_answered_at?: Date | string | null
+    resolved_by?: string | null
     store_answer_value?: string | null
   }
 
@@ -376275,6 +376308,7 @@ export namespace Prisma {
     store_answer?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolved_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answer_value?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
@@ -376295,6 +376329,7 @@ export namespace Prisma {
     store_answer?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolved_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answer_value?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
@@ -376315,6 +376350,7 @@ export namespace Prisma {
     store_answer?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answered_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resolved_by?: NullableStringFieldUpdateOperationsInput | string | null
     store_answer_value?: NullableStringFieldUpdateOperationsInput | string | null
   }
 

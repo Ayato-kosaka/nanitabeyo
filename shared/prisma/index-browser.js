@@ -539,6 +539,7 @@ exports.Prisma.Restaurant_reportsScalarFieldEnum = {
   store_answer: 'store_answer',
   store_answered_by: 'store_answered_by',
   store_answered_at: 'store_answered_at',
+  resolved_by: 'resolved_by',
   store_answer_value: 'store_answer_value'
 };
 
