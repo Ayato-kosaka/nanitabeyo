@@ -313,7 +313,11 @@ export function Offline({ d, price }: BlockProps) {
 			<Rich text={OFFLINE.title} />
 		</h2>
 	);
-	const body = <p className="body">{OFFLINE.body[d]}</p>;
+	const body = (
+		<p className="body">
+			<Rich text={OFFLINE.body[d]} />
+		</p>
+	);
 	const note = (
 		<p className="note">
 			<Rich text={OFFLINE.note[d]} />

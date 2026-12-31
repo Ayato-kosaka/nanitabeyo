@@ -192,7 +192,11 @@ it("スマートフォンでは、申込みと準備の判断に必要な条件�
 	const benefit = read(PRICE, "benefit");
 	expect(benefit).toContain(`月額料金の発生月から${PRICE.supportMonths}か月間`);
 	expect(benefit).toContain(`特典の開始前にご契約の店舗は、特典の開始月から${PRICE.supportMonths}か月間`);
+	// 負担の対象は、アプリのクーポンと、アプリからの予約だけ
+	expect(benefit).toContain("「なに食べよ」から予約した会員が来店時に利用したアプリのクーポンの割引額");
 	expect(benefit).toContain(`1組につき${PRICE.couponPerParty}円まで`);
+	expect(benefit).toContain("期間特典の開始日から、契約期間中");
+	expect(read(null, "offline")).toContain("接続が切れても、空席を確認できます。");
 	expect(read(PRICE, "demo")).toContain("席の移動と、通信が切れた場合の動作も確認できます。");
 });
 

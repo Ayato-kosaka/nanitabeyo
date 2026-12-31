@@ -2898,7 +2898,7 @@ html:has(.lp) {
 	margin: 4px auto 12px;
 }
 .lp-sp .timeline {
-	margin: 24px calc(-1 * var(--sp-side)) 0;
+	margin: 20px calc(-1 * var(--sp-side)) 0;
 }
 .lp-sp .timeline h3 {
 	display: flex;
