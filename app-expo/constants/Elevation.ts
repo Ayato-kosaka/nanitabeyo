@@ -1,3 +1,4 @@
+import { Platform, type ViewStyle } from "react-native";
 import { FixedColors } from "./Palette";
 
 /*
@@ -30,10 +31,17 @@ export const mediaTextShadow = {
 	textShadowRadius: 3,
 } as const;
 
-/** 写真・動画の上に直接置く白いアイコン。Android は elevation が四角い影になるため付けない */
-export const mediaIconShadow = {
-	shadowColor: FixedColors.shadow,
-	shadowOffset: { width: 0, height: 1 },
-	shadowOpacity: 0.6,
-	shadowRadius: 2,
-} as const;
+/**
+ * 写真・動画の上に直接置く白いアイコン。影を、アイコンの形に付ける。
+ * web の shadow* は box-shadow に変わり、枠の四角に影が付くため、filter を使う。
+ * Android は elevation が四角い影になるため付けない
+ */
+export const mediaIconShadow: ViewStyle =
+	Platform.OS === "web"
+		? { filter: "drop-shadow(0px 1px 2px rgba(0, 0, 0, 0.6))" }
+		: {
+				shadowColor: FixedColors.shadow,
+				shadowOffset: { width: 0, height: 1 },
+				shadowOpacity: 0.6,
+				shadowRadius: 2,
+			};
