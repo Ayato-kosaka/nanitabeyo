@@ -62,15 +62,18 @@ export const IMAGES = {
 	ledgerSmall: screen("ledger-small", 1500, 1042, "予約台帳のタイムライン"),
 	seatingBefore: screen("seating-before", 1200, 600, "T7に21時からの予約が入っている予約台帳"),
 	seatingAfter: screen("seating-after", 1200, 600, "21時からの予約がT7からT4へ移動し、T7に4名の予約が入った予約台帳"),
+	/** 時刻の軸と 3 つの卓の行。定員の列を除き、行の境目で切っている */
+	ledgerRows: screen("ledger-rows", 670, 392, "予約台帳のタイムライン。18時から20時までの予約が、卓ごとに並んでいる"),
+	seatedRows: screen("seated-rows", 670, 392, "T7の行に、4名・19時の予約が入った予約台帳のタイムライン"),
 	/** 台帳の一部を拡大したもの。定員の列と、未配席の行を除いている */
 	ledgerPart: screen("ledger-part", 690, 496, "予約台帳のタイムライン。卓ごとに予約が並んでいる"),
 	/** 上が T7 の行、下が T4 の行。それぞれ、対象の予約だけを切り出したもの */
 	seatingPart: screen("seating-part", 480, 200, "4名の予約がT7に入り、21時からの予約がT7からT4へ移動した予約台帳"),
 	booking: screen("booking", 1700, 1082, "予約の登録画面。4名・19時を選択すると、T7に配席することを表示している"),
-	bookingResult: screen("booking-result", 576, 142, "T7に配席します。19時から21時まで、120分"),
 	offline: screen("offline", 1700, 1018, "インターネットに接続されていない状態で、予約を仮予約として登録した予約台帳"),
 	offlineBar: screen("offline-bar", 1120, 146, "インターネットに接続されていません。未送信1件"),
 	offlineCard: screen("offline-card", 584, 102, "4名・21時30分の予約に、仮予約と表示されている"),
+	offlineRows: screen("offline-rows", 640, 163, "予約台帳のT4の行に、4名・21時30分の仮予約が入っている"),
 	guestPage: screen("guest", 620, 1073, "お客様がスマートフォンで開く予約ページ。人数・日付・時刻を選択できる"),
 	/** 予約ページの、人数と夜の時刻の部分だけを切り出したもの */
 	guestPart: screen("guest-part", 447, 316, "予約ページの一部。人数と、18時から19時までの時刻を選択できる"),
@@ -87,6 +90,10 @@ export const IMAGES = {
 		1472,
 		"アプリで、焼き鳥を提供する近くの店舗を、地図・料理の写真・価格帯で表示した画面",
 	),
+	/** スマートフォンの表示で使う、料理と店舗の表示の一部。文字を読める大きさで切り出したもの */
+	chooseDish: app("choose-dish", 480, 621, "アプリで、握り寿司の写真と料理名を表示した画面"),
+	chooseStore: app("choose-store", 480, 621, "アプリの店舗の表示。すし処 灯りの、握り寿司の写真・店舗名・価格帯"),
+	storePage: app("store-page", 800, 583, "アプリの店舗の表示。もつ鍋 湯けむりの、もつ鍋の写真・店舗名・価格帯"),
 	/** 撮影したアプリの、店舗の表示の上半分 */
 	listing: app("listing", 640, 532, "アプリの店舗の表示。焼き鳥 とまり木の、焼き鳥の写真・店舗名・価格帯"),
 } satisfies Record<string, Image>;

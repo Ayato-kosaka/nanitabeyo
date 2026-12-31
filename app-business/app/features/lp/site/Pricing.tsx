@@ -1,7 +1,14 @@
 import { Fragment, type ReactNode } from "react";
 import type { PriceText } from "../pricing";
 import { BENEFIT, FLOW, POS, PRICE, PROVISIONAL_NOTE, SIM } from "./copy";
-import { benefitNote, CONNECTION_NAMES, type ConnectionId, type FeatureId, isPreparing } from "./preparing";
+import {
+	BENEFIT_START,
+	benefitNote,
+	CONNECTION_NAMES,
+	type ConnectionId,
+	type FeatureId,
+	isPreparing,
+} from "./preparing";
 import { Button, Fold, Pic, Rich, SoonTag, TextLink, Wave, type Width } from "./ui";
 
 /** この節は、料金の設定がある場合だけ表示する */
@@ -40,11 +47,11 @@ const PosGuide = ({ d }: { d: Width }) => (
 );
 
 /** 料金表の下の注記 */
-function PriceNotes({ price, from, to }: { price: PriceText; from?: number; to?: number }) {
+function PriceNotes({ price, from }: { price: PriceText; from?: number }) {
 	const last = PRICE.notes.at(-1);
 	return (
 		<dl className="price-notes">
-			{PRICE.notes.slice(from, to).map((note) => (
+			{PRICE.notes.slice(from).map((note) => (
 				<div key={note[0]}>
 					<dt>{note[0]}</dt>
 					<dd>
@@ -122,13 +129,14 @@ function PriceTable({ price }: { price: PriceText }) {
 }
 
 /**
- * スマートフォンの料金。すぐに利用できる 2 つの料金だけを大きく表示し、
- * POS 連携・サイトコントローラーを追加する場合の料金と案内は、折りたたむ欄にまとめる
+ * スマートフォンの料金。すぐに利用できる 2 つの料金だけを大きく表示する。
+ * 計算の欄（パソコンでは #sim の節）と、連携を追加する場合の料金・案内は、折りたたむ欄 1 つにまとめる
  */
 function PriceCards({ price }: { price: PriceText }) {
 	const { listing, head, included, more } = PRICE.compact;
 	const [listingPlan, basePlan, sitePlan] = PRICE.plans.sp;
 	const [base, site] = included;
+	const terms = [PRICE.notes[1], [FLOW.ledger.start.title, `${FLOW.ledger.start.priced}${SIM.firstDay}`]] as const;
 	const rows = [
 		[basePlan, price.base, price.pos],
 		[sitePlan, price.baseWithSite, price.posWithSite],
@@ -137,6 +145,7 @@ function PriceCards({ price }: { price: PriceText }) {
 		<>
 			<div className="plans">
 				<article>
+					<Pic name="storePage" />
 					<h3>{listingPlan}</h3>
 					<Amount value="0" />
 					<p>{listing}</p>
@@ -147,11 +156,35 @@ function PriceCards({ price }: { price: PriceText }) {
 						<small>{head[0]}</small>
 					</h3>
 					<Amount value={price.base} />
+					<p className="tax">
+						{SIM.taxIncluded} {price.baseTaxIncluded}円
+					</p>
 					<p>{base[1]}</p>
+					<Button to="apply">{FLOW.apply}</Button>
+					<dl className="price-notes">
+						{terms.map(([name, body]) => (
+							<div key={name}>
+								<dt>{name}</dt>
+								<dd>
+									<Rich text={body} price={price} />
+								</dd>
+							</div>
+						))}
+					</dl>
 				</article>
 			</div>
-			<PriceNotes price={price} to={-1} />
-			<Fold title={more} tag={isPreparing("pos") && <SoonTag of="gourmet-sites" />}>
+			<Fold
+				id="price-sim"
+				title={
+					<>
+						<h3>
+							<Rich text={SIM.title} />
+						</h3>
+						<small>{SIM.open}</small>
+					</>
+				}>
+				<Calculator price={price} />
+				<h3>{more}</h3>
 				<table>
 					<thead>
 						<tr>
@@ -193,14 +226,13 @@ function PriceCards({ price }: { price: PriceText }) {
 export function Price({ d, price }: Priced) {
 	const lead = (
 		<p className="lead is-center">
-			<Rich text={PRICE.lead[d]} price={price} />
+			<Rich text={PRICE.lead} price={price} />
 		</p>
 	);
 	if (d === "sp")
 		return (
 			<div className="sec fee">
 				<h2>{PRICE.title}</h2>
-				{lead}
 				<PriceCards price={price} />
 			</div>
 		);
@@ -242,7 +274,7 @@ export function Benefit({ d, price }: Priced) {
 	const benefits = [
 		{ ...BENEFIT.support, rows: BENEFIT.supportRows },
 		{ ...BENEFIT.coupon, rows: BENEFIT.couponRows },
-	].map((benefit) => ({ ...benefit, period: isPreparing(benefit.id) ? benefit.soonTerm : benefit.term }));
+	].map((benefit) => ({ ...benefit, periods: isPreparing(benefit.id) ? benefit.soonTerm : [benefit.term] }));
 	const note = benefitNote();
 	return (
 		<div className="sec benefit">
@@ -251,9 +283,15 @@ export function Benefit({ d, price }: Priced) {
 				<Rich text={BENEFIT.title} />
 			</h2>
 			<p className="lead is-center">
-				<Rich text={BENEFIT.lead} />
+				<Rich text={BENEFIT.lead[d]} />
+				{d === "sp" && note && (
+					<>
+						<br />
+						{BENEFIT_START}
+					</>
+				)}
 			</p>
-			{note && <p className="note soon-note">{note}</p>}
+			{d === "pc" && note && <p className="note soon-note">{note}</p>}
 			{d === "pc" ? (
 				<div className="benefits">
 					<Pic name="guest" className="person-left" />
@@ -265,7 +303,12 @@ export function Benefit({ d, price }: Priced) {
 							<BenefitAmount {...benefit} price={price} />
 							<p className="about">{benefit.about}</p>
 							<dl>
-								{([[BENEFIT.termLabel, benefit.period], ...benefit.rows] as const).map(([name, body]) => (
+								{(
+									[
+										[BENEFIT.termLabel, benefit.periods.map((text) => text.replace("|", "")).join("|")],
+										...benefit.rows,
+									] as const
+								).map(([name, body]) => (
 									<div key={name}>
 										<dt>
 											<Rich text={name} />
@@ -287,34 +330,33 @@ export function Benefit({ d, price }: Priced) {
 								<Label of={benefit} />
 								<h3>{benefit.title}</h3>
 								<BenefitAmount {...benefit} price={price} />
-								<p className="term">
-									<Rich text={benefit.period.split("|")[0]!} price={price} />
-								</p>
+								{benefit.periods.map((text) => (
+									<p key={text} className="term">
+										<Rich text={text} price={price} />
+									</p>
+								))}
+								{"short" in benefit && <p className="short">{benefit.short}</p>}
 							</article>
 						))}
+						<Fold title={BENEFIT.conditionsTitle}>
+							<div className="conditions">
+								{BENEFIT.conditions.map(({ title, body }) => (
+									<Fragment key={title}>
+										<h3>{title}</h3>
+										{body.map((text) => (
+											<p key={text}>
+												<Rich text={text} price={price} />
+											</p>
+										))}
+									</Fragment>
+								))}
+							</div>
+						</Fold>
 					</div>
-					<Fold title={BENEFIT.conditionsTitle}>
-						<div className="conditions">
-							{BENEFIT.conditions.map(({ title, body }, index) => (
-								<Fragment key={title}>
-									<h3>{title}</h3>
-									{[
-										...benefits[index]!.period.split("|")
-											.slice(1)
-											.map((text) => `${text}です。`),
-										...body,
-									].map((text) => (
-										<p key={text}>
-											<Rich text={text} price={price} />
-										</p>
-									))}
-								</Fragment>
-							))}
-						</div>
-					</Fold>
 				</>
 			)}
-			<Wave at="bottom" color="white" />
+			{/* 次の節は、パソコンでは料金シミュレーション、スマートフォンではご利用の流れ */}
+			<Wave at="bottom" color={d === "pc" ? "white" : "sand"} />
 		</div>
 	);
 }
@@ -341,9 +383,15 @@ const Choice = ({ name, label, choices, feature }: ChoiceProps) => (
 	</div>
 );
 
-/** 計算は public/lp.js。数値は data-price の順（連携なし、サイトコントローラーあり、POS 連携あり、両方あり） */
-export function Simulation({ d, price }: Priced) {
-	const panel = (
+/** data-price は、計算（public/lp.js）に使う数値。連携なし、サイトコントローラーあり、POS 連携あり、両方ありの順 */
+const priceData = (price: PriceText) => ({
+	"data-price": [price.base, price.baseWithSite, price.pos, price.posWithSite].join(" "),
+	"data-provisional": price.provisional,
+});
+
+/** 計算は public/lp.js */
+function SimPanel({ price }: { price: PriceText }) {
+	return (
 		<div className="sim-panel">
 			<div className="sim-form">
 				<div className="sim-row">
@@ -392,16 +440,22 @@ export function Simulation({ d, price }: Priced) {
 			</div>
 		</div>
 	);
-	return (
-		<div
-			className="sec sim"
-			data-price={[price.base, price.baseWithSite, price.pos, price.posWithSite].join(" ")}
-			data-provisional={price.provisional}>
+}
+/** スマートフォンの料金の節に入れる、計算の欄 */
+const Calculator = ({ price }: { price: PriceText }) => (
+	<div className="sim" {...priceData(price)}>
+		<SimPanel price={price} />
+	</div>
+);
+
+/** パソコンだけの節。スマートフォンでは、料金の節の中（Calculator）に置く */
+export const Simulation = ({ d, price }: Priced) =>
+	d === "pc" && (
+		<div className="sec sim" {...priceData(price)}>
 			<h2>
 				<Rich text={SIM.title} />
 			</h2>
-			{d === "pc" && <p className="lead is-center">{SIM.lead}</p>}
-			{d === "pc" ? panel : <Fold title={SIM.open}>{panel}</Fold>}
+			<p className="lead is-center">{SIM.lead}</p>
+			<SimPanel price={price} />
 		</div>
 	);
-}

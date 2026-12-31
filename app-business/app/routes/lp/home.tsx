@@ -2,14 +2,14 @@ import type { LinksFunction, MetaFunction } from "react-router";
 import { devPricingHtml } from "../../features/lp/devPricing.server";
 import { PRICING, priceText } from "../../features/lp/pricing";
 import { lpMeta } from "../../features/lp/seo";
-import { HERO_LEAD } from "../../features/lp/site/copy";
+import { HERO } from "../../features/lp/site/copy";
 import { Site } from "../../features/lp/site/Site";
 import type { RouteHandle } from "../../root";
 import type { Route } from "./+types/home";
 import { Measure } from "./frame";
 
 export const handle: RouteHandle = { face: "lp-b", isStatic: true };
-export const meta: MetaFunction = () => lpMeta({ path: "/", description: HERO_LEAD });
+export const meta: MetaFunction = () => lpMeta({ path: "/", description: HERO.lead });
 /** 最初の画面の見出しと、アプリの画面の画像 */
 export const links: LinksFunction = () => [
 	{

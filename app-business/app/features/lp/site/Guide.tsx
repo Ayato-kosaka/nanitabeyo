@@ -1,8 +1,8 @@
 import { Fragment } from "react";
-import { CONNECTIONS, CONTACT, FAQ, FAQ_FIRST, FAQ_TITLE, FLOW } from "./copy";
+import { CONNECTIONS, CONTACT, FAQ, FAQ_FIRST, FAQ_TITLE, FLOW, PRICE } from "./copy";
 import { type FunctionGroup, type FunctionItem, FUNCTIONS } from "./functions";
 import { Icon, type IconName } from "./icons";
-import { CONNECTION_NAMES, isPreparing } from "./preparing";
+import { CONNECTION_NAMES } from "./preparing";
 import { type BlockProps, Button, Fold, linkTo, Pic, Rich, SoonTag, Wave, type Width } from "./ui";
 
 const countOf = (groups: readonly FunctionGroup[]) => groups.reduce((sum, group) => sum + group.items.length, 0);
@@ -33,6 +33,10 @@ const FunctionList = ({ items, d, className }: { items: readonly FunctionItem[];
 	</ul>
 );
 
+/** スマートフォンで最初に見せる機能。まとまりごとに代表の 1 件を、4 件まで */
+const examplesOf = (groups: readonly FunctionGroup[]) =>
+	groups.flatMap((group) => group.items.find((item) => item.isMain) ?? []).slice(0, 4);
+
 export function Functions({ d, price }: BlockProps) {
 	const connections = (
 		<ul>
@@ -42,9 +46,11 @@ export function Functions({ d, price }: BlockProps) {
 						<b>{CONNECTION_NAMES[id]}</b>
 						<SoonTag of={id} />
 					</p>
-					<p>
-						<Rich text={body} />
-					</p>
+					{d === "pc" && (
+						<p>
+							<Rich text={body} />
+						</p>
+					)}
 				</li>
 			))}
 		</ul>
@@ -57,19 +63,25 @@ export function Functions({ d, price }: BlockProps) {
 					<div key={id} className={`panel is-${id}`}>
 						<p className="panel-title">
 							<b>{name}</b>
-							<em>{countOf(groups)}</em>機能
-							{(price || !isMonthly) && <span>{fee}</span>}
+							{d === "pc" && (
+								<>
+									<em>{countOf(groups)}</em>機能
+								</>
+							)}
+							{(price || !isMonthly) && (
+								<span>{d === "sp" && isMonthly ? `${PRICE.perMonth}${price!.base}円` : fee}</span>
+							)}
 						</p>
-						{d === "pc" && (
-							<FunctionList
-								d={d}
-								className="main-items"
-								items={groups.flatMap((group) => group.items).filter((item) => item.isMain)}
-							/>
-						)}
+						<FunctionList
+							d={d}
+							className="main-items"
+							items={
+								d === "pc" ? groups.flatMap((group) => group.items).filter((item) => item.isMain) : examplesOf(groups)
+							}
+						/>
 						<details>
 							<summary>
-								<b>{d === "pc" ? `${countOf(groups)}機能をすべて表示する` : "すべて表示する"}</b>
+								<b>{countOf(groups)}機能をすべて表示する</b>
 								<i />
 							</summary>
 							{groups.map((group) => (
@@ -86,18 +98,10 @@ export function Functions({ d, price }: BlockProps) {
 					</div>
 				))}
 			</div>
-			{d === "pc" ? (
-				<div className="connections">
-					<h3>{CONNECTIONS.title}</h3>
-					{connections}
-				</div>
-			) : (
-				<div className="connections">
-					<Fold title={<h3>{CONNECTIONS.title}</h3>} tag={isPreparing("gourmet-sites") && <SoonTag of="pos" />}>
-						{connections}
-					</Fold>
-				</div>
-			)}
+			<div className="connections">
+				<h3>{CONNECTIONS.title}</h3>
+				{connections}
+			</div>
 		</div>
 	);
 }
@@ -152,7 +156,7 @@ export function Flow({ d, price }: BlockProps) {
 						</div>
 						<div>
 							<Steps steps={listing.steps} price={price} />
-							<p className="note">{listing.note.pc}</p>
+							<p className="note">{listing.note}</p>
 						</div>
 					</div>
 					<div className="flow-group">
@@ -177,13 +181,17 @@ export function Flow({ d, price }: BlockProps) {
 							<span className="tag is-free">{listing.tag}</span>
 							{listing.title}
 						</p>
-						<Steps steps={listing.steps} price={price} />
-						<p className="note">{listing.note.sp}</p>
+						{/* メニューの登録の説明は、掲載の条件を含む文にする */}
+						<Steps
+							steps={listing.steps.map(([icon, title, body]) => [icon, title, icon === "camera" ? listing.need : body])}
+							price={price}
+						/>
 					</div>
 					<Fold title={ledger.title.sp}>
 						<div className="flow-group">
 							{lead}
 							<Steps steps={steps} price={price} />
+							<p className="note">{ledger.bookingNote}</p>
 							{note}
 							{apply}
 						</div>
@@ -263,7 +271,10 @@ export function Contact({ d, price }: BlockProps) {
 							</div>
 						)}
 						<p>{reason}</p>
-						<Button to={to} kind={to === "signup" ? "btn-main" : "btn-sub"}>
+						<Button
+							to={to}
+							kind={to === "signup" ? "btn-main" : "btn-sub"}
+							href={d === "sp" && to === "sim" ? "#price-sim" : undefined}>
 							{action}
 						</Button>
 					</li>

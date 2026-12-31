@@ -108,13 +108,17 @@ function startSimulation(element) {
 		out("soon").hidden = preparing.length === 0;
 		out("soon").firstElementChild.textContent = preparing.join("と");
 	};
-	// スマートフォンでは、計算の欄を折りたたむ。ほかの節やメニューのリンクから移動した時は、開いて表示する
-	const fold = element.querySelector(".fold");
-	const open = () => {
-		if (fold) fold.open = true;
-	};
-	for (const link of document.querySelectorAll('a[href="#sim"]')) link.addEventListener("click", open);
-	if (location.hash === "#sim") open();
+	// スマートフォンでは、計算の欄を料金の節の中に折りたたむ。ほかの節のリンクから移動した時は、開いて表示する
+	const fold = element.closest(".fold");
+	if (fold) {
+		const open = () => (fold.open = true);
+		for (const link of document.querySelectorAll(`a[href="#${fold.id}"]`)) link.addEventListener("click", open);
+		if (["#sim", `#${fold.id}`].includes(location.hash) && element.closest(".lp").checkVisibility()) {
+			open();
+			// #sim は、パソコンだけにある節
+			location.replace(`#${fold.id}`);
+		}
+	}
 	for (const button of element.querySelectorAll("[data-step]"))
 		button.addEventListener("click", () => {
 			count.textContent = Math.min(99, Math.max(1, Number(count.textContent) + Number(button.dataset.step)));
@@ -177,9 +181,14 @@ function startForm(form) {
 	};
 	type.addEventListener("change", () => setType(type.value));
 	setType(new URLSearchParams(location.search).get("type"));
+	// スマートフォンでは、ご用件を選択するまでフォームを表示しない。一度表示した後は、ほかの節へ移動しても閉じない
+	const open = () => form.closest(".join").classList.add("is-open");
+	if (location.hash === "#join") open();
 	document.addEventListener("click", ({ target }) => {
 		const link = target.closest("[data-lead-type]");
-		if (link) setType(link.dataset.leadType, link.closest("[data-price]"));
+		if (!link) return;
+		setType(link.dataset.leadType, link.closest("[data-price]"));
+		open();
 	});
 
 	const messageOf = (field) => {

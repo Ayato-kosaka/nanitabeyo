@@ -115,13 +115,16 @@ export function linkTo(to: Target, { place, isHome = true }: { place?: string; i
 export const Button = ({
 	to,
 	kind = "btn-sub",
+	href,
 	children,
 }: {
 	to: Target;
 	kind?: "btn-main" | "btn-sub";
+	/** 幅によって、移動する位置が異なる場合だけ指定する */
+	href?: `#${string}`;
 	children: ReactNode;
 }) => (
-	<a className={`btn ${kind}`} {...linkTo(to)}>
+	<a className={`btn ${kind}`} {...linkTo(to)} {...(href && { href })}>
 		{children}
 		<i />
 	</a>
@@ -134,11 +137,10 @@ export const TextLink = ({ to, children }: { to: Target; children: ReactNode }) 
 );
 
 /** スマートフォンで、条件・一覧などの詳しい内容を折りたたむ欄 */
-export const Fold = ({ title, tag, children }: { title: ReactNode; tag?: ReactNode; children: ReactNode }) => (
-	<details className="fold">
+export const Fold = ({ id, title, children }: { id?: string; title: ReactNode; children: ReactNode }) => (
+	<details className="fold" id={id}>
 		<summary>
 			<span>{title}</span>
-			{tag}
 			<i />
 		</summary>
 		<div>{children}</div>

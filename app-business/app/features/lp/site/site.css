@@ -2284,7 +2284,6 @@ html:has(.lp) {
 /*
  * スマートフォンの余白と文字の大きさ。節ごとに値を書かず、ここの変数を使う。
  * --sp-part: 節の上下、--sp-head: 見出しと内容の間、--sp-gap: 並ぶ枠の間、--sp-pad: 枠の内側、--sp-side: 画面の左右
- * --sp-on-coral: サーモン色の地に直接書く見出しの色。白では明るさの差が小さいため、濃い色にする
  * --u: 幅 390px で作った図の 1px。図は、幅に合わせて全体を拡大・縮小する
  */
 .lp-sp {
@@ -2301,7 +2300,6 @@ html:has(.lp) {
 	--sp-body: 16px;
 	--sp-body-line: 1.75;
 	--sp-note: 13px;
-	--sp-on-coral: var(--lp-line);
 }
 .lp-sp .sec {
 	padding: var(--sp-part) var(--sp-side);
@@ -2316,8 +2314,10 @@ html:has(.lp) {
 .lp-sp h2 em {
 	font-size: 1.1em;
 }
-.lp-sp :is(.answers, .benefit, .contact) h2 {
-	color: var(--sp-on-coral);
+/* サーモン色の地の見出しは、パソコンの表示と同じ白 */
+.lp-sp :is(.first h1, .answers h2, .benefit h2, .contact h2) {
+	color: #fff;
+	text-shadow: 0 2px 0 rgba(190, 70, 40, 0.18);
 }
 .lp-sp :is(.answers, .benefit) h2 em {
 	display: inline-block;
@@ -2328,6 +2328,7 @@ html:has(.lp) {
 	color: var(--lp-brand);
 	font-size: 1em;
 	line-height: 1.35;
+	text-shadow: none;
 }
 .lp-sp h3 {
 	font-size: var(--sp-h3);
@@ -2339,8 +2340,8 @@ html:has(.lp) {
 .lp-sp :is(.body, .lead) {
 	font-size: var(--sp-body);
 }
-.lp-sp h2 + :is(.body, .lead) {
-	margin-top: 14px;
+.lp-sp .sec h2 + :is(.body, .lead) {
+	margin-top: var(--sp-head);
 	font-weight: 700;
 	text-align: center;
 }
@@ -2376,7 +2377,7 @@ html:has(.lp) {
 }
 .lp-sp header .logo span {
 	padding: 3px calc(var(--u) * 8.6);
-	font-size: clamp(12px, var(--u) * 13.6, 14px);
+	font-size: clamp(13px, var(--u) * 13.6, 14px);
 }
 /* 節の中の主な操作。幅いっぱいに置く */
 .lp-sp .sec .btn {
@@ -2384,6 +2385,12 @@ html:has(.lp) {
 	height: 56px;
 	padding: 0 10px;
 	font-size: 17px;
+}
+/* キーボードで移動した項目が、下部に固定したボタンの後ろに隠れないようにする */
+@media (max-width: 1023px) {
+	html:has(.lp) {
+		scroll-padding-bottom: 80px;
+	}
 }
 /* 折りたたむ欄 */
 .lp-sp .fold {
@@ -2460,13 +2467,13 @@ html:has(.lp) {
 }
 /*
  * 最初の画面。ブラウザーの表示の範囲（100svh）に、見出しから申込みの操作までが入る高さにし、残りを写真に使う。
- * 表示の範囲が低い場合（横向きなど）は、写真の高さを保ち、下へ伸ばす。
+ * 表示の範囲が高い場合は 680px までとし、次の節の見出しを見せる。低い場合（横向きなど）は、写真の高さを保ち、下へ伸ばす。
  * --zoom は、中間の幅での拡大の割合（このファイルの先頭）。
  */
 .lp-sp .first {
 	display: flex;
 	flex-direction: column;
-	min-height: min(100svh / var(--zoom, 1) - 56px, 860px);
+	min-height: min(100svh / var(--zoom, 1) - 56px, var(--u) * 680);
 	padding: 18px 0 0;
 	background: var(--lp-coral);
 	text-align: center;
@@ -2493,7 +2500,6 @@ html:has(.lp) {
 	font-feature-settings: "palt";
 	line-height: 1.3;
 	letter-spacing: 0.02em;
-	color: var(--sp-on-coral);
 	white-space: nowrap;
 }
 .lp-sp .first h1 em {
@@ -2505,6 +2511,7 @@ html:has(.lp) {
 	color: var(--lp-brand);
 	font-size: var(--sp-h1-strong);
 	letter-spacing: 0;
+	text-shadow: none;
 }
 /* 写真は、端末の高さによらず幅で大きさを決め、下端を波形の境目で切る。低い端末でも、料理が小さくならない */
 .lp-sp .first-stage {
@@ -2545,10 +2552,11 @@ html:has(.lp) {
 .lp-sp .first .badge em {
 	font-size: calc(var(--u) * 47);
 }
+/* 操作は、上半分を写真の下端に重ね、白い縁で写真と分ける */
 .lp-sp .first-action {
 	position: relative;
 	z-index: 3;
-	padding: 18px var(--sp-side) 24px;
+	padding: 0 var(--sp-side) 20px;
 	background: var(--lp-sand);
 }
 .lp-sp .first-action .wave {
@@ -2556,10 +2564,13 @@ html:has(.lp) {
 	height: 28px;
 }
 .lp-sp .first-action .btn {
+	position: relative;
 	z-index: 2;
 	max-width: 420px;
 	height: 64px;
+	margin-top: -36px;
 	font-size: 19px;
+	box-shadow: 0 0 0 4px #fff;
 }
 /* 表示の範囲が低い端末では、見出しと操作の前後を詰めて、写真の高さを保つ */
 @media (max-height: 700px) {
@@ -2573,37 +2584,33 @@ html:has(.lp) {
 		margin-top: 4px;
 	}
 	.lp-sp .first-action {
-		padding-block: 14px 14px;
+		padding-bottom: 14px;
 	}
 	.lp-sp .first-action .btn {
 		height: 58px;
 	}
 }
-/* 最初の画面の説明文と、予約台帳の画面 */
+/* 予約台帳の料金と画面 */
 .lp-sp .pains {
-	padding-top: 36px;
+	padding-top: 24px;
 	background: var(--lp-sand);
 }
 .lp-sp .intro {
 	margin-bottom: var(--sp-part);
-	text-align: center;
 }
-.lp-sp .intro .body {
-	margin: 0;
-	font-weight: 700;
-}
-.lp-sp .intro .body + .body {
-	margin-top: 10px;
+.lp-sp .intro h2 {
+	font-size: calc(var(--u) * 20.5);
+	font-feature-settings: "palt";
+	line-height: 1.5;
+	white-space: nowrap;
 }
 .lp-sp .intro .screen {
-	margin: 22px 0 16px;
+	margin-top: 16px;
 }
-/* 時刻の軸と、T1〜T3 の予約が入る範囲。20 時の列は、文字が途中で切れるため表示しない */
-.lp-sp .is-ledger {
-	aspect-ratio: 338 / 202;
-}
-.lp-sp .is-ledger img {
-	width: 105.2%;
+/* 文字が 12px より小さくならないよう、幅が狭い端末では、右端で切る */
+.lp-sp :is(.intro .screen, .seated) img {
+	width: max(100%, 335px);
+	max-width: none;
 }
 /* 検討のための 2 つの操作を、横に並べる */
 .lp-sp .pair {
@@ -2613,7 +2620,7 @@ html:has(.lp) {
 	margin-top: 20px;
 }
 .lp-sp .pair .btn {
-	height: 52px;
+	height: 48px;
 	padding: 0;
 	font-size: 15px;
 	letter-spacing: 0;
@@ -2621,8 +2628,10 @@ html:has(.lp) {
 .lp-sp .pair .btn i {
 	display: none;
 }
-/* お悩み。2 人の人物と、それぞれの言葉を 1 つの図にする。2 人の下端は、下の吹き出しの後ろに隠す */
+/* お悩み。人物の横に、言葉を置く */
 .lp-sp .voices {
+	display: grid;
+	gap: 20px;
 	padding: 20px;
 	border-radius: 26px;
 	background: #fff1a3;
@@ -2631,90 +2640,56 @@ html:has(.lp) {
 	margin-top: var(--sp-gap);
 	background: var(--lp-peach);
 }
-.lp-sp .voices div {
+.lp-sp .voices li {
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
-	align-items: flex-end;
-	height: calc(var(--u) * 100);
-	margin-top: 4px;
-	padding: 0 calc(var(--u) * 22);
+	gap: calc(var(--u) * 16);
+}
+.lp-sp .voices li:last-child {
+	flex-direction: row-reverse;
 }
 .lp-sp .voices img {
-	height: calc(var(--u) * 130);
-	margin-bottom: calc(var(--u) * -28);
-}
-/* 2 人が向かい合うように、右側の人物の向きを変える */
-.lp-sp .voices:not(.is-reversed) img + img,
-.lp-sp .voices.is-reversed img:first-child {
-	scale: -1 1;
+	flex: none;
+	width: calc(var(--u) * 80);
+	height: calc(var(--u) * 86);
+	object-fit: contain;
+	object-position: bottom;
 }
 .lp-sp .voices p {
 	position: relative;
-	z-index: 1;
-	width: max-content;
-	padding: 11px 20px 12px;
+	flex: 1;
+	padding: 13px calc(var(--u) * 8);
 	border-radius: 18px;
 	background: #fff;
 	color: var(--lp-line);
 	font-weight: 900;
-	font-size: 17px;
-	line-height: 1.45;
+	font-size: calc(var(--u) * 16.6);
+	line-height: 1.55;
+	text-align: center;
 }
+/* 吹き出しの先は、人物に重ならない長さにする */
 .lp-sp .voices p::after {
 	content: "";
 	position: absolute;
-	left: 46px;
-	top: calc(100% - 1px);
+	right: calc(100% - 1px);
+	top: calc(50% - 8px);
 	border: solid transparent;
-	border-width: 13px 14px 0 3px;
-	border-top-color: #fff;
+	border-width: 8px 11px 8px 0;
+	border-right-color: #fff;
 }
-.lp-sp .voices p:last-child {
-	width: 100%;
-}
-.lp-sp .voices p:last-child::after {
-	left: auto;
-	right: 46px;
-	top: auto;
-	bottom: calc(100% - 1px);
-	border-width: 0 3px 13px 14px;
-	border-bottom-color: #fff;
-}
-.lp-sp .voices.is-reversed p:first-child {
-	margin-left: auto;
-}
-.lp-sp .voices.is-reversed div {
-	flex-direction: row-reverse;
-	padding: 0 calc(var(--u) * 6);
-}
-.lp-sp .voices.is-reversed p:first-child::after {
-	left: auto;
-	right: 46px;
-	border-width: 13px 3px 0 14px;
-}
-.lp-sp .voices.is-reversed p:last-child::after {
-	left: 46px;
+.lp-sp .voices li:last-child p::after {
 	right: auto;
-	border-width: 0 14px 13px 3px;
+	left: calc(100% - 1px);
+	border-width: 8px 0 8px 11px;
+	border-left-color: #fff;
 }
 /* 解決 */
 .lp-sp .answers {
 	background: var(--lp-coral);
 	padding: var(--sp-part) 0;
 }
-.lp-sp .answers h2 {
-	color: var(--sp-on-coral);
-}
-.lp-sp .answers h2 em {
-	display: inline-block;
-	margin: 0 4px;
-	padding: 0 10px;
-	border-radius: 12px;
-	background: #fff;
-	color: var(--lp-brand);
-	font-size: 1em;
-	line-height: 1.35;
-}
+
 /* 5 項目のすべてを、2 段で表示する */
 .lp-sp .tabs {
 	display: flex;
@@ -2733,6 +2708,11 @@ html:has(.lp) {
 	font-size: 15px;
 	color: var(--lp-line);
 }
+.lp-sp .tabs small {
+	margin-left: 6px;
+	font-size: var(--sp-note);
+	font-weight: 700;
+}
 .lp-sp .tabs .is-on {
 	background: var(--lp-line);
 	color: #fff;
@@ -2743,8 +2723,9 @@ html:has(.lp) {
 	padding: 0 var(--sp-side);
 	scroll-padding-left: var(--sp-side);
 }
+/* 次の項目が 32px 見える幅にし、横に続くことを示す */
 .lp-sp .answers article {
-	width: calc(100% - 8px);
+	width: calc(100% - 28px);
 	max-width: 420px;
 	border-radius: 22px;
 	background: #fff;
@@ -2754,7 +2735,7 @@ html:has(.lp) {
 	position: relative;
 	display: grid;
 	place-items: center;
-	height: 284px;
+	height: 268px;
 	overflow: hidden;
 	background: var(--lp-peach);
 }
@@ -2781,14 +2762,7 @@ html:has(.lp) {
 .lp-sp .answers .text .body {
 	margin-top: 10px;
 }
-.lp-sp .answers .listing {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	object-position: 0 0;
-}
+
 /* 画面の一部を拡大し、枠の端で切る */
 .lp-sp .answers .cut {
 	position: absolute;
@@ -2801,13 +2775,17 @@ html:has(.lp) {
 }
 /* 3 つの卓の行が収まる高さ */
 .lp-sp .answers .is-rows {
-	inset: 26px -20px 38px 20px;
+	inset: 20px -20px 28px 20px;
 }
 .lp-sp .answers .cut img {
 	width: 350px;
 }
 .lp-sp .answers .is-booking {
 	bottom: 20px;
+}
+.lp-sp .answers .is-listing img {
+	width: calc(100% + 1px);
+	min-width: 300px;
 }
 .lp-sp .answers .is-booking img {
 	width: 306px;
@@ -2827,13 +2805,14 @@ html:has(.lp) {
 	letter-spacing: -0.02em;
 }
 .lp-sp .answers .moved p {
-	margin-top: 12px;
+	margin-top: 10px;
 	border: 3px solid var(--lp-line);
 	border-radius: 14px;
 	background: linear-gradient(var(--lp-line) 16px, #fff 0);
 	overflow: hidden;
 }
 .lp-sp .answers .moved p + p {
+	margin-top: var(--sp-gap);
 	border-color: var(--lp-brand);
 	background: linear-gradient(var(--lp-brand) 16px, #fff 0);
 }
@@ -2863,10 +2842,10 @@ html:has(.lp) {
 	grid-template-columns: 1fr;
 	justify-items: center;
 	align-content: start;
-	gap: 12px;
+	gap: 8px;
 	width: 100%;
 	height: 100%;
-	padding: 20px 14px 0;
+	padding: 14px 10px 0;
 }
 .lp-sp .answers .sites {
 	grid-template-columns: repeat(3, 1fr);
@@ -2875,7 +2854,7 @@ html:has(.lp) {
 }
 .lp-sp .answers .sites span {
 	padding: 10px 0;
-	font-size: calc(var(--u) * 13.6);
+	font-size: max(13px, var(--u) * 13.6);
 	font-feature-settings: "palt";
 	letter-spacing: -0.02em;
 	white-space: nowrap;
@@ -2918,13 +2897,18 @@ html:has(.lp) {
 	padding: 1px 0 6px;
 }
 /* 通信が切れたとき。1 枚目に登録した予約、2 枚目に接続の回復後の動作 */
+.lp-sp .offline {
+	text-align: center;
+}
 .lp-sp .offline h2 {
-	margin-top: 0;
+	margin-top: 12px;
 }
 .lp-sp .panes {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 30px;
-	margin: var(--sp-head) 0 0;
+	margin: 20px 0 0;
+	text-align: left;
 }
 .lp-sp .panes .pane {
 	position: relative;
@@ -2933,11 +2917,9 @@ html:has(.lp) {
 .lp-sp .panes .pane > b {
 	border-radius: 14px 14px 0 0;
 }
-.lp-sp .panes .shot {
-	display: grid;
-	gap: 12px;
-	padding-bottom: 12px;
-	background: #e5e7eb;
+.lp-sp .panes .pane > :last-child {
+	border-radius: 0 0 14px 14px;
+	overflow: hidden;
 }
 /* 帯は 1 行目だけを、読める大きさで表示する */
 .lp-sp .panes .shot p {
@@ -2946,19 +2928,36 @@ html:has(.lp) {
 }
 .lp-sp .panes .shot p img {
 	width: 163%;
+	max-width: none;
 }
 .lp-sp .panes .shot > img {
-	width: calc(100% - 16px);
-	margin: 0 8px;
-	border-radius: 6px;
+	width: 100%;
+}
+.lp-sp .panes .shot {
+	overflow: hidden;
 }
 .lp-sp .panes .body {
 	margin: 0;
-	padding: 14px 16px 16px;
+	padding: 12px 20px 14px;
 	font-weight: 900;
+}
+/* 接続の回復後の 2 つの結果 */
+.lp-sp .panes dl {
+	display: grid;
+	gap: 8px;
+	padding: 0 20px 16px;
+}
+.lp-sp .panes dl div {
+	padding-left: 12px;
+	border-left: 4px solid var(--lp-coral);
 	line-height: 1.6;
-	text-align: center;
-	text-wrap: balance;
+}
+.lp-sp .panes dt {
+	font-size: 15px;
+	font-weight: 700;
+}
+.lp-sp .panes dd {
+	font-weight: 900;
 }
 .lp-sp .panes .pane + .pane::before {
 	content: "";
@@ -2972,7 +2971,7 @@ html:has(.lp) {
 	transform: translateX(-50%) rotate(45deg);
 }
 .lp-sp .panes .fold {
-	margin: 0 14px;
+	margin: 0 20px;
 	border-top: 1px solid #f3cdbe;
 	border-radius: 0;
 	background: none;
@@ -2992,30 +2991,27 @@ html:has(.lp) {
 .lp-sp .about h2 {
 	font-size: calc(var(--u) * 26);
 }
-.lp-sp .dishes {
-	margin-top: 18px;
-	height: calc(var(--u) * 304);
-	border-radius: 26px;
-	background: var(--lp-peach);
-	overflow: hidden;
-}
-.lp-sp .dishes img {
-	position: relative;
-	left: calc(50% - var(--u) * 176);
-	width: calc(var(--u) * 352);
-	max-width: none;
-	margin-top: calc(var(--u) * -6);
-}
+/* 1 は文だけ、2 と 3 は、アプリの画面を横に並べる */
 .lp-sp .about ol {
 	display: grid;
-	gap: 8px;
-	width: max-content;
-	margin: 18px auto 0;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+	margin-top: 20px;
+}
+.lp-sp .about li:first-child {
+	grid-column: 1 / -1;
+}
+.lp-sp .about .screen {
+	margin-top: 10px;
+}
+.lp-sp .about .screen img {
+	width: 100%;
 }
 .lp-sp .step-name {
 	display: flex;
 	align-items: center;
-	gap: 12px;
+	justify-content: center;
+	gap: 10px;
 	font-weight: 900;
 	font-size: 17px;
 	line-height: 1.5;
@@ -3040,58 +3036,57 @@ html:has(.lp) {
 	background: #fff1a3;
 	text-align: center;
 }
-.lp-sp .seated {
-	display: flex;
-	align-items: flex-end;
-	gap: 6px;
-}
-.lp-sp .seated > img {
-	height: calc(var(--u) * 104);
-	margin-left: -6px;
-}
-.lp-sp .seated .pane {
-	flex: 1;
+.lp-sp .trial .pane {
 	text-align: left;
 }
-.lp-sp .seated .pane img {
-	width: 124%;
+.lp-sp .trial .pane > p {
+	padding: 6px 14px 10px;
+	background: var(--lp-brand);
+	color: #fff;
+	font-weight: 900;
+	font-size: 17px;
+	line-height: 1.5;
+}
+.lp-sp .seated {
+	position: relative;
+}
+/* 登録した予約（T7 の行）を囲む */
+.lp-sp .seated::after {
+	content: "";
+	position: absolute;
+	left: calc(max(100%, 335px) * 0.421);
+	top: 47.5%;
+	width: calc(max(100%, 335px) * 0.583);
+	height: 25.5%;
+	border: 3px solid var(--lp-brand);
+	border-radius: 9px;
 }
 .lp-sp .trial .body {
 	margin: 16px 0;
 	font-weight: 700;
 	text-wrap: balance;
 }
-/* 機能一覧。最初は件数だけを大きく表示し、開いた一覧は幅いっぱいに広げる */
+/* 機能一覧。代表の 4 件を表示し、残りは開いた時に表示する */
 .lp-sp .panels {
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: 1fr;
 	gap: var(--sp-gap);
 }
 .lp-sp .panel {
-	padding: 20px 12px 4px;
+	padding: 20px 20px 4px;
 	border-radius: 20px;
 }
-.lp-sp .panel:has(details[open]) {
-	grid-column: 1 / -1;
-}
 .lp-sp .panel-title {
-	display: block;
+	align-items: center;
 	padding: 0;
-	text-align: center;
 }
 .lp-sp .panel-title b {
-	display: block;
-	font-size: calc(var(--u) * 16.4);
-	letter-spacing: -0.02em;
-	white-space: nowrap;
+	font-size: 18px;
 }
-.lp-sp .panel-title em {
-	margin: 0 4px 0 0;
-	font-size: 56px;
-}
-.lp-sp .panel-title span {
-	display: block;
-	width: max-content;
-	margin: 4px auto 0;
+.lp-sp .panel .main-items {
+	grid-template-columns: 1fr 1fr;
+	gap: 14px 12px;
+	margin-top: 12px;
+	padding: 16px;
 }
 .lp-sp .panel details ul {
 	grid-template-columns: 1fr 1fr !important;
@@ -3118,7 +3113,7 @@ html:has(.lp) {
 	padding: 0;
 	font-size: 15px;
 	white-space: nowrap;
-	min-height: 52px;
+	min-height: 44px;
 	margin-top: 4px;
 	border: 0;
 	background: none;
@@ -3133,16 +3128,16 @@ html:has(.lp) {
 	background: none;
 }
 .lp-sp .connections {
-	margin-top: var(--sp-gap);
-}
-.lp-sp .connections .fold {
-	background: var(--lp-sand);
-}
-.lp-sp .connections ul {
-	gap: 14px;
-	margin: 0;
+	margin-top: 24px;
 	font-size: 15px;
 	font-weight: 500;
+}
+.lp-sp .connections h3 {
+	font-size: 18px;
+}
+.lp-sp .connections ul {
+	gap: 10px;
+	margin-top: 10px;
 }
 /* 料金 */
 .lp-sp .fee {
@@ -3158,9 +3153,24 @@ html:has(.lp) {
 	display: grid;
 	grid-template-columns: 1fr auto;
 	align-items: center;
-	padding: 18px 20px 22px;
+	padding: 20px;
 	border-radius: 20px;
 	background: #fff;
+	overflow: hidden;
+}
+/* 掲載した店舗の、アプリでの表示 */
+.lp-sp .plans img {
+	grid-column: 1 / -1;
+	width: calc(100% + 40px);
+	max-width: none;
+	aspect-ratio: 800 / 508;
+	object-fit: cover;
+	object-position: 0 0;
+	margin: -20px -20px 14px;
+}
+.lp-sp .plans .btn {
+	grid-column: 1 / -1;
+	margin-top: 14px;
 }
 .lp-sp .plans h3 {
 	font-size: calc(var(--u) * 20);
@@ -3185,20 +3195,53 @@ html:has(.lp) {
 .lp-sp .plans p {
 	grid-column: 1 / -1;
 	margin-top: 6px;
-	font-size: 15px;
-	font-weight: 700;
 	word-break: auto-phrase;
 	text-wrap: pretty;
 }
+.lp-sp .plans .tax {
+	margin-top: -4px;
+	font-size: 15px;
+	font-weight: 700;
+	text-align: right;
+}
 .lp-sp .price-notes {
 	display: block;
-	margin: 16px 0;
+	margin: 16px 0 0;
 	font-size: 14px;
 	font-weight: 500;
-	line-height: 1.7;
+	line-height: 1.75;
+}
+.lp-sp .plans .price-notes {
+	grid-column: 1 / -1;
+}
+/* 計算と、連携を追加する場合の料金 */
+.lp-sp .fee .fold {
+	margin-top: var(--sp-gap);
+	overflow: hidden;
+}
+.lp-sp .fee summary {
+	min-height: 84px;
+}
+.lp-sp .fee summary h3 {
+	font-size: 18px;
+}
+.lp-sp .fee summary small {
+	display: block;
+	font-size: 14px;
+	font-weight: 500;
+}
+.lp-sp .fee .fold > div > h3 {
+	margin: 24px 0 12px;
+	font-size: 17px;
 }
 .lp-sp .price-notes div {
 	display: block;
+}
+.lp-sp .price-notes :is(dt, dd) {
+	display: inline;
+}
+.lp-sp .price-notes dt {
+	margin-right: 10px;
 }
 .lp-sp .price-notes div + div {
 	margin-top: 8px;
@@ -3212,7 +3255,8 @@ html:has(.lp) {
 }
 .lp-sp .fee :is(th, td) {
 	padding: 12px 2px;
-	font-size: calc(var(--u) * 13.2);
+	font-size: max(13px, var(--u) * 13.2);
+	font-feature-settings: "palt";
 	line-height: 1.45;
 	text-align: center;
 }
@@ -3232,12 +3276,12 @@ html:has(.lp) {
 .lp-sp .fee .is-soon {
 	display: inline-block;
 	margin: 4px 0 0;
-	padding: 4px 6px;
-	font-size: 12px;
+	padding: 4px 5px;
+	letter-spacing: -0.02em;
 }
-.lp-sp .fee summary .is-soon {
-	flex: none;
-	margin: 0 8px;
+/* 小さい文字は、オレンジ色では地の色との差が足りない */
+.lp-sp .fee .provisional {
+	color: var(--lp-ink);
 }
 .lp-sp .fee .amount small {
 	display: block;
@@ -3253,28 +3297,27 @@ html:has(.lp) {
 .lp-sp .included {
 	margin-top: 14px;
 	font-size: 14px;
+	line-height: 1.75;
 	font-weight: 700;
 }
 .lp-sp .included b {
 	margin-right: 6px;
 	color: var(--lp-press);
 }
+.lp-sp .pos-lead {
+	margin-top: 24px;
+}
 .lp-sp .pos-lead h3 {
 	font-size: 17px;
 }
 .lp-sp .pos-lead p {
 	margin: 6px 0 14px;
-	font-size: 15px;
 	word-break: auto-phrase;
 }
 /* 特典 */
-.lp-sp .benefit .soon-note {
-	margin-top: 8px;
-	font-size: 14px;
-}
 .lp-sp .benefit-cards {
 	display: grid;
-	margin: 20px 0 var(--sp-gap);
+	margin-top: 20px;
 	border-radius: 20px;
 	background: #fff;
 }
@@ -3285,6 +3328,17 @@ html:has(.lp) {
 .lp-sp .benefit-cards article + article {
 	border-top: 2px dashed #f3cdbe;
 	border-radius: 0;
+}
+.lp-sp .benefit-cards .fold {
+	margin: 0 20px;
+	border-top: 1px solid #f3cdbe;
+	border-radius: 0;
+}
+.lp-sp .benefit-cards .fold summary {
+	padding: 14px 0;
+}
+.lp-sp .benefit-cards .fold > div {
+	padding: 0 0 20px;
 }
 .lp-sp .benefit-label {
 	position: static;
@@ -3319,12 +3373,22 @@ html:has(.lp) {
 	font-size: var(--sp-body);
 }
 .lp-sp .term {
-	font-size: calc(var(--u) * 15);
+	font-size: min(15px, var(--u) * 15);
 	font-weight: 700;
-	line-height: 1.6;
+	line-height: 1.75;
+}
+.lp-sp .term + .term {
+	margin-top: 6px;
+	font-size: 14px;
+	font-weight: 500;
+	text-wrap: balance;
+}
+.lp-sp .benefit-cards .short {
+	margin-top: 10px;
+	word-break: auto-phrase;
+	text-wrap: balance;
 }
 .lp-sp .conditions {
-	font-size: 15px;
 	word-break: auto-phrase;
 }
 .lp-sp .conditions h3 {
@@ -3336,13 +3400,11 @@ html:has(.lp) {
 .lp-sp .conditions p {
 	margin-top: 6px;
 }
-/* 料金シミュレーション。計算の欄は、開いた時に表示する */
-.lp-sp .sim .fold {
-	background: var(--lp-sand);
-	overflow: hidden;
-}
-.lp-sp .sim .fold > div {
+/* 料金シミュレーション。料金の節の、折りたたむ欄の中に置く */
+.lp-sp .sim {
+	margin: 0 -20px;
 	padding: 0;
+	text-align: center;
 }
 .lp-sp .sim-panel {
 	grid-template-columns: 1fr;
@@ -3351,6 +3413,7 @@ html:has(.lp) {
 }
 .lp-sp .sim .sim-form {
 	padding: 0 20px 10px;
+	text-align: left;
 }
 .lp-sp .sim .sim-row {
 	gap: 8px;
@@ -3383,6 +3446,7 @@ html:has(.lp) {
 	height: 44px;
 }
 .lp-sp .sim .sim-result {
+	background: #fff;
 	padding: var(--sp-pad);
 }
 .lp-sp .sim-amount {
@@ -3399,7 +3463,7 @@ html:has(.lp) {
 }
 .lp-sp .sim-start {
 	font-size: 14px;
-	line-height: 1.7;
+	line-height: 1.75;
 }
 .lp-sp .sim-start + .text-link {
 	margin-top: 6px;
@@ -3423,7 +3487,7 @@ html:has(.lp) {
 	font-size: 18px;
 }
 .lp-sp .flow-head + .flow-group {
-	margin-top: 24px;
+	margin-top: var(--sp-head);
 }
 .lp-sp .flow-group ol {
 	display: grid;
@@ -3463,11 +3527,12 @@ html:has(.lp) {
 }
 .lp-sp .flow-group li p {
 	margin: 0;
+	line-height: var(--sp-body-line);
 	font-size: var(--sp-body);
 	text-wrap: pretty;
 }
-.lp-sp .flow-group > .note {
-	margin: 18px 0 16px;
+.lp-sp .flow-group + .fold {
+	margin-top: 24px;
 }
 .lp-sp .flow .fold .flow-group {
 	display: grid;
@@ -3530,7 +3595,7 @@ html:has(.lp) {
 	margin-top: var(--sp-head);
 }
 .lp-sp .contact li {
-	padding: 9px 20px 4px;
+	padding: 7px 20px 2px;
 	border-radius: 0;
 	text-align: left;
 }
@@ -3574,7 +3639,7 @@ html:has(.lp) {
 	grid-row: 1 / 3;
 	align-self: end;
 	width: 100%;
-	height: calc(var(--u) * 104);
+	height: calc(var(--u) * 98);
 	margin: 0 0 -20px;
 	border-radius: 0;
 	background: none;
@@ -3591,7 +3656,7 @@ html:has(.lp) {
 }
 .lp-sp footer .logo span {
 	padding: 1px 8px;
-	font-size: 12px;
+	font-size: var(--sp-note);
 }
 .lp-sp footer p {
 	margin-top: 10px;
@@ -3603,12 +3668,6 @@ html:has(.lp) {
 @media (max-width: 359px) {
 	.lp-sp {
 		--sp-h3: 18.5px;
-	}
-	.lp-sp .intro .body {
-		font-size: 15.3px;
-	}
-	.lp-sp .voices p {
-		font-size: 15.5px;
 	}
 	.lp-sp .tabs {
 		gap: 8px;
@@ -3656,6 +3715,9 @@ html:has(.lp) {
 .join-head span {
 	white-space: nowrap;
 }
+.join-free {
+	display: none;
+}
 .join-head p {
 	margin-top: 14px;
 	font-weight: 700;
@@ -3693,8 +3755,26 @@ html:has(.lp) {
 	border-radius: 99px;
 	font-weight: 900;
 }
-/* スマートフォンの構成では、ほかの節と同じ余白・見出しの大きさにし、人物を置かずに見出しを 2 行に収める */
+/*
+ * スマートフォンの構成では、ほかの節と同じ余白・見出しの大きさにし、人物を置かずに見出しを 2 行に収める。
+ * フォームは、お問い合わせなどのボタンから移動した時に表示する。:target は、JavaScript が動かない場合のための指定
+ */
 @media (max-width: 1023px) {
+	.join:not(:target, .is-open) {
+		display: none;
+	}
+	.join-head p {
+		margin-top: 28px;
+	}
+	.join-head .join-free {
+		display: block;
+		margin-top: 6px;
+	}
+	/* 補足と「必須」「任意」。部品の既定（12px・灰色）では、ほかの節の注記より小さい */
+	.join {
+		--fs-note: 14px;
+		--ink-3: var(--lp-ink);
+	}
 	.join {
 		padding: 64px 20px;
 	}

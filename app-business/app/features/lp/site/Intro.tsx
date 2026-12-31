@@ -1,11 +1,12 @@
-import { APP, CONTACT, DEMO, HERO, HERO_LEAD, OFFLINE, PAIN, type PainItem, SOLVE } from "./copy";
+import { APP, CONTACT, DEMO, HERO, OFFLINE, PAIN, SOLVE } from "./copy";
 import { Icon } from "./icons";
 import type { ImageName } from "./images";
+import { isPreparing } from "./preparing";
 import { type BlockProps, Button, Fold, Phone, Pic, Rich, SoonTag, Tablet, TextLink, Wave, type Width } from "./ui";
 
 /**
  * スマートフォンの最初の画面。傾けた端末から、アプリの店舗の表示（料理の写真・店舗名・価格帯）が大きくはみ出す。
- * 視線の順（見出し → 写真 → 掲載料 → 操作）に、上から並べる。説明文は、直下の節（Pain）の先頭に置く。
+ * 視線の順（見出し → 写真 → 掲載料 → 操作）に、上から並べる。操作は、写真の下端に重ねる。
  */
 const HeroSp = () => (
 	<div className="sec first">
@@ -42,7 +43,7 @@ export function Hero({ d, price }: BlockProps) {
 						<Rich text={HERO.title} />
 					</h1>
 					<p className="lead">
-						{HERO_LEAD}
+						{HERO.lead}
 						<Rich text={(price ? HERO.leadPriced : HERO.leadUnpriced).replace("|", "")} price={price} />
 					</p>
 					<div className="fees">
@@ -89,25 +90,20 @@ export function Hero({ d, price }: BlockProps) {
 	);
 }
 
-/** 悩みを 2 件ずつ、話している人物と 1 つの図にまとめる。2 つ目の図は、左右の向きを変える */
+/** 悩みを 2 件ずつ、1 つの図にまとめる。吹き出しは、話している人物の横に置く。2 件目は、左右を入れ替える */
 const Voices = () =>
-	[0, 2].map((from) => {
-		const [first, second] = PAIN.items.slice(from, from + 2) as [PainItem, PainItem];
-		return (
-			<div key={first.image} className={from === 0 ? "voices" : "voices is-reversed"}>
-				<p>
-					<Rich text={first.text} />
-				</p>
-				<div>
-					<Pic name={first.image} />
-					<Pic name={second.image} />
-				</div>
-				<p>
-					<Rich text={second.text} />
-				</p>
-			</div>
-		);
-	});
+	[0, 2].map((from) => (
+		<ul key={from} className="voices">
+			{PAIN.items.slice(from, from + 2).map(({ image, text }) => (
+				<li key={image}>
+					<Pic name={image} />
+					<p>
+						<Rich text={text} />
+					</p>
+				</li>
+			))}
+		</ul>
+	));
 
 export function Pain({ d, price }: BlockProps) {
 	const title = (
@@ -119,17 +115,12 @@ export function Pain({ d, price }: BlockProps) {
 		return (
 			<div className="sec pains">
 				<div className="intro">
-					{HERO.lead.map((text) => (
-						<p key={text} className="body">
-							<Rich text={text} />
-						</p>
-					))}
-					<div className="screen is-ledger">
-						<Pic name="ledgerPart" />
-					</div>
-					<p className="body">
+					<h2>
 						<Rich text={price ? HERO.leadPriced : HERO.leadUnpriced} price={price} />
-					</p>
+					</h2>
+					<div className="screen">
+						<Pic name="ledgerRows" />
+					</div>
 					<div className="pair" id="before-bar">
 						<Button to="full-demo">{DEMO.action}</Button>
 						<Button to="doc">{CONTACT.doc[1]}</Button>
@@ -202,7 +193,9 @@ const SolveTags = ({ item, isFree }: { item: (typeof SOLVE.items)[number]; isFre
 /** 画面の一部を拡大し、枠の端で切る。画面の文字を、説明を読む時の大きさで読める */
 function SolveSp() {
 	const shots = [
-		<Pic key="listing" name="listing" className="listing" />,
+		<div key="listing" className="cut is-listing">
+			<Pic name="listing" />
+		</div>,
 		<div key="booking" className="cut is-booking">
 			<Pic name="guestPart" />
 		</div>,
@@ -230,6 +223,7 @@ function SolveSp() {
 				{SOLVE.items.map((item, index) => (
 					<button key={item.short} type="button" className={index === 0 ? "is-on" : undefined}>
 						{item.short}
+						{item.feature && isPreparing(item.feature) && <small>準備中</small>}
 					</button>
 				))}
 			</div>
@@ -349,6 +343,7 @@ export function Offline({ d }: { d: Width }) {
 	return (
 		<div className="sec offline">
 			<Wave at="top" color="coral" />
+			<p className="tag">{OFFLINE.tag}</p>
 			{title}
 			{body}
 			<div className="panes">
@@ -363,11 +358,23 @@ export function Offline({ d }: { d: Width }) {
 								<p>
 									<Pic name="offlineBar" />
 								</p>
-								<Pic name="offlineCard" />
+								<Pic name="offlineRows" />
 							</div>
 						)}
 						<p className="body">{step.sp}</p>
-						{index > 0 && <Fold title={OFFLINE.noteTitle}>{note}</Fold>}
+						{index > 0 && (
+							<>
+								<dl>
+									{OFFLINE.results.map(([when, result]) => (
+										<div key={when}>
+											<dt>{when}</dt>
+											<dd>{result}</dd>
+										</div>
+									))}
+								</dl>
+								<Fold title={OFFLINE.noteTitle}>{note}</Fold>
+							</>
+						)}
 					</div>
 				))}
 			</div>
@@ -385,7 +392,7 @@ export function About({ d }: { d: Width }) {
 		<p className="step-name">
 			<b>{index + 1}</b>
 			<span>
-				<Rich text={d === "pc" ? step : step.replace("|", "")} />
+				<Rich text={d === "sp" && index === 0 ? step.replace("|", "") : step} />
 			</span>
 		</p>
 	);
@@ -395,12 +402,16 @@ export function About({ d }: { d: Width }) {
 				<Wave at="top" color="white" />
 				{title}
 				<p className="body">{APP.lead}</p>
-				<div className="dishes">
-					<Pic name="dishes" />
-				</div>
 				<ol>
 					{APP.steps.map((step, index) => (
-						<li key={step}>{name(step, index)}</li>
+						<li key={step}>
+							{name(step, index)}
+							{index > 0 && (
+								<div className="screen">
+									<Pic name={index === 1 ? "chooseDish" : "chooseStore"} />
+								</div>
+							)}
+						</li>
 					))}
 				</ol>
 				<p className="stores">{APP.stores}</p>
@@ -439,11 +450,12 @@ export function Demo({ d }: { d: Width }) {
 		return (
 			<div className="sec trial">
 				{title}
-				<div className="seated">
-					<Pic name="pocket" />
-					<div className="pane is-on">
-						<b>{DEMO.result}</b>
-						<Pic name="bookingResult" />
+				<div className="pane is-on">
+					<p>
+						<Rich text={DEMO.result} />
+					</p>
+					<div className="seated">
+						<Pic name="seatedRows" />
 					</div>
 				</div>
 				<p className="body">{DEMO.body.sp}</p>
