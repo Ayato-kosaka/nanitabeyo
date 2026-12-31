@@ -2616,7 +2616,7 @@ html:has(.lp) {
 .lp-sp .voices {
 	display: grid;
 	gap: 16px;
-	padding: 20px 12px;
+	padding: 20px;
 	border-radius: 26px;
 	background: #fff1a3;
 }
@@ -2624,14 +2624,14 @@ html:has(.lp) {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 11px;
+	gap: 10px;
 }
 .lp-sp .voices li:nth-child(even) {
 	flex-direction: row-reverse;
 }
 .lp-sp .voices img {
 	flex: none;
-	width: calc(var(--u) * 60);
+	width: calc(var(--u) * 51);
 	height: calc(var(--u) * 74);
 	object-fit: contain;
 	object-position: bottom;
@@ -2655,13 +2655,13 @@ html:has(.lp) {
 	right: calc(100% - 1px);
 	top: calc(50% - 8px);
 	border: solid transparent;
-	border-width: 8px 11px 8px 0;
+	border-width: 8px 10px 8px 0;
 	border-right-color: #fff;
 }
 .lp-sp .voices li:nth-child(even) p::after {
 	right: auto;
 	left: calc(100% - 1px);
-	border-width: 8px 0 8px 11px;
+	border-width: 8px 0 8px 10px;
 	border-left-color: #fff;
 }
 /* 解決 */
@@ -3166,11 +3166,11 @@ html:has(.lp) {
 }
 .lp-sp .fee .photo img {
 	height: calc(var(--u) * 352);
-	object-position: 50% 0;
+	object-position: 50% 52%;
 }
 .lp-sp .fee .photo::after {
 	background:
-		radial-gradient(72% 52% at 8% 82%, rgba(24, 10, 5, 0.86) 42%, transparent),
+		radial-gradient(78% 48% at 8% 86%, rgba(24, 10, 5, 0.88) 46%, transparent),
 		linear-gradient(rgba(24, 10, 5, 0.5), transparent 32%);
 }
 .lp-sp .fee .photo h2 {
@@ -3181,7 +3181,8 @@ html:has(.lp) {
 	bottom: 14px;
 }
 .lp-sp .fee .photo h3 {
-	font-size: 21px;
+	font-size: calc(var(--u) * 21);
+	line-height: 1.35;
 }
 .lp-sp .amount {
 	display: flex;
@@ -3193,8 +3194,8 @@ html:has(.lp) {
 }
 .lp-sp .fee .photo .amount {
 	color: #fff;
-	font-size: calc(var(--u) * 124);
-	line-height: 0.95;
+	font-size: calc(var(--u) * 106);
+	line-height: 0.86;
 }
 .lp-sp .fee .photo .amount u {
 	margin-left: 8px;
@@ -3742,14 +3743,14 @@ html:has(.lp) {
 	object-position: 50% 0;
 }
 .lp-sp .talk .photo::after {
-	background: linear-gradient(transparent 26%, rgba(24, 10, 5, 0.54) 50%);
+	background: linear-gradient(transparent 18%, rgba(24, 10, 5, 0.54) 42%);
 }
 .lp-sp .talk .photo > div {
 	bottom: var(--sp-part);
 	text-align: center;
 }
 .lp-sp .talk .photo h3 {
-	margin-bottom: 12px;
+	margin-bottom: var(--sp-head);
 	font-size: calc(var(--u) * 26);
 }
 .lp-sp footer {
@@ -3808,8 +3809,11 @@ html:has(.lp) {
 	.lp-sp .answers h3 {
 		font-size: 17px;
 	}
+	.lp-sp .voices {
+		padding-inline: 16px;
+	}
 	.lp-sp .voices p {
-		padding-inline: 14px;
+		padding-inline: 12px;
 		font-size: 15px;
 	}
 	.lp-sp .more-fees summary h3 {

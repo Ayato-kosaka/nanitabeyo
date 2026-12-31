@@ -393,6 +393,12 @@ test("スマートフォン: 節の余白と文字の大きさがそろい、全
 					// 予約台帳の料金（.intro）は、直下の画面の説明として、間を詰めている
 					if (!title.closest(".intro") && gap < 28) found.push(`${name}: 見出しと内容の間 ${gap}px`);
 				}
+				// 最後の申込みは、写真の上に、見出しとボタンだけを置く
+				const last = item.querySelector(".photo h3 + .btn");
+				if (last) {
+					const gap = last.getBoundingClientRect().top - last.previousElementSibling!.getBoundingClientRect().bottom;
+					if (gap < 28) found.push(`${name}: 申込みの見出しとボタンの間 ${gap}px`);
+				}
 				for (const text of item.querySelectorAll("p, b, span, small, dt, dd, li, th, td, summary, button, a")) {
 					const isWritten = [...text.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim());
 					if (isWritten && text.checkVisibility() && px(text, "font-size") < 13)
@@ -463,6 +469,11 @@ test("スマートフォン: 吹き出し・通信の結果・解決の札に、
 			const need = (isMet: boolean, name: string) => !isMet && found.push(name);
 			const voices = all(".voices p");
 			need(voices.length === 4, "吹き出しの数");
+			const frame = document.querySelector(".lp-sp .voices")!.getBoundingClientRect();
+			for (const item of all(".voices li > *")) {
+				const { left, right } = item.getBoundingClientRect();
+				need(left - frame.left >= 20 && frame.right - right >= 20, `お悩みの枠の余白: ${item.tagName}`);
+			}
 			voices.forEach((item, index) => {
 				const box = item.getBoundingClientRect();
 				need(size(item) >= 16, `吹き出し ${index}: 文字`);
