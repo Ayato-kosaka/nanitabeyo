@@ -93,12 +93,20 @@ const CASES: {
 	column: string;
 	constant: readonly string[];
 	label: string;
+	/**
+	 * #2375 DB だけが先に受け付けている値。migration は、それを使うコードより先に main へ入る
+	 * （`migrations/README.md` の規則 1・3）ため、定数へ足す PR までの間だけ生じる。
+	 * 定数に無い値は API が拒否するので、「201 を返すのに INSERT が落ちる」形にはならない。
+	 * 定数へ足した PR では、ここからも消す（残すと二重になり、この試験が落ちる）。
+	 */
+	dbOnly?: readonly string[];
 }[] = [
 	{
 		table: "content_reports",
 		column: "target_type",
 		constant: CONTENT_REPORT_TARGET_TYPES,
 		label: "content_reports.target_type",
+		dbOnly: ["dish_review_comments"],
 	},
 	{
 		table: "content_reports",
@@ -117,6 +125,7 @@ const CASES: {
 		column: "field",
 		constant: RESTAURANT_REPORT_FIELDS,
 		label: "restaurant_reports.field",
+		dbOnly: ["menu", "course"],
 	},
 	{
 		table: "restaurant_reports",
@@ -126,12 +135,12 @@ const CASES: {
 	},
 ];
 
-for (const { table, column, constant, label } of CASES) {
+for (const { table, column, constant, label, dbOnly = [] } of CASES) {
 	test(`${label} — 定数と CHECK 制約が同じ集合`, () => {
 		const sql = migrationSqlForTable(table);
 		assert.deepEqual(
 			[...checkValues(sql, column)].sort(),
-			[...constant].sort(),
+			[...constant, ...dbOnly].sort(),
 			`${label}: 片方だけ変えると、API は 201 を返すのに INSERT が落ちる`,
 		);
 	});

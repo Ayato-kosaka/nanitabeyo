@@ -25,7 +25,7 @@
 | 2   | 画面 | GitHub の Variables（リポジトリ共通）に `SUPABASE_PROJECT_REF_PRODUCTION` = 今のプロジェクト。以後、開発の workflow が本番を指していたら接続前に止まる                                                                                                  | 消す                  |
 | 3   | 担当 | 拡張を `extensions` に入れる: `pgcrypto` `citext` `pg_trgm` `postgis` `btree_gist`                                                                                                                                                                      | —                     |
 | 4   | 担当 | migration を先頭から全部 `public` へ流す（下のコマンド）                                                                                                                                                                                                | 作り直す              |
-| 5   | 担当 | API 用のロールを作り、`authenticated` に一般向けアプリが直接触る 2 表だけを許す（下の SQL）                                                                                                                                                             | `DROP ROLE`           |
+| 5   | 担当 | API 用のロールを作り、`authenticated` に一般向けアプリが直接触る 2 表だけを許す（下の SQL とコマンド）                                                                                                                                                  | `DROP ROLE`           |
 | 6   | 画面 | ログインの設定を旧から写す: 匿名、メール、Google / Apple、電話、二要素、Site URL、Redirect URLs、メールの文面、SMTP。**自動では引き継がれない**                                                                                                         | —                     |
 | 7   | 画面 | Google と Apple の側に、新しいプロジェクトの `/auth/v1/callback` を**足す**（旧は消さない）                                                                                                                                                             | 足した分を消す        |
 | 8   | 担当 | `dev-environment-settings.yml` の `test-user` を実行し、e2e 用のユーザーを作成する                                                                                                                                                                                                                | 消す                  |
@@ -62,6 +62,15 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE O
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO app_api_rw;
 GRANT SELECT, INSERT         ON public.users     TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.reactions TO authenticated;
+```
+
+続けて、2 本の migration をもう一度流す（手順 4 と同じ接続のまま）。上の `ON ALL TABLES` は、API のロールに許す操作を
+絞った 2 つの表にも、すべての列の更新と削除を許す。もう一度流すと、絞った状態に戻る。
+
+```bash
+for f in 20261231T0200_create_dish_review_comments.sql 20261231T0500_create_restaurant_media_stops.sql; do
+  bash scripts/apply-migration.sh "$f" "$f"
+done
 ```
 
 手順 9。旧 `dev` は約 2.6GB あり、無料のプロジェクトの上限（500MB）に入らない。定義の中に `dev.` が千行以上

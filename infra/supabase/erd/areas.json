@@ -248,13 +248,14 @@
 				{
 					"id": "c1",
 					"name": "メニュー",
-					"description": "店舗が登録した品目と、一覧を区切る見出しを持つ。写真・動画は利用者の投稿と同じ表に置き、品目に対応させる。",
+					"description": "店舗が登録した品目と、一覧を区切る見出しを持つ。写真・動画は利用者の投稿と同じ表に置き、品目に対応させる。運営が掲載を停止した写真と投稿は、別の表に記録する。",
 					"tables": [
 						"public.restaurant_menu_sections",
 						"public.restaurant_menu_items",
 						"public.restaurant_menu_item_options",
 						"public.restaurant_menu_item_media",
-						"public.dish_media"
+						"public.dish_media",
+						"public.restaurant_media_stops"
 					],
 					"related": ["public.restaurants", "public.dish_categories", "booking.courses", "public.dishes"]
 				},
@@ -293,12 +294,13 @@
 				{
 					"id": "h1",
 					"name": "料理と投稿",
-					"description": "店舗と料理カテゴリーの組み合わせごとに料理を持ち、写真・動画とレビューを対応させる。",
+					"description": "店舗と料理カテゴリーの組み合わせごとに料理を持ち、写真・動画とレビューを対応させる。コメントは、レビューに対応させる。",
 					"tables": [
 						"public.dish_categories",
 						"public.dishes",
 						"public.dish_media",
 						"public.dish_reviews",
+						"public.dish_review_comments",
 						"public.dish_media_likes"
 					],
 					"related": ["public.restaurants", "public.users"]

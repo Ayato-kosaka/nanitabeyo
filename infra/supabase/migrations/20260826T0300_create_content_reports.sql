@@ -44,13 +44,13 @@ CREATE TABLE IF NOT EXISTS content_reports (
   -- ⚠️ 値の集合は shared/api/v1/constants/contentReports.ts の
   --    CONTENT_REPORT_TARGET_TYPES と **同じ集合**でなければならない。
   --    片方だけ増やすと API は 201 を返すのに INSERT が落ちる。
-  --    オーナー確定仕様により、対象は投稿（dish_media）とレビュー（dish_reviews）。
-  --    ユーザー・店舗は対象外。
+  --    オーナー確定仕様により、対象は投稿（dish_media）とレビュー（dish_reviews）と、
+  --    レビューへのコメント（dish_review_comments。20261231T0300）。ユーザー・店舗は対象外。
   -- ⚠️ 制約に明示的な名前を付けてあるのは、下の「揃え直し」ブロックが
   --    DROP CONSTRAINT IF EXISTS で確実に掴めるようにするため
   target_type      text NOT NULL
     CONSTRAINT content_reports_target_type_check
-    CHECK (target_type IN ('dish_media', 'dish_reviews')),
+    CHECK (target_type IN ('dish_media', 'dish_reviews', 'dish_review_comments')),
 
   -- 通報対象の ID。target_type で示したテーブルの主キー。
   -- 対象テーブルが target_type によって変わるので FK は張らない（既存 3 テーブルと同じ方針）。
@@ -122,12 +122,12 @@ CREATE INDEX IF NOT EXISTS idx_content_reports_target
 -- =========================
 
 COMMENT ON TABLE content_reports IS
-  '投稿（dish_media）・レビュー（dish_reviews）への通報。運営の処理ワークフローの起点。RLS ポリシーを持たず、書き込みは API 経由のみ';
+  '投稿（dish_media）・レビュー（dish_reviews）・レビューへのコメント（dish_review_comments）への通報。運営の処理ワークフローの起点。RLS ポリシーを持たず、書き込みは API 経由のみ';
 
 COMMENT ON COLUMN content_reports.id IS
   '通報ID（UUID）。通報者へ返す受付番号を兼ねる';
 COMMENT ON COLUMN content_reports.target_type IS
-  '通報対象の種別。値は対象テーブル名。現在は dish_media / dish_reviews（ユーザー・店舗は対象外）。対象テーブルが可変のため外部キー制約は張らない';
+  '通報対象の種別。値は対象テーブル名。現在は dish_media / dish_reviews / dish_review_comments（ユーザー・店舗は対象外）。対象テーブルが可変のため外部キー制約は張らない';
 COMMENT ON COLUMN content_reports.target_id IS
   '通報対象のID。target_type で示したテーブルの主キー';
 COMMENT ON COLUMN content_reports.reporter_user_id IS
@@ -176,6 +176,7 @@ ALTER TABLE content_reports ENABLE ROW LEVEL SECURITY;
 
 -- --- target_type の値域（dish_reviews を追加） ---------------------
 -- 初版は ('dish_media') だけだった。レビューも通報できるようになったので張り替える。
+-- 値は 20261231T0300 とそろえてある（README の規則 6 の例外）。ずれると、コメントへの通報がある DB で停止する
 -- ⚠️ 値域の «緩和» なので既存行は 1 行も違反しない（規則 3 の additive に収まる）。
 --    NOT VALID → VALIDATE の 2 段にするのは、張り替えの一瞬でも
 --    ACCESS EXCLUSIVE で全行走査を抱えないため
@@ -183,7 +184,7 @@ ALTER TABLE content_reports
   DROP CONSTRAINT IF EXISTS content_reports_target_type_check;
 ALTER TABLE content_reports
   ADD CONSTRAINT content_reports_target_type_check
-  CHECK (target_type IN ('dish_media', 'dish_reviews')) NOT VALID;
+  CHECK (target_type IN ('dish_media', 'dish_reviews', 'dish_review_comments')) NOT VALID;
 ALTER TABLE content_reports VALIDATE CONSTRAINT content_reports_target_type_check;
 
 -- --- reason_code の値域（初版から変更なし。名前だけ揃える） ---------
