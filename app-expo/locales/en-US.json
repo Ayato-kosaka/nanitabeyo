@@ -1284,7 +1284,7 @@
 		"tutorial": {
 			"steps": {
 				"views": {
-					"title": "Three ways to look at your shelf",
+					"title": "Three ways to look at your list",
 					"body": "Map, grid and calendar all show the same want-to-eat and eaten records. Use the map for “what shall I eat around here”, the calendar for “what did I eat and when”."
 				},
 				"openFeed": {
@@ -1293,7 +1293,7 @@
 					"axis": "Swipe up and down to move between restaurants or days, left and right for another shot from the same one."
 				},
 				"add": {
-					"title": "Add to your shelf here",
+					"title": "Add to your list here",
 					"sns": "Paste an Instagram, TikTok or YouTube link and we read the restaurant and dish out of it, then save it as want-to-eat.",
 					"eaten": "Already ate it? Use “record what you ate”. The photo can come later, or not at all."
 				},
@@ -1361,7 +1361,7 @@
 			"done": "Saved to Want to eat",
 			"failed": "Could not save"
 		},
-		"intro": "Paste a post URL from Instagram, TikTok or YouTube Shorts, pick the dish and the shop, and save it to your want-to-eat shelf. No sign-in needed.",
+		"intro": "Paste a post URL from Instagram, TikTok or YouTube Shorts, pick the dish and the shop, and save it to your want-to-eat list. No sign-in needed.",
 		"steps": {
 			"paste": "Paste the URL",
 			"dish": "Pick the dish category",

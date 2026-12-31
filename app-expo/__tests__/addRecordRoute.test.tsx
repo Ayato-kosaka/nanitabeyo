@@ -13,6 +13,7 @@
 `app/` 配下に置いたテストは expo-router がルートとして拾ってしまうため、ここに置いている。
 */
 import React, { act } from "react";
+import { StyleSheet } from "react-native";
 import TestRenderer from "react-test-renderer";
 
 const mockBack = jest.fn();
@@ -714,5 +715,21 @@ describe("#1375 取り込みの直後は my-dishes のキャッシュを捨て�
 		expect(mockShowSnackbar).toHaveBeenLastCalledWith("SnsImport.save.done", { above: "addButton" });
 		// 本題: 版が上がっていること
 		expect(useMyDishesRevisionStore.getState().revision).toBe(before + 1);
+	});
+});
+
+/*
+#2369 幅 360 のスペイン語とフランス語では、戻るボタンと 2 つのタブの合計が画面の幅を超える。
+タブが縮まないため、web ではタブを押した時に画面全体が左へずれ、タブの文字と戻るボタンが画面の外に出ていた。
+*/
+describe("#2369 上部のタブが、文字数の多い言語でも画面の幅に収まる", () => {
+	it.each(["sns", "eaten"])("%s のタブは、幅が足りない場合に縮んで文字を折り返す", async (tab) => {
+		mockParams = { locale: "es-ES" };
+		let tree!: TestRenderer.ReactTestRenderer;
+		await act(async () => {
+			tree = TestRenderer.create(<SnsImportScreen />);
+		});
+		const button = tree.root.findAll((n) => n.props?.testID === `sns-import-tab-${tab}`)[0];
+		expect(StyleSheet.flatten(button.props.style).flexShrink).toBe(1);
 	});
 });

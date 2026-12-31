@@ -1074,6 +1074,9 @@ const createStyles = (c: Palette) =>
 		tab: {
 			paddingVertical: 10,
 			alignItems: "stretch",
+			// #2369 幅 360 のスペイン語とフランス語では、2 つのタブの合計が画面の幅を超える。
+			// 縮まないと、web では画面全体が左へずれて戻るボタンが画面の外に出るため、文字を折り返す
+			flexShrink: 1,
 		},
 		tabLabel: {
 			fontSize: 22,

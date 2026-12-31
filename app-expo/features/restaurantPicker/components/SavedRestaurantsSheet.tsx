@@ -69,6 +69,15 @@ type SavedRestaurant = QueryMeSavedRestaurantsResponse["data"][number];
  */
 const GATES_SHEET_DRAG = Platform.OS === "android";
 
+/**
+ * #2369 見出しがつまみに届く言語で、見出しを下げる量。
+ * つまみの下端は、シートの上端から 20（Android）・12（web。iOS は約 10）にある。見出しは 8 から始まるため、
+ * つまみの下端との間に 4 を空ける。
+ */
+const TITLE_CLEARANCE = GATES_SHEET_DRAG ? 16 : 8;
+/** つまみの幅の半分（iOS の 18 が最大）と、見出しとの間隔 */
+const GRABBER_CLEARANCE = 24;
+
 export type SavedRestaurantsSheetHandle = {
 	present: () => Promise<void>;
 	dismiss: () => Promise<void>;
@@ -129,6 +138,34 @@ function useSheetDetents(headerHeight: number) {
 	return useMemo(() => {
 		return [computeSmallDetent(windowHeight, headerHeight), LARGE_DETENT];
 	}, [headerHeight, windowHeight]);
+}
+
+/**
+ * #2369 見出しがつまみに届く場合だけ、つまみの高さを空ける。
+ *
+ * 見出しは、つまみと同じ高さで左端（アラビア語では右端）から始まる。短い言語ではつまみの手前で終わるが、
+ * 幅 360 のスペイン語とフランス語では画面の中央まで届き、つまみに重なっていた。
+ *
+ * 見出しの幅は、言語・書体・端末の文字の大きさで変わるため、言語の名前では分けない。
+ * 高さが 0 の同じ見出しと、つまみの反対側の端までの幅を 1 行に並べ、収まらずに折り返した場合だけ、
+ * 行の間隔（rowGap）が高さになる。1 行に収まる言語では高さが 0 になり、見出しの位置は変わらない。
+ */
+function TitleClearance({ title }: { title: string }) {
+	const styles = useThemedStyles(createStyles);
+	return (
+		<View
+			style={styles.titleClearance}
+			testID="saved-restaurants-sheet-title-clearance"
+			pointerEvents="none"
+			aria-hidden
+			accessibilityElementsHidden
+			importantForAccessibility="no-hide-descendants">
+			<Text style={[styles.savedRestaurantsTitle, styles.titleClearanceText]} numberOfLines={1}>
+				{title}
+			</Text>
+			<View style={styles.titleClearanceGrabber} />
+		</View>
+	);
 }
 
 /**
@@ -325,6 +362,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 						onLayout={({ nativeEvent }) => setHeaderHeight(Math.ceil(nativeEvent.layout.height) + HEADER_MARGIN * 2)}>
 						{/* #1126 ネイティブのグラバーは draggable の切り替えで点滅するため、Android では自前で描画する */}
 						{GATES_SHEET_DRAG ? <View style={styles.grabber} /> : null}
+						<TitleClearance title={i18n.t("SelectRestaurant.savedRestaurantList")} />
 						<Text style={styles.savedRestaurantsTitle}>{i18n.t("SelectRestaurant.savedRestaurantList")}</Text>
 						{/* #1375 実機確認: このシートに出るのは «保存済みの店» だけなので、
 						    保存していない店を選ぶ道が無いように見えていた。実際は上の検索に店名を打つか
@@ -549,6 +587,13 @@ const createStyles = (c: Palette) =>
 			borderRadius: 2,
 			backgroundColor: "rgba(0, 0, 0, 0.4)",
 		},
+		titleClearance: {
+			flexDirection: "row",
+			flexWrap: "wrap",
+			rowGap: TITLE_CLEARANCE,
+		},
+		titleClearanceText: { height: 0, opacity: 0 },
+		titleClearanceGrabber: { width: "50%", height: 0, marginStart: GRABBER_CLEARANCE },
 		savedRestaurantsTitle: {
 			fontSize: 14,
 			fontWeight: "600",
