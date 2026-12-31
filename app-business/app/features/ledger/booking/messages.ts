@@ -126,7 +126,7 @@ export const bookingMessages = defineMessages(
 		saveCallback: "折り返し連絡として登録する",
 		created: "{name} 様の予約を登録しました（{to}）",
 		createdTentative:
-			"{name} 様の予約を仮予約として登録しました（{to}）。予約は未確定です。接続の回復後に、席を確認してください",
+			"{name} 様の予約を仮予約として登録しました（{to}）。予約は未確定です。接続の回復後に自動で送信し、空席があれば確定します",
 		createdCallback:
 			"{name} 様の予約を折り返しで受け付けました（{to}）。予約は未確定です。接続の回復後に席を確認し、折り返してください",
 		unconfirmed:
