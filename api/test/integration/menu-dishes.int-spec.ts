@@ -4,6 +4,7 @@ import type { ItemsResult } from '@shared/contracts/menus';
 import type { Tx } from '../../src/core/business';
 import { registerPost } from '../../src/v1/business/content/store-posts';
 import { lockActiveStore } from '../../src/v1/business/stores/store-lock';
+import { countPublishedMenuPhotos } from '../../src/v1/dish-media/store-media';
 import {
   lockPosts,
   lockStoreMedia,
@@ -306,13 +307,16 @@ describe('料理の種類を変える', () => {
     expect(idsOf(entries)).toEqual([to]);
   });
 
-  it('2 品目で共有する写真は、片方の種類を変えると、両方の料理に出る。種類を戻すと 1 行に戻る (番号 106・188・189)', async () => {
+  it('2 品目で共有する写真は、片方の種類を変えると、両方の料理に出る。種類を戻すと 1 行に戻る。枚数は常に 1 枚と数える (番号 106・188・189)', async () => {
     const shop = await openShop();
     const dish = await dishWithPhoto(shop, { name: '醤油' });
     const copied = randomUUID();
     expect((await copy(shop, dish.id, copied)).status).toBe(201);
     await change(shop, copied, { name: '特製', isPublished: true });
     // 同じ写真は、一般向けの一覧に 1 回だけ出る
+    const photoCount = () =>
+      countPublishedMenuPhotos(api.db, shop.store.storeId);
+    expect(await photoCount()).toBe(1);
     expect(
       idsOf(await readRestaurantMedia(api, shop.restaurantId)),
     ).toHaveLength(1);
@@ -321,6 +325,7 @@ describe('料理の種類を変える', () => {
       ['Q1', '醤油', 'store', dish.photo],
       ['Q2', '特製', 'store', dish.photo],
     ]);
+    expect(await photoCount()).toBe(1);
     await change(shop, copied, { dishCategoryId: 'Q1' });
     const rows = await api.db.dish_media.findMany({
       where: { owner_store_id: shop.store.storeId, deleted_at: null },
@@ -385,7 +390,7 @@ describe('品目の削除と取り消し', () => {
     }
   });
 
-  it('削除すると写真と店舗が追加した投稿が消え、利用者が使う投稿は «投稿» として残る。停止した投稿は、取り消しで戻らない (番号 300・301・302・334・335)', async () => {
+  it('削除すると写真と店舗が追加した投稿が消え、保存か口コミがある投稿は «投稿» として残る。停止した投稿は、取り消しで戻らない (番号 300・301・302・334・335)', async () => {
     const shop = await openShop();
     const dish = await dishWithPhoto(shop, { name: '唐揚げ' });
     const add = (id: string) => addPost(shop, id, { itemId: dish.id });
@@ -398,11 +403,27 @@ describe('品目の削除と取り消し', () => {
     await api.db.$executeRaw`
       UPDATE users SET deleted_at = now()
       WHERE id = (SELECT user_id FROM reactions WHERE target_id = ${left})`;
+    const reviewed = await add('reviewed');
+    const { dish_id } = await api.db.dish_media.findUniqueOrThrow({
+      where: { id: reviewed },
+    });
+    await api.db.dish_reviews.create({
+      data: {
+        dish_id,
+        user_id: (await createReader(api)).userId,
+        rating: 5,
+        comment: '感想',
+        original_language_code: 'ja',
+        created_dish_media_id: reviewed,
+      },
+    });
     const stopped = await add('stopped');
-    await change(shop, dish.id, { isDeleted: true });
-    expect(await shown(shop.restaurantId)).toEqual([
+    const kept = [
+      ['Q1', null, 'guest', 'reviewed'],
       ['Q1', null, 'guest', 'saved'],
-    ]);
+    ];
+    await change(shop, dish.id, { isDeleted: true });
+    expect(await shown(shop.restaurantId)).toEqual(kept);
     // 掲載していない投稿も、運営が停止の対象として記録できる
     await api.db.$executeRaw`
       INSERT INTO restaurant_media_stops (restaurant_id, provider, external_content_id)
@@ -412,7 +433,15 @@ describe('品目の削除と取り消し', () => {
     expect(await shown(shop.restaurantId)).toEqual([
       ['Q1', '唐揚げ', 'added', 'left'],
       ['Q1', '唐揚げ', 'added', 'plain'],
+      ['Q1', '唐揚げ', 'guest', 'reviewed'],
       ['Q1', '唐揚げ', 'guest', 'saved'],
+      ['Q1', '唐揚げ', 'store', dish.photo],
+    ]);
+    // 品目を削除せずに外した場合も、結果は同じになる
+    for (const id of [left, reviewed, saved]) await detach(shop, dish.id, id);
+    expect(await shown(shop.restaurantId)).toEqual([
+      ...kept,
+      ['Q1', '唐揚げ', 'added', 'plain'],
       ['Q1', '唐揚げ', 'store', dish.photo],
     ]);
   });
@@ -498,7 +527,7 @@ describe('店舗が追加した投稿と、品目の複製', () => {
     ]);
   });
 
-  it('下書きの投稿は複製に引き継ぎ、品目の削除の取り消しと種類の選択のときに登録する。停止した投稿は残る (番号 423・424・425)', async () => {
+  it('下書きの投稿は複製に引き継ぎ、品目の削除の取り消しと種類の選択のときに登録する。停止した投稿は残る (番号 423・425)', async () => {
     const shop = await openShop();
     const [deleted, blank, stopped] = [
       await newDish(shop.store, { name: '削除' }),
@@ -591,7 +620,7 @@ describe('昼と夜の価格と売り切れ', () => {
     expect(await prices(shop)).toEqual([900, null]);
   });
 
-  it('昼と夜の価格を一括で変更する。昼の価格だけを残す変更は拒否する (番号 153・222・228)', async () => {
+  it('昼と夜の価格を一括で変更する。昼の価格だけを残す変更は拒否する (番号 146・153・222)', async () => {
     const shop = await openShop();
     const items = [
       await newDish(shop.store, { priceAmount: 800, lunchPriceAmount: 650 }),
@@ -900,6 +929,28 @@ describe('同時の操作', () => {
     expect(statusOf(replies)).toEqual([204, 404]);
     expect(await linksOf(post)).toBe(0);
     expect(await shown(shop.restaurantId)).toEqual([]);
+  });
+
+  it('同じ投稿を 2 つの品目に同時に付けると、両方に付く (番号 108・265)', async () => {
+    const shop = await openShop();
+    const items = [
+      await newDish(shop.store, { name: '唐揚げ' }),
+      await newDish(shop.store, { name: '塩唐揚げ' }),
+    ];
+    const post = await addPost(shop, 'shared');
+    const replies = await queued(
+      shop,
+      items.map(
+        ({ id }) =>
+          () =>
+            attach(shop, id, post),
+      ),
+    );
+    expect(statusOf(replies)).toEqual([204, 204]);
+    expect(await shown(shop.restaurantId)).toEqual([
+      ['Q1', '唐揚げ', 'added', 'shared'],
+      ['Q1', '塩唐揚げ', 'added', 'shared'],
+    ]);
   });
 
   it('品目の削除と同時に、その品目に投稿を付ける操作・種類を変える操作は拒否する (番号 354・378)', async () => {
