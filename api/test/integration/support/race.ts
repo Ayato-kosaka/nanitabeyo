@@ -28,6 +28,8 @@ export async function inOrder<T>(
 /** 鍵か行を待っている接続が、`count` 件になるまで待つ */
 async function waiting(tx: Tx, count: number): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt += 1) {
+    // 接続の状態は、トランザクションの中で最初に読んだ内容が残る。毎回読み直す
+    await tx.$queryRaw`SELECT pg_stat_clear_snapshot()::text`;
     const [row] = await tx.$queryRaw<{ count: number }[]>`
       SELECT count(*)::int AS count FROM pg_stat_activity
       WHERE datname = current_database() AND wait_event_type = 'Lock'`;

@@ -230,7 +230,7 @@ describe('店舗の回答', () => {
     },
   );
 
-  it('店名を認めると、変更の申請になり、運営が承認した時点で完了する。申請が残る間は、報告だけを完了にできない (番号 22・307)', async () => {
+  it('店名を認めると、変更の申請になり、運営が承認した時点で完了する。申請が残る間は、報告だけを完了にできない (番号 22)', async () => {
     const shop = await openShop();
     const id = await reported(shop, 'name', '新店名');
     await accepted(shop, id);
@@ -249,7 +249,7 @@ describe('店舗の回答', () => {
     expect(await queueOf(shop)).toEqual([]);
   });
 
-  it('正しい店名の無い報告を認めるときは、店舗が店名を入力する (番号 311〜313)', async () => {
+  it('正しい店名の無い報告を認めるときは、店舗が店名を入力する (番号 312・313)', async () => {
     const shop = await openShop();
     const id = await reported(shop, 'name');
     expect((await answer(shop, id, 'accepted')).code).toBe(
@@ -262,7 +262,7 @@ describe('店舗の回答', () => {
     expect(await statusOf(id)).toEqual(['actioned']);
   });
 
-  it('違う店名の報告は完了にせず、次の申請を作る。却下した場合も同じ (番号 308〜310)', async () => {
+  it('違う店名の報告は完了にせず、次の申請を作る。却下した場合も同じ (番号 310・311)', async () => {
     const shop = await openShop();
     const [first, same, second] = [
       await reported(shop, 'name', '店名 A'),
@@ -290,7 +290,7 @@ describe('店舗の回答', () => {
     expect(await requestsOf(shop)).toEqual([]);
   });
 
-  it('店舗が出した店名の申請が残っている間に認めた報告は、その申請の処理の後に、次の申請になる (番号 22)', async () => {
+  it('店舗が出した店名の申請が残っている間に認めた報告は、同じ店名なら完了し、違う店名なら次の申請になる (番号 310)', async () => {
     const shop = await openShop();
     const { store } = shop;
     await passSecondFactor(api, store.owner);
@@ -300,33 +300,41 @@ describe('店舗の回答', () => {
       reason: null,
     });
     expect(own.status).toBe(201);
+    const same = await reported(shop, 'name', '店舗の申請');
     const id = await reported(shop, 'name', '報告の店名');
-    await accepted(shop, id);
+    for (const each of [same, id]) await accepted(shop, each);
     await decideOnly(shop, true);
-    expect(await statusOf(id)).toEqual(['pending']);
+    expect((await masterOf(shop)).name).toBe('店舗の申請');
+    expect(await statusOf(same, id)).toEqual(['actioned', 'pending']);
     expect(await requestsOf(shop)).toMatchObject([
       { after: { name: '報告の店名' } },
     ]);
   });
 
-  it('住所の変更の承認では、閉店の報告を完了にしない (番号 307)', async () => {
-    const shop = await openShop();
-    const { store } = shop;
-    const id = await reported(shop, 'closed');
-    await accepted(shop, id);
-    await passSecondFactor(api, store.owner);
-    const { data } = await store.owner.call<{ id: string }>(
-      'post',
-      store.path('/change-requests'),
-      { kind: 'location', address: '東京都新宿区', reason: null },
-    );
-    expect((await decideRequest(data.id, true)).status).toBe(204);
-    expect(await statusOf(id)).toEqual(['pending']);
-    expect(await masterOf(shop)).toMatchObject({ closed_at: null });
-    expect(await queueOf(shop)).toEqual([[id, 'store_accepted']]);
-  });
+  it.each([
+    ['承認', true],
+    ['却下', false],
+  ])(
+    '住所の変更の%sでは、閉店の報告を完了にしない (番号 307・308)',
+    async (_, isApproved) => {
+      const shop = await openShop();
+      const { store } = shop;
+      const id = await reported(shop, 'closed');
+      await accepted(shop, id);
+      await passSecondFactor(api, store.owner);
+      const { data } = await store.owner.call<{ id: string }>(
+        'post',
+        store.path('/change-requests'),
+        { kind: 'location', address: '東京都新宿区', reason: null },
+      );
+      expect((await decideRequest(data.id, isApproved)).status).toBe(204);
+      expect(await statusOf(id)).toEqual(['pending']);
+      expect(await masterOf(shop)).toMatchObject({ closed_at: null });
+      expect(await queueOf(shop)).toEqual([[id, 'store_accepted']]);
+    },
+  );
 
-  it('閉店の承認では、ほかの利用者の未回答の報告と、契約の前に届いた報告も完了にする (番号 351・371)', async () => {
+  it('閉店の承認では、ほかの利用者の未回答の報告と、契約の前に届いた報告も完了にする (番号 309・351・371)', async () => {
     const shop = await openShop(false);
     const before = await reported(shop, 'closed');
     await verify(shop);
@@ -349,17 +357,25 @@ describe('店舗の回答', () => {
     expect(await inboxOf(shop, 'open')).toEqual([name]);
   });
 
-  it('閉店の却下では、認めた報告だけを完了にし、未回答の報告は店舗の回答を待つ (番号 352・372)', async () => {
-    const shop = await openShop();
+  it('閉店の却下では、認めた報告だけを完了にする。未回答の報告は店舗の回答を待ち、契約の前に届いた報告は運営の一覧に残る (番号 352・372)', async () => {
+    const shop = await openShop(false);
+    const before = await reported(shop, 'closed');
+    await verify(shop);
     const [answered, other] = [
       await reported(shop, 'closed'),
       await reported(shop, 'closed'),
     ];
     await accepted(shop, answered);
+    await change(before, { store_id: null });
     await decideOnly(shop, false);
     expect((await masterOf(shop)).closed_at).toBeNull();
-    expect(await statusOf(answered, other)).toEqual(['rejected', 'pending']);
+    expect(await statusOf(before, answered, other)).toEqual([
+      'pending',
+      'rejected',
+      'pending',
+    ]);
     expect(await inboxOf(shop, 'open')).toEqual([other]);
+    expect(await queueOf(shop)).toEqual([[before, 'no_store']]);
   });
 
   it('申請を店舗が取り下げた報告は、運営が直接完了にする', async () => {
@@ -486,7 +502,7 @@ describe('運営が対応する報告', () => {
       .map(({ id, is_contracted }) => [id, is_contracted]);
   };
 
-  it('契約していない店舗・7 日間の未回答・否認から 90 日以内の再報告・解約した店舗だけを出し、同じ時点でチケットの対象にする (番号 10・11・326・327・371)', async () => {
+  it('担当の店舗が無い報告・7 日間の未回答・否認から 90 日以内の再報告・解約した店舗だけを出し、同じ時点でチケットの対象にする (番号 10・11・326・327・436)', async () => {
     const [none, contracted, disputed, old, closed, late] = await Promise.all([
       openShop(false),
       openShop(),
@@ -531,17 +547,15 @@ describe('運営が対応する報告', () => {
     });
     expected.push([closed, [[left, 'store_closed']]]);
 
-    // 契約の前に届いた報告は、契約の後は店舗の回答を待つ。チケットを作成済みの報告は、運営が続けて対応する
-    await reported(late, 'closed');
-    const unclaimed = await reported(late, 'opening_hours', '定休日が違う');
-    await change(unclaimed, { created_at: daysAgo(8) });
+    // 契約の前に届いた報告は、店舗が一覧を開くまで、運営が対応する。チケットを作成済みの報告は、その後も運営が続ける
+    const unclaimed = await reported(late, 'closed');
     const ticketed = await reported(late, 'menu', '価格が違う');
     await change(ticketed, { github_issue_number: 900_001 });
     await verify(late);
     expected.push([
       late,
       [
-        [unclaimed, 'no_answer'],
+        [unclaimed, 'no_store'],
         [ticketed, 'no_store'],
       ],
     ]);
@@ -552,9 +566,16 @@ describe('運営が対応する報告', () => {
       expect(await ticketsOf(shop)).toEqual(
         rows
           .filter(([id]) => id !== ticketed)
-          .map(([id, reason]) => [id, reason !== 'no_store']),
+          .map(([id]) => [id, shop !== none]),
       );
     }
+    const { data } = await late.store.manager.call<StoreReportList>(
+      'get',
+      late.store.path('/voices/reports'),
+    );
+    expect(data.reports.map(({ id }) => id)).toEqual([unclaimed]);
+    expect(await queueOf(late)).toEqual([[ticketed, 'no_store']]);
+    expect(await ticketsOf(late)).toEqual([]);
   });
 
   it('契約していない店舗の報告も、運営が完了にできる。対応済みの一覧では、理由を返さない', async () => {

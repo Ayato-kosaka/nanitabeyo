@@ -1197,6 +1197,71 @@ describe('同時の操作', () => {
     }
   });
 
+  it('交代の処理中に届き、前の運営者の担当になった誤り報告も、新しい運営者が一覧を開くと、新しい運営者の担当になる (番号 453)', async () => {
+    const [before, after] = await pair();
+    const actor: ActorContext = {
+      kind: 'operator',
+      userId: operator.userId,
+      role: 'admin',
+    };
+    // 交代の処理が確定する前に、報告が届く
+    const sent = await api.get(BusinessContextService).runAs(actor, () =>
+      api.get(BusinessTransaction).run(async (tx) => {
+        await api
+          .get(OwnershipService)
+          .move(tx, after.store.storeId, { actor, userId: operator.userId });
+        return visitorOf(api)<{ reportId: string }>(
+          'post',
+          '/v1/restaurant-reports',
+          { restaurantId: before.restaurantId, field: 'closed' },
+        );
+      }),
+    );
+    expect(sent.status).toBe(201);
+    const where = { id: sent.data.reportId };
+    expect(
+      await api.db.restaurant_reports.findUniqueOrThrow({ where }),
+    ).toMatchObject({ store_id: before.store.storeId });
+    const { data } = await after.store.manager.call<StoreReportList>(
+      'get',
+      after.store.path('/voices/reports'),
+    );
+    expect(data.reports).toMatchObject([
+      { ...where, answer: null, status: 'pending' },
+    ]);
+    expect(
+      await api.db.restaurant_reports.findUniqueOrThrow({ where }),
+    ).toMatchObject({ store_id: after.store.storeId });
+  });
+
+  it('店舗マスターに無い店舗の登録の申請は、認証の前の店舗からでも承認できる (番号 417)', async () => {
+    const store = await createTestStore(api);
+    const sent = await store.owner.call('post', store.path('/new-restaurant'), {
+      name: '新しい店舗',
+      address: '東京都新宿区',
+      phone: '03-1234-5678',
+      latitude: 35.7,
+      longitude: 139.8,
+      note: null,
+    });
+    expect(sent.status).toBeLessThan(300);
+    const { id } = await api.db.store_change_requests.findFirstOrThrow({
+      where: { store_id: store.storeId, status: 'pending' },
+    });
+    const decided = await operator.call(
+      'post',
+      `/v1/admin/change-requests/${id}/decision`,
+      { decision: 'approve', note: null },
+    );
+    expect([decided.status, decided.code]).toEqual([204, null]);
+    expect(
+      await api.db.stores.findUniqueOrThrow({ where: { id: store.storeId } }),
+    ).toMatchObject({
+      verification_status: 'verified',
+      restaurant_id: expect.any(String) as string,
+    });
+  });
+
   it('認証の前の 2 店舗を同時に認証すると、後の 1 件だけが運営者になり、どちらの投稿も失われない (番号 450)', async () => {
     const [before, first] = await pair();
     const second = await joinShop(before);
