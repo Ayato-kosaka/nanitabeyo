@@ -175,19 +175,32 @@ check "宣言に無いスキーマを名乗る model があれば落ちる" ng "
 check "知らない向き先は落ちる" ng "どちらか" retarget test
 
 echo "── keep-unapplied-prisma-models: 業務スキーマが無い DB から取り直しても model を失わない ──"
-pull() { # pull <DB の URL> … db-migrate.yml の再生成と同じ手順を、写しに対して行う
+pull() { # pull <DB の URL> <残す側の定義> … db-migrate.yml の再生成と同じ手順を、写しに対して行う
   sed "s/__SCHEMA__/dev/g" api/prisma/schema.template.prisma >"$WORK/pulled.prisma" &&
     DATABASE_URL="$1" pnpm -C api exec prisma db pull --schema "$WORK/pulled.prisma" --config ../prisma.config.ts &&
-    node scripts/keep-unapplied-prisma-models.mjs "$SCHEMA_FILE" "$WORK/pulled.prisma" &&
+    node scripts/keep-unapplied-prisma-models.mjs "$2" "$WORK/pulled.prisma" &&
     DATABASE_URL="$1" pnpm -C api exec prisma format --schema "$WORK/pulled.prisma" --config ../prisma.config.ts &&
     DATABASE_URL="$1" pnpm -C api exec prisma validate --schema "$WORK/pulled.prisma" --config ../prisma.config.ts
 }
 # location の型は、手元の代用の postgis では違って見えるので比べない。@ignore の位置は format が動かす
 fields() { grep -vE '^\s*location\s|^\s*//' "$1" | tr -s ' ' | sed -E 's/(.*) @ignore(.*)/\1\2 @ignore/' | sort; }
 "$DBTOOL" clone "$READY_DB"
+# 比べる相手は、いまの migration をすべて当てた DB の定義にする。コミット済みの schema.prisma は、migration を当てた後に
+# db-migrate.yml が取り直すまで 1 つ前のままなので、相手にすると migration だけの PR（migrations/README.md の規則 1）が必ず落ちる
+check "業務スキーマがある DB から取り直せる" ok "is valid" pull "$READY" "$SCHEMA_FILE"
+cp "$WORK/pulled.prisma" "$WORK/full.prisma"
+# API が findUnique などで名前を書いている、複数の列の一意制約。部分索引へ替えると Prisma から見えなくなり、型の取り直しの後に
+# API がビルドできなくなる（#2375）。db-migrate.yml が検算するのは shared のビルドだけなので、ここで止める
+used_uniques() {
+  awk '/^model /{model = $2} match($0, /@@(unique|id)\(\[[^]]*\]/) {
+    key = substr($0, RSTART, RLENGTH); sub(/.*\[/, "", key); sub(/\]/, "", key); gsub(/\([^)]*\)/, "", key); gsub(/, */, "_", key); print model, key
+  }' "$1" | while read -r model key; do ! grep -rqwF -- "$key" api/src || echo "$model $key"; done | sort
+}
+check "API が使う一意制約を 1 つ以上読み取れる" ok "" test -n "$(used_uniques "$SCHEMA_FILE")"
+check "API が使う一意制約が、migration の後も残る" ok "" diff <(used_uniques "$SCHEMA_FILE") <(used_uniques "$WORK/full.prisma")
 run_sql "$READY_DB" 'DROP SCHEMA ads, booking, business, payments, voice CASCADE'
-check "取り直して、残して、検証まで通る" ok "コミット済みの定義から残しました" pull "$READY"
-check "　（model も欄も 1 つも減らない）" ok "" diff <(fields "$SCHEMA_FILE") <(fields "$WORK/pulled.prisma")
+check "取り直して、残して、検証まで通る" ok "コミット済みの定義から残しました" pull "$READY" "$WORK/full.prisma"
+check "　（model も欄も 1 つも減らない）" ok "" diff <(fields "$WORK/full.prisma") <(fields "$WORK/pulled.prisma")
 
 echo "── 配線: workflow が門番を正しい順で呼んでいるか ──"
 line() { grep -nF -- "$2" ".github/workflows/$1" | sed -n 1p | cut -d: -f1; }

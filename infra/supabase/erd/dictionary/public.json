@@ -30,13 +30,13 @@
 		}
 	},
 	"content_reports": {
-		"name": "投稿・レビューの通報",
-		"description": "投稿またはレビューに対する通報 1 件",
+		"name": "投稿・レビュー・コメントの通報",
+		"description": "投稿・レビュー・コメントのいずれかに対する通報 1 件",
 		"reason": "不適切な投稿の確認と対応を、運営が 1 件ずつ進めるため",
 		"personalData": true,
 		"columns": {
 			"id": { "name": "通報 ID", "note": "通報者への受付番号を兼ねる" },
-			"target_type": { "name": "通報対象の種類", "note": "料理メディア・料理レビュー" },
+			"target_type": { "name": "通報対象の種類", "note": "料理メディア・料理レビュー・レビューへのコメント" },
 			"target_id": { "name": "通報対象の ID" },
 			"reporter_user_id": { "name": "通報者の利用者 ID", "note": "匿名の利用者を含む" },
 			"reason_code": { "name": "通報理由", "note": "迷惑・性的・暴力・権利侵害・虚偽など" },
@@ -285,6 +285,28 @@
 			"is_completed": { "name": "視聴の完了", "note": "スキップと同時には設定しない" },
 			"is_skipped": { "name": "スキップ" },
 			"rewatch_count": { "name": "再視聴の回数", "note": "同じ閲覧の中での回数" }
+		}
+	},
+	"dish_review_comments": {
+		"name": "レビューへのコメント",
+		"description": "レビューへのコメントまたは返信 1 件。名義は、利用者または店舗の公式アカウント",
+		"reason": "レビューに利用者がコメントでき、店舗は公式アカウントとして返信できるようにするため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "コメント ID" },
+			"dish_review_id": { "name": "料理レビュー ID", "note": "対象のレビュー" },
+			"user_id": { "name": "利用者 ID", "note": "利用者の名義の場合に設定。店舗の名義の場合は空" },
+			"owner_store_id": { "name": "店舗 ID", "note": "店舗の公式アカウントの名義の場合に設定。利用者の名義の場合は空" },
+			"parent_comment_id": {
+				"name": "返信先のコメント ID",
+				"note": "レビューへの直接の返信は空。同じレビューのコメントだけを指定できる"
+			},
+			"body": { "name": "本文", "note": "1,000 文字まで。空白だけの本文は登録できない" },
+			"written_by": { "name": "書いた人の ID", "note": "店舗の名義の場合は、最後に修正した従業員。一般には非表示" },
+			"deleted_at": { "name": "削除日時", "note": "空は未削除。行を残す論理削除" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
 		}
 	},
 	"dish_reviews": {
@@ -571,6 +593,26 @@
 			"check_result": { "name": "確認結果", "note": "有効・消滅・別の所有者・確認不能。空は未確認" }
 		}
 	},
+	"restaurant_media_stops": {
+		"name": "運営による掲載停止の記録",
+		"description": "運営が掲載を停止した写真・動画、または SNS の投稿 1 件",
+		"reason": "停止した写真と投稿の再登録を拒否するため。品目を削除しても、記録は残る",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "停止の記録 ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "店舗が登録した写真・動画の場合に設定" },
+			"media_path": { "name": "ファイルの保存先", "note": "店舗が登録した写真・動画の場合に設定" },
+			"provider": { "name": "SNS の種類", "note": "SNS の投稿の場合に設定" },
+			"external_content_id": {
+				"name": "SNS の投稿 ID",
+				"note": "SNS の投稿の場合に設定。その店舗の、すべての料理での登録を拒否する"
+			},
+			"reason": { "name": "停止の理由", "note": "1,000 文字まで" },
+			"stopped_by": { "name": "停止した担当者の ID", "note": "運営の担当者" },
+			"stopped_at": { "name": "停止日時" }
+		}
+	},
 	"restaurant_menu_item_media": {
 		"name": "品目の写真・動画",
 		"description": "メニューの品目と写真・動画の対応 1 件",
@@ -798,7 +840,7 @@
 			"id": { "name": "報告 ID", "note": "報告者への受付番号を兼ねる" },
 			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
 			"reporter_user_id": { "name": "報告者の利用者 ID", "note": "匿名の利用者を含む" },
-			"field": { "name": "報告項目", "note": "店舗名・閉店・営業時間" },
+			"field": { "name": "報告項目", "note": "店舗名・閉店・営業時間・メニュー・コース" },
 			"proposed_value": { "name": "正しい値", "note": "報告者の入力。閉店の場合は空" },
 			"status": { "name": "処理状態", "note": "未処理・反映済み・反映しない" },
 			"resolved_at": { "name": "処理日時" },

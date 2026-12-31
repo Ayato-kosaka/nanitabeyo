@@ -35,8 +35,8 @@ pnpm db:erd --base <コミット> --head <コミット>   # 2 つの時点の差
 - [予約台帳](#領域-予約台帳)（43 表）: 予約の受付、配席、顧客、通知、外部サイトとの連携
 - [応援と報酬](#領域-応援と報酬)（17 表）: 投稿の募集、投稿者への報酬、振込、クーポン、効果の集計
 - [事業者・店舗・権限](#領域-事業者店舗権限)（40 表）: 契約の主体、店舗、従業員、ログイン、権限、監査の記録
-- [メニュー・店舗ページ](#領域-メニュー店舗ページ)（17 表）: 一般向けアプリに表示する料理・写真・店舗の情報
-- [料理・投稿](#領域-料理投稿)（16 表）: 料理カテゴリー、店舗ごとの料理、写真・動画、レビュー、投票
+- [メニュー・店舗ページ](#領域-メニュー店舗ページ)（18 表）: 一般向けアプリに表示する料理・写真・店舗の情報
+- [料理・投稿](#領域-料理投稿)（17 表）: 料理カテゴリー、店舗ごとの料理、写真・動画、レビュー、投票
 - [利用者・通知](#領域-利用者通知)（10 表）: 一般向けアプリの利用者、反応、通報、通知、共有
 - [決済・利用料](#領域-決済利用料)（18 表）: 予約の事前決済と、店舗へ請求する利用料
 - [電話の自動応対](#領域-電話の自動応対)（7 表）: 電話の受付、会話の記録、予約の登録（提供準備中）
@@ -1212,7 +1212,7 @@ erDiagram
 
 ### メニュー
 
-メニュー、区分、品目の 3 段で持つ。写真は利用者の投稿と同じ表に置き、品目に対応させる。
+メニュー、区分、品目の 3 段で持つ。写真は利用者の投稿と同じ表に置き、品目に対応させる。運営が掲載を停止した写真と投稿は、別の表に記録する。
 
 ```mermaid
 erDiagram
@@ -1265,6 +1265,15 @@ erDiagram
     text thumbnail_path "縮小画像の保存先"
     integer video_duration_ms "動画の長さ"
   }
+  public_restaurant_media_stops["運営による掲載停止の記録（restaurant_media_stops）"] {
+    uuid id PK "停止の記録 ID"
+    uuid restaurant_id FK "店舗マスター ID"
+    uuid owner_store_id "登録元の店舗 ID"
+    text media_path "ファイルの保存先"
+    text provider "SNS の種類"
+    text external_content_id "SNS の投稿 ID"
+    text reason "停止の理由"
+  }
   public_restaurants["店舗マスター（restaurants）"]
   public_dish_categories["料理カテゴリー（dish_categories）"]
   booking_courses["コース（booking.courses）"]
@@ -1279,6 +1288,7 @@ erDiagram
   public_dish_media ||--o{ public_restaurant_menu_item_media : "料理メディア ID"
   public_restaurant_menu_items ||--o{ public_restaurant_menu_item_media : "メニュー品目 ID"
   public_dishes ||--o{ public_dish_media : "料理 ID"
+  public_restaurants ||--o{ public_restaurant_media_stops : "店舗マスター ID"
   public_restaurant_menu_items |o--o{ booking_courses : "メニュー品目 ID"
 ```
 
@@ -1432,7 +1442,7 @@ erDiagram
 
 ### 料理と投稿
 
-店舗と料理カテゴリーの組み合わせごとに料理を持ち、写真・動画とレビューを対応させる。
+店舗と料理カテゴリーの組み合わせごとに料理を持ち、写真・動画とレビューを対応させる。コメントは、レビューに対応させる。
 
 ```mermaid
 erDiagram
@@ -1469,6 +1479,15 @@ erDiagram
     text original_language_code "元の言語コード"
     smallint rating "評価"
   }
+  public_dish_review_comments["レビューへのコメント（dish_review_comments）"] {
+    uuid id PK "コメント ID"
+    uuid dish_review_id FK "料理レビュー ID"
+    uuid user_id FK "利用者 ID"
+    uuid parent_comment_id FK "返信先のコメント ID"
+    uuid owner_store_id "店舗 ID"
+    text body "本文"
+    uuid written_by "書いた人の ID"
+  }
   public_dish_media_likes["投稿へのいいね（dish_media_likes）"] {
     uuid id PK "いいね ID"
     uuid dish_media_id FK "料理メディア ID"
@@ -1482,6 +1501,8 @@ erDiagram
   public_users |o--o{ public_dish_media : "投稿者の利用者 ID"
   public_dishes ||--o{ public_dish_reviews : "料理 ID"
   public_users |o--o{ public_dish_reviews : "投稿者の利用者 ID"
+  public_dish_reviews ||--o{ public_dish_review_comments : "料理レビュー ID"
+  public_users |o--o{ public_dish_review_comments : "利用者 ID"
   public_dish_media ||--o{ public_dish_media_likes : "料理メディア ID"
   public_users ||--o{ public_dish_media_likes : "利用者 ID"
 ```
@@ -1656,7 +1677,7 @@ erDiagram
     jsonb meta "追加の情報"
     text created_version "アプリの版"
   }
-  public_content_reports["投稿・レビューの通報（content_reports）"] {
+  public_content_reports["投稿・レビュー・コメントの通報（content_reports）"] {
     uuid id PK "通報 ID"
     text target_type "通報対象の種類"
     uuid target_id "通報対象の ID"
