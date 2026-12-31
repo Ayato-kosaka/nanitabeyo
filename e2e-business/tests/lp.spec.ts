@@ -495,6 +495,20 @@ test("スマートフォン: 吹き出し・通信の結果・解決の札に、
 	}
 });
 
+test.describe("JavaScript が動かない場合", () => {
+	test.use({ javaScriptEnabled: false });
+	test("よくあるご質問を、すべて読める", async ({ page }) => {
+		await page.goto("/");
+		const list = section(page, "faq").locator(".faq-list:visible");
+		const total = await list.locator("details").count();
+		expect(total).toBeGreaterThan(3);
+		await expect(list.locator("details:visible")).toHaveCount(total);
+		await expect(list.getByRole("button")).toHaveCount(0);
+		await list.locator("summary").last().click();
+		await expect(list.locator("details").last().locator("p")).toBeVisible();
+	});
+});
+
 test("スマートフォン: デモの画面の見本を選択すると、デモ画面が開く", async ({ page }, info) => {
 	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
 	await page.goto("/");

@@ -2276,6 +2276,9 @@ html:has(.lp) {
 }
 /* JavaScript が動かない場合も、すべての質問を表示する */
 @media (scripting: none) {
+	.lp-sp .faq-list:not(.is-all) .is-more {
+		display: block !important;
+	}
 	.more-button,
 	.lp .tabs {
 		display: none !important;
