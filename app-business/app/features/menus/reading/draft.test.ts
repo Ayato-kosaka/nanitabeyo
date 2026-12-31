@@ -10,6 +10,8 @@ const row = (part: Partial<Parameters<typeof toDraftRow>[0]> = {}, read?: Parame
 			name: "つくね",
 			description: null,
 			price: 2200,
+			lunchPrice: null,
+			servingSlots: [],
 			priceNote: null,
 			isAlcohol: false,
 			isTaxIncluded: false,

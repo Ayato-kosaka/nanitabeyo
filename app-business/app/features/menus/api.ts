@@ -5,7 +5,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef } from "react";
 import type { ItemsResult, LayoutInput, MenuCatalog, MenuItemChange, NewMenuItem } from "@shared/contracts/menus";
-import type { MenuItem, MenuSection, StockState } from "@shared/domain/menu";
+import {
+	stockColumns,
+	stockOf,
+	type MenuItem,
+	type MenuSection,
+	type ServingSlot,
+	type StockState,
+} from "@shared/domain/menu";
 import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
@@ -54,6 +61,7 @@ export function previousValues(item: MenuItem, set: MenuItemChange): MenuItemCha
 		name: item.name,
 		description: item.description,
 		priceAmount: item.priceAmount,
+		lunchPriceAmount: item.lunchPriceAmount,
 		takeoutPriceAmount: item.takeoutPriceAmount,
 		deliveryPriceAmount: item.deliveryPriceAmount,
 		priceIncludesTax: item.priceIncludesTax,
@@ -81,6 +89,22 @@ export function previousValues(item: MenuItem, set: MenuItemChange): MenuItemCha
 	if (set.isDeleted) changed.push("isPublished");
 	return Object.fromEntries(Object.entries(before).filter(([key]) => changed.includes(key))) as MenuItemChange;
 }
+
+type Stock = Pick<MenuItem, "stock" | "soldOutSlots">;
+/** 保存した後の売り切れの表示。日付は比較にだけ使うため、固定の値でよい */
+const DAY = "2000-01-01";
+const stockAfter = ({ servingSlots }: MenuItem, state: StockState, slot: ServingSlot | null): Stock =>
+	stockOf({ ...stockColumns(state, DAY, slot), servingSlots }, DAY);
+/** 売り切れの状態に戻すために送信する値。昼だけ・夜だけの売り切れは、時間帯を付けて送信する */
+const stockInputOf = ({ stock, soldOutSlots }: Stock): { state: StockState; slot: ServingSlot | null } =>
+	stock === "available" && soldOutSlots.length === 1
+		? { state: "today", slot: soldOutSlots[0] }
+		: { state: stock, slot: null };
+
+type StockOptions = {
+	/** 本日売り切れにする時間帯。null は昼と夜の両方 */ slot?: ServingSlot | null;
+	isUndo?: boolean;
+};
 
 export type ItemEdit = { item: MenuItem; set: MenuItemChange };
 
@@ -114,18 +138,22 @@ export function useMenuEditor() {
 	);
 
 	const setStock = useCallback(
-		async (items: readonly MenuItem[], state: StockState, isUndo = false) => {
+		async (items: readonly MenuItem[], state: StockState, { slot = null, isUndo = false }: StockOptions = {}) => {
 			const ids = new Set(items.map((item) => item.id));
-			const paint = (stockOf: (item: MenuItem) => StockState) =>
+			const paint = (next: (item: MenuItem) => Stock) =>
 				change((catalog) => ({
 					...catalog,
-					items: catalog.items.map((item) => (ids.has(item.id) ? { ...item, stock: stockOf(item) } : item)),
+					items: catalog.items.map((item) => (ids.has(item.id) ? { ...item, ...next(item) } : item)),
 				}));
-			paint(() => state);
-			const before = new Map(items.map((item) => [item.id, item.stock]));
-			const revert = () => paint((item) => before.get(item.id) ?? item.stock);
+			paint((item) => stockAfter(item, state, slot));
+			const before = new Map(items.map((item) => [item.id, item]));
+			const revert = () =>
+				paint((item) => {
+					const { stock, soldOutSlots } = before.get(item.id) ?? item;
+					return { stock, soldOutSlots };
+				});
 			if (!isDemo) {
-				const result = await write<ItemsResult>("POST", "/menu-items/stock", { itemIds: [...ids], state });
+				const result = await write<ItemsResult>("POST", "/menu-items/stock", { itemIds: [...ids], state, slot });
 				if (!result.ok) return revert();
 				merge(result.data.items);
 			}
@@ -137,12 +165,17 @@ export function useMenuEditor() {
 				action: {
 					label: t("undo"),
 					onPress: () => {
-						for (const previous of new Set(before.values())) {
-							const group = items.filter((item) => item.stock === previous);
+						const groups = new Map<string, MenuItem[]>();
+						for (const item of items) {
+							const key = JSON.stringify(stockInputOf(item));
+							groups.set(key, [...(groups.get(key) ?? []), item]);
+						}
+						for (const group of groups.values()) {
+							const previous = stockInputOf(group[0]);
 							void setStock(
-								group.map((item) => ({ ...item, stock: state })),
-								previous,
-								true,
+								group.map((item) => ({ ...item, ...stockAfter(item, state, slot) })),
+								previous.state,
+								{ slot: previous.slot, isUndo: true },
 							);
 						}
 					},

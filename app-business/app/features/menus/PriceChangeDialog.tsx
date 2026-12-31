@@ -1,5 +1,5 @@
 import type { MenuItemChange } from "@shared/contracts/menus";
-import { changePrice, type MenuItem, type PriceChange } from "@shared/domain/menu";
+import { changePrice, changeStorePrices, type MenuItem, type PriceChange } from "@shared/domain/menu";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { Button, ChipGroup, Dialog, Field, List, Select } from "../../ui";
@@ -51,9 +51,18 @@ export function PriceChangeDialog({
 	const [round, setRound] = useState<(typeof ROUNDS)[number]>("10");
 	const field = CHANNELS[channel];
 	const isRate = how === "rateUp" || how === "rateDown";
-	const nextOf = (item: MenuItem) =>
-		value === null ? item[field] : changePrice(item[field], toChange(how, value), isRate ? Number(round) : 1);
-	const changing = value === null ? [] : items.filter((item) => nextOf(item) !== item[field]);
+	const changeOf = (item: MenuItem): MenuItemChange => {
+		if (value === null) return {};
+		const change = toChange(how, value);
+		const roundTo = isRate ? Number(round) : 1;
+		// 店内の価格は、昼の価格を別に登録している料理では、昼と夜の両方を変える
+		return field === "priceAmount"
+			? changeStorePrices(item, change, roundTo)
+			: { [field]: changePrice(item[field], change, roundTo) };
+	};
+	const changing = items.filter((item) =>
+		Object.entries(changeOf(item)).some(([key, next]) => next !== item[key as keyof MenuItem]),
+	);
 	const skipped = how === "set" ? 0 : items.filter((item) => item[field] === null).length;
 	return (
 		<Dialog
@@ -65,7 +74,7 @@ export function PriceChangeDialog({
 					variant="primary"
 					disabledReason={changing.length > 0 ? undefined : t(value === null ? "priceNeedValue" : "priceNoChange")}
 					onClick={() => {
-						onApply((item) => ({ [field]: nextOf(item) }));
+						onApply(changeOf);
 						onClose();
 					}}>
 					{t("priceApply", { n: changing.length || items.length })}
@@ -108,7 +117,7 @@ export function PriceChangeDialog({
 								<span className="min-w-0 truncate">{item.name}</span>
 								<span className="shrink-0 tabular-nums">
 									<span className="text-ink-3">{item[field] === null ? common("noPrice") : money(item[field])} → </span>
-									<strong>{money(nextOf(item) ?? 0)}</strong>
+									<strong>{money(changeOf(item)[field] ?? 0)}</strong>
 								</span>
 							</li>
 						))}

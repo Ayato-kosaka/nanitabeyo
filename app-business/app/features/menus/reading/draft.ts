@@ -1,6 +1,5 @@
 import type { DishCategoryChoice, NewMenuItem } from "@shared/contracts/menus";
 import type { NoteCode } from "@shared/domain/import";
-import type { ServingSlot } from "@shared/domain/menu";
 import type { ReadingRow, RowIssue } from "@shared/domain/menuReading";
 
 /** 表の項目ごとの注意。before は表に書かれていた値 */
@@ -27,7 +26,6 @@ export type ExtraValues = Partial<
 export type DraftRow = ReadingRow & {
 	isDoubted: boolean;
 	notes: readonly TableNote[];
-	servingSlots: readonly ServingSlot[];
 	/** 店舗が確定した料理の種類。推定した候補は、確定するまで入れない */
 	category: DishCategoryChoice | null;
 	extra: ExtraValues;
@@ -43,13 +41,9 @@ const SETTLED_BY: Readonly<Record<RowIssue, readonly (keyof RowEdit)[]>> = {
 	duplicate: ["name", "price"],
 };
 
-export const toDraftRow = (
-	row: ReadingRow,
-	read: Partial<Pick<DraftRow, "notes" | "servingSlots" | "extra">> = {},
-): DraftRow => ({
+export const toDraftRow = (row: ReadingRow, read: Partial<Pick<DraftRow, "notes" | "extra">> = {}): DraftRow => ({
 	...row,
 	notes: read.notes ?? [],
-	servingSlots: read.servingSlots ?? [],
 	extra: read.extra ?? {},
 	category: null,
 	isDoubted: row.issues.length > 0 || (read.notes ?? []).length > 0,
@@ -83,6 +77,8 @@ export const toNewItems = (
 		name: row.name.trim(),
 		description: row.description,
 		priceAmount: row.price,
+		// 価格を空欄にした料理には、昼の価格だけを登録できない
+		lunchPriceAmount: row.price === null ? null : row.lunchPrice,
 		priceNote: row.priceNote,
 		priceIncludesTax: row.isTaxIncluded,
 		isAlcohol: row.isAlcohol,

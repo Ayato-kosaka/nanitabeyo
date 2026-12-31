@@ -258,6 +258,7 @@ const RECORD_FIELDS: Readonly<Record<string, string>> = {
 	servingSlots: "serving_slots",
 	sectionName: "section",
 	priceAmount: "price",
+	lunchPriceAmount: "lunch_price",
 	isAlcohol: "is_alcohol",
 };
 /** 見出しに出している項目 */

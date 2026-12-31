@@ -212,6 +212,7 @@ export const skipMessages = defineMessages<SkipReason>({
 	cancelled: "キャンセル済みの予約",
 	already_in_ledger: "台帳に登録済みの予約",
 	conflicts_with_row: "ほかの行と内容が異なる行",
+	needs_choice: "登録済みの料理と価格が異なるため、確認が必要な行",
 });
 
 /** 営業時間は取り込みの対象に含めない */
@@ -271,6 +272,7 @@ export const noteMessages = defineMessages<Exclude<NoteCode, HoursNote>>({
 	price_invalid: "価格として読み取れません",
 	price_missing: "価格がありません",
 	price_tax_differs: "税区分がほかの行と異なります",
+	lunch_price_alone: "昼の価格だけが書かれています",
 	price_to_sizes: "サイズ別の価格に分けました",
 	status_unknown: "予約ステータスを判定できません",
 	status_tentative: "仮予約です。来店前の予約として登録します",

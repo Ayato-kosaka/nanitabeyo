@@ -79,6 +79,7 @@ export type ItemDraft = Pick<
 	| "sectionId"
 	| "name"
 	| "priceAmount"
+	| "lunchPriceAmount"
 	| "takeoutPriceAmount"
 	| "deliveryPriceAmount"
 	| "priceIncludesTax"
@@ -111,6 +112,7 @@ export const emptyDraft = (sectionId: string | null, like?: Carried): ItemDraft 
 	name: "",
 	description: "",
 	priceAmount: null,
+	lunchPriceAmount: null,
 	takeoutPriceAmount: null,
 	deliveryPriceAmount: null,
 	priceIncludesTax: like?.priceIncludesTax ?? true,
@@ -138,6 +140,7 @@ export const draftOf = (item: MenuItem): ItemDraft => ({
 	name: item.name,
 	description: item.description ?? "",
 	priceAmount: item.priceAmount,
+	lunchPriceAmount: item.lunchPriceAmount,
 	takeoutPriceAmount: item.takeoutPriceAmount,
 	deliveryPriceAmount: item.deliveryPriceAmount,
 	priceIncludesTax: item.priceIncludesTax,
@@ -165,7 +168,11 @@ const toChange = (draft: ItemDraft) => ({
 	media: { media: draft.media.flatMap((media) => media.input ?? []) },
 	name: { name: draft.name.trim() },
 	category: { dishCategoryId: draft.dishCategory?.id ?? null },
-	price: { priceAmount: draft.priceAmount },
+	// 価格を空欄にした料理には、昼の価格だけを登録できない
+	price: {
+		priceAmount: draft.priceAmount,
+		lunchPriceAmount: draft.priceAmount === null ? null : draft.lunchPriceAmount,
+	},
 	priceTax: { priceIncludesTax: draft.priceIncludesTax },
 	priceNote: { priceNote: draft.priceNote.trim() || null },
 	published: { isPublished: draft.isPublished },
@@ -181,7 +188,12 @@ const toChange = (draft: ItemDraft) => ({
 	options: {
 		options: draft.options
 			.filter((option) => option.name.trim() !== "")
-			.map((option) => ({ kind: option.kind, name: option.name.trim(), priceDelta: option.priceDelta ?? 0 })),
+			.map(({ kind, name, priceDelta, servingSlot }) => ({
+				kind,
+				name: name.trim(),
+				priceDelta: priceDelta ?? 0,
+				servingSlot,
+			})),
 	},
 	takeoutPrice: { takeoutPriceAmount: draft.takeoutPriceAmount },
 	deliveryPrice: { deliveryPriceAmount: draft.deliveryPriceAmount },
@@ -208,7 +220,7 @@ const FIELD_KEYS: Readonly<Record<DraftField, readonly (keyof ItemDraft)[]>> = {
 	media: ["media"],
 	name: ["name"],
 	category: ["dishCategory"],
-	price: ["priceAmount"],
+	price: ["priceAmount", "lunchPriceAmount"],
 	priceTax: ["priceIncludesTax"],
 	priceNote: ["priceNote"],
 	published: ["isPublished"],

@@ -74,7 +74,7 @@ export function OptionsField({ options, onChange }: { options: readonly Row[]; o
 					variant="quiet"
 					icon={<Plus aria-hidden className="size-5" />}
 					className="w-fit"
-					onClick={() => onChange([...options, { kind: "size", name: "", priceDelta: null }])}>
+					onClick={() => onChange([...options, { kind: "size", name: "", priceDelta: null, servingSlot: null }])}>
 					{t("optionAdd")}
 				</Button>
 			)}

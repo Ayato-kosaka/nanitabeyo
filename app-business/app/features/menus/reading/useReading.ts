@@ -58,6 +58,8 @@ const registeredRows = (items: readonly MenuItem[], sections: readonly MenuSecti
 			name: item.name,
 			description: null,
 			price: item.priceAmount,
+			lunchPrice: item.lunchPriceAmount,
+			servingSlots: item.servingSlots,
 			priceNote: item.priceNote,
 			isAlcohol: item.isAlcohol,
 			isTaxIncluded: item.priceIncludesTax,

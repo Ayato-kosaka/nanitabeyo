@@ -27,6 +27,7 @@ export function guestDishOf(
 			media: [],
 			allergenCheckedMs: null,
 			stock: item?.stock ?? "available",
+			soldOutSlots: item?.soldOutSlots ?? [],
 			options: options
 				.filter((option) => option.name.trim() !== "")
 				.map((option) => ({ ...option, priceDelta: option.priceDelta ?? 0 })),

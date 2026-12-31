@@ -24,6 +24,8 @@ const newId = () => crypto.randomUUID();
 const readItem = (part: Pick<ReadItem, "name" | "section" | "price"> & Partial<ReadItem>): ReadItem => ({
 	description: null,
 	priceWithTax: null,
+	lunchPrice: null,
+	servingSlots: [],
 	priceNote: null,
 	isAlcohol: false,
 	isNameUnsure: false,
@@ -146,6 +148,8 @@ export function rowsOfTable(
 			description: record.description,
 			// 税の区分は料理ごとに異なる場合があるため、下で行ごとに設定する
 			price: record.priceAmount,
+			lunchPrice: record.lunchPriceAmount,
+			servingSlots: record.servingSlots,
 			priceNote: record.priceNote,
 			isAlcohol: record.isAlcohol,
 		}),
@@ -156,7 +160,6 @@ export function rowsOfTable(
 		return toDraftRow(
 			{ ...row, isTaxIncluded: record.priceIncludesTax ?? true },
 			{
-				servingSlots: record.servingSlots,
 				extra: extraOf(record),
 				notes: notes.flatMap(({ level, field, code, before }): TableNote[] =>
 					level === "fixed" || IGNORED_NOTES.includes(code) ? [] : [{ field, code, before }],
