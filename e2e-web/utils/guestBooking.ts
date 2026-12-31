@@ -10,7 +10,7 @@ import type {
 	UnreadCountResponse,
 } from "@shared/api/v1/res";
 import type { MyRewards } from "@shared/contracts/ads";
-import type { PublicMenus, PublicPhotos } from "@shared/contracts/menus";
+import type { PublicPhotos } from "@shared/contracts/menus";
 import type {
 	GuestAlternatives,
 	GuestBookingPage,
@@ -304,7 +304,7 @@ export async function mockBooking(page: Page, scene: BookingScene = {}): Promise
 		};
 		return route.fulfill({ json: { success: true, data } });
 	});
-	const menus: PublicMenus = { menus: [], updatedMs: null };
+	const menus = { menus: [], updatedMs: null };
 	const photos: PublicPhotos = { cover: null, photos: [] };
 	for (const [part, data] of Object.entries({ menus, photos, news: [], videos: [], replies: [] })) {
 		await page.route(new RegExp(`/v1/restaurants/[^/?]+/${part}(\\?.*)?$`), (route) =>

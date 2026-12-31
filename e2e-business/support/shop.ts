@@ -51,6 +51,7 @@ const courseOf = (index: number): StoreCourse => ({
 	sortOrder: index,
 	lockNo: 0,
 	upcomingCount: index * 3,
+	dishNames: ["刺身", "焼き鳥"],
 	payment: index === 0 ? { name: "予約金", kind: "deposit", isConditional: true } : null,
 });
 const courses = (count: number): CourseList => ({

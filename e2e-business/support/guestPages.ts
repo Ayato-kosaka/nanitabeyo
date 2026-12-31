@@ -116,7 +116,9 @@ const BOOKED: GuestReservation = {
 	partySize: 2,
 	childCount: 1,
 	seatType: PAGE.seatTypes[0]!,
-	courses: [{ courseId: id(11), name: PAGE.courses[0]!.name, quantity: 2, unitAmount: 6000, currency: "JPY" }],
+	courses: [
+		{ courseId: id(11), name: PAGE.courses[0]!.name, quantity: 2, unitAmount: 6000, currency: "JPY", content: null },
+	],
 	guestName: "Maximiliana von Habsburg-Lothringen",
 	hasEmail: true,
 	request: "ベビーカーで伺います。入口に近い席だと助かります。",

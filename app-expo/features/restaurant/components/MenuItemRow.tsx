@@ -1,10 +1,10 @@
-import type { PublicMenuItem } from "@shared/domain/menu";
 import { Image } from "expo-image";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { useBookingFormat, type BookingFormat } from "@/features/booking/lib/format";
+import type { PublicMenuItem } from "@/features/restaurant/lib/menuView";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";

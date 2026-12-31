@@ -1,5 +1,4 @@
-import type { PublicMenus } from "@shared/contracts/menus";
-import { countItems, highlightsOf } from "@/features/restaurant/lib/menuView";
+import { countItems, highlightsOf, type PublicMenus } from "@/features/restaurant/lib/menuView";
 
 const item = (id: string, over: object = {}) => ({ id, image: null, isSignature: false, isSoldOut: false, ...over });
 const menus = {

@@ -7,7 +7,16 @@ export type Deadline = (typeof DEADLINES)[number];
 
 export type CourseDraft = Omit<
 	StoreCourse,
-	"id" | "description" | "priceCurrency" | "images" | "sortOrder" | "lockNo" | "upcomingCount" | "payment" | "isActive"
+	| "id"
+	| "description"
+	| "priceCurrency"
+	| "images"
+	| "sortOrder"
+	| "lockNo"
+	| "upcomingCount"
+	| "dishNames"
+	| "payment"
+	| "isActive"
 > & { description: string; images: readonly StoreImage[] };
 
 export const emptyCourse: CourseDraft = {
@@ -40,6 +49,7 @@ export const courseDraftOf = (course: StoreCourse): CourseDraft => {
 		sortOrder: _s,
 		lockNo: _l,
 		upcomingCount: _u,
+		dishNames: _d,
 		payment: _p,
 		isActive: _a,
 		...rest
