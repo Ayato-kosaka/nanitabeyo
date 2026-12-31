@@ -14,7 +14,7 @@
 
 import { Prisma } from '../../../../shared/prisma/client';
 import type { MenuLanguage, Translations } from '@shared/domain/menu';
-import { IS_ITEM_OF_DM, IS_LISTED_RMI } from './store-media';
+import { IS_ITEM_OF_DM, IS_LISTED_RMI, IS_ORDERABLE_RMI } from './store-media';
 import { removeUnusedMedia } from './store-media-writes';
 
 type Tx = Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRaw'>;
@@ -54,7 +54,7 @@ export async function findMenuItemsOf(
     JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id AND ${IS_ITEM_OF_DM}
     WHERE dm.id = ANY(${[...dishMediaIds]}::uuid[])
     /* 同じ素材を複数の料理に登録している場合は、売り切れでない料理を先にする */
-    ORDER BY dm.id, rmi.is_available DESC, rmim.sort_order, rmi.sort_order, rmi.id`;
+    ORDER BY dm.id, (${IS_ORDERABLE_RMI}) DESC, rmim.sort_order, rmi.sort_order, rmi.id`;
   return new Map(
     rows.map((row) => [
       row.dish_media_id,

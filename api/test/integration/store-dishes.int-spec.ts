@@ -520,4 +520,33 @@ describe('公開済みのアプリが使用する応答', () => {
     });
     expect(await readSuggested(api, restaurantId)).toEqual([]);
   });
+
+  it('同じ写真を 2 品目に登録している場合、本日売り切れにした品目ではなく、注文できる品目の名前を付ける', async () => {
+    const shop = await openShop();
+    const media = await photos(shop);
+    const first = await newDish(shop.store, { name: '先の鶏', media });
+    const second = await newDish(shop.store, { name: '後の鶏', media });
+    await resizes.run();
+    const nameOf = async () =>
+      (await readSuggested(api, shop.restaurantId)).map(
+        ({ dish_media }) => dish_media.menuItem?.name,
+      );
+    const stock = async (itemId: string, state: string, slot?: string) => {
+      const { status } = await shop.store.staff.call(
+        'post',
+        shop.store.path('/menu-items/stock'),
+        { itemIds: [itemId], state, ...(slot && { slot }) },
+      );
+      expect(status).toBe(200);
+    };
+    expect(await nameOf()).toEqual(['先の鶏']);
+    // 昼だけの売り切れでは、夜に注文できるため変えない
+    await stock(first.id, 'today', 'lunch');
+    expect(await nameOf()).toEqual(['先の鶏']);
+    await stock(first.id, 'today');
+    expect(await nameOf()).toEqual(['後の鶏']);
+    await stock(first.id, 'available');
+    await stock(second.id, 'today');
+    expect(await nameOf()).toEqual(['先の鶏']);
+  });
 });

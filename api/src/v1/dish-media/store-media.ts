@@ -43,7 +43,7 @@ export const IS_LISTED_RMI = Prisma.sql`
       AND EXISTS (SELECT 1 ${SERVED_SLOT_OF_RMI})`;
 
 /** 掲載中の `rmi` を、昼と夜のどちらかで注文できるか */
-const IS_ORDERABLE_RMI = Prisma.sql`
+export const IS_ORDERABLE_RMI = Prisma.sql`
       rmi.is_available
       AND EXISTS (SELECT 1 ${SERVED_SLOT_OF_RMI}
           AND COALESCE(CASE served.slot WHEN 'lunch' THEN rmi.lunch_sold_out_on
