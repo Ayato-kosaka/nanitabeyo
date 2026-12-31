@@ -38,42 +38,54 @@ export function Rich({ text, price }: { text: string; price?: PriceText | null }
 		});
 }
 
-/** 最初の画面に入る画像だけ isFirst を付ける。ほかは、近くまでスクロールした時に読み込む */
+/** もう一方の幅で、画像を取得しないための指定（1px の空の画像） */
+const OTHER_WIDTH = { sp: "(min-width: 1024px)", pc: "(max-width: 1023px)" } as const;
+const EMPTY = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+
+/** 最初の画面に入る画像だけ、その幅を firstAt に指定する。ほかは、近くまでスクロールした時に読み込む */
 export function Pic({
 	name,
 	className,
-	isFirst,
+	firstAt,
 	isDecorative,
 }: {
 	name: ImageName;
 	className?: string;
-	isFirst?: boolean;
+	firstAt?: Width;
 	/** 同じ内容が、すぐ近くの文に書いてある画像 */
 	isDecorative?: boolean;
 }) {
 	const image: { file: string; width: number; height: number; source: string; alt?: string } = IMAGES[name];
-	return (
+	const img = (
 		<img
 			src={`/lp/${image.file}`}
 			alt={isDecorative ? "" : (image.alt ?? "")}
 			width={image.width}
 			height={image.height}
 			className={className}
-			loading={isFirst ? undefined : "lazy"}
-			decoding={isFirst ? undefined : "async"}
-			fetchPriority={isFirst && image.source !== "person" ? "high" : undefined}
+			loading={firstAt ? undefined : "lazy"}
+			decoding={firstAt ? undefined : "async"}
+			fetchPriority={firstAt && image.source !== "person" ? "high" : undefined}
 			data-media={image.source === "app" && name !== "search" ? "dish" : undefined}
 		/>
 	);
+	if (!firstAt) return img;
+	return (
+		<picture>
+			<source media={OTHER_WIDTH[firstAt]} srcSet={EMPTY} />
+			{img}
+		</picture>
+	);
 }
-export const Phone = ({ name, className = "" }: { name: ImageName; className?: string }) => (
+type FrameProps = { name: ImageName; firstAt?: Width };
+export const Phone = ({ name, firstAt, className = "" }: FrameProps & { className?: string }) => (
 	<div className={`phone ${className}`}>
-		<Pic name={name} />
+		<Pic name={name} firstAt={firstAt} />
 	</div>
 );
-export const Tablet = ({ name, isFirst }: { name: ImageName; isFirst?: boolean }) => (
+export const Tablet = ({ name, firstAt }: FrameProps) => (
 	<div className="tablet">
-		<Pic name={name} isFirst={isFirst} />
+		<Pic name={name} firstAt={firstAt} />
 	</div>
 );
 
@@ -103,13 +115,16 @@ export function linkTo(to: Target, { place, isHome = true }: { place?: string; i
 export const Button = ({
 	to,
 	kind = "btn-sub",
+	href,
 	children,
 }: {
 	to: Target;
 	kind?: "btn-main" | "btn-sub";
+	/** 幅によって、移動する位置が異なる場合だけ指定する */
+	href?: `#${string}`;
 	children: ReactNode;
 }) => (
-	<a className={`btn ${kind}`} {...linkTo(to)}>
+	<a className={`btn ${kind}`} {...linkTo(to)} {...(href && { href })}>
 		{children}
 		<i />
 	</a>
@@ -119,6 +134,17 @@ export const TextLink = ({ to, children }: { to: Target; children: ReactNode }) 
 		{children}
 		<i />
 	</a>
+);
+
+/** スマートフォンで、条件・一覧などの詳しい内容を折りたたむ欄 */
+export const Fold = ({ id, title, children }: { id?: string; title: ReactNode; children: ReactNode }) => (
+	<details className="fold" id={id}>
+		<summary>
+			<span>{title}</span>
+			<i />
+		</summary>
+		<div>{children}</div>
+	</details>
 );
 
 /** 節の境目の曲線。色は、隣の節の色 */

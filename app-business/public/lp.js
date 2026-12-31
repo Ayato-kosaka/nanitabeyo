@@ -108,6 +108,17 @@ function startSimulation(element) {
 		out("soon").hidden = preparing.length === 0;
 		out("soon").firstElementChild.textContent = preparing.join("と");
 	};
+	// スマートフォンでは、計算の欄を料金の節の中に折りたたむ。ほかの節のリンクから移動した時は、開いて表示する
+	const fold = element.closest(".fold");
+	if (fold) {
+		const open = () => (fold.open = true);
+		for (const link of document.querySelectorAll(`a[href="#${fold.id}"]`)) link.addEventListener("click", open);
+		if (["#sim", `#${fold.id}`].includes(location.hash) && element.closest(".lp").checkVisibility()) {
+			open();
+			// #sim は、パソコンだけにある節
+			location.replace(`#${fold.id}`);
+		}
+	}
 	for (const button of element.querySelectorAll("[data-step]"))
 		button.addEventListener("click", () => {
 			count.textContent = Math.min(99, Math.max(1, Number(count.textContent) + Number(button.dataset.step)));
@@ -134,14 +145,25 @@ const conditionsOf = (element) =>
 		),
 	].join("、");
 
-/** 最初の画面のボタンが見えなくなってから表示し、お問い合わせの節より後では表示しない */
+/** 最初の画面と、その下の説明文のボタンが見えなくなってから表示し、お問い合わせの節より後では表示しない */
 function startBottomBar(bar) {
-	const first = document.querySelector("#hero .lp-sp .btn-main");
+	const first = document.getElementById("before-bar");
 	const last = document.getElementById("contact");
 	if (!bar || !first || !last) return;
+	// 固定するボタンと同じ操作のボタンが、本文にある間は、重ねて表示しない
+	const targets = [...bar.children].map((link) => link.dataset.lpId.replace("fixed-", ""));
+	// 図の全体がリンクの場合は、ボタンの外側の要素に、行き先の名前がある
+	const same = [...document.querySelectorAll("main .lp-sp .btn")].filter((button) =>
+		targets.includes(button.closest("[data-lp-id]")?.dataset.lpId),
+	);
+	const isInView = (link) => {
+		const { top, bottom } = link.getBoundingClientRect();
+		return bottom > 56 && top < innerHeight;
+	};
 	const update = () => {
 		const isPast = first.getBoundingClientRect().bottom < 56;
-		bar.classList.toggle("is-shown", isPast && last.getBoundingClientRect().top >= innerHeight - bar.offsetHeight);
+		const isBefore = last.getBoundingClientRect().top >= innerHeight - bar.offsetHeight;
+		bar.classList.toggle("is-shown", isPast && isBefore && !same.some(isInView));
 	};
 	addEventListener("scroll", update, { passive: true });
 	addEventListener("resize", update);
@@ -170,9 +192,14 @@ function startForm(form) {
 	};
 	type.addEventListener("change", () => setType(type.value));
 	setType(new URLSearchParams(location.search).get("type"));
+	// スマートフォンでは、ご用件を選択するまでフォームを表示しない。一度表示した後は、ほかの節へ移動しても閉じない
+	const open = () => form.closest(".join").classList.add("is-open");
+	if (location.hash === "#join") open();
 	document.addEventListener("click", ({ target }) => {
 		const link = target.closest("[data-lead-type]");
-		if (link) setType(link.dataset.leadType, link.closest("[data-price]"));
+		if (!link) return;
+		setType(link.dataset.leadType, link.closest("[data-price]"));
+		open();
 	});
 
 	const messageOf = (field) => {

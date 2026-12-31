@@ -14,9 +14,11 @@ export function connectionNote(...ids: ConnectionId[]): string {
 	return names.length > 0 ? `${names.join("と")}は、提供の準備中です。` : "";
 }
 
+/** 特典の開始日の案内 */
+export const BENEFIT_START = "開始日は、決まり次第ご案内します。";
 /** 特典の注記。どちらも準備中ではない場合は null */
 export function benefitNote(): string | null {
 	const names = [isPreparing("support") && "特典1", isPreparing("coupon") && "特典2"].filter(Boolean);
 	if (names.length === 0) return null;
-	return `当社が負担する${names.length === 2 ? "2つの特典" : names[0]}は、提供の準備中です。開始日は、決まり次第ご案内します。`;
+	return `当社が負担する${names.length === 2 ? "2つの特典" : names[0]}は、提供の準備中です。${BENEFIT_START}`;
 }

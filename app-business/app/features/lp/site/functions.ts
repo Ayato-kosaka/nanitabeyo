@@ -8,13 +8,19 @@ export type FunctionItem = {
 	icon: IconName;
 	/** / は、パソコンの表示で改行する位置。スマートフォンでは、改行してもよい位置 */
 	name: string;
+	/** スマートフォンで、改行してもよい位置が name と異なる場合だけ指定する */
+	nameSp?: string;
 	/** パソコンの表示で、最初に見せる代表の機能 */
 	isMain?: boolean;
+	/** スマートフォンの表示で、最初に見せる代表の機能。まとまりごとに 4 件 */
+	isTop?: boolean;
 };
-export type FunctionGroup = { name: string; icon: IconName; items: readonly FunctionItem[] };
+export type FunctionGroup = { name: string; items: readonly FunctionItem[] };
 const main = (icon: IconName, name: string): FunctionItem => ({ icon, name, isMain: true });
+const top = (icon: IconName, name: string): FunctionItem => ({ icon, name, isMain: true, isTop: true });
 const more = (icon: IconName, name: string): FunctionItem => ({ icon, name });
 
+export const LEDGER_FEE = "月額制";
 export const FUNCTIONS: readonly {
 	id: string;
 	name: string;
@@ -30,9 +36,8 @@ export const FUNCTIONS: readonly {
 		groups: [
 			{
 				name: "店舗ページ",
-				icon: "store",
 				items: [
-					main("clock", "店舗情報・/営業時間"),
+					top("clock", "店舗情報・/営業時間"),
 					main("calendar-off", "祝日・/臨時休業"),
 					more("image", "店内・外観/の写真"),
 					main("megaphone", "お知らせ"),
@@ -40,12 +45,11 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "メニュー",
-				icon: "utensils",
 				items: [
-					main("utensils", "メニュー掲載"),
+					top("utensils", "メニュー掲載"),
 					main("camera", "メニュー表の/写真から登録"),
 					more("clipboard-list", "文章からの/一括登録"),
-					main("ban", "売り切れ表示"),
+					top("ban", "売り切れ表示"),
 					more("timer", "提供時間・/掲載期間"),
 					more("japanese-yen", "価格の/一括変更"),
 					more("wheat", "アレルギー/情報の表示"),
@@ -54,9 +58,8 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "アナリティクス",
-				icon: "chart-column",
 				items: [
-					main("eye", "店舗ページの/表示回数"),
+					top("eye", "店舗ページの/表示回数"),
 					more("images", "投稿ごとの/表示回数"),
 					more("map-pin", "地図・電話が/押された回数"),
 					more("trending-up", "前の期間と/比べた増減"),
@@ -64,7 +67,6 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "店舗とスタッフ",
-				icon: "users",
 				items: [
 					main("store", "複数店舗の/切り替え"),
 					more("key-round", "スタッフの/操作権限"),
@@ -77,15 +79,14 @@ export const FUNCTIONS: readonly {
 	{
 		id: "ledger",
 		name: "予約台帳",
-		fee: "月額制",
+		fee: LEDGER_FEE,
 		isMonthly: true,
 		groups: [
 			{
 				name: "予約の登録",
-				icon: "phone",
 				items: [
 					main("phone", "電話予約"),
-					main("armchair", "自動配席"),
+					top("armchair", "自動配席"),
 					main("arrow-left-right", "席の入れ替え"),
 					more("lock", "卓を固定する/予約の指定"),
 					main("clock-plus", "満席時の別の/時刻の案内"),
@@ -96,9 +97,8 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "台帳の表示・操作",
-				icon: "chart-gantt",
 				items: [
-					main("chart-gantt", "タイムライン"),
+					top("chart-gantt", "タイムライン"),
 					more("list", "リスト"),
 					main("layout-grid", "フロア"),
 					more("calendar-days", "カレンダー"),
@@ -110,9 +110,8 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "ネット予約",
-				icon: "smartphone",
 				items: [
-					main("smartphone", "ネット/予約ページ"),
+					{ ...top("smartphone", "ネット/予約ページ"), nameSp: "ネット予約/ページ" },
 					main("soup", "アプリ予約"),
 					main("book-open", "コース予約"),
 					more("sofa", "席種の選択"),
@@ -126,9 +125,8 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "顧客と受付の管理",
-				icon: "contact",
 				items: [
-					main("contact", "顧客情報"),
+					top("contact", "顧客情報"),
 					main("history", "来店履歴"),
 					main("heart", "アレルギー・/好みの記録"),
 					more("merge", "重複した/顧客の統合"),
@@ -140,7 +138,6 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "分析・設定",
-				icon: "chart-column",
 				items: [
 					more("file-text", "日報"),
 					main("chart-column", "予約・/来店の分析"),

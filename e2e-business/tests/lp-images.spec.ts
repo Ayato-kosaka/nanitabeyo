@@ -34,7 +34,8 @@ test("店舗向けサイトの画像は、すべて一覧にあり、出所・�
 /*
 #2194 【設計】店舗向けサイトに載せる画面の画像を、動作する見本の台帳から撮る。描き起こした画面は、
 アプリが変わった日から事実と違う絵になる。検査ではないので、LP_IMAGES が無いときは実行しない。
-画像の名前は images.ts と同じ。ledger-small は、ledger を縮小する。幅を images.ts の値に合わせて WebP にし、public/lp/ に置く。
+画像の名前は images.ts と同じ。ledger-small は、ledger を縮小する。幅を images.ts の値に合わせて WebP にし、
+public/lp/ に置く。
 
     LP_IMAGES=/tmp/lp pnpm --filter e2e-business exec playwright test tests/lp-images.spec.ts --project=pc
 */
@@ -115,12 +116,6 @@ test.describe("画像の撮影", () => {
 		await openLedger(page, 1120, 779);
 		await hideDemoBar(page);
 		await save(page, "ledger", { x: 0, y: 0, width: 1120, height: 778.5 });
-		await page.setViewportSize({ width: 400, height: 844 });
-		await page.reload();
-		await page.locator("[data-card]").first().waitFor();
-		await hideDemoBar(page);
-		const { y } = await boxOf(timeline(page));
-		await save(page, "ledger-part", { x: 0, y, width: 400, height: 300 });
 	});
 
 	test("席の移動の前と後", async ({ page }) => {
@@ -140,7 +135,7 @@ test.describe("画像の撮影", () => {
 		await crop("seating-after");
 	});
 
-	test("通信が切れている間の登録と、接続の回復", async ({ page, guard }) => {
+	test("通信が切れている間の登録", async ({ page, guard }) => {
 		guard.allow(NETWORK_NOISE);
 		await openLedger(page, 900, 539);
 		await page.getByTestId("demo-cut").click();
@@ -164,26 +159,6 @@ test.describe("画像の撮影", () => {
 		});
 		await save(page, "offline");
 		await save(page, "offline-card", await around(51));
-
-		// スマートフォンの表示では、帯と該当の行だけを使う
-		await page.getByRole("button", { name: "時間軸を縮小する" }).click();
-		await page.setViewportSize({ width: 560, height: 700 });
-		await save(page, "offline-bar", await boxOf(strip));
-		const rows = async (name: string, first: string, count: number) => {
-			await showRows(page, first, 46);
-			const { y } = await boxOf(timeline(page));
-			await save(page, name, { x: 0, y: y + 40, width: 560, height: 52 * count - 0.5 });
-		};
-		await rows("offline-row", "T3", 2);
-		await page.getByTestId("demo-cut").evaluate((button: HTMLButtonElement) => button.click());
-		const toast = page.getByText(/接続が回復し/);
-		await toast.waitFor();
-		// 下から表示する動きが終わってから、位置を測る
-		await page.waitForTimeout(600);
-		await save(page, "online-notice", await boxOf(page.getByTestId("toast")));
-		await closeToast(page, /接続が回復し/);
-		await expect(card).not.toContainText("仮予約");
-		await rows("online-row", "T4", 1);
 	});
 
 	test("予約の登録", async ({ page }) => {
@@ -199,18 +174,6 @@ test.describe("画像の撮影", () => {
 			box.scrollTop += label.getBoundingClientRect().top - box.getBoundingClientRect().top - 14;
 		});
 		await save(page, "booking");
-		const { x, width } = await boxOf(panel);
-		const top = (await boxOf(panel.getByText("人数", { exact: true }))).y - 4;
-		const firstTimes = await boxOf(panel.getByRole("button", { name: /^18:45/ }));
-		const height = firstTimes.y + firstTimes.height + 4 - top;
-		await save(page, "booking-part", { x: x + (width - 471) / 2, y: top, width: 471, height });
-	});
-
-	test("自動配席の結果", async ({ page }) => {
-		await openLedger(page, 320, 900);
-		await hideDemoBar(page);
-		await fillBooking(page, "4名", "19:00");
-		await save(page, "booking-result", await boxOf(page.getByTestId("seat-result")));
 	});
 
 	test("お客様の予約ページ", async ({ page }) => {
@@ -223,5 +186,113 @@ test.describe("画像の撮影", () => {
 			for (const name of names) name.textContent = "炉ばた 灯り";
 		});
 		await save(page, "guest");
+	});
+
+	/*
+	#2238 【設計】スマートフォンの表示では、画面の一部だけを、端末での文字の大きさ（12px 以上）のまま使う。
+	切り出すときに、次の部分を除く。ledger-rows・offline-rows: 左のメニューと定員の列、最初の予約より前の時刻。
+	seating-part: 同じ部分と、T7・T4 のほかの行。floor: T4・T5 の行と、登録した後の通知のほかの部分（左右の端は、地の色を延ばす）。
+	booking-part:「ほかの時刻」の行。guest-part: 人数と日付の部分。ledger-list: 夜の 3 件のほかの行。
+	*/
+	test.describe("スマートフォンの表示で使う部分", () => {
+		test.use({ deviceScaleFactor: 3 });
+		test("予約台帳", async ({ page }) => {
+			await useNarrowScale(page);
+			await openLedger(page, 900, 640);
+			await hideDemoBar(page);
+			await showRows(page, "T1", 0);
+			await save(page, "ledger-rows");
+			await page.setViewportSize({ width: 300, height: 2600 });
+			await page.goto("/app/demo/ledger/list");
+			await page.getByRole("button", { name: "着席する" }).first().waitFor();
+			await hideDemoBar(page);
+			await save(page, "ledger-list");
+		});
+
+		test("席の移動の後", async ({ page }) => {
+			await useNarrowScale(page);
+			await openLedger(page, 900, 700);
+			await hideDemoBar(page);
+			await fillBooking(page, "4名", "20:30", "西村 早苗");
+			await expect(page.getByTestId("seat-result")).toContainText("T7 から T4 へ移動します");
+			await page.getByRole("button", { name: "予約を登録する", exact: true }).last().click();
+			await closeToast(page, /予約を登録しました/);
+			await showRows(page, "T4", 0);
+			await save(page, "seating-part");
+		});
+
+		test("通信が切れている間の登録", async ({ page, guard }) => {
+			guard.allow(NETWORK_NOISE);
+			await useNarrowScale(page);
+			await openLedger(page, 900, 820);
+			// 前後の卓の予約が、画像の左端で途切れない日付
+			for (const date of ["12月25日", "12月26日"]) {
+				await page.getByRole("button", { name: "翌日" }).click();
+				await page.getByText(date).waitFor();
+			}
+			await page.getByTestId("demo-cut").click();
+			await hideDemoBar(page);
+			await fillBooking(page, "4名", "17:00", "森 沙織");
+			await page.getByRole("button", { name: "仮予約で登録する" }).click();
+			await closeToast(page, /仮予約として登録しました/);
+			await showRows(page, "T6", 0);
+			await save(page, "offline-rows");
+		});
+
+		test("フロア", async ({ page }) => {
+			// 端末の枠の内側に、T4・T5 の行が収まる幅
+			await openLedger(page, 332, 900);
+			await page.goto("/app/demo/ledger/floor");
+			await hideDemoBar(page);
+			// 登録した予約が、画像に入る卓（T5）へ、ほかの予約の移動なしに配席される日付と時刻
+			for (const date of ["12月25日", "12月26日"]) {
+				await page.getByRole("button", { name: "翌日" }).click();
+				await page.getByText(date).waitFor();
+			}
+			await fillBooking(page, "4名", "17:15", "森 沙織");
+			await expect(page.getByTestId("seat-result")).toContainText("T5 に配席します");
+			await page.getByRole("button", { name: "予約を登録する", exact: true }).last().click();
+			await page.getByText(/登録しました（T5）/).waitFor();
+			await page.getByRole("slider").fill(String(17 * 60 + 15));
+			await save(page, "floor");
+		});
+
+		test("予約の登録", async ({ page }) => {
+			await openLedger(page, 250, 1000);
+			await hideDemoBar(page);
+			await fillBooking(page, "4名", "19:00");
+			await expect(page.getByTestId("seat-result")).toContainText("T7 に配席します");
+			await page.waitForTimeout(600);
+			await page
+				.getByText("時刻", { exact: true })
+				.last()
+				.evaluate((label) => {
+					for (let box = label.parentElement; box; box = box.parentElement) box.scrollLeft = 0;
+				});
+			const from = await boxOf(page.getByText("時刻", { exact: true }).last());
+			const to = await boxOf(page.getByTestId("seat-result"));
+			const y = from.y - 10;
+			await save(page, "booking-part", { x: from.x - 8, y, width: 234, height: to.y + to.height + 10 - y });
+		});
+
+		test("お客様の予約ページ", async ({ page }) => {
+			await page.setViewportSize({ width: 282, height: 1100 });
+			await openGuestPages(page, { booking: "open" });
+			// 夜の時刻だけを、文字が 12px より小さくなる注記（残りわずか）の無い状態で表示する
+			await page.route(/\/v1\/restaurants\/[^/]+\/booking\/slots/, async (route) => {
+				const startMs = Date.parse(`${DAY}T17:00:00+09:00`);
+				const slots = Array.from({ length: 9 }, (_, index) => {
+					const start = startMs + index * 30 * 60_000;
+					const state = { isFew: false, isAvailable: true, reason: null, shortStay: null };
+					return { startMs: start, endMs: start + 2 * 3_600_000, minute: 17 * 60 + index * 30, ...state };
+				});
+				await route.fulfill({
+					json: { success: true, data: { date: DAY, slots, dayReason: null, alternatives: null } },
+				});
+			});
+			await page.goto(`/r/${KEY}?date=${DAY}&party=2`);
+			await page.getByText("19:00").first().waitFor();
+			await save(page, "guest-part");
+		});
 	});
 });
