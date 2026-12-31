@@ -384,7 +384,11 @@ export async function publishDraftPosts(
   }
   if (left.length < posts.length) await saveDraftPosts(tx, storeId, left);
   const unread = await tx.dish_media.findMany({
-    where: { id: { in: [...registeredIds] }, thumbnail_path: '' },
+    where: {
+      id: { in: [...registeredIds] },
+      deleted_at: null,
+      thumbnail_path: '',
+    },
     select: { id: true },
   });
   await enqueuePostDetails(
