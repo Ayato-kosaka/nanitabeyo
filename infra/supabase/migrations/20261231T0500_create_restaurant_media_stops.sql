@@ -16,6 +16,9 @@
 --   DROP TABLE IF EXISTS restaurant_media_stops;
 -- ==============================================================================
 
+-- ロックを待つ時間の上限。理由は 20261231T0000 と同じ。停止した場合は、このファイルをもう一度流す
+SET lock_timeout = '2s';
+
 CREATE TABLE IF NOT EXISTS restaurant_media_stops (
   id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   restaurant_id       uuid NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
@@ -66,3 +69,5 @@ BEGIN
 END $$;
 
 COMMENT ON TABLE restaurant_media_stops IS '運営が停止した写真・動画（店舗とファイルの場所）と SNS の投稿（店舗マスターと投稿の ID）。行がある間は、登録・表示に戻す・複製を拒否する';
+
+RESET lock_timeout;

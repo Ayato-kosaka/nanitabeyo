@@ -15,6 +15,9 @@
 --   DROP TABLE IF EXISTS dish_review_comments;
 -- ==============================================================================
 
+-- ロックを待つ時間の上限。理由は 20261231T0000 と同じ。停止した場合は、このファイルをもう一度流す
+SET lock_timeout = '2s';
+
 CREATE TABLE IF NOT EXISTS dish_review_comments (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   dish_review_id    uuid NOT NULL REFERENCES dish_reviews(id) ON DELETE CASCADE,
@@ -83,3 +86,5 @@ BEGIN
 END $$;
 
 COMMENT ON TABLE dish_review_comments IS 'レビューへのコメントと返信。owner_store_id がある行は、店舗の公式アカウントの名義';
+
+RESET lock_timeout;

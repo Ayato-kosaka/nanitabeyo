@@ -6,13 +6,21 @@
 --   ON UPDATE の指定が無いため、dish_media.dish_id を変更すると 23503 で拒否される。
 --   料理カテゴリーの整理は、SNS の投稿がある料理でここに当たり、途中で停止する。
 --
+-- 【流し方】利用の少ない時間に流す。外部キーの張り直しは、dish_media と埋め込みの表の、両方の読み書きを一時的に止める。
+--   SNS の投稿の登録と重なると、どちらかが deadlock（40P01）で失敗することがある。
+--   長い取引があると、2 秒待った後に lock timeout（55P03）で停止する。失敗した場合は、このファイルをもう一度流す。
+--
 -- 【既存データへの影響】なし。行は変わらない。
 --
 -- 【ロールバック】不具合の修正のため、通常は戻さない。
---   ALTER TABLE dish_media_external_embeddings DROP CONSTRAINT IF EXISTS dmee_dish_media_dish_fk;
---   ALTER TABLE dish_media_external_embeddings ADD CONSTRAINT dmee_dish_media_dish_fk
---     FOREIGN KEY (dish_media_id, dish_id) REFERENCES dish_media (id, dish_id) ON DELETE CASCADE;
+--   ALTER TABLE dish_media_external_embeddings
+--     DROP CONSTRAINT IF EXISTS dmee_dish_media_dish_fk,
+--     ADD CONSTRAINT dmee_dish_media_dish_fk
+--       FOREIGN KEY (dish_media_id, dish_id) REFERENCES dish_media (id, dish_id) ON DELETE CASCADE;
 -- ==============================================================================
+
+-- ロックを待っている間、後から来た読み書きも、すべてその後ろで待つ。長い取引の終わりまで待たせないため、上限を置く
+SET lock_timeout = '2s';
 
 -- 外部キーの無い時間を作らないため、置き換えを 1 つの文にまとめる
 DO $$
@@ -32,3 +40,5 @@ END $$;
 
 -- 既存の行の確認は、投稿の書き込みを止めないロックで行うため、上と分ける。確認済みの場合は何もしない
 ALTER TABLE dish_media_external_embeddings VALIDATE CONSTRAINT dmee_dish_media_dish_fk;
+
+RESET lock_timeout;
