@@ -95,12 +95,12 @@
 	"channel_mappings": {
 		"name": "外部連携の対応表",
 		"description": "外部サービスの項目 1 件と、本システムの項目の対応",
-		"reason": "名称や ID が異なる卓・席種・コースを正しく結び付けるため",
+		"reason": "名称や ID が異なる卓・席種・コース・品目を正しく結び付けるため",
 		"personalData": false,
 		"columns": {
 			"id": { "name": "対応 ID" },
 			"connection_id": { "name": "接続 ID" },
-			"kind": { "name": "項目の種別", "note": "卓・席種・コース・予約サイト" },
+			"kind": { "name": "項目の種別", "note": "卓・席種・コース・予約サイト・メニュー品目" },
 			"external_id": { "name": "外部の ID", "note": "外部サービス側の識別番号" },
 			"external_name": { "name": "外部の名称", "note": "外部サービス側の表示名" },
 			"internal_id": { "name": "対応先の ID", "note": "本システム側の ID。空欄は未対応" },
@@ -145,7 +145,6 @@
 		"columns": {
 			"id": { "name": "コース ID" },
 			"store_id": { "name": "店舗 ID" },
-			"menu_item_id": { "name": "メニュー品目 ID", "note": "店舗のメニューに対応する品目" },
 			"name": { "name": "コース名" },
 			"description": { "name": "説明" },
 			"price_amount": { "name": "価格", "note": "未設定も可" },
@@ -580,7 +579,8 @@
 			"quantity": { "name": "数量" },
 			"unit_amount": { "name": "予約時の単価" },
 			"currency": { "name": "通貨", "note": "既定は日本円（JPY）" },
-			"note": { "name": "備考" }
+			"note": { "name": "備考" },
+			"content": { "name": "予約時のコースの説明", "note": "コースの変更・削除の後も変わらない" }
 		}
 	},
 	"reservation_events": {

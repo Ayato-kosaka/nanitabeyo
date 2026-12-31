@@ -248,7 +248,7 @@
 				{
 					"id": "c1",
 					"name": "メニュー",
-					"description": "店舗が登録した品目と、一覧を区切る見出しを持つ。写真・動画は利用者の投稿と同じ表に置き、品目に対応させる。運営が掲載を停止した写真と投稿は、別の表に記録する。",
+					"description": "店舗が登録した品目と、一覧を区切る見出しを持つ。品目は、店舗と料理カテゴリーの組み合わせである料理に対応させる。写真・動画は利用者の投稿と同じ表に置き、品目に対応させる。運営が掲載を停止した写真と投稿は、別の表に記録する。",
 					"tables": [
 						"public.restaurant_menu_sections",
 						"public.restaurant_menu_items",
@@ -257,25 +257,22 @@
 						"public.dish_media",
 						"public.restaurant_media_stops"
 					],
-					"related": ["public.restaurants", "public.dish_categories", "booking.courses", "public.dishes"]
+					"related": ["public.restaurants", "public.dishes"]
 				},
 				{
 					"id": "c2",
 					"name": "店舗ページ",
-					"description": "店舗マスターに、店舗が登録した情報と連絡先を別の表で加える。",
+					"description": "店舗マスターに、店舗が登録した情報と、SNS を含む連絡先を別の表で加える。",
 					"tables": [
 						"public.restaurants",
 						"public.restaurant_profiles",
 						"public.restaurant_photos",
 						"public.restaurant_news",
-						"public.restaurant_social_accounts",
-						"public.restaurant_featured_media",
-						"public.restaurant_replies",
 						"public.restaurant_hours_exceptions",
 						"public.restaurant_links",
 						"public.restaurant_reports"
 					],
-					"related": ["public.dish_media", "public.dish_reviews", "business.stores"]
+					"related": ["business.stores"]
 				},
 				{
 					"id": "c3",

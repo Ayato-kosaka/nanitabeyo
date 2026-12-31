@@ -147,6 +147,10 @@
 			"site_opens": { "name": "サイトの表示数", "note": "公式サイトを開いた回数" },
 			"reservations": { "name": "予約数" },
 			"visits": { "name": "来店数" },
+			"dish_category_id": {
+				"name": "料理カテゴリー ID",
+				"note": "集計した日の値。品目の料理を変えても、過去の日は変わらない"
+			},
 			"updated_at": { "name": "更新日時" }
 		}
 	},
