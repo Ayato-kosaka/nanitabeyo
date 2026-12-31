@@ -86,6 +86,25 @@ const submit = async (command: Parameters<TestStore['mutation']>[0]) => {
   );
   expect(reply.data.results[0].reason).toBeNull();
 };
+/** 店の人が、予約を次の日の同じ時刻へ動かす */
+const moveToNextDay = async (id: string): Promise<number> => {
+  const startMs = store.at(18, 0, nextDay(DATE));
+  const reply = await store.manager.call(
+    'post',
+    store.path('/mutations'),
+    store.mutation(
+      {
+        type: 'reservation.update',
+        id,
+        changes: { startMs },
+        override: '電話で聞いた',
+      },
+      { serviceDate: nextDay(DATE) },
+    ),
+  );
+  expect(reply.data.results[0].reason).toBeNull();
+  return startMs;
+};
 const stockAt = async (hour: number) => {
   const day = (await site()).inventory.find(
     ({ serviceDate }) => serviceDate === DATE,
@@ -211,21 +230,7 @@ describe('サイトから届いた予約', () => {
 
   it('店が日付を直した予約にも、サイトの人数の変更が入る', async () => {
     const booking = await book();
-    const startMs = store.at(18, 0, nextDay(DATE));
-    const moved = await store.manager.call(
-      'post',
-      store.path('/mutations'),
-      store.mutation(
-        {
-          type: 'reservation.update',
-          id: booking.reservationId!,
-          changes: { startMs },
-          override: '電話で聞いた',
-        },
-        { serviceDate: nextDay(DATE) },
-      ),
-    );
-    expect(moved.data.results[0].reason).toBeNull();
+    const startMs = await moveToNextDay(booking.reservationId!);
     await act({
       type: 'change',
       externalId: booking.externalId,
@@ -384,7 +389,13 @@ describe('サイトから届いた予約', () => {
               last = inbound
                 .receive(id, wire({ version: 3, adults: 2 }))
                 .finally(() => (isDone = true));
-              while (!isDone && !(await isLockAwaited())) await sleep(10);
+              const giveUpMs = Date.now() + 3_000;
+              while (!isDone && !(await isLockAwaited())) {
+                if (Date.now() > giveUpMs) {
+                  throw new Error('最後の通知が、順番待ちにも完了にもならない');
+                }
+                await sleep(10);
+              }
             },
           }),
       );
@@ -392,6 +403,94 @@ describe('サイトから届いた予約', () => {
       await last;
       expect(await reservations()).toMatchObject([{ partySize: 2 }]);
       expect(await results()).toEqual(['processed', 'processed', 'processed']);
+    });
+
+    // 台帳が先に 1 名になっていると、1 名の通知では台帳に書くものが無い
+    describe('店が先に同じ人数へ直していた', () => {
+      const correct = async () =>
+        submit({
+          type: 'reservation.update',
+          id: (await reservations())[0].id,
+          changes: { partySize: 1 },
+          override: '電話で聞いた',
+        });
+
+      it('書くものが無いと決めた後、記録の前に届いても、最後の姿になる', async () => {
+        await correct();
+        const steps = inbound as unknown as {
+          nextStep: (...args: unknown[]) => Promise<unknown>;
+        };
+        const nextStep = steps.nextStep.bind(inbound);
+        jest
+          .spyOn(steps, 'nextStep')
+          .mockImplementationOnce(async (...args) => {
+            const step = await nextStep(...args);
+            await inbound.receive(id, wire({ version: 3, adults: 2 }));
+            return step;
+          });
+        await inbound.receive(id, wire({ version: 2, adults: 1 }));
+        expect(await reservations()).toMatchObject([{ partySize: 2 }]);
+        expect(await results()).toEqual(['processed', 'ignored', 'processed']);
+      });
+
+      it('書く直前に直していても、最後の姿になる', async () => {
+        onNextWrite((write) => async (input) => {
+          await correct();
+          const result = await write(input);
+          await inbound.receive(id, wire({ version: 3, adults: 2 }));
+          return result;
+        });
+        await inbound.receive(id, wire({ version: 2, adults: 1 }));
+        expect(await reservations()).toMatchObject([{ partySize: 2 }]);
+        expect(await results()).toEqual(['processed', 'ignored', 'processed']);
+      });
+    });
+
+    describe('書く直前に、店が別の日へ動かした', () => {
+      const move = async () => moveToNextDay((await reservations())[0].id);
+
+      it('動かした先の日に当て直す', async () => {
+        onNextWrite((write) => async (input) => {
+          await move();
+          return write(input);
+        });
+        await inbound.receive(id, wire({ version: 2, adults: 3 }));
+        expect(await reservations(nextDay(DATE))).toMatchObject([
+          { startMs: store.at(18, 0, nextDay(DATE)), partySize: 3 },
+        ]);
+        expect(await results()).toEqual(['processed', 'processed']);
+      });
+
+      it('断られた所で落ちても、控えから入る', async () => {
+        onNextWrite((write) => async (input) => {
+          await move();
+          await write(input);
+          throw new Error('crash');
+        });
+        await expect(
+          inbound.receive(id, wire({ version: 2, adults: 3 })),
+        ).rejects.toThrow('crash');
+        await settle();
+        expect(await reservations(nextDay(DATE))).toMatchObject([
+          { partySize: 3 },
+        ]);
+        expect(await results()).toEqual(['processed', 'processed']);
+      });
+    });
+
+    it('同じ日で断られ続けるものは、失敗と記録して受信箱に出す', async () => {
+      jest.spyOn(api.get(LedgerWriter), 'write').mockResolvedValue({
+        outcome: 'rejected',
+        code: 'wrong_service_date',
+        reason: null,
+        warnings: [],
+        seq: null,
+        isRepeat: true,
+      });
+      await inbound.receive(id, wire({ version: 2, adults: 3 }));
+      expect(await results()).toEqual(['processed', 'failed']);
+      const inbox = Object.values((await store.readLedger()).inbox);
+      expect(inbox.map(({ kind }) => kind)).toContain('correction');
     });
 
     it('取り消しを戻した所で落ちても、控えから残りの変更が入る', async () => {

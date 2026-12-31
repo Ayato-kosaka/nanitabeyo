@@ -26,6 +26,7 @@ import { newHumanCode } from '../../../core/business/secrets';
 import {
   enqueueOutbox,
   LedgerWriter,
+  type LedgerWriteResult,
   OutboxRegistry,
 } from '../../../core/ledger';
 import { ChannelLinks, type Mapped, mappingKey } from './channel-links.service';
@@ -51,9 +52,10 @@ class Superseded extends Error {}
  * 同じ通知が 2 回来ても・順番が入れ替わっても・途中で落ちて送り直しても、最後の姿は同じになる。
  * 店が直した項目は、サイトの側で変わったときだけ上書きする（電話で聞いた内容を消さない）。
  *
- * #2359 «サイトの側で変わったか» は、前に台帳へ入れた姿と比べて決める。そのため、
+ * #2359 «サイトの側で変わったか» は、前に届いた姿と比べて決める。そのため、
  * - 台帳への書き込みと «反映済み» の記録は、同じトランザクションで確定する
- * - 同じ予約の «届いた» と «書き込み» の確定は、1 つずつ行う。次の通知が届いた後に、前の姿は確定しない
+ * - 同じ予約の «届いた» と «反映済み» の確定は、1 つずつ行う。次の通知が届いた後に、前の姿は確定しない
+ * - 確定しなかった姿とも比べる。2 名 → 1 名 → 2 名の 1 名を飛ばすと、変わっていないように見える
  */
 @Injectable()
 export class ChannelInboundService implements OnModuleInit {
@@ -127,8 +129,7 @@ export class ChannelInboundService implements OnModuleInit {
   }
 
   async process(id: string): Promise<ChannelReceipt> {
-    const { db } = this.transaction;
-    const row = await db.inbound_events.findUnique({
+    const row = await this.transaction.db.inbound_events.findUnique({
       where: { id },
       include: { channel_connections: true },
     });
@@ -136,29 +137,43 @@ export class ChannelInboundService implements OnModuleInit {
       return { result: 'ignored', reason: 'duplicate' };
     }
     const connection = row.channel_connections;
-    const receipt = await this.apply(connection, row);
-    await this.record(db, id, receipt);
+    const receipt = await this.settle(row, await this.apply(connection, row));
     await this.links.noteSuccess(connection);
     return receipt;
   }
 
-  /** 結果を残す。台帳と一緒に «反映済み» と記録したものは、変えない */
+  /** 台帳に書くものが無かった通知も、新しい通知が届いていないと確かめてから «反映済み» にする */
+  private settle(
+    row: inbound_events,
+    receipt: ChannelReceipt,
+  ): Promise<ChannelReceipt> {
+    return this.transaction.run(async (tx) => {
+      await lockBooking(tx, row.connection_id, bookingOf(row));
+      const isLate =
+        receipt.result === 'processed' && (await this.isOld(tx, row));
+      const settled = isLate ? OLDER : receipt;
+      return (await this.record(tx, row.id, settled)) ? settled : receipt;
+    });
+  }
+
+  /** 結果を残す。台帳と一緒に «反映済み» と記録したものは変えず、false を返す */
   private async record(
-    db: Tx,
+    tx: Tx,
     id: string,
     { result, reason }: ChannelReceipt,
-  ): Promise<void> {
-    await db.inbound_events.updateMany({
+  ): Promise<boolean> {
+    const { count } = await tx.inbound_events.updateMany({
       where: { id, status: 'received' },
       data: { status: result, error: reason, processed_at: new Date() },
     });
+    return count > 0;
   }
 
   private async apply(
     connection: channel_connections,
     row: inbound_events,
   ): Promise<ChannelReceipt> {
-    const next = row.payload as unknown as ChannelBooking;
+    const next = bookingOf(row);
     const { storeId, adapter } = {
       storeId: connection.store_id,
       adapter: this.links.adapterOf(connection),
@@ -173,15 +188,17 @@ export class ChannelInboundService implements OnModuleInit {
       const step = await this.nextStep(connection, row, next, mapped);
       if ('result' in step) return step;
       const { command, atMs } = step;
+      const serviceDate = serviceDateOf(atMs);
       // 取り消しを戻した後には、内容の変更が残っていることがある
       const isLast =
         command.type !== 'reservation.action' || command.action !== 'restore';
-      let result;
+      let result: LedgerWriteResult;
       try {
         result = await this.writer.write({
           storeId,
-          mutationId: uuidFrom(row.id, contentHash(command)),
-          serviceDate: serviceDateOf(atMs),
+          // 店が日を動かした後は、同じ操作でも別の日に当てる
+          mutationId: uuidFrom(row.id, contentHash([serviceDate, command])),
+          serviceDate,
           command,
           channel: 'media',
           actor: {
@@ -199,7 +216,10 @@ export class ChannelInboundService implements OnModuleInit {
         if (error instanceof Superseded) return OLDER;
         throw error;
       }
-      const isRace = ['already_exists', 'id_reused'].includes(result.code);
+      // 操作を決めてから書くまでに、台帳が変わった。同じ日で 2 回目なら、読み直しても変わらない
+      const isRace =
+        result.code === 'already_exists' ||
+        (result.code === 'wrong_service_date' && !result.isRepeat);
       if (result.outcome === 'rejected' && !isRace) {
         await this.report(connection, next, 'channel_rejected', result.code);
         return { result: 'failed', reason: 'rejected_by_ledger' };
@@ -274,9 +294,9 @@ export class ChannelInboundService implements OnModuleInit {
           }
         : { result: 'ignored', reason: 'already_cancelled' };
     }
-    const previous = await this.previousOf(row, next);
+    const earlier = await this.earlierOf(row);
     const changes = changesOf(
-      previous && wishOf(previous, mapped),
+      earlier.map((booking) => wishOf(booking, mapped)),
       wish,
       target,
     );
@@ -289,7 +309,7 @@ export class ChannelInboundService implements OnModuleInit {
 
   /** もっと新しい姿が、もう届いているか */
   private async isOld(db: Tx, row: inbound_events): Promise<boolean> {
-    const { externalId, revision } = row.payload as unknown as ChannelBooking;
+    const { externalId, revision } = bookingOf(row);
     const [found] = await db.$queryRaw<{ id: string }[]>`
       SELECT id FROM booking.inbound_events
       WHERE connection_id = ${row.connection_id}::uuid AND id <> ${row.id}::uuid
@@ -298,20 +318,20 @@ export class ChannelInboundService implements OnModuleInit {
     return !!found;
   }
 
-  /** 前に台帳へ入れた姿 */
-  private async previousOf(
-    row: inbound_events,
-    { externalId, revision }: ChannelBooking,
-  ): Promise<ChannelBooking | null> {
-    const [found] = await this.transaction.db.$queryRaw<
-      { payload: ChannelBooking }[]
+  /** 最後に台帳へ入れた姿と、その後に届いて、入れる前に次が届いた姿。1 つも入れていなければ空 */
+  private async earlierOf(row: inbound_events): Promise<ChannelBooking[]> {
+    const { externalId, revision } = bookingOf(row);
+    const found = await this.transaction.db.$queryRaw<
+      { payload: ChannelBooking; status: string }[]
     >`
-      SELECT payload FROM booking.inbound_events
-      WHERE connection_id = ${row.connection_id}::uuid AND id <> ${row.id}::uuid AND status = 'processed'
+      SELECT payload, status FROM booking.inbound_events
+      WHERE connection_id = ${row.connection_id}::uuid AND id <> ${row.id}::uuid
+        AND (status IN ('processed', 'received') OR error = ${OLDER.reason})
         AND payload->>'externalId' = ${externalId} AND (payload->>'revision')::bigint <= ${revision}::bigint
         AND payload->>'status' = 'booked' AND payload ? 'guest'
-      ORDER BY (payload->>'revision')::bigint DESC, received_at DESC LIMIT 1`;
-    return found?.payload ?? null;
+      ORDER BY (payload->>'revision')::bigint DESC, received_at DESC`;
+    const last = found.findIndex(({ status }) => status === 'processed');
+    return found.slice(0, last + 1).map(({ payload }) => payload);
   }
 
   /** 初めて見る席の種類・コースを対応表へ。名前が同じなら結び付く */
@@ -396,6 +416,8 @@ export class ChannelInboundService implements OnModuleInit {
 
 const PROCESSED: ChannelReceipt = { result: 'processed', reason: null };
 const OLDER: ChannelReceipt = { result: 'ignored', reason: 'older_revision' };
+const bookingOf = ({ payload }: inbound_events) =>
+  payload as unknown as ChannelBooking;
 
 /** ⚠️ 店の行（lockStore）より後に取る。これを持ったまま店の行を待つと、台帳の書き込みと互いに待ち続ける */
 const lockBooking = (
@@ -453,7 +475,7 @@ const detailsOf = (wish: Wish) => ({
 
 /** サイトの側で変わった項目のうち、台帳とまだ違うもの */
 function changesOf(
-  previous: Wish | null,
+  earlier: Wish[],
   next: Wish,
   row: reservations & {
     reservation_courses: { course_id: string | null; quantity: number }[];
@@ -482,7 +504,7 @@ function changesOf(
     (key) =>
       next[key] !== undefined &&
       !isSame(next[key], current[key]) &&
-      !(previous && isSame(next[key], previous[key])),
+      !(earlier.length && earlier.every((it) => isSame(next[key], it[key]))),
   );
   return changed.length === 0
     ? null
