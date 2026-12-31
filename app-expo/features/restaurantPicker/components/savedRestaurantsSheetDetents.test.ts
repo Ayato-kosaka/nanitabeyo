@@ -1,4 +1,9 @@
-import { SMALL_DETENT_HEIGHT, computeSmallDetent } from "./savedRestaurantsSheetDetents";
+import {
+	CARD_HEIGHT,
+	HEADER_HEIGHT_ESTIMATE,
+	computeSmallDetent,
+	smallDetentHeight,
+} from "./savedRestaurantsSheetDetents";
 
 /**
  * #1074 SavedRestaurantsSheet の small detent はウィンドウ高さから算出する。
@@ -15,12 +20,12 @@ describe("#1074 computeSmallDetent", () => {
 		expect(portrait).not.toBe(landscape);
 	});
 
-	it("縦長（844）は SMALL_DETENT_HEIGHT / 844 を返す", () => {
-		expect(computeSmallDetent(844)).toBe(SMALL_DETENT_HEIGHT / 844);
+	it("縦長（844）は、シートの高さ / 844 を返す", () => {
+		expect(computeSmallDetent(844)).toBe(smallDetentHeight() / 844);
 	});
 
-	it("横長（390）は SMALL_DETENT_HEIGHT / 390 を返す", () => {
-		expect(computeSmallDetent(390)).toBe(SMALL_DETENT_HEIGHT / 390);
+	it("横長（480）は、シートの高さ / 480 を返す", () => {
+		expect(computeSmallDetent(480)).toBe(smallDetentHeight() / 480);
 	});
 
 	it("非常に小さい高さでも clamp 上限の 0.5 を超えない", () => {
@@ -41,6 +46,13 @@ describe("#1074 computeSmallDetent", () => {
 
 	it("Infinity は 0.5 を返す（Infinity を返さない）", () => {
 		expect(computeSmallDetent(Infinity)).toBe(0.5);
+	});
+
+	it("案内の行数が増えて見出しが高くなると、その分だけ高くなり、店舗の行の下に余白が残る", () => {
+		const taller = HEADER_HEIGHT_ESTIMATE + 17;
+		expect(computeSmallDetent(844, taller) * 844).toBeCloseTo(smallDetentHeight() + 17);
+		// 見出し・行の上の余白 28・行・行の下の余白
+		expect(smallDetentHeight(taller) - (taller + 28 + CARD_HEIGHT)).toBeGreaterThanOrEqual(12);
 	});
 
 	it("戻り値は常に (0, 0.5] の範囲に収まる（TrueSheet の detent は 0〜1 の割合のため）", () => {

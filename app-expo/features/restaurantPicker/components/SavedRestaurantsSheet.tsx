@@ -17,7 +17,13 @@ import { RestaurantAvatar } from "@/components/RestaurantAvatar";
 import { InteractionManager } from "react-native";
 import { ScrollView } from "react-native";
 import { useContentWidth } from "@/hooks/useContentWidth";
-import { CARD_HEIGHT, LARGE_DETENT, computeSmallDetent } from "./savedRestaurantsSheetDetents";
+import {
+	CARD_HEIGHT,
+	HEADER_HEIGHT_ESTIMATE,
+	HEADER_MARGIN,
+	LARGE_DETENT,
+	computeSmallDetent,
+} from "./savedRestaurantsSheetDetents";
 import {
 	CAROUSEL_DRAG_RESET_TIMEOUT_MS,
 	configureCarouselPanGesture,
@@ -115,12 +121,14 @@ function useWidthMetrics() {
  * モジュール評価時の固定値ではなく `useWindowDimensions()` の高さから算出する。
  * `useWidthMetrics` と同様、`TrueSheet` の `detents` へ渡す配列を毎レンダー新規生成しないよう
  * `useMemo` でまとめる。
+ *
+ * @param headerHeight 見出しの高さ。案内の行数が言語と幅で変わるため、描いた後に測る
  */
-function useSheetDetents() {
+function useSheetDetents(headerHeight: number) {
 	const { height: windowHeight } = useWindowDimensions();
 	return useMemo(() => {
-		return [computeSmallDetent(windowHeight), LARGE_DETENT];
-	}, [windowHeight]);
+		return [computeSmallDetent(windowHeight, headerHeight), LARGE_DETENT];
+	}, [headerHeight, windowHeight]);
 }
 
 /**
@@ -146,7 +154,8 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 		const { colors } = useAppTheme();
 		const styles = useThemedStyles(createStyles);
 		const widthMetrics = useWidthMetrics();
-		const sheetDetents = useSheetDetents();
+		const [headerHeight, setHeaderHeight] = useState(HEADER_HEIGHT_ESTIMATE);
+		const sheetDetents = useSheetDetents(headerHeight);
 		const sheetRef = useRef<TrueSheet>(null);
 		const carouselRef = useRef<CarouselRef | null>(null);
 		const isDraggingRef = useRef(false);
@@ -311,7 +320,9 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 				dimmed={false}
 				scrollable={detentIndex === 1}
 				header={
-					<View style={styles.header}>
+					<View
+						style={styles.header}
+						onLayout={({ nativeEvent }) => setHeaderHeight(Math.ceil(nativeEvent.layout.height) + HEADER_MARGIN * 2)}>
 						{/* #1126 ネイティブのグラバーは draggable の切り替えで点滅するため、Android では自前で描画する */}
 						{GATES_SHEET_DRAG ? <View style={styles.grabber} /> : null}
 						<Text style={styles.savedRestaurantsTitle}>{i18n.t("SelectRestaurant.savedRestaurantList")}</Text>
@@ -525,7 +536,7 @@ const createStyles = (c: Palette) =>
 		},
 		header: {
 			paddingHorizontal: 16,
-			marginVertical: 8,
+			marginVertical: HEADER_MARGIN,
 		},
 		// #1126 TrueSheet のネイティブグラバー（32x4dp / 角丸 / 黒 40% / シート上端から 16dp）の写し。
 		// header の marginTop が 8 なので、top: 8 でシート上端から 16 になる。
