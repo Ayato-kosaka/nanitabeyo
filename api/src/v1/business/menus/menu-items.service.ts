@@ -407,7 +407,7 @@ export class MenuItemsService {
     store: StoreContext,
     itemIds: readonly string[],
     state: StockState,
-    /** 本日売り切れにする時間帯。null は昼と夜の両方 */
+    /** 変更する時間帯。null は昼と夜の両方 */
     slot: ServingSlot | null,
   ): Promise<ItemsResult> {
     const serviceDate = await this.reader.serviceDate(store);

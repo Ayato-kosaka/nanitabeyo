@@ -93,16 +93,25 @@ export function previousValues(item: MenuItem, set: MenuItemChange): MenuItemCha
 type Stock = Pick<MenuItem, "stock" | "soldOutSlots">;
 /** 保存した後の売り切れの表示。日付は比較にだけ使うため、固定の値でよい */
 const DAY = "2000-01-01";
-const stockAfter = ({ servingSlots }: MenuItem, state: StockState, slot: ServingSlot | null): Stock =>
-	stockOf({ ...stockColumns(state, DAY, slot), servingSlots }, DAY);
-/** 売り切れの状態に戻すために送信する値。昼だけ・夜だけの売り切れは、時間帯を付けて送信する */
-const stockInputOf = ({ stock, soldOutSlots }: Stock): { state: StockState; slot: ServingSlot | null } =>
-	stock === "available" && soldOutSlots.length === 1
-		? { state: "today", slot: soldOutSlots[0] }
-		: { state: stock, slot: null };
+const stockAfter = (item: MenuItem, state: StockState, slot: ServingSlot | null): Stock => {
+	const kept = (one: ServingSlot) => (item.soldOutSlots.includes(one) ? DAY : null);
+	const {
+		isAvailable,
+		lunchSoldOutOn = kept("lunch"),
+		dinnerSoldOutOn = kept("dinner"),
+	} = stockColumns(state, DAY, slot);
+	return stockOf({ isAvailable, lunchSoldOutOn, dinnerSoldOutOn, servingSlots: item.servingSlots }, DAY);
+};
+/** after の状態から before に戻すために送信する値。昼だけ・夜だけの売り切れに戻す場合は、時間帯を付けて送信する */
+const undoStock = (before: Stock, after: Stock): { state: StockState; slot: ServingSlot | null } => {
+	const [soldOut, ...others] = before.soldOutSlots;
+	if (before.stock !== "available" || !soldOut || others.length > 0) return { state: before.stock, slot: null };
+	const other = soldOut === "lunch" ? "dinner" : "lunch";
+	return after.soldOutSlots.includes(other) ? { state: "available", slot: other } : { state: "today", slot: soldOut };
+};
 
 type StockOptions = {
-	/** 本日売り切れにする時間帯。null は昼と夜の両方 */ slot?: ServingSlot | null;
+	/** 変更する時間帯。null は昼と夜の両方 */ slot?: ServingSlot | null;
 	isUndo?: boolean;
 };
 
@@ -165,19 +174,15 @@ export function useMenuEditor() {
 				action: {
 					label: t("undo"),
 					onPress: () => {
-						const groups = new Map<string, MenuItem[]>();
+						const groups = new Map<string, [ReturnType<typeof undoStock>, MenuItem[]]>();
 						for (const item of items) {
-							const key = JSON.stringify(stockInputOf(item));
-							groups.set(key, [...(groups.get(key) ?? []), item]);
+							const changed = { ...item, ...stockAfter(item, state, slot) };
+							const undo = undoStock(item, changed);
+							const key = JSON.stringify(undo);
+							groups.set(key, [undo, [...(groups.get(key)?.[1] ?? []), changed]]);
 						}
-						for (const group of groups.values()) {
-							const previous = stockInputOf(group[0]);
-							void setStock(
-								group.map((item) => ({ ...item, ...stockAfter(item, state, slot) })),
-								previous.state,
-								{ slot: previous.slot, isUndo: true },
-							);
-						}
+						for (const [undo, changed] of groups.values())
+							void setStock(changed, undo.state, { slot: undo.slot, isUndo: true });
 					},
 				},
 			});

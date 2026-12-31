@@ -233,10 +233,10 @@ export const stockInput = z
 	.object({
 		itemIds: z.array(idSchema).min(1).max(MAX_ITEMS_PER_REQUEST),
 		state: z.enum(STOCK_STATES),
-		/** 本日売り切れにする時間帯。省略は昼と夜の両方。指定した時間帯だけが売り切れになる */
+		/** 変更する時間帯。省略は昼と夜の両方。指定した場合、もう一方の時間帯は変えない */
 		slot: z.enum(SERVING_SLOTS).nullable().optional(),
 	})
-	.refine((input) => !input.slot || input.state === "today", { path: ["slot"], message: "slot_without_today" });
+	.refine((input) => !input.slot || input.state !== "until_back", { path: ["slot"], message: "slot_until_back" });
 export type StockInput = { itemIds: readonly string[]; state: StockState; slot?: ServingSlot | null };
 /** 変更後の料理。削除した料理は items に入らない */
 export type ItemsResult = {

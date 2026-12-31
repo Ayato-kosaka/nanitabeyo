@@ -42,12 +42,16 @@ describe("料理の変更", () => {
 		const after = { ...draftOf(item), allergens: ["chicken", "wheat"] as MenuItem["allergens"] };
 		expect(changedFields(draftOf(item), after)).toEqual([]);
 	});
-	it("変更した項目だけを送信する", () => {
-		const after = { ...draftOf(item), priceAmount: 720, description: "  にんにく醤油  " };
-		expect(changeOf(after, changedFields(draftOf(item), after))).toEqual({
+	it("変更した項目だけを送信する。昼と夜の価格は 1 組で送信し、価格を空欄にすると昼の価格も消す", () => {
+		const before = draftOf({ ...item, lunchPriceAmount: 650 });
+		const after = { ...before, priceAmount: 720, description: "  にんにく醤油  " };
+		expect(changeOf(after, changedFields(before, after))).toEqual({
 			priceAmount: 720,
+			lunchPriceAmount: 650,
 			description: "にんにく醤油",
 		});
+		const cleared = { ...before, priceAmount: null };
+		expect(changeOf(cleared, changedFields(before, cleared))).toEqual({ priceAmount: null, lunchPriceAmount: null });
 	});
 	it("アレルギーを «使用していない» に変更した場合は、選択していた品目を残さない", () => {
 		const after = { ...draftOf(item), allergenStatus: "none" as const };

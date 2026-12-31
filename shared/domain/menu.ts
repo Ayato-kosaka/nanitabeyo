@@ -111,16 +111,20 @@ export function stockOf(
 	const stock = !item.isAvailable ? "until_back" : soldOutSlots.length === slots.length ? "today" : "available";
 	return { stock, soldOutSlots };
 }
-export const stockColumns = (
-	state: StockState,
-	serviceDate: string,
-	/** 本日売り切れにする時間帯。null は昼と夜の両方 */
-	slot: ServingSlot | null = null,
-): SoldOutColumns => ({
-	isAvailable: state !== "until_back",
-	lunchSoldOutOn: state === "today" && slot !== "dinner" ? serviceDate : null,
-	dinnerSoldOutOn: state === "today" && slot !== "lunch" ? serviceDate : null,
-});
+/** undefined の列は変更しない */
+type StockChange = Pick<SoldOutColumns, "isAvailable"> & Partial<SoldOutColumns>;
+/**
+ * 売り切れの操作で変更する列。
+ * slot を指定した操作は、その時間帯だけを変える（昼と夜を別の担当者が操作しても、先の操作を取り消さないように）
+ */
+export const stockColumns = (state: StockState, serviceDate: string, slot: ServingSlot | null = null): StockChange => {
+	const soldOutOn = state === "today" ? serviceDate : null;
+	return {
+		isAvailable: state !== "until_back",
+		lunchSoldOutOn: slot === "dinner" ? undefined : soldOutOn,
+		dinnerSoldOutOn: slot === "lunch" ? undefined : soldOutOn,
+	};
+};
 
 // ---- 価格 ----
 
