@@ -2,8 +2,8 @@ import { Fragment } from "react";
 import { CONNECTIONS, CONTACT, FAQ, FAQ_FIRST, FAQ_TITLE, FLOW } from "./copy";
 import { type FunctionGroup, type FunctionItem, FUNCTIONS } from "./functions";
 import { Icon, type IconName } from "./icons";
-import { CONNECTION_NAMES } from "./preparing";
-import { type BlockProps, Button, linkTo, Pic, Rich, SoonTag, Wave, type Width } from "./ui";
+import { CONNECTION_NAMES, isPreparing } from "./preparing";
+import { type BlockProps, Button, Fold, linkTo, Pic, Rich, SoonTag, Wave, type Width } from "./ui";
 
 const countOf = (groups: readonly FunctionGroup[]) => groups.reduce((sum, group) => sum + group.items.length, 0);
 
@@ -34,6 +34,21 @@ const FunctionList = ({ items, d, className }: { items: readonly FunctionItem[];
 );
 
 export function Functions({ d, price }: BlockProps) {
+	const connections = (
+		<ul>
+			{CONNECTIONS.items.map(({ id, body }) => (
+				<li key={id}>
+					<p>
+						<b>{CONNECTION_NAMES[id]}</b>
+						<SoonTag of={id} />
+					</p>
+					<p>
+						<Rich text={body} />
+					</p>
+				</li>
+			))}
+		</ul>
+	);
 	return (
 		<div className="sec functions">
 			<h2>機能一覧</h2>
@@ -45,11 +60,13 @@ export function Functions({ d, price }: BlockProps) {
 							<em>{countOf(groups)}</em>機能
 							{(price || !isMonthly) && <span>{fee}</span>}
 						</p>
-						<FunctionList
-							d={d}
-							className="main-items"
-							items={d === "pc" ? groups.flatMap((group) => group.items).filter((item) => item.isMain) : groups}
-						/>
+						{d === "pc" && (
+							<FunctionList
+								d={d}
+								className="main-items"
+								items={groups.flatMap((group) => group.items).filter((item) => item.isMain)}
+							/>
+						)}
 						<details>
 							<summary>
 								<b>{d === "pc" ? `${countOf(groups)}機能をすべて表示する` : "すべて表示する"}</b>
@@ -69,22 +86,18 @@ export function Functions({ d, price }: BlockProps) {
 					</div>
 				))}
 			</div>
-			<div className="connections">
-				<h3>{CONNECTIONS.title}</h3>
-				<ul>
-					{CONNECTIONS.items.map(({ id, body }) => (
-						<li key={id}>
-							<p>
-								<b>{CONNECTION_NAMES[id]}</b>
-								<SoonTag of={id} />
-							</p>
-							<p>
-								<Rich text={body} />
-							</p>
-						</li>
-					))}
-				</ul>
-			</div>
+			{d === "pc" ? (
+				<div className="connections">
+					<h3>{CONNECTIONS.title}</h3>
+					{connections}
+				</div>
+			) : (
+				<div className="connections">
+					<Fold title={<h3>{CONNECTIONS.title}</h3>} tag={isPreparing("gourmet-sites") && <SoonTag of="pos" />}>
+						{connections}
+					</Fold>
+				</div>
+			)}
 		</div>
 	);
 }
@@ -167,17 +180,14 @@ export function Flow({ d, price }: BlockProps) {
 						<Steps steps={listing.steps} price={price} />
 						<p className="note">{listing.note.sp}</p>
 					</div>
-					<details className="flow-group">
-						<summary>
-							<span className="tag">{ledger.tag}</span>
-							{ledger.title.sp}
-							<i />
-						</summary>
-						{lead}
-						<Steps steps={steps} price={price} />
-						{note}
-						{apply}
-					</details>
+					<Fold title={ledger.title.sp}>
+						<div className="flow-group">
+							{lead}
+							<Steps steps={steps} price={price} />
+							{note}
+							{apply}
+						</div>
+					</Fold>
 				</>
 			)}
 		</div>
@@ -231,7 +241,7 @@ export function Faq({ d, price }: BlockProps) {
 	);
 }
 
-export function Contact({ price }: Pick<BlockProps, "price">) {
+export function Contact({ d, price }: BlockProps) {
 	const cards = [
 		{ copy: CONTACT.ask, image: "telOk", to: "ask" },
 		{ copy: CONTACT.doc, image: "explain", to: "doc" },
@@ -247,9 +257,11 @@ export function Contact({ price }: Pick<BlockProps, "price">) {
 			<ul>
 				{cards.map(({ copy: [reason, action], image, to }) => (
 					<li key={to}>
-						<div className="portrait">
-							<Pic name={image} />
-						</div>
+						{(d === "pc" || to === "signup") && (
+							<div className="portrait">
+								<Pic name={image} />
+							</div>
+						)}
 						<p>{reason}</p>
 						<Button to={to} kind={to === "signup" ? "btn-main" : "btn-sub"}>
 							{action}
@@ -257,10 +269,13 @@ export function Contact({ price }: Pick<BlockProps, "price">) {
 					</li>
 				))}
 			</ul>
-			<a className="demo-link" {...linkTo("full-demo")}>
-				{CONTACT.demo}
-				<i />
-			</a>
+			{/* スマートフォンでは、デモの操作は、説明文・デモの節・下部に固定するボタンにある */}
+			{d === "pc" && (
+				<a className="demo-link" {...linkTo("full-demo")}>
+					{CONTACT.demo}
+					<i />
+				</a>
+			)}
 		</div>
 	);
 }

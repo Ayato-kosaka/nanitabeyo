@@ -60,20 +60,23 @@ export const IMAGES = {
 	telOk: person("telok", 768, 1215),
 	ledger: screen("ledger", 2240, 1556, "予約台帳のタイムライン。卓ごとに、時刻の順で予約が並んでいる"),
 	ledgerSmall: screen("ledger-small", 1500, 1042, "予約台帳のタイムライン"),
-	ledgerPart: screen("ledger-part", 800, 600, "予約台帳のタイムライン。卓ごとに予約が並んでいる"),
 	seatingBefore: screen("seating-before", 1200, 600, "T7に21時からの予約が入っている予約台帳"),
 	seatingAfter: screen("seating-after", 1200, 600, "21時からの予約がT7からT4へ移動し、T7に4名の予約が入った予約台帳"),
+	/** 台帳の一部を拡大したもの。定員の列と、未配席の行を除いている */
+	ledgerPart: screen("ledger-part", 690, 496, "予約台帳のタイムライン。卓ごとに予約が並んでいる"),
+	/** 上が T7 の行、下が T4 の行。それぞれ、対象の予約だけを切り出したもの */
+	seatingPart: screen("seating-part", 480, 200, "4名の予約がT7に入り、21時からの予約がT7からT4へ移動した予約台帳"),
 	booking: screen("booking", 1700, 1082, "予約の登録画面。4名・19時を選択すると、T7に配席することを表示している"),
-	bookingPart: screen("booking-part", 942, 350, "人数と時刻を選択する欄。4名と19時を選択している"),
 	bookingResult: screen("booking-result", 576, 142, "T7に配席します。19時から21時まで、120分"),
 	offline: screen("offline", 1700, 1018, "インターネットに接続されていない状態で、予約を仮予約として登録した予約台帳"),
 	offlineBar: screen("offline-bar", 1120, 146, "インターネットに接続されていません。未送信1件"),
-	offlineRow: screen("offline-row", 1120, 206, "21時30分の予約に、仮予約と表示されている"),
 	offlineCard: screen("offline-card", 584, 102, "4名・21時30分の予約に、仮予約と表示されている"),
-	onlineNotice: screen("online-notice", 578, 104, "接続が回復し、1件を送信しました"),
-	onlineRow: screen("online-row", 1120, 102, "21時30分の予約から、仮予約の表示が消えている"),
 	guestPage: screen("guest", 620, 1073, "お客様がスマートフォンで開く予約ページ。人数・日付・時刻を選択できる"),
+	/** 予約ページの、人数と夜の時刻の部分だけを切り出したもの */
+	guestPart: screen("guest-part", 447, 316, "予約ページの一部。人数と、18時から19時までの時刻を選択できる"),
 	dishes: app("dishes", 1000, 1252, "アプリ「なに食べよ」の画面。握り寿司、焼き鳥、ステーキ、パスタの写真が並んでいる"),
+	/** スマートフォンの最初の画面。端末の地図の手前に、撮影したアプリの店舗の表示を拡大して重ねたもの */
+	hero: app("hero", 1175, 1400, "アプリ「なに食べよ」で、すし処 灯りを、握り寿司の写真・店舗名・価格帯で表示した画面"),
 	search: app("search", 680, 1472, "アプリで、エリア・時間帯・同行者を選択する画面"),
 	dish: app("dish", 680, 1472, "アプリで、焼き鳥の写真を表示し、料理を選択する画面"),
 	map: app("map", 680, 1472, "アプリで、焼き鳥を提供する近くの店舗を、地図と料理の写真で表示した画面"),
@@ -84,5 +87,7 @@ export const IMAGES = {
 		1472,
 		"アプリで、焼き鳥を提供する近くの店舗を、地図・料理の写真・価格帯で表示した画面",
 	),
+	/** 撮影したアプリの、店舗の表示の上半分 */
+	listing: app("listing", 640, 532, "アプリの店舗の表示。焼き鳥 とまり木の、焼き鳥の写真・店舗名・価格帯"),
 } satisfies Record<string, Image>;
 export type ImageName = keyof typeof IMAGES;

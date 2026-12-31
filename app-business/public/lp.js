@@ -108,6 +108,13 @@ function startSimulation(element) {
 		out("soon").hidden = preparing.length === 0;
 		out("soon").firstElementChild.textContent = preparing.join("と");
 	};
+	// スマートフォンでは、計算の欄を折りたたむ。ほかの節やメニューのリンクから移動した時は、開いて表示する
+	const fold = element.querySelector(".fold");
+	const open = () => {
+		if (fold) fold.open = true;
+	};
+	for (const link of document.querySelectorAll('a[href="#sim"]')) link.addEventListener("click", open);
+	if (location.hash === "#sim") open();
 	for (const button of element.querySelectorAll("[data-step]"))
 		button.addEventListener("click", () => {
 			count.textContent = Math.min(99, Math.max(1, Number(count.textContent) + Number(button.dataset.step)));
@@ -134,9 +141,9 @@ const conditionsOf = (element) =>
 		),
 	].join("、");
 
-/** 最初の画面のボタンが見えなくなってから表示し、お問い合わせの節より後では表示しない */
+/** 最初の画面と、その下の説明文のボタンが見えなくなってから表示し、お問い合わせの節より後では表示しない */
 function startBottomBar(bar) {
-	const first = document.querySelector("#hero .lp-sp .btn-main");
+	const first = document.getElementById("before-bar");
 	const last = document.getElementById("contact");
 	if (!bar || !first || !last) return;
 	const update = () => {

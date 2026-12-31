@@ -11,7 +11,7 @@ export type FunctionItem = {
 	/** パソコンの表示で、最初に見せる代表の機能 */
 	isMain?: boolean;
 };
-export type FunctionGroup = { name: string; icon: IconName; items: readonly FunctionItem[] };
+export type FunctionGroup = { name: string; items: readonly FunctionItem[] };
 const main = (icon: IconName, name: string): FunctionItem => ({ icon, name, isMain: true });
 const more = (icon: IconName, name: string): FunctionItem => ({ icon, name });
 
@@ -30,7 +30,6 @@ export const FUNCTIONS: readonly {
 		groups: [
 			{
 				name: "店舗ページ",
-				icon: "store",
 				items: [
 					main("clock", "店舗情報・/営業時間"),
 					main("calendar-off", "祝日・/臨時休業"),
@@ -40,7 +39,6 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "メニュー",
-				icon: "utensils",
 				items: [
 					main("utensils", "メニュー掲載"),
 					main("camera", "メニュー表の/写真から登録"),
@@ -54,7 +52,6 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "アナリティクス",
-				icon: "chart-column",
 				items: [
 					main("eye", "店舗ページの/表示回数"),
 					more("images", "投稿ごとの/表示回数"),
@@ -64,7 +61,6 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "店舗とスタッフ",
-				icon: "users",
 				items: [
 					main("store", "複数店舗の/切り替え"),
 					more("key-round", "スタッフの/操作権限"),
@@ -82,7 +78,6 @@ export const FUNCTIONS: readonly {
 		groups: [
 			{
 				name: "予約の登録",
-				icon: "phone",
 				items: [
 					main("phone", "電話予約"),
 					main("armchair", "自動配席"),
@@ -96,7 +91,6 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "台帳の表示・操作",
-				icon: "chart-gantt",
 				items: [
 					main("chart-gantt", "タイムライン"),
 					more("list", "リスト"),
@@ -110,7 +104,6 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "ネット予約",
-				icon: "smartphone",
 				items: [
 					main("smartphone", "ネット/予約ページ"),
 					main("soup", "アプリ予約"),
@@ -126,7 +119,6 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "顧客と受付の管理",
-				icon: "contact",
 				items: [
 					main("contact", "顧客情報"),
 					main("history", "来店履歴"),
@@ -140,7 +132,6 @@ export const FUNCTIONS: readonly {
 			},
 			{
 				name: "分析・設定",
-				icon: "chart-column",
 				items: [
 					more("file-text", "日報"),
 					main("chart-column", "予約・/来店の分析"),
