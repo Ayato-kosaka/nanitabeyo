@@ -84,7 +84,7 @@ gh workflow run restaurant-reports-file.yml --ref main -f target=production -f m
 
 開発の DB には、2026-12-24 に適用した旧い形の表がある。`20261231T1200` は、旧い表・列を削除し、新しい形にそろえる。
 
-1. **承認** 削除の対象（ファイルの冒頭の一覧）と、dry run の結果をオーナーに示し、承認を得る
+1. **承認** `db-script-run.yml` で `scripts/db-checks/count_alignment_targets.py --schema dev` を実行し、削除の対象と件数、dry run の結果をオーナーに示して承認を得る
 2. `api-deploy.yml` を `target=development`・`allow_schema_behind=true` で実行する。新しい API が必要とする列は 3 で作るため、
    指定しない場合は、デプロイの前の検査が列の不足で停止する。3 を先に実行することもできない（削除する列を使う API が動作しているため）
 3. 直後に `20261231T1200` を流す。2 から 3 までの間、開発環境では、店舗のメニュー・SNS・返信に加えて、
