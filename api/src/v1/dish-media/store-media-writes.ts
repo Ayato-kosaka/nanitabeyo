@@ -221,6 +221,20 @@ export async function deleteMediaStop(
 // ---- 使われなくなった行 ----
 
 /**
+ * «食べたい» に保存する前に、投稿の行を読む。非表示の投稿なら false。投稿の行がまだ無い場合は true（呼び出し側の扱いに任せる）。
+ * 保存が確定するまで FOR SHARE の鍵を持つため、店舗が同時に投稿を外しても、保存した投稿は «投稿» として残る
+ */
+export async function canSaveMedia(
+  tx: Tx,
+  dishMediaId: string,
+): Promise<boolean> {
+  const [media] = await tx.$queryRaw<{ is_hidden: boolean }[]>`
+    SELECT deleted_at IS NOT NULL AS is_hidden FROM dish_media
+    WHERE id = ${dishMediaId}::uuid FOR SHARE`;
+  return !media?.is_hidden;
+}
+
+/**
  * 利用者が使っている投稿か: «食べたい» に保存した利用者（退会した利用者を除く）がいる、または口コミが付いている。
  * `dm` は dish_media
  */
@@ -229,6 +243,15 @@ const IS_USED_BY_GUESTS_DM = Prisma.sql`(
     WHERE r.target_type = 'dish_media' AND r.target_id = dm.id::text AND r.action_type = 'save')
   OR EXISTS (SELECT 1 FROM dish_reviews dr
     WHERE dr.created_dish_media_id = dm.id AND dr.deleted_at IS NULL))`;
+
+/**
+ * 利用者が使っているかを調べる前に、投稿の行の鍵を取る。別の文にする必要がある。1 つの文の中で鍵を待つと、待っている間に
+ * 確定した «食べたい» の保存（FOR SHARE）が見えず、保存された投稿を非表示にする
+ */
+const waitForSaves = (tx: Tx, isTarget: Prisma.Sql) =>
+  tx.$executeRaw`
+    SELECT dm.id FROM dish_media dm
+    WHERE ${isTarget} AND dm.deleted_at IS NULL ORDER BY dm.id FOR UPDATE`;
 
 /**
  * どの料理からも外れた店舗の素材を、非表示にする。保存・いいねをした利用者には «削除された投稿» と表示する。
@@ -246,6 +269,11 @@ export async function removeUnusedMedia(
   dishMediaIds: readonly string[],
 ): Promise<void> {
   if (dishMediaIds.length === 0) return;
+  await waitForSaves(
+    tx,
+    Prisma.sql`dm.id = ANY(${[...dishMediaIds]}::uuid[])
+      AND ${storeId}::uuid IN (dm.owner_store_id, dm.added_by_store_id)`,
+  );
   await tx.$executeRaw`
     WITH unused AS (
       SELECT dm.id, dm.added_by_store_id IS NOT NULL AND ${IS_USED_BY_GUESTS_DM} AS stays_as_post
@@ -278,11 +306,14 @@ export async function releaseAddedPosts(
   storeId: string,
   only?: string,
 ): Promise<void> {
-  const isTarget = only ? Prisma.sql`AND dm.id = ${only}::uuid` : Prisma.empty;
+  const isTarget = Prisma.sql`dm.added_by_store_id = ${storeId}::uuid ${
+    only ? Prisma.sql`AND dm.id = ${only}::uuid` : Prisma.empty
+  }`;
+  await waitForSaves(tx, isTarget);
   await tx.$executeRaw`
     WITH added AS (
       SELECT dm.id, ${IS_USED_BY_GUESTS_DM} AS stays_as_post FROM dish_media dm
-      WHERE dm.added_by_store_id = ${storeId}::uuid AND dm.deleted_at IS NULL ${isTarget}
+      WHERE ${isTarget} AND dm.deleted_at IS NULL
     )
     UPDATE dish_media SET
       deleted_at = CASE WHEN added.stays_as_post THEN NULL ELSE now() END,

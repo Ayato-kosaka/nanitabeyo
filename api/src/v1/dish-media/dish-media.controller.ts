@@ -212,6 +212,7 @@ export class DishMediaController {
   @ApiOperation({ summary: 'dish_media に Reaction を追加' })
   @ApiParam({ name: 'id', required: true, description: 'dish_media.id' })
   @ApiResponse({ status: 200, description: 'Reaction 追加成功' })
+  @ApiResponse({ status: 404, description: '非表示の投稿は保存できない' })
   async addReaction(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: DishMediaReactionBodyDto,

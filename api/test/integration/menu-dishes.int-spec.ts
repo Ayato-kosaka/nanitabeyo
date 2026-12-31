@@ -932,6 +932,46 @@ describe('同時の操作', () => {
     expect(await shown(shop.restaurantId)).toEqual([]);
   });
 
+  it('店舗が投稿を外すのと同時に利用者が保存すると、先に保存した投稿は «投稿» として残り、先に外した投稿は保存できない (番号 468)', async () => {
+    const shop = await openShop();
+    const dish = await newDish(shop.store);
+    const posts = [
+      await addPost(shop, 'saved-first', { itemId: dish.id }),
+      await addPost(shop, 'detached-first', { itemId: dish.id }),
+    ];
+    const { call } = await createReader(api);
+    const savePost = (post: string) => () =>
+      call('post', `/v1/dish-media/${post}/reaction`, { action_type: 'save' });
+    const detachPost = (post: string) => () =>
+      shop.store.manager.call('delete', postOf(shop, dish.id, post));
+    const both = (post: string, operations: (() => Promise<Reply>)[]) =>
+      inOrder(
+        api,
+        (tx) =>
+          tx.$queryRaw`SELECT id FROM dish_media WHERE id = ${post}::uuid FOR UPDATE`,
+        operations,
+      );
+    const [saved, detached] = await both(posts[0], [
+      savePost(posts[0]),
+      detachPost(posts[0]),
+    ]);
+    expect(statusOf([saved, detached])).toEqual([201, 204]);
+    const [first, second] = await both(posts[1], [
+      detachPost(posts[1]),
+      savePost(posts[1]),
+    ]);
+    expect(statusOf([first, second])).toEqual([204, 404]);
+    expect(await shown(shop.restaurantId)).toEqual([
+      ['Q1', null, 'guest', 'saved-first'],
+    ]);
+    expect(
+      await api.db.reactions.findMany({
+        where: { target_id: { in: posts }, action_type: 'save' },
+        select: { target_id: true },
+      }),
+    ).toEqual([{ target_id: posts[0] }]);
+  });
+
   it('同じ投稿を 2 つの品目に同時に付けると、両方に付く (番号 108・265)', async () => {
     const shop = await openShop();
     const items = [

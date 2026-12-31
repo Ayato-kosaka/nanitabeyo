@@ -6,7 +6,7 @@
 //   • 返却は **ドメイン Entity** に近い形（型安全 & Service で再集計不要）
 //
 
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../../../../shared/prisma/client';
 import { PrismaRestaurants } from '../../../../shared/converters/convert_restaurants';
 import { PrismaDishes } from '../../../../shared/converters/convert_dishes';
@@ -65,6 +65,7 @@ import {
   ORIGIN_RANK_OF_DM,
   STORE_ORDER_OF_DM,
 } from './store-media';
+import { canSaveMedia } from './store-media-writes';
 // #1780 店の代表画像を dish_media サムネイルから出すときの入力型（URL の組み立ては Assembler）
 import type { ThumbnailUrlSource } from './dish-media.assembler';
 
@@ -1679,6 +1680,12 @@ export class DishMediaRepository {
     } else {
       // save / open_map の場合、または匿名ユーザーの like は reactions を操作
       if (willReact) {
+        // #2377 非表示の投稿は «食べたい» に保存できない（保存しても、利用者の一覧に出ないため）
+        if (
+          reaction.action_type === 'save' &&
+          !(await canSaveMedia(tx, reaction.target_id))
+        )
+          throw new NotFoundException('Dish media not found');
         const appVersion =
           this.cls.get<string>(CLS_KEY_APP_VERSION) ?? 'unknown';
         await tx.reactions.create({
