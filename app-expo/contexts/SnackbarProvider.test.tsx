@@ -19,7 +19,7 @@ function Probe() {
 	return null;
 }
 
-it("下部に操作を固定した画面だけ、操作の上に出す。ほかの画面の位置は変えない", async () => {
+it("指定した画面だけ、下の操作より上に出す。ほかの画面の位置は変えない", async () => {
 	let tree!: TestRenderer.ReactTestRenderer;
 	await act(async () => {
 		tree = TestRenderer.create(
@@ -34,7 +34,8 @@ it("下部に操作を固定した画面だけ、操作の上に出す。ほか�
 		return StyleSheet.flatten(shown!.props.style).bottom;
 	};
 	expect(await bottomOf("知らせ")).toBe(60);
-	expect(await bottomOf("知らせ", { isAboveBottomAction: true })).toBe(103);
+	expect(await bottomOf("知らせ", { above: "bottomAction" })).toBe(103);
+	expect(await bottomOf("知らせ", { above: "addButton" })).toBe(149);
 	expect(await bottomOf("知らせ")).toBe(60);
 	await act(async () => tree.unmount());
 });

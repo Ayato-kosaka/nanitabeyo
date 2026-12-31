@@ -168,7 +168,7 @@ describe("この店舗を応援する", () => {
 		await press("support-copy-button");
 		expect(mockCopy).toHaveBeenCalledWith("https://example.test/ja-JP/support/store-1");
 		expect(mockShowSnackbar).toHaveBeenCalledWith("リンクをコピーしました\nブラウザで開いてください", {
-			isAboveBottomAction: true,
+			above: "bottomAction",
 		});
 		expect(mockPush).not.toHaveBeenCalled();
 	});

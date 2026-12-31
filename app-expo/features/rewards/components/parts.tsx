@@ -256,7 +256,7 @@ export function BottomAction({
 	onPress: () => void;
 	isBusy?: boolean;
 	isDisabled?: boolean;
-	/** 押せない理由。ボタンの上に 1 行で書く */
+	/** 押せない理由、または押した後の失敗。ボタンの上に書く */
 	problem?: string | null;
 	problemTestID?: string;
 	testID: string;

@@ -8,7 +8,7 @@
 3. 地図の帯タイルが `pin.counts` をそのまま出すこと（この表示のために API を増やさない）
 */
 import React from "react";
-import { Text } from "react-native";
+import { FlatList, StyleSheet, Text } from "react-native";
 import TestRenderer from "react-test-renderer";
 
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
@@ -121,6 +121,12 @@ describe("#1375 / #1834 食べたい=オレンジ / 食べた=緑 の内訳表�
 		);
 		expect(labels(mixed)).toContain("Rewards.legend");
 		expect(countOf(mixed, "my-dishes-map-tile-reward")).toBe(1);
+
+		// 報酬の額が ＋ に隠れる位置で止まらないよう、報酬があるときだけ、一覧を ＋（幅 56・右の余白 16）の手前で終える
+		const listRight = (tree: TestRenderer.ReactTestRenderer) =>
+			StyleSheet.flatten(tree.root.findByType(FlatList).props.style)?.marginRight;
+		expect(listRight(plain)).toBeUndefined();
+		expect(listRight(mixed)).toBeGreaterThanOrEqual(56 + 16);
 	});
 
 	it("地図の帯タイルは pin.counts をそのまま出し、0 件の側は描かない", () => {

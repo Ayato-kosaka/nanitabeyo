@@ -1,4 +1,4 @@
-import { resolveNextPath, resolvePostLoginTarget, shouldAutoLeaveLoginScreen } from "./authNext";
+import { countStepsBackToNext, resolveNextPath, resolvePostLoginTarget, shouldAutoLeaveLoginScreen } from "./authNext";
 
 /**
  * 🔒🧭 ログイン画面の行き先判定（#1359）。
@@ -207,5 +207,37 @@ describe("shouldAutoLeaveLoginScreen", () => {
 		expect(shouldAutoLeaveLoginScreen({ isAuthResolved: true, isGuest: true, pathname: "/ja-JP/auth/login" })).toBe(
 			false,
 		);
+	});
+});
+
+/**
+ * #2280 端末のログインの後に、元の画面へ戻るまでの枚数。画面を通した動きは `__tests__/loginReturn.test.tsx` で固定する。
+ */
+describe("countStepsBackToNext", () => {
+	const callback = { name: "auth/callback" };
+	const login = { name: "auth/login" };
+	const review = (restaurantId: string) => ({ name: "restaurant/[restaurantId]/review", params: { restaurantId } });
+	const store = { name: "restaurant/[restaurantId]", params: { restaurantId: "a" } };
+	const tabs = (name: string) => ({
+		name: "(tabs)",
+		state: { index: 1, routes: [{ name: "search" }, { name, state: { routes: [{ name: "index" }] } }] },
+	});
+
+	it.each([
+		["元の画面が 1 つ前", [store, review("a"), callback], "/ja-JP/restaurant/a/review", 1],
+		["ログイン画面も残っている", [store, review("a"), login, callback], "/ja-JP/restaurant/a/review", 2],
+		["すでに元の画面へ戻っている", [store, review("a")], "/ja-JP/restaurant/a/review", 0],
+		["タブの中の画面", [tabs("profile"), callback], "/ja-JP/profile", 1],
+		["別の店舗の同じ画面", [review("b"), callback], "/ja-JP/restaurant/a/review", null],
+		[
+			"行き先より後に、別の画面からログインを求めた",
+			[review("a"), store, callback],
+			"/ja-JP/restaurant/a/review",
+			null,
+		],
+		["行き先に条件が付いている", [{ name: "add-record" }, callback], "/ja-JP/add-record?url=x", null],
+		["履歴が無い", [callback], "/ja-JP/profile", null],
+	])("%s → %#", (_name, routes, next, expected) => {
+		expect(countStepsBackToNext({ index: routes.length - 1, routes }, next, "ja-JP")).toBe(expected);
 	});
 });

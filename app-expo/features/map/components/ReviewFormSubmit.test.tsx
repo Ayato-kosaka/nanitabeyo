@@ -454,6 +454,13 @@ describe("ReviewForm の写真なし投稿（#1398 B4 / R2）", () => {
 		for (const [message] of mockShowSnackbar.mock.calls) expect(message).not.toContain("Rewards.recorded");
 		mockReward = null;
 	});
+
+	it("写真のない記録の後は «＋» のある一覧へ戻るため、知らせを «＋» の上に出す（#2280）", async () => {
+		await mountNoMediaReadyToSubmit();
+		mockShowSnackbar.mockClear();
+		await submitNoMedia();
+		expect(mockShowSnackbar).toHaveBeenCalledWith("Map.alerts.reviewSuccess", { above: "addButton" });
+	});
 });
 
 /*
@@ -561,6 +568,8 @@ describe("ReviewForm の新規写真投稿（#1560 1 トランザクション化
 		const messages = mockShowSnackbar.mock.calls.map(([message]) => String(message));
 		expect(messages.some((message) => message.includes("reviewSuccess"))).toBe(true);
 		expect(messages.some((message) => message.includes("Rewards.recorded"))).toBe(isRewarded);
+		// 投稿の画面へ移るため、知らせの位置は変えない
+		for (const [, options] of mockShowSnackbar.mock.calls) expect(options).toBeUndefined();
 	});
 
 	it("サーバーがレビューを返さなければ、従来どおり /v1/dish-reviews を投げる（後方互換）", async () => {

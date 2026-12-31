@@ -442,7 +442,7 @@ export default function SnsImportScreen() {
 	const handleEatenSuccess = useCallback(
 		({ isRewarded }: { isRewarded: boolean }) => {
 			bumpMyDishesRevision();
-			showSnackbar(withRewardNotice(i18n.t("SnsImport.eaten.done"), isRewarded));
+			showSnackbar(withRewardNotice(i18n.t("SnsImport.eaten.done"), isRewarded), { above: "addButton" });
 			if (router.canGoBack()) {
 				router.back();
 				return;

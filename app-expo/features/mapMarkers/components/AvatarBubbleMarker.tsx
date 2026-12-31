@@ -44,9 +44,13 @@ import { FixedColors } from "@/constants/Palette";
 const BORDER_WIDTH = 2;
 const IMAGE_SIZE_OFFSET = BORDER_WIDTH * 2;
 
-/** #2280 ピンの下の文字のために空ける大きさ。文字は 2 行まで。幅は web だけで使い、最も長い言語でも折り返さない値にする */
-const LABEL_AREA_WIDTH = 160;
-const LABEL_AREA_HEIGHT = 36;
+/**
+ * #2280 ピンの下の文字の箱の幅の上限。長い言語では語の間で折り返し、画面の端のピンでも箱が大きく切れないようにする。
+ * 8 言語で最も長い語（スペイン語・フランス語の 70）と左右の空き 12 が入る値
+ */
+const LABEL_MAX_WIDTH = 84;
+/** #2280 ピンの下の文字のために空ける高さ。文字は 3 行まで */
+const LABEL_AREA_HEIGHT = 49;
 
 type Props = RNMarkerProps & {
 	uri?: string;
@@ -211,7 +215,7 @@ export function AvatarBubbleMarker({
 				)}
 				{showsLabel && (
 					<View style={Platform.OS === "web" && styles.labelAreaWeb}>
-						<Text style={styles.label} numberOfLines={2} testID="map-marker-label">
+						<Text style={styles.label} numberOfLines={3} testID="map-marker-label">
 							{label}
 						</Text>
 					</View>
@@ -251,13 +255,14 @@ const styles = StyleSheet.create({
 	},
 	// 容器の幅（写真の丸）からはみ出させる。文字の左右の空きは、隣のピンの操作を妨げないよう押せなくする
 	labelAreaWeb: {
-		width: LABEL_AREA_WIDTH,
+		width: LABEL_MAX_WIDTH,
 		alignItems: "center",
 		pointerEvents: "box-none",
 	},
 	// 地図のタイルは常にライトの配色のため、濃い地に白い文字で固定する。影は付けない
 	label: {
 		overflow: "hidden",
+		maxWidth: LABEL_MAX_WIDTH,
 		paddingHorizontal: 6,
 		paddingVertical: 2,
 		borderRadius: 4,

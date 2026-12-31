@@ -101,7 +101,7 @@ function GuideContent({ url, onCopied }: { url: string; onCopied: () => void }) 
 		await Clipboard.setStringAsync(url);
 		// Android では、シートを閉じるまで Snackbar がシートの後ろに隠れる
 		onCopied();
-		showSnackbar(i18n.t("Support.linkCopied"), { isAboveBottomAction: true });
+		showSnackbar(i18n.t("Support.linkCopied"), { above: "bottomAction" });
 	};
 	return (
 		<>

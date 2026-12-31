@@ -113,6 +113,18 @@ it("補助の選択を押すと、その額が入る", () => {
 	expect(labelOf("support-charge")).toBe("お支払いの合計 6,300円");
 });
 
+it("支払いのページを開けなかったときは、ボタンの上に理由を表示する。額の誤りがあれば、そちらを先に示す", () => {
+	expect(has("support-pay-failed")).toBe(false);
+	act(() => tree.update(<SupportFormView form={form} isBusy={false} hasFailed onPay={onPay} />));
+	expect(node("support-pay-failed", "children").props.children).toBe(
+		"支払いのページを開けませんでした。もう一度お試しください。",
+	);
+	expect(node("support-pay-button", "label").props.isDisabled).toBe(false);
+	type("1199");
+	expect(has("support-pay-failed")).toBe(false);
+	expect(has("support-amount-problem")).toBe(true);
+});
+
 it.each([
 	["1199", "応援額は1,200円以上で入力してください"],
 	["", "応援額は1,200円以上で入力してください"],
