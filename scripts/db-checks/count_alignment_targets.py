@@ -3,10 +3,10 @@
 
 適用の前に、対象と件数をオーナーへ示して承認を得るために使う（docs/runbooks/release-store-features.md の B4）。
 出力は件数だけとする。店舗名・本文・URL・利用者の ID は読まない（Actions のログは公開される）。
-見本の店舗（scripts/dev-environment/seed）の行と、そのほかの店舗の行を分けて数える。
+見本の店舗と試用の店舗（scripts/dev-environment/seed）の行と、そのほかの店舗の行を分けて数える。
 
     script_path: scripts/db-checks/count_alignment_targets.py
-    args: --schema dev
+    args: --schema public   （開発用のプロジェクトの表は public にある）
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ CHECKS = [
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--schema", default="dev", choices=["dev", "public"])
+    parser.add_argument("--schema", default="public", choices=["dev", "public"])
     args = parser.parse_args()
 
     import psycopg2
@@ -60,12 +60,13 @@ def main() -> int:
                 print(f"- {label}: 旧い形の表が無い")
                 continue
             cur.execute(
-                f"SELECT count(*), count(*) FILTER (WHERE x.slug IN %s) FROM (SELECT s.slug::text AS slug FROM {table} t"
-                f" LEFT JOIN business.stores s ON s.id = {store} WHERE {condition}) x",
+                f"SELECT count(*), count(*) FILTER (WHERE x.slug IN %s OR x.place LIKE 'trial-store-%%')"
+                f" FROM (SELECT s.slug::text AS slug, r.google_place_id AS place FROM {table} t"
+                f" LEFT JOIN business.stores s ON s.id = {store} LEFT JOIN restaurants r ON r.id = s.restaurant_id WHERE {condition}) x",
                 (SEED_SLUGS,),
             )
             total, seeded = cur.fetchone()
-            print(f"- {label}: {total} 件（見本の店舗 {seeded} 件、そのほか {total - seeded} 件）")
+            print(f"- {label}: {total} 件（見本・試用の店舗 {seeded} 件、そのほか {total - seeded} 件）")
         print("処理の前に確かめる件数")
         for label, sql in CHECKS:
             cur.execute(sql)
