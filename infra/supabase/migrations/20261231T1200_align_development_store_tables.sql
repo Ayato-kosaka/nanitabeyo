@@ -19,6 +19,7 @@
 --     品目の種類 → 料理（dishes）への参照 / 本日売り切れ → 昼と夜の両方 / 停止した写真 → restaurant_media_stops
 --     認証済みで営業中の店舗の SNS → restaurant_links / そのほかの店舗の SNS → business.stores.draft_links
 --     店舗が自ら追加したと確かめられる掲載中の投稿 → dish_media.added_by_store_id / レビューへの返信 → dish_review_comments
+--     料理・メニューとして登録した店舗の写真（restaurant_photos）→ 種類「その他」の非公開の写真（料理の写真は dish_media に登録する）
 --   移さないもの:
 --     2 の行、SNS の本人確認の記録、投稿の固定と並び順、投稿への返信、本文が空白だけの返信、コースと品目の対応
 --   2 に当たる環境では、適用の後に見本データを登録し直す（scripts/dev-environment/seed.sh）。
@@ -162,6 +163,8 @@ BEGIN
   -- 料理・メニュー表の写真は、行と画像を残したまま 「その他」・非公開にする
   ALTER TABLE restaurant_photos DROP CONSTRAINT IF EXISTS restaurant_photos_kind_check;
   UPDATE restaurant_photos SET kind = 'other', is_published = false WHERE kind IN ('food', 'menu');
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RAISE NOTICE '料理・メニューとして登録した店舗の写真: % 件を「その他」の非公開に変更', n;
   ALTER TABLE restaurant_photos ADD CONSTRAINT restaurant_photos_kind_check CHECK (kind IN ('cover', 'exterior', 'interior', 'staff', 'other'));
 
   -- 店舗の SNS -------------------------------------------------------------------
