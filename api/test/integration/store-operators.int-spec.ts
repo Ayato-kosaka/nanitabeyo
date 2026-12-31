@@ -517,13 +517,16 @@ describe('運営者の交代', () => {
         before.store.path('/closure-requests'),
         { kind: 'closure', closedOn: '2026-12-31', reason: null },
       );
-    const request = await requestClosure();
-    expect(request.status).toBe(201);
+    // 店舗が閉店を認めた時点で、申請が作られている
+    const request = await api.db.store_change_requests.findFirstOrThrow({
+      where: { store_id: before.store.storeId },
+    });
+    expect(request).toMatchObject({ kind: 'closure', status: 'pending' });
 
     await makeOperator(after);
     const decided = await operator.call(
       'post',
-      `/v1/admin/change-requests/${request.data.id}/decision`,
+      `/v1/admin/change-requests/${request.id}/decision`,
       { decision: 'approve', note: null },
     );
     expect([decided.status, decided.code]).toEqual([
@@ -538,7 +541,10 @@ describe('運営者の交代', () => {
       after.store.path('/voices/reports'),
     );
     expect(data.reports).toMatchObject([{ id: report.reportId, answer: null }]);
-    expect((await answer(after, 'disputed')).data.answer).toBe('disputed');
+    expect((await answer(after, 'disputed')).data).toMatchObject({
+      answer: 'disputed',
+      status: 'rejected',
+    });
   });
 
   it('前の運営者・申請中の店舗が登録した投稿は、新しい運営者の種類の変更・ページの非公開・解約の間も、表示に影響しない (番号 386・388・390・411・413)', async () => {

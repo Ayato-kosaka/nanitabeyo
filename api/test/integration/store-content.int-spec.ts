@@ -23,6 +23,7 @@ import type {
   VoiceSummary,
 } from '@shared/contracts/voices';
 import sharp = require('sharp');
+import { RemoteConfigService } from '../../src/core/remote-config/remote-config.service';
 import { SnsOembedService } from '../../src/v1/dish-media-imports/sns-oembed.service';
 import { StoreReportsService } from '../../src/v1/business/content/store-reports.service';
 import { startTestApi, type TestApi } from './support/api';
@@ -61,6 +62,13 @@ const publishedDishes = async (store: TestStore, names: readonly string[]) =>
       names.map((name) => ({ name })),
     )
   ).map((item) => item.id);
+/** 返信を一般向けに公開した後の状態にする。既定では公開しない（review-comments.int-spec.ts） */
+const publishReplies = () => {
+  const setting = jest
+    .spyOn(api.get(RemoteConfigService), 'areReviewCommentsPublic')
+    .mockResolvedValue(true);
+  return () => setting.mockRestore();
+};
 /** 料理ごとの、一般向けに表示する素材の ID */
 async function mediaOfDish(restaurantId: string, itemId: string) {
   const { items } = await publicGet<DishCardMedia>(
@@ -500,6 +508,12 @@ describe('店舗の SNS アカウント', () => {
 });
 
 describe('店舗ページの非公開', () => {
+  let restoreSetting: () => void;
+  beforeAll(() => {
+    restoreSetting = publishReplies();
+  });
+  afterAll(() => restoreSetting());
+
   it('非公開の間は、店舗が登録した内容をどの一般向け API も返さない。ネット予約は停止しない', async () => {
     const { store, restaurantId } = await linkedStore();
     await passSecondFactor(api, store.owner);
@@ -660,12 +674,18 @@ describe('お知らせ', () => {
   });
 });
 
-describe('口コミ・投稿への返信', () => {
+describe('口コミへの返信', () => {
+  let restoreSetting: () => void;
+  beforeAll(() => {
+    restoreSetting = publishReplies();
+  });
+  afterAll(() => restoreSetting());
+
   it('アプリの利用者の口コミと投稿だけを並べ、写真つきの口コミは 1 件にする', async () => {
     const { store, restaurantId } = await linkedStore();
     const user = await createUser('はなこ');
     const media = await createPost(restaurantId, user);
-    await createReview(restaurantId, user, 2, media);
+    const review = await createReview(restaurantId, user, 2, media);
     const post = await createPost(restaurantId, user);
     await createReview(restaurantId, null, 5);
     // 店舗が掲載した SNS の投稿は、お客様の投稿ではない
@@ -696,19 +716,28 @@ describe('口コミ・投稿への返信', () => {
       averageRating: 2,
     });
 
-    const reply = await store.manager.call<StoreReply>(
-      'put',
-      store.path(`/voices/post/${post}/reply`),
-      { body: 'ありがとうございます。' },
-    );
-    expect(reply.status).toBe(200);
-    expect(await list('?unanswered=true')).toHaveLength(1);
+    // 返信はレビューのコメントに保存するため、感想の無い投稿には返信できない
+    const replyTo = (path: string) =>
+      store.manager.call<StoreReply>(
+        'put',
+        store.path(`/voices/${path}/reply`),
+        {
+          body: 'ありがとうございます。',
+        },
+      );
+    expect((await replyTo(`post/${post}`)).status).toBe(404);
+    expect(await list('?unanswered=true')).toMatchObject([{ id: review }]);
+    expect((await replyTo(`review/${review}`)).status).toBe(200);
+    expect(await list('?unanswered=true')).toEqual([]);
+    expect(await list('?kind=review')).toMatchObject([
+      { id: review, reply: { body: 'ありがとうございます。' } },
+    ]);
     const shown = await publicGet<PublicReply[]>(
       `/v1/restaurants/${restaurantId}/replies`,
     );
     expect(shown).toMatchObject([
       {
-        target: { type: 'dish_media', id: post },
+        target: { type: 'dish_reviews', id: review },
         storeName: 'テスト食堂',
         body: 'ありがとうございます。',
       },
@@ -800,7 +829,7 @@ describe('店舗情報の修正依頼', () => {
       )
     ).data.items;
 
-  it('本人確認の済んだ店舗に届き、答えると受付箱も片付く。運営の判断はまだ残る', async () => {
+  it('本人確認の済んだ店舗に届き、回答すると、受付箱と報告が完了する', async () => {
     const { store, restaurantId } = await linkedStore();
     const { data: sent } = await report(restaurantId);
     expect(await reports(store)).toMatchObject([
@@ -833,7 +862,10 @@ describe('店舗情報の修正依頼', () => {
     const row = await api.db.restaurant_reports.findUniqueOrThrow({
       where: { id: sent.reportId },
     });
-    expect(row.status).toBe('pending');
+    expect(row).toMatchObject({
+      status: 'rejected',
+      resolved_at: expect.any(Date) as Date,
+    });
   });
 
   it('本人確認の前の店の依頼は運営が見る。確認が済むと、残っている分が店舗に渡る', async () => {

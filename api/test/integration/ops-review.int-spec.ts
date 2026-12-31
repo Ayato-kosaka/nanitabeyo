@@ -322,7 +322,7 @@ describe('掲載内容の審査', () => {
     ).toBe(404);
   });
 
-  it('店舗情報の誤りの報告は、店舗の回答か期限の経過の後に、運営の一覧に入る', async () => {
+  it('店舗情報の誤りの報告は、運営の対応が必要な回答か、期限の経過の後に、運営の一覧に入る', async () => {
     const { store, restaurantId } = await linkedStore();
     const operator = await createOperator('support');
     const report = (data: object) =>
@@ -337,8 +337,8 @@ describe('掲載内容の審査', () => {
         },
       });
     const waiting = await report({});
-    const disputed = await report({
-      store_answer: 'disputed',
+    const accepted = await report({
+      store_answer: 'accepted',
       store_answered_at: new Date(),
     });
     const overdue = await report({
@@ -353,22 +353,25 @@ describe('掲載内容の審査', () => {
           `/v1/admin/store-reports?status=${status}`,
         )
       ).data;
-    const ids = (await list()).map((item) => item.id);
-    expect(ids).toEqual(expect.arrayContaining([disputed.id, overdue.id]));
-    expect(ids).not.toContain(waiting.id);
+    const reasons = new Map(
+      (await list()).map((item) => [item.id, item.reason]),
+    );
+    expect(reasons.get(accepted.id)).toBe('store_accepted');
+    expect(reasons.get(overdue.id)).toBe('no_answer');
+    expect(reasons.has(waiting.id)).toBe(false);
 
     const decide = () =>
-      operator.call('post', `/v1/admin/store-reports/${disputed.id}/decision`, {
+      operator.call('post', `/v1/admin/store-reports/${accepted.id}/decision`, {
         decision: 'rejected',
         note: '店舗に電話で確認',
       });
     expect((await decide()).status).toBe(204);
     expect((await decide()).code).toBe('EDITED_BY_OTHERS');
     expect(
-      (await list('done')).find((item) => item.id === disputed.id),
+      (await list('done')).find((item) => item.id === accepted.id),
     ).toMatchObject({
       status: 'rejected',
-      storeAnswer: 'disputed',
+      storeAnswer: 'accepted',
       note: '店舗に電話で確認',
     });
   });
