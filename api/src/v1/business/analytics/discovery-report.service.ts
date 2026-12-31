@@ -52,8 +52,7 @@ const DAILY = Prisma.join(
 /** 期間で足したもの */
 const TOTALS = Prisma.join(
   NAMES.map(
-    (name) =>
-      sql`COALESCE(sum(${COLUMNS[name]}), 0)::int AS ${quoted(name)}`,
+    (name) => sql`COALESCE(sum(${COLUMNS[name]}), 0)::int AS ${quoted(name)}`,
   ),
 );
 
@@ -153,7 +152,10 @@ export class DiscoveryReportService {
     span: Span,
   ): Promise<{ days: DiscoveryDay[]; isComplete: boolean }> {
     const rows = await this.days(restaurantId, span);
-    return { days: daysOf(span, rows), isComplete: rows.length === daysIn(span) };
+    return {
+      days: daysOf(span, rows),
+      isComplete: rows.length === daysIn(span),
+    };
   }
 
   private days(restaurantId: string, span: Span): Promise<DayRow[]> {
@@ -163,6 +165,7 @@ export class DiscoveryReportService {
       FROM ads.daily_store_metrics met WHERE ${inSpan(restaurantId, span)} ORDER BY met.date`;
   }
 
+  /** 料理名は、期間の中で最後に集計した日の料理カテゴリー。後で料理の種類を変えても、前の期間の料理名は変わらない */
   private posts(
     restaurantId: string,
     span: Span,
@@ -171,7 +174,9 @@ export class DiscoveryReportService {
   ): Promise<PostRow[]> {
     return this.transaction.db.$queryRaw<PostRow[]>`
       WITH counted AS (
-        SELECT met.dish_media_id, ${TOTALS} FROM ads.daily_metrics met
+        SELECT met.dish_media_id, ${TOTALS},
+          (array_agg(met.dish_category_id ORDER BY met.date DESC) FILTER (WHERE met.dish_category_id IS NOT NULL))[1] AS category_id
+        FROM ads.daily_metrics met
         WHERE ${inSpan(restaurantId, span)} GROUP BY met.dish_media_id
       )
       SELECT counted.*, med.id, med.thumbnail_path, med.thumbnail_processing_status, med.media_type AS "mediaType",
@@ -180,7 +185,7 @@ export class DiscoveryReportService {
         CASE WHEN med.thumbnail_path = '' THEN COALESCE(emb.thumbnail_url, NULLIF(cat.image_url, '')) END AS "otherImageUrl",
         (count(*) OVER ())::int AS "postCount"
       FROM counted JOIN dish_media med ON med.id = counted.dish_media_id AND med.deleted_at IS NULL
-      JOIN dishes dsh ON dsh.id = med.dish_id JOIN dish_categories cat ON cat.id = dsh.category_id
+      JOIN dishes dsh ON dsh.id = med.dish_id JOIN dish_categories cat ON cat.id = COALESCE(counted.category_id, dsh.category_id)
       LEFT JOIN dish_media_external_embeddings emb ON emb.dish_media_id = med.id
       ORDER BY ${ORDERS[sort]}, ${ORDERS.impressions}, med.id LIMIT ${limit}::int`;
   }

@@ -860,11 +860,11 @@ describe('«なに食べよ» での動き', () => {
       },
     });
   };
-  const createPost = async () => {
+  const createPost = async (dishName = '試しの一皿') => {
     const category = `test-${randomUUID().slice(0, 8)}`;
     await api.db.$executeRaw`
       INSERT INTO dish_categories (id, label_en, labels, image_url, tags)
-      VALUES (${category}, 'Test', '{"ja": "試しの一皿"}'::jsonb, '', '{}')`;
+      VALUES (${category}, 'Test', ${JSON.stringify({ ja: dishName })}::jsonb, '', '{}')`;
     const dish = await api.db.dishes.create({
       data: { restaurant_id: restaurantId, category_id: category },
     });
@@ -985,6 +985,54 @@ describe('«なに食べよ» での動き', () => {
     expect(totalOf(report.previous!, 'impressions')).toBe(0);
     // 数え直しても同じ
     expect((await readPosts()).days).toEqual(report.days);
+  });
+
+  it('日ごとの集計に、集計した日の料理カテゴリーを記録する。料理の種類を変えた後に数え直しても、過去の料理名は変わらない (番号 49・117・261)', async () => {
+    await link();
+    const [ramen, udon, soba] = [
+      await createPost('ラーメン'),
+      await createPost('うどん'),
+      await createPost('そば'),
+    ];
+    const recorded = () => api.db.$queryRaw<object[]>`
+      SELECT met.date::text AS date, cat.labels->>'ja' AS dish, met.impressions
+      FROM ads.daily_metrics met LEFT JOIN dish_categories cat ON cat.id = met.dish_category_id
+      WHERE met.restaurant_id = ${restaurantId}::uuid ORDER BY met.date`;
+    const changeTo = (dishId: string) =>
+      api.db.dish_media.update({
+        where: { id: ramen.id },
+        data: { dish_id: dishId },
+      });
+    for (let i = 0; i < 3; i += 1)
+      await show(ramen.id, randomUUID(), timeOn(daysAgo(3), 12));
+    await readPosts();
+    await changeTo(udon.dish_id);
+    // 変更の後の日と、変更の前の日に後から届いた記録
+    await show(ramen.id, randomUUID(), timeOn(daysAgo(1), 12));
+    await show(ramen.id, randomUUID(), timeOn(daysAgo(3), 13));
+    const report = await readPosts();
+    const before = { date: daysAgo(3), dish: 'ラーメン', impressions: 4 };
+    const after = { date: daysAgo(1), dish: 'うどん', impressions: 1 };
+    expect(await recorded()).toEqual([before, after]);
+    expect(report.posts.map(({ dishName }) => dishName)).toEqual(['うどん']);
+    const past = await readPosts(daysAgo(7), daysAgo(2));
+    expect(past.posts.map(({ dishName }) => dishName)).toEqual(['ラーメン']);
+
+    // 制限: 最初の集計の前に種類を変えると、その日は変更の後の料理になる
+    await show(ramen.id, randomUUID(), timeOn(daysAgo(2), 12));
+    await changeTo(soba.dish_id);
+    await readPosts();
+    expect(await recorded()).toEqual([
+      before,
+      { date: daysAgo(2), dish: 'そば', impressions: 1 },
+      after,
+    ]);
+    // 記録が無くなった日の行は残さない
+    await api.db.dish_media_impressions.deleteMany({
+      where: { dish_media_id: ramen.id, created_at: timeOn(daysAgo(1), 12) },
+    });
+    await readPosts();
+    expect(await recorded()).toHaveLength(2);
   });
 
   it('見た人が 5 人に満たない投稿は、数を伏せて末尾に置く。並べ替えの条件は選べる', async () => {
