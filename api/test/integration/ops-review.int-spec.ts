@@ -260,9 +260,19 @@ describe('掲載内容の審査', () => {
       data: { status: 'closed', closed_at: new Date() },
     });
     expect(await published(operator, store.storeId)).toMatchObject(listed);
+    for (const { kind, id } of listed) {
+      const { status } = await operator.call(
+        'post',
+        `/v1/admin/contents/${kind}/${id}/unpublish`,
+        { reason: '不適切な内容のため' },
+      );
+      expect(status).toBe(204);
+    }
+    expect(await published(operator, store.storeId)).toEqual([]);
+    // 再開しても、停止したものは表示に戻らない
     await api.db.stores.update({
       where: { id: store.storeId },
-      data: { verification_status: 'unverified' },
+      data: { status: 'active', closed_at: null },
     });
     expect(await published(operator, store.storeId)).toEqual([]);
   });
