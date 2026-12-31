@@ -4,7 +4,10 @@ import { Prisma } from '../prisma';
 
 export type PrismaRestaurants = Omit<Prisma.RestaurantsGroupByOutputType, '_count' | '_avg' | '_sum' | '_min' | '_max'>;
 
-export type SupabaseRestaurants = TableRow<'restaurants'>;
+// #2375 `closed_at` と `locked_columns` は、開発用の DB にだけある（migration 20261224T0050）。
+// Prisma 側は `@ignore` で型に出していないため、通信用の型からも外す。両方の環境に適用して `@ignore` を外すと、
+// convertSupabaseToPrisma_Restaurants が型エラーになるので、そのときに両方向の関数へ列を加える。
+export type SupabaseRestaurants = Omit<TableRow<'restaurants'>, 'closed_at' | 'locked_columns'>;
 
 /**
  * #1779 `image_url` / `plus_code` / `address_components` は **2026-09-24 に dev から
