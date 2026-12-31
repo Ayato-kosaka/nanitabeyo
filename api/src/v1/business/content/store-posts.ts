@@ -5,13 +5,20 @@ import {
   unlinkByStore,
 } from '../../dish-media/menu-item-links';
 import {
-  isStoppedPost,
+  findStoppedPosts,
   lockPosts,
+  releaseAddedPosts,
   removeUnusedMedia,
+  showPostAgain,
 } from '../../dish-media/store-media-writes';
 import { findOrCreateDishes } from '../../dishes/find-or-create-dishes';
+import {
+  type DraftPost,
+  mergeDraftLinks,
+  readDraftLinks,
+  removeDraftLinks,
+} from '../stores/draft-links';
 import type { LockedStore } from '../stores/store-lock';
-import type { DraftPost } from '../stores/store-publisher';
 
 /**
  * #2377 店舗が追加した SNS の投稿と、その下書き（`stores.draft_links` の posts）。
@@ -23,6 +30,43 @@ import type { DraftPost } from '../stores/store-publisher';
  * - どの関数も、店舗の鍵（lockActiveStore）を取った後に、同じトランザクションの中で呼ぶ。
  */
 
+type PostLocks = {
+  /** 店舗が追加した投稿（表示していないものを含む）と、店舗の下書きの投稿 */
+  storeIds?: readonly string[];
+  /** 店舗の下書きの投稿だけ */
+  draftsOf?: string;
+  /** 料理に付いている投稿 */
+  itemIds?: readonly string[];
+  /** 投稿の ID（SNS の側の ID） */
+  ids?: readonly string[];
+};
+/**
+ * 1 つの処理で必要な投稿の鍵を、まとめて取る。行を変更する前に呼ぶ。
+ * 下書きの登録（publishDraftPosts）まで行う処理は、下書きの投稿の鍵も、ここで一緒に取る。分けて取ると、投稿の ID の
+ * 順にならず、ほかの処理と互いに待ち合う
+ */
+export async function lockRelatedPosts(
+  tx: Tx,
+  restaurantId: string,
+  { storeIds = [], draftsOf, itemIds = [], ids = [] }: PostLocks,
+): Promise<void> {
+  const drafting = [...storeIds, ...(draftsOf ? [draftsOf] : [])];
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT dmee.external_content_id AS id
+    FROM restaurant_menu_item_media link
+    JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = link.dish_media_id
+    WHERE link.menu_item_id = ANY(${[...itemIds]}::uuid[])
+    UNION
+    SELECT dmee.external_content_id
+    FROM dish_media dm JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
+    WHERE dm.added_by_store_id = ANY(${[...storeIds]}::uuid[])
+    UNION
+    SELECT post ->> 'id' FROM business.stores store
+    CROSS JOIN jsonb_array_elements(COALESCE(store.draft_links -> 'posts', '[]'::jsonb)) post
+    WHERE store.id = ANY(${drafting}::uuid[])`;
+  await lockPosts(tx, restaurantId, [...ids, ...rows.map((row) => row.id)]);
+}
+
 /** 渡した料理に付いている投稿と、この店舗の下書きの投稿の鍵を、まとめて取る。行を変更する前に呼ぶ */
 export async function lockPostsOfItems(
   tx: Tx,
@@ -30,20 +74,10 @@ export async function lockPostsOfItems(
   itemIds: readonly string[],
 ): Promise<void> {
   if (!store.restaurantId) return;
-  const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT dmee.external_content_id AS id
-    FROM restaurant_menu_item_media link
-    JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = link.dish_media_id
-    WHERE link.menu_item_id = ANY(${[...itemIds]}::uuid[])
-    UNION
-    SELECT post ->> 'id' FROM business.stores store
-    CROSS JOIN jsonb_array_elements(COALESCE(store.draft_links -> 'posts', '[]'::jsonb)) post
-    WHERE store.id = ${store.storeId}::uuid`;
-  await lockPosts(
-    tx,
-    store.restaurantId,
-    rows.map((row) => row.id),
-  );
+  await lockRelatedPosts(tx, store.restaurantId, {
+    itemIds,
+    draftsOf: store.storeId,
+  });
 }
 
 /**
@@ -127,11 +161,12 @@ export async function dropDraftPost(
   externalContentId: string,
   itemId: string,
 ): Promise<void> {
-  await tx.$executeRaw`
-    UPDATE business.stores SET draft_links = jsonb_set(draft_links, '{posts}', COALESCE((
-      SELECT jsonb_agg(post) FROM jsonb_array_elements(draft_links -> 'posts') post
-      WHERE post ->> 'id' <> ${externalContentId} OR post ->> 'item' IS DISTINCT FROM ${itemId}), '[]'::jsonb))
-    WHERE id = ${storeId}::uuid AND draft_links -> 'posts' IS NOT NULL`;
+  await dropDrafts(
+    tx,
+    storeId,
+    (post) =>
+      post.id === externalContentId && 'item' in post && post.item === itemId,
+  );
   const rows = await tx.$queryRaw<{ id: string }[]>`
     DELETE FROM restaurant_menu_item_media link USING dish_media_external_embeddings dmee
     WHERE link.menu_item_id = ${itemId}::uuid AND dmee.dish_media_id = link.dish_media_id
@@ -142,6 +177,97 @@ export async function dropDraftPost(
     storeId,
     rows.map((row) => row.id),
   );
+}
+
+/** 条件に合う投稿を、下書きから取り除く */
+export async function dropDrafts(
+  tx: Tx,
+  storeId: string,
+  isDropped: (post: DraftPost) => boolean,
+): Promise<void> {
+  const posts = await readDraftPosts(tx, storeId);
+  const left = posts.filter((post) => !isDropped(post));
+  if (left.length < posts.length) await saveDraftPosts(tx, storeId, left);
+}
+
+/** 投稿を下書きに加える。同じ投稿を同じ料理（または同じ料理の種類）で既に持つ場合は加えない。加えた場合に true を返す */
+export async function addDraftPosts(
+  tx: Tx,
+  storeId: string,
+  added: readonly DraftPost[],
+): Promise<boolean> {
+  const posts = await readDraftPosts(tx, storeId);
+  const known = new Set(posts.map(draftKey));
+  const fresh = added.filter((post) => {
+    const key = draftKey(post);
+    return !known.has(key) && known.add(key);
+  });
+  if (fresh.length === 0) return false;
+  await saveDraftPosts(tx, storeId, [...posts, ...fresh]);
+  return true;
+}
+const draftKey = (post: DraftPost) =>
+  JSON.stringify([
+    post.provider,
+    post.id,
+    'item' in post ? ['item', post.item] : ['category', post.category],
+  ]);
+
+/**
+ * 店舗が追加した投稿を、下書きに移してから外す。解約と、運営者の交代で使う。
+ *
+ * 【設計】
+ * - 下書きに移すのは、料理との関連付けのすべて（削除した料理と、種類が空欄の料理を含む）と、表示中で、削除していない
+ *   料理に付いていない投稿（料理の種類を保存する）である。削除した料理の分も移すのは、別の運営者が同じ投稿の行を
+ *   変えた後に、料理の削除を取り消しても、投稿を戻せなくなるため。
+ * - 料理との関連付けは消さない。再開した後に、写真とともにそのまま使う。
+ */
+export async function withdrawPosts(
+  tx: Tx,
+  restaurantId: string,
+  storeId: string,
+): Promise<void> {
+  await lockRelatedPosts(tx, restaurantId, { storeIds: [storeId] });
+  const rows = await tx.$queryRaw<
+    {
+      provider: string;
+      id: string;
+      url: string;
+      item: string | null;
+      category: string;
+    }[]
+  >`
+    WITH added AS (
+      SELECT dm.id AS dish_media_id, dm.dish_id, dm.deleted_at, dm.created_at, dish.category_id AS category,
+        dmee.provider, dmee.external_content_id AS id, dmee.canonical_url AS url
+      FROM dish_media dm JOIN dishes dish ON dish.id = dm.dish_id
+      JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
+      WHERE dm.added_by_store_id = ${storeId}::uuid AND dish.restaurant_id = ${restaurantId}::uuid
+    ), chosen AS (
+      SELECT link.dish_media_id, item.id AS item, item.deleted_at FROM added
+      JOIN restaurant_menu_item_media link ON link.dish_media_id = added.dish_media_id
+      JOIN restaurant_menu_items item ON item.id = link.menu_item_id
+      WHERE item.owner_store_id = ${storeId}::uuid AND (item.dish_id IS NULL OR item.dish_id = added.dish_id)
+    )
+    SELECT target.item, added.provider, added.id, added.url, added.category FROM added
+    CROSS JOIN LATERAL (
+      SELECT chosen.item FROM chosen WHERE chosen.dish_media_id = added.dish_media_id
+      UNION ALL
+      SELECT NULL WHERE added.deleted_at IS NULL AND NOT EXISTS (
+        SELECT 1 FROM chosen WHERE chosen.dish_media_id = added.dish_media_id AND chosen.deleted_at IS NULL)
+    ) target
+    ORDER BY added.created_at, added.dish_media_id, target.item`;
+  await addDraftPosts(
+    tx,
+    storeId,
+    rows.map(({ provider, id, url, item, category }) => ({
+      provider,
+      id,
+      url,
+      ...(item ? { item } : { category }),
+    })),
+  );
+  await releaseAddedPosts(tx, storeId);
 }
 
 /** 複製した料理に、元の料理を選択していた下書きの投稿を引き継ぐ */
@@ -165,7 +291,7 @@ export async function copyDraftPosts(
 }
 
 /**
- * 下書きの投稿を、共有の行に登録する。登録できない投稿は下書きに残す。
+ * 下書きの投稿を、共有の行に登録する。登録できない投稿は下書きに残す。解約済みの店舗では呼ばない。
  * 運営者ではない店舗では、同じ投稿を同じ料理の種類で «料理なし» と «料理あり» の両方に持つ場合に、«料理あり» だけを残す
  */
 export async function publishDraftPosts(
@@ -176,81 +302,113 @@ export async function publishDraftPosts(
   const { storeId, restaurantId, isOperator } = store;
   const posts = await readDraftPosts(tx, storeId);
   if (posts.length === 0) return;
-  const categoryOf = await findCategories(tx, posts);
-  const chosen = new Set(
-    posts.flatMap((post) =>
-      'item' in post ? `${post.id} ${categoryOf(post)}` : [],
-    ),
-  );
-  const merged = posts.filter(
-    (post) => 'item' in post || !chosen.has(`${post.id} ${post.category}`),
-  );
-  const left: DraftPost[] = [];
-  if (isOperator && restaurantId) {
+  // 料理の種類と停止の記録は、すべての投稿の鍵を取った後に読む
+  if (isOperator && restaurantId)
     await lockPosts(
       tx,
       restaurantId,
-      merged.map((post) => post.id),
+      posts.map((post) => post.id),
     );
-    for (const post of merged) {
-      const categoryId = categoryOf(post);
-      const key = { provider: post.provider, externalContentId: post.id };
-      if (!categoryId || (await isStoppedPost(tx, restaurantId, key)))
-        left.push(post);
-      else
-        await registerPost(tx, { ...store, restaurantId, personId }, post, {
-          categoryId,
-          itemId: 'item' in post ? post.item : null,
-        });
-    }
-  } else left.push(...merged);
-  if (left.length === posts.length) return;
-  await tx.$executeRaw`
-    UPDATE business.stores SET draft_links = CASE WHEN ${left.length} = 0 THEN draft_links - 'posts'
-      ELSE jsonb_set(draft_links, '{posts}', ${JSON.stringify(left)}::jsonb) END
-    WHERE id = ${storeId}::uuid`;
+  const drafts = await resolveDrafts(tx, restaurantId, posts);
+  const keyOf = (post: DraftPost, categoryId: string | null) =>
+    `${post.provider} ${post.id} ${categoryId}`;
+  const chosen = new Set(
+    drafts.flatMap(({ post, categoryId }) =>
+      'item' in post ? keyOf(post, categoryId) : [],
+    ),
+  );
+  const left: DraftPost[] = [];
+  for (const { post, itemId, categoryId, problem } of drafts) {
+    if ('category' in post && chosen.has(keyOf(post, post.category))) continue;
+    if (isOperator && restaurantId && categoryId && !problem)
+      await registerPost(tx, { storeId, restaurantId, personId }, post, {
+        categoryId,
+        itemId,
+      });
+    else left.push(post);
+  }
+  if (left.length < posts.length) await saveDraftPosts(tx, storeId, left);
 }
 
-async function readDraftPosts(tx: Tx, storeId: string): Promise<DraftPost[]> {
-  const [row] = await tx.$queryRaw<{ posts: DraftPost[] | null }[]>`
-    SELECT draft_links -> 'posts' AS posts FROM business.stores WHERE id = ${storeId}::uuid`;
-  return row?.posts ?? [];
-}
-
-/** 投稿を登録する料理の種類。料理を選択した投稿は、その料理の今の種類とする。登録できない場合は null */
-async function findCategories(
+export const readDraftPosts = async (
   tx: Tx,
+  storeId: string,
+): Promise<DraftPost[]> => (await readDraftLinks(tx, storeId)).posts ?? [];
+
+const saveDraftPosts = (
+  tx: Tx,
+  storeId: string,
   posts: readonly DraftPost[],
-): Promise<(post: DraftPost) => string | null> {
-  const [items, categories] = await Promise.all([
-    tx.restaurant_menu_items.findMany({
-      where: {
-        id: { in: posts.flatMap((post) => ('item' in post ? post.item : [])) },
-        deleted_at: null,
+): Promise<void> =>
+  posts.length > 0
+    ? mergeDraftLinks(tx, storeId, { posts: [...posts] })
+    : removeDraftLinks(tx, storeId, ['posts']);
+
+export type ResolvedDraft = {
+  post: DraftPost;
+  /** 選択した料理。料理を選択していない場合と、料理を削除した場合は null */
+  itemId: string | null;
+  /** 投稿を登録する料理の種類。料理を選択した投稿は、その料理の今の種類とする */
+  categoryId: string | null;
+  /** 登録できない理由。無ければ null */
+  problem: 'item_deleted' | 'no_category' | 'stopped' | null;
+};
+/** 下書きの投稿を登録する料理の種類と、登録できない理由を調べる。登録の処理と、店舗の一覧の表示で使う */
+export async function resolveDrafts(
+  tx: Tx,
+  restaurantId: string | null,
+  posts: readonly DraftPost[],
+): Promise<ResolvedDraft[]> {
+  const items = await tx.restaurant_menu_items.findMany({
+    where: {
+      id: { in: posts.flatMap((post) => ('item' in post ? post.item : [])) },
+      deleted_at: null,
+    },
+    select: { id: true, dishes: { select: { category_id: true } } },
+  });
+  const categories = await tx.dish_categories.findMany({
+    where: {
+      id: {
+        in: posts.flatMap((post) => ('category' in post ? post.category : [])),
       },
-      select: { id: true, dishes: { select: { category_id: true } } },
-    }),
-    tx.dish_categories.findMany({
-      where: {
-        id: {
-          in: posts.flatMap((post) =>
-            'category' in post ? post.category : [],
-          ),
-        },
-      },
-      select: { id: true },
-    }),
-  ]);
+    },
+    select: { id: true },
+  });
+  const stopped = restaurantId
+    ? await findStoppedPosts(
+        tx,
+        restaurantId,
+        posts.map((post) => ({
+          provider: post.provider,
+          externalContentId: post.id,
+        })),
+      )
+    : [];
   const ofItem = new Map(
     items.map((item) => [item.id, item.dishes?.category_id ?? null]),
   );
   const known = new Set(categories.map((row) => row.id));
-  return (post) =>
-    'item' in post
-      ? (ofItem.get(post.item) ?? null)
-      : known.has(post.category)
-        ? post.category
-        : null;
+  return posts.map((post) => {
+    const categoryId =
+      'item' in post
+        ? (ofItem.get(post.item) ?? null)
+        : known.has(post.category)
+          ? post.category
+          : null;
+    const isStopped = stopped.some(
+      (one) =>
+        one.provider === post.provider && one.externalContentId === post.id,
+    );
+    const itemId = 'item' in post && ofItem.has(post.item) ? post.item : null;
+    const problem = isStopped
+      ? ('stopped' as const)
+      : 'item' in post && !itemId
+        ? ('item_deleted' as const)
+        : categoryId === null
+          ? ('no_category' as const)
+          : null;
+    return { post, itemId, categoryId, problem };
+  });
 }
 
 type Registrant = { storeId: string; restaurantId: string; personId: string };
@@ -265,18 +423,26 @@ export async function registerPost(
   { storeId, restaurantId, personId }: Registrant,
   post: Pick<DraftPost, 'provider' | 'id' | 'url'>,
   { categoryId, itemId }: { categoryId: string; itemId: string | null },
-): Promise<string> {
+): Promise<{
+  dishMediaId: string;
+  /** この店舗が追加した投稿として、新しく表示したか。すでに表示中の投稿では false */
+  isAdded: boolean;
+}> {
   const dishes = await findOrCreateDishes(tx, restaurantId, [categoryId]);
   const dishId = dishes.get(categoryId) as string;
-  const [known] = await tx.$queryRaw<{ id: string; is_shown: boolean }[]>`
-    SELECT dm.id, dm.deleted_at IS NULL AND (dm.added_by_store_id IS NULL OR EXISTS (
-      SELECT 1 FROM restaurant_profiles page WHERE page.restaurant_id = ${restaurantId}::uuid
-        AND page.owner_store_id = dm.added_by_store_id AND page.is_published)) AS is_shown
-    FROM dish_media_external_embeddings dmee JOIN dish_media dm ON dm.id = dmee.dish_media_id
-    WHERE dmee.provider = ${post.provider} AND dmee.external_content_id = ${post.id}
-      AND dmee.dish_id = ${dishId}::uuid`;
-  let dishMediaId = known?.id;
-  if (!dishMediaId) {
+  const known = await tx.dish_media_external_embeddings.findFirst({
+    where: {
+      provider: post.provider,
+      external_content_id: post.id,
+      dish_id: dishId,
+    },
+    select: { dish_media_id: true },
+  });
+  let dishMediaId = known?.dish_media_id;
+  let isAdded = true;
+  if (dishMediaId)
+    isAdded = await showPostAgain(tx, restaurantId, dishMediaId, storeId);
+  else {
     const created = await tx.dish_media.create({
       data: {
         dish_id: dishId,
@@ -300,18 +466,8 @@ export async function registerPost(
       },
       select: { dish_media_id: true },
     });
-  } else if (!known.is_shown)
-    await tx.dish_media.update({
-      where: { id: dishMediaId },
-      data: {
-        deleted_at: null,
-        added_by_store_id: storeId,
-        updated_at: new Date(),
-        lock_no: { increment: 1 },
-      },
-      select: { id: true },
-    });
+  }
   if (itemId)
     await linkByStore(tx, { storeId, personId }, dishMediaId, [itemId]);
-  return dishMediaId;
+  return { dishMediaId, isAdded };
 }

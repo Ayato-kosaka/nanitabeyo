@@ -22,7 +22,8 @@ export const lockStoreMedia = (tx: Tx, storeId: string) =>
 
 /**
  * SNS の投稿の鍵。1 つの処理で必要なものを、最初にまとめて渡す。
- * 投稿の ID の順に取るため、1 件ずつ取る処理との間でも、互いに待ち合わない
+ * 投稿の ID の順に取るため、1 件ずつ取る処理との間でも、互いに待ち合わない。
+ * `$executeRaw` で実行する。`$queryRaw` は、鍵の関数の戻り値（void）を復元できず、必ず失敗する（#1629）
  */
 export async function lockPosts(
   tx: Tx,
@@ -76,6 +77,30 @@ const isStoppedPostSql = (
 ) => Prisma.sql`EXISTS (SELECT 1 FROM restaurant_media_stops stop
       WHERE stop.restaurant_id = ${restaurantId} AND stop.provider = ${provider}
         AND stop.external_content_id = ${externalContentId})`;
+
+/** 渡した投稿のうち、運営が掲載を停止したもの */
+export async function findStoppedPosts(
+  tx: Tx,
+  restaurantId: string,
+  posts: readonly PostKey[],
+): Promise<PostKey[]> {
+  if (posts.length === 0) return [];
+  const rows = await tx.$queryRaw<
+    { provider: string; external_content_id: string }[]
+  >`
+    SELECT post.provider, post.external_content_id
+    FROM unnest(${posts.map((post) => post.provider)}::text[], ${posts.map((post) => post.externalContentId)}::text[])
+      AS post(provider, external_content_id)
+    WHERE ${isStoppedPostSql(
+      Prisma.sql`${restaurantId}::uuid`,
+      Prisma.sql`post.provider`,
+      Prisma.sql`post.external_content_id`,
+    )}`;
+  return rows.map((row) => ({
+    provider: row.provider,
+    externalContentId: row.external_content_id,
+  }));
+}
 
 type Stopped = {
   /** 登録した店舗。利用者だけが登録した投稿は null */
@@ -148,6 +173,51 @@ export async function stopStoreMedia(
     : null;
 }
 
+/** 停止した対象。SNS の投稿の場合だけ、投稿の ID がある */
+export type MediaStop = {
+  id: string;
+  restaurantId: string;
+  ownerStoreId: string | null;
+  externalContentId: string | null;
+};
+export async function findMediaStop(
+  tx: Tx,
+  stopId: string,
+): Promise<MediaStop | null> {
+  const [stop] = await tx.$queryRaw<MediaStop[]>`
+    SELECT id, restaurant_id AS "restaurantId", owner_store_id AS "ownerStoreId",
+      external_content_id AS "externalContentId"
+    FROM restaurant_media_stops WHERE id = ${stopId}::uuid`;
+  return stop ?? null;
+}
+
+/**
+ * 運営による停止の解除。記録を消し、SNS の投稿は、停止と同時に非表示にした行を表示に戻す。店舗の写真・動画は、店舗が
+ * 料理に登録し直す（停止したときに、料理との対応を外しているため）。
+ * 店舗の写真は店舗の鍵、SNS の投稿は投稿の鍵を取った後に呼ぶ。既に解除されていれば false を返す
+ */
+export async function deleteMediaStop(
+  tx: Tx,
+  stop: MediaStop,
+): Promise<boolean> {
+  const [deleted] = await tx.$queryRaw<
+    { provider: string | null; external_content_id: string | null }[]
+  >`
+    WITH stop AS (
+      DELETE FROM restaurant_media_stops WHERE id = ${stop.id}::uuid
+      RETURNING restaurant_id, provider, external_content_id, stopped_at
+    ), shown AS (
+      UPDATE dish_media SET deleted_at = NULL, updated_at = now(), lock_no = dish_media.lock_no + 1
+      FROM stop
+      JOIN dish_media_external_embeddings dmee
+        ON dmee.provider = stop.provider AND dmee.external_content_id = stop.external_content_id
+      JOIN dishes d ON d.id = dmee.dish_id AND d.restaurant_id = stop.restaurant_id
+      WHERE dish_media.id = dmee.dish_media_id AND dish_media.deleted_at = stop.stopped_at
+    )
+    SELECT provider, external_content_id FROM stop`;
+  return deleted !== undefined;
+}
+
 // ---- 使われなくなった行 ----
 
 /**
@@ -197,6 +267,77 @@ export async function removeUnusedMedia(
       added_by_store_id = CASE WHEN unused.stays_as_post THEN NULL ELSE dish_media.added_by_store_id END,
       updated_at = now(), lock_no = dish_media.lock_no + 1
     FROM unused WHERE dish_media.id = unused.id`;
+}
+
+/**
+ * 店舗が追加した SNS の投稿を、料理との対応にかかわらず外す。`only` を省略した場合は、すべての投稿（解約と、運営者の交代）。
+ * 利用者が使っている投稿は、登録元を外して «投稿» として残し、ほかは非表示にする
+ */
+export async function releaseAddedPosts(
+  tx: Tx,
+  storeId: string,
+  only?: string,
+): Promise<void> {
+  const isTarget = only ? Prisma.sql`AND dm.id = ${only}::uuid` : Prisma.empty;
+  await tx.$executeRaw`
+    WITH added AS (
+      SELECT dm.id, ${IS_USED_BY_GUESTS_DM} AS stays_as_post FROM dish_media dm
+      WHERE dm.added_by_store_id = ${storeId}::uuid AND dm.deleted_at IS NULL ${isTarget}
+    )
+    UPDATE dish_media SET
+      deleted_at = CASE WHEN added.stays_as_post THEN NULL ELSE now() END,
+      added_by_store_id = CASE WHEN added.stays_as_post THEN NULL ELSE dish_media.added_by_store_id END,
+      updated_at = now(), lock_no = dish_media.lock_no + 1
+    FROM added WHERE dish_media.id = added.id`;
+}
+
+/**
+ * 前の運営者が追加した SNS の投稿の登録元を、新しい運営者に替える。releaseAddedPosts の後に呼ぶ。
+ *
+ * 【設計】
+ * - 利用者が使っている投稿は、登録元を外す。ほかは非表示のままとする。前の運営者を登録元に残すと、前の運営者の
+ *   操作で表示に戻り、新しい運営者は、同じ投稿を登録することも、料理の種類の変更で移すこともできないため。
+ * - 非表示にした時刻も更新する。運営による停止と同じ時刻のままにすると、停止を解除したときに、新しい運営者が追加して
+ *   いない投稿が、新しい運営者の投稿として表示される
+ */
+export async function handOverAddedPosts(
+  tx: Tx,
+  restaurantId: string,
+  storeId: string,
+): Promise<void> {
+  await tx.$executeRaw`
+    WITH added AS (
+      SELECT dm.id, ${IS_USED_BY_GUESTS_DM} AS is_used
+      FROM dish_media dm JOIN dishes d ON d.id = dm.dish_id
+      WHERE d.restaurant_id = ${restaurantId}::uuid AND dm.added_by_store_id <> ${storeId}::uuid
+    )
+    UPDATE dish_media SET
+      added_by_store_id = CASE WHEN added.is_used THEN NULL ELSE ${storeId}::uuid END,
+      deleted_at = CASE WHEN added.is_used THEN dish_media.deleted_at ELSE now() END,
+      updated_at = now(), lock_no = dish_media.lock_no + 1
+    FROM added WHERE dish_media.id = added.id`;
+}
+
+/**
+ * 同じ投稿をもう一度登録したときに、外された投稿と、ページを公開していない店舗が追加した投稿を、表示に戻す。
+ * 登録元は、今回登録した店舗（`addedBy`）とする。利用者が登録した場合は null。戻した場合に true を返す。
+ * 表示中の投稿は変えない。登録元を変えると、利用者が先に登録した投稿が、店舗が追加した投稿になるため。
+ * 投稿の鍵と、停止の記録の照合の後に呼ぶ
+ */
+export async function showPostAgain(
+  tx: Tx,
+  restaurantId: string,
+  dishMediaId: string,
+  addedBy: string | null,
+): Promise<boolean> {
+  const count = await tx.$executeRaw`
+    UPDATE dish_media SET deleted_at = NULL, added_by_store_id = ${addedBy}::uuid,
+      updated_at = now(), lock_no = lock_no + 1
+    WHERE id = ${dishMediaId}::uuid AND (deleted_at IS NOT NULL
+      OR (added_by_store_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM restaurant_profiles page WHERE page.restaurant_id = ${restaurantId}::uuid
+          AND page.owner_store_id = dish_media.added_by_store_id AND page.is_published)))`;
+  return count > 0;
 }
 
 /**

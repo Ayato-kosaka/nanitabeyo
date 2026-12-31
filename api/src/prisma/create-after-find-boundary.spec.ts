@@ -59,6 +59,8 @@ const EXCLUSIONS: Readonly<Record<string, string>> = {
   // #2194 どれも、存在を確認する前にトランザクション単位のロックを取り、同じ対象の処理を直列化している
   'src/v1/business/billing/billing-admin.service.ts#subscriptions':
     'store.lock が事業者 ID で pg_advisory_xact_lock を取ってから確認する',
+  'src/v1/business/content/store-posts.ts#dish_media_external_embeddings':
+    '店舗マスターと投稿の ID で pg_advisory_xact_lock（lockPosts）を取ってから確認する。利用者の取り込みも同じ鍵を取る',
   'src/v1/business/content/voices.service.ts#restaurant_replies':
     '店舗と口コミの組で pg_advisory_xact_lock を取ってから確認する',
   'src/v1/business/identity/invitations.service.ts#invitations':
@@ -72,7 +74,7 @@ const EXCLUSIONS: Readonly<Record<string, string>> = {
   'src/v1/business/setup/setup.service.ts#alert_recipients':
     '店舗 ID で pg_advisory_xact_lock を取ってから確認する。一意の索引が式（COALESCE）なので upsert は使えない',
   'src/v1/business/stores/ownership.service.ts#store_ownership_disputes':
-    'openDispute は、grant が lockRestaurant で同じ店の確認を直列化した後にだけ呼ばれる',
+    'openDispute は、grant が lockOwnership で同じ店の確認を直列化した後にだけ呼ばれる',
 };
 
 /** `tx.dishes.findFirst(` / `this.prisma.prisma.users.findUnique(` からモデル名を取る */

@@ -11,6 +11,7 @@ import type { PhotoKind } from '@shared/contracts/storeMedia';
 import type { MenuLanguage } from '@shared/domain/menu';
 import { BusinessTransaction } from '../../../core/business';
 import { findLinkedItemIds } from '../../dish-media/menu-item-links';
+import { VISIBLE_DISH_MEDIA_CONDITIONS } from '../../dish-media/usable-dish-media-filter';
 import { toStoreImage } from '../media/store-image-files';
 import { PublishedStores } from './published-stores';
 import { VoicesService } from './voices.service';
@@ -97,50 +98,25 @@ export class StorePagesService {
   }
 
   /**
-   * 店舗が並べた投稿。固定したもの → 新しく追加したもの の順。投稿の内容は /v1/dish-media が返す。
-   * 削除されたものと、SNS で再生できないと判定したものは含めない。
+   * 店舗が追加した SNS の投稿を、新しい順に返す。投稿の内容は /v1/dish-media が返す。
+   * 表示する条件は、料理の動画の一覧（dish-media.repository.ts）と同じものを使う。
    */
   async videos(restaurantId: string): Promise<PublicVideo[]> {
     const store = await this.stores.find(restaurantId);
     if (!store) return [];
-    const rows = await this.transaction.db.restaurant_featured_media.findMany({
-      where: {
-        owner_store_id: store.storeId,
-        is_published: true,
-        dish_media: {
-          is: {
-            deleted_at: null,
-            OR: [
-              { dish_media_external_embeddings: { is: null } },
-              {
-                dish_media_external_embeddings: {
-                  is: { playback_status: { not: 'not_playable' } },
-                },
-              },
-            ],
-          },
-        },
-      },
-      orderBy: [
-        { pinned_order: { sort: 'asc', nulls: 'last' } },
-        { created_at: 'desc' },
-      ],
-      take: MAX_VIDEOS,
-      select: {
-        dish_media_id: true,
-        pinned_order: true,
-        social_account_id: true,
-      },
-    });
+    const { db } = this.transaction;
+    const rows = await db.$queryRaw<{ id: string }[]>`
+      SELECT dm.id FROM dish_media dm JOIN dishes d ON d.id = dm.dish_id
+      WHERE dm.added_by_store_id = ${store.storeId}::uuid AND d.restaurant_id = ${restaurantId}::uuid
+        ${VISIBLE_DISH_MEDIA_CONDITIONS}
+      ORDER BY dm.created_at DESC, dm.id LIMIT ${MAX_VIDEOS}`;
     const itemsOf = await findLinkedItemIds(
-      this.transaction.db,
-      rows.map((row) => row.dish_media_id),
+      db,
+      rows.map((row) => row.id),
     );
-    return rows.map((row) => ({
-      dishMediaId: row.dish_media_id,
-      isPinned: row.pinned_order !== null,
-      isOfficial: row.social_account_id !== null,
-      menuItemIds: itemsOf.get(row.dish_media_id) ?? [],
+    return rows.map(({ id }) => ({
+      dishMediaId: id,
+      menuItemIds: itemsOf.get(id) ?? [],
     }));
   }
 
