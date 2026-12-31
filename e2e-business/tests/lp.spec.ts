@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { createLeadInput, type LeadView } from "@shared/contracts/leads";
 import { expectAccessible, expectTidy } from "../support/checks";
 import { openStore } from "../support/store";
@@ -47,6 +47,10 @@ const PRICES = {
 };
 const PRICED_HOME = `/#pricing=${Buffer.from(JSON.stringify(PRICES)).toString("base64url")}`;
 const section = (page: Page, id: string) => page.locator(`section#${id}`);
+/** スマートフォンの構成では、詳しい内容を折りたたんでいる。閉じている欄があれば、利用者と同じ操作で開く */
+async function unfold(area: Locator) {
+	for (const summary of await area.locator("details.fold:not([open]) > summary:visible").all()) await summary.click();
+}
 
 test("料金の設定が無い場合は、料金の節も金額も入口も出さない", async ({ page }) => {
 	await page.goto("/");
@@ -74,6 +78,7 @@ test("料金シミュレーションの条件が、見積もりの依頼に引�
 	await page.route("**/v1/business/leads", accepted);
 	await page.goto(PRICED_HOME);
 	const sim = section(page, "sim");
+	await unfold(sim);
 	const total = sim.getByRole("status").filter({ hasText: "円" });
 	await expect(total).toHaveText("11,100円");
 	await sim.getByRole("button", { name: "増やす" }).click();
@@ -100,6 +105,7 @@ test("料金シミュレーションの条件が、見積もりの依頼に引�
 test("準備中の連携を選択した場合は、利用開始日の代わりに、準備中であることを表示する", async ({ page }) => {
 	await page.goto(PRICED_HOME);
 	const sim = section(page, "sim");
+	await unfold(sim);
 	const choose = (group: string, name: string) =>
 		sim.getByRole("group", { name: group }).getByRole("button", { name, exact: true }).click();
 	const start = sim.getByText("お申し込みの翌月13日から利用でき、料金も同じ日に発生します。").locator("visible=true");
@@ -129,6 +135,7 @@ test("ボタンごとに、用件を選択した状態でフォームを開く",
 		[section(page, "price"), "POS連携について相談する", "pos"],
 		[section(page, "sim"), "予約台帳を申し込む", "apply"],
 	] as const) {
+		await unfold(area);
 		await area.getByRole("link", { name }).click();
 		await expect(page).toHaveURL(/#join$/);
 		await expect(type, name).toHaveValue(value);
@@ -226,6 +233,81 @@ test("スマートフォン: メニュー・項目の切り替え・質問・下
 	await section(page, "contact").scrollIntoViewIfNeeded();
 	await send(page).scrollIntoViewIfNeeded();
 	await expect(bar).toBeHidden();
+});
+
+test("スマートフォン: 料金を計算するリンクから移動すると、計算の欄が開いている", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
+	await page.goto(PRICED_HOME);
+	const sim = section(page, "sim");
+	await expect(sim.getByRole("button", { name: "増やす" })).toBeHidden();
+	await section(page, "contact").getByRole("link", { name: "料金シミュレーションをする" }).click();
+	await expect(sim).toBeInViewport();
+	await expect(sim.getByRole("button", { name: "増やす" })).toBeVisible();
+});
+
+test("スマートフォン: 最初の画面に、見出し・料理の写真・掲載料・申込みのボタンが収まる", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
+	for (const [width, height, title] of [
+		[390, 844, 36],
+		[360, 740, 33],
+		[390, 664, 36],
+	] as const) {
+		await page.setViewportSize({ width, height });
+		await page.goto(PRICED_HOME);
+		await page.evaluate(() => document.fonts.ready);
+		const size = `${width}×${height}`;
+		const first = page.locator("#hero .lp-sp");
+		const heading = first.getByRole("heading", { level: 1 });
+		const fontSize = await heading.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+		expect(fontSize, size).toBeGreaterThanOrEqual(title);
+		await expect(first.getByRole("link", { name: "無料で掲載する" })).toBeInViewport({ ratio: 1 });
+		await expect(first.locator(".btn:visible")).toHaveCount(1);
+		await expect(first.getByText("0円")).toHaveCount(1);
+		const image = first.getByRole("img", { name: /すし処 灯り/ });
+		const shown = await image.evaluate(
+			(element) =>
+				element.closest(".first-stage")!.getBoundingClientRect().bottom - element.getBoundingClientRect().top,
+		);
+		expect(shown / height, size).toBeGreaterThanOrEqual(0.45);
+	}
+});
+
+test("スマートフォン: 節の余白と文字の大きさがそろい、全体が 13 画面に収まる", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
+	await page.goto(PRICED_HOME);
+	await page.evaluate(() => document.fonts.ready);
+	expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThanOrEqual(13);
+	await page
+		.locator("main details")
+		.evaluateAll((all) => all.forEach((item) => ((item as HTMLDetailsElement).open = true)));
+	for (const width of [390, 360]) {
+		await page.setViewportSize({ width, height: 844 });
+		const problems = await page.evaluate(() => {
+			const px = (element: Element, name: string) =>
+				Number.parseFloat(getComputedStyle(element).getPropertyValue(name));
+			const found: string[] = [];
+			// 最初の画面と、続けて表示する説明文は、同じ色の面の中で余白を分けている
+			const sections = [...document.querySelectorAll("main > section")]
+				.map((item) => (item.matches(".join") ? item : item.querySelector(".lp-sp .sec")!))
+				.filter((item) => !item.matches(".first"));
+			for (const item of sections) {
+				const name = item.className;
+				if (px(item, "padding-bottom") < 64) found.push(`${name}: 下の余白`);
+				if (!item.matches(".pains") && px(item, "padding-top") < 64) found.push(`${name}: 上の余白`);
+				for (const body of item.querySelectorAll(".body, .lead")) {
+					const size = px(body, "font-size");
+					if (size < 16 || px(body, "line-height") / size < 1.6) found.push(`${name}: 本文 ${size}px`);
+				}
+				for (const text of item.querySelectorAll("p, b, span, small, dt, dd, li, th, td, summary, button, a")) {
+					const isWritten = [...text.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim());
+					if (isWritten && text.checkVisibility() && px(text, "font-size") < 12)
+						found.push(`${name}: 「${text.textContent!.slice(0, 12)}」 ${px(text, "font-size")}px`);
+				}
+			}
+			return found;
+		});
+		expect(problems, `幅 ${width}`).toEqual([]);
+	}
 });
 
 test("予約台帳のデモで、通信が切れた場合の動作を確認し、元に戻せる", async ({ page }) => {
@@ -369,6 +451,8 @@ test.describe("導入の申込み", () => {
 	test("オフラインでは送信せず、入力した内容を残す", async ({ page, context }) => {
 		await page.goto("/#join");
 		await fill(page);
+		// フォームの近くの画像を読み込み終えてから切断する。読み込みの途中で切れると、画像の取得の失敗が画面のエラーとして残る
+		await page.waitForLoadState("networkidle");
 		await context.setOffline(true);
 		await send(page).click();
 		await expect(page.getByText(/インターネットに接続されていないため/)).toBeVisible();
