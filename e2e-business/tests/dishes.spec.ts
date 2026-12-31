@@ -208,6 +208,18 @@ test.describe("料理の一覧", () => {
 		await expect(page.getByText("4品を表示")).toBeVisible();
 	});
 
+	test("登録の状況に、公開の条件までの残りの数を表示する。料金の画面へは案内しない", async ({ page }, { project }) => {
+		const { go } = await openShop(page, 4);
+		await go("/menus");
+		await expect(page.getByText("公開の条件まであと 6品")).toBeVisible();
+		// 動画は写真の枚数に含めない
+		await expect(page.getByText("公開の条件まであと 1枚")).toBeVisible();
+		const note = page.getByText(/^店舗ページとネット予約の公開には、/);
+		await expect(note).toBeVisible({ visible: project.name !== "phone" });
+		await expect(page.getByText("割引の条件")).toHaveCount(0);
+		await expect(page.getByRole("main").getByRole("link", { name: /条件/ })).toHaveCount(0);
+	});
+
 	test("共用の端末では、売り切れの切り替えだけを操作できる", async ({ page }) => {
 		const { go } = await openShop(page, 12, { isSharedDevice: true });
 		await go("/menus");

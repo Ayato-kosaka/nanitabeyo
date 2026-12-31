@@ -1,6 +1,5 @@
 import type { BillingOverview } from "@shared/contracts/billing";
 import type { MenuItem } from "@shared/domain/menu";
-import { Link } from "react-router";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
@@ -9,12 +8,11 @@ import { usePaymentsQuery } from "../payments/api";
 import { countsOf } from "./catalog";
 import { listMessages } from "./listMessages";
 import { PANEL } from "./Panel";
-import { LINK_TEXT } from "./tone";
 
 /**
- * 登録の状況。公開中の料理と写真の現在の数と、割引の条件に必要な数を表示する。
+ * 登録の状況。公開中の料理と写真の現在の数と、店舗ページとネット予約の公開の条件に必要な数を表示する。
  *
- * 【設計】写真は 1 品ごとには必須とせず、店舗全体の枚数を条件にする（#2286）。必要な数は料金の版にあり、
+ * 【設計】写真は 1 品ごとには必須とせず、店舗全体の枚数を条件にする（#2286）。必要な数は契約の内容から読むため、
  * 契約の内容を確認できる利用者にだけ表示する（権限の無い利用者には現在の数だけを表示する）。
  */
 export function ListCounts({ items }: { items: readonly MenuItem[] }) {
@@ -57,15 +55,8 @@ export function ListCounts({ items }: { items: readonly MenuItem[] }) {
 					/>
 				);
 			})}
-			{hasNeed && (
-				<p className="flex-1 text-note text-ink-3 md:min-w-48">
-					{/* 幅の狭い画面では、料理の一覧を先に表示するため、説明を省略する */}
-					<span className="max-md:hidden">{t("countNote")} </span>
-					<Link to="/app/org/billing" className={cx(LINK_TEXT, "font-semibold whitespace-nowrap")}>
-						{t("toBilling")}
-					</Link>
-				</p>
-			)}
+			{/* 幅の狭い画面では、料理の一覧を先に表示するため、説明を省略する */}
+			{hasNeed && <p className="flex-1 text-note text-ink-3 max-md:hidden md:min-w-48">{t("countNote")}</p>}
 		</section>
 	);
 }

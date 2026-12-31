@@ -163,7 +163,7 @@ const reports = (count: number): StoreReportList => ({
 });
 
 /** `path` は店の id から先。ここに無い口なら undefined */
-/** 請求の概要のうち、料理の一覧が使用する «割引の条件に必要な数»。金額は試験用の架空の値 */
+/** 請求の概要のうち、料理の一覧が使用する «公開の条件に必要な数»。金額は試験用の架空の値 */
 export const billingOf = (storeId: string): BillingOverview => ({
 	currency: "JPY",
 	today: TODAY,
@@ -189,7 +189,7 @@ export const billingOf = (storeId: string): BillingOverview => ({
 						judgedOn: TODAY,
 						checks: [
 							{ check: "menu_items", isMet: true, current: 24, need: 10 },
-							{ check: "photos", isMet: false, current: 3, need: 30 },
+							{ check: "photos", isMet: false, current: 3, need: 5 },
 						],
 					},
 				],
