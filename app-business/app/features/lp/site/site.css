@@ -2629,12 +2629,15 @@ html:has(.lp) {
 .lp-sp .voices li:nth-child(even) {
 	flex-direction: row-reverse;
 }
+/* 顔の大きさがそろうよう、4 人の高さを同じにする。左側の人物は、吹き出しの左端もそろえる */
 .lp-sp .voices img {
 	flex: none;
-	width: calc(var(--u) * 51);
-	height: calc(var(--u) * 74);
+	width: auto;
+	height: calc(var(--u) * 62);
 	object-fit: contain;
-	object-position: bottom;
+}
+.lp-sp .voices li:nth-child(odd) img {
+	width: calc(var(--u) * 56);
 }
 .lp-sp .voices p {
 	position: relative;
@@ -2723,8 +2726,9 @@ html:has(.lp) {
 	overflow: hidden;
 	background: var(--lp-peach);
 }
+/* 下端の角の丸みが見えない高さにする */
 .lp-sp .answers .frame {
-	height: calc(var(--u) * 216);
+	height: calc(var(--u) * 216 + 24px);
 	border: 6px solid var(--lp-line);
 	border-radius: 24px;
 	background: #fff;
@@ -3006,6 +3010,9 @@ html:has(.lp) {
 	margin-top: 14px;
 	font-size: 15px;
 }
+.lp-sp .about li:first-child .screen {
+	padding: 4px 12px;
+}
 /* 予約台帳のデモ。画面の見本を端末の枠に入れ、図の全体をデモへのリンクにする */
 .lp-sp .trial {
 	background: #fff1a3;
@@ -3235,6 +3242,15 @@ html:has(.lp) {
 	padding: 22px var(--sp-side) 8px;
 	border: solid var(--lp-peach);
 	border-width: 32px var(--sp-side) var(--sp-part);
+	background: var(--lp-peach);
+	isolation: isolate;
+}
+.lp-sp .fee-ledger::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: 22px;
 	background: #fff;
 }
 .lp-sp .fee-ledger > h3 {
@@ -3743,10 +3759,12 @@ html:has(.lp) {
 	object-position: 50% 0;
 }
 .lp-sp .talk .photo::after {
-	background: radial-gradient(76% 40% at 50% 56%, rgba(24, 10, 5, 0.6) 40%, rgba(24, 10, 5, 0.12));
+	background: linear-gradient(rgba(24, 10, 5, 0.36) 40%, transparent 68%);
 }
+/* 写真の上側の暗い部分に見出しを置き、具は隠さない */
 .lp-sp .talk .photo > div {
-	bottom: var(--sp-part);
+	top: 44px;
+	bottom: auto;
 	text-align: center;
 }
 .lp-sp .talk .photo h3 {
@@ -3770,6 +3788,10 @@ html:has(.lp) {
 @media (max-width: 375px) {
 	.lp-sp :is(.about, .trial-screen) .screen {
 		border-width: 5px;
+	}
+	/* 吹き出しの 2 行目が折り返さない幅を取る */
+	.lp-sp .voices li:last-child img {
+		margin-right: -10px;
 	}
 	.lp-sp .feature.is-ledger {
 		grid-template-columns: minmax(0, 1fr) 207px;
