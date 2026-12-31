@@ -275,13 +275,14 @@ export class ImportRunner implements OnModuleInit {
     const applied = await readApplied<object>(db, job.id);
     const idsOf = (type: 'created' | 'updated') =>
       applied.filter((row) => row.type === type).map((row) => row.targetId);
-    const current = await this.writers[job.kind].readCurrent(
+    const writer = this.writers[job.kind];
+    const current = await writer.readCurrent(
       db,
       job.store,
       idsOf('created'),
       idsOf('updated'),
     );
-    return { applied, ...planRevert(applied, current) };
+    return { applied, ...planRevert(applied, current, writer.revertTogether) };
   }
 
   private async revertSome(job: Job): Promise<boolean> {

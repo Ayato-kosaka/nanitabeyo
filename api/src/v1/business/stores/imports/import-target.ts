@@ -6,6 +6,8 @@ import type { ImportStore, RunningJob, WriteAction } from './import-rows';
 export interface ImportWriter {
   /** 1 つのトランザクションで登録する行の数。1 のときは writer が自分でトランザクションを開く */
   readonly chunkSize: number;
+  /** 取り消しで、一緒に戻す項目の組 */
+  readonly revertTogether?: readonly (readonly string[])[];
   /**
    * 行を登録し、結果を `booking.import_rows` へ同じトランザクションで残す。
    * 例外を投げたら 1 行も登録しない（ImportRunner が 1 行ずつやり直す）

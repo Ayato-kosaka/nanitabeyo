@@ -27,13 +27,13 @@ import {
 import { StorageService } from '../../../core/storage/storage.service';
 import { buildCdnUrlFromPath } from '../../dish-media/dish-media-thumbnail';
 import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-media';
+import { stopStoreMedia } from '../../dish-media/store-media-writes';
 import {
   afterCursor,
   VideosService,
   writeCursor,
 } from '../../business/content/videos.service';
 import { toStoreImage } from '../../business/media/store-image-files';
-import { stopStoreMedia } from '../../business/menus/menu-media.service';
 import { STORE_NAME, storeNameOf } from '../../business/stores/store-name';
 
 type ContentRow = {
@@ -61,7 +61,7 @@ const PUBLISHED = Prisma.sql`
   FROM restaurant_news WHERE is_published AND ends_at > now()
   UNION ALL
   SELECT 'reply', id, owner_store_id, NULL, body, NULL, updated_at
-  FROM restaurant_replies WHERE is_published`;
+  FROM dish_review_comments WHERE owner_store_id IS NOT NULL AND deleted_at IS NULL`;
 
 /**
  * #2194 掲載内容の審査。店舗が公開した内容と、口コミ・投稿・店舗情報への報告。
@@ -119,7 +119,7 @@ export class ContentsService {
     reason: string,
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
-      const storeId = await this.hide(tx, kind, id);
+      const storeId = await this.hide(tx, kind, id, reason);
       const store = await tx.stores.findUniqueOrThrow({
         where: { id: storeId },
         select: { organization_id: true },
@@ -160,12 +160,13 @@ export class ContentsService {
     tx: Tx,
     kind: OpsContentKind,
     id: string,
+    reason: string,
   ): Promise<string> {
     if (kind === 'menu_photo') {
       // 料理からも外れる。保存した利用者には «削除された投稿» と表示する
-      const storeId = await stopStoreMedia(tx, id);
-      if (!storeId) throw conflict('EDITED_BY_OTHERS');
-      return storeId;
+      const stopped = await stopStoreMedia(tx, id, { reason });
+      if (!stopped?.storeId) throw conflict('EDITED_BY_OTHERS');
+      return stopped.storeId;
     }
     const [row] =
       kind === 'photo'
@@ -177,8 +178,9 @@ export class ContentsService {
           UPDATE restaurant_news SET is_published = false, updated_at = now(), lock_no = lock_no + 1
           WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`
           : await tx.$queryRaw<{ store_id: string }[]>`
-          UPDATE restaurant_replies SET is_published = false, updated_at = now(), lock_no = lock_no + 1
-          WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`;
+          UPDATE dish_review_comments SET deleted_at = now(), updated_at = now(), lock_no = lock_no + 1
+          WHERE id = ${id}::uuid AND owner_store_id IS NOT NULL AND deleted_at IS NULL
+          RETURNING owner_store_id AS store_id`;
     if (!row) throw conflict('EDITED_BY_OTHERS');
     return row.store_id;
   }

@@ -148,6 +148,7 @@ export function toMenuRow(row: MenuRow): MenuExportRow {
     description: row.description,
     descriptionEn: english('description'),
     priceAmount: amount(row.price_amount),
+    lunchPriceAmount: amount(row.lunch_price_amount),
     takeoutPriceAmount: amount(row.takeout_price_amount),
     deliveryPriceAmount: amount(row.delivery_price_amount),
     priceIncludesTax: row.price_includes_tax,

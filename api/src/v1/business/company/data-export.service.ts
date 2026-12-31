@@ -244,7 +244,11 @@ export class DataExportService {
         take: MAX_ROWS + 1,
         include: {
           ...MENU_COLUMNS,
-          dish_categories: { select: { labels: true, label_en: true } },
+          dishes: {
+            select: {
+              dish_categories: { select: { labels: true, label_en: true } },
+            },
+          },
         },
       }),
     );
@@ -258,7 +262,7 @@ export class DataExportService {
       const row = rows[index];
       return [
         ...cell,
-        row.dish_categories ? categoryName(row.dish_categories) : '',
+        row.dishes ? categoryName(row.dishes.dish_categories) : '',
         dateOf(row.listed_from),
         dateOf(row.listed_until),
       ];

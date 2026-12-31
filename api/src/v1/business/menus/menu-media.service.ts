@@ -18,7 +18,6 @@ import type { Request } from 'express';
 import type { z } from 'zod';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import {
-  type ActorContext,
   BusinessTransaction,
   notFound,
   type StoreContext,
@@ -37,9 +36,14 @@ import {
   buildDishMediaThumbnailUrl,
 } from '../../dish-media/dish-media-thumbnail';
 import { dishMediaTranscodeOf } from '../../dish-media/dish-media-transcode';
-import { DishesRepository } from '../../dishes/dishes.repository';
+import {
+  isStoppedFile,
+  isStoppedPost,
+  removeUnusedMedia,
+} from '../../dish-media/store-media-writes';
 import { ImageIntake } from '../media/image-intake';
-import { linkedRestaurant, personOf } from '../media/photos.service';
+import { linkedRestaurant } from '../media/photos.service';
+import type { LockedStore } from '../stores/store-lock';
 import { readVideoDurationMs } from './menu-video-file';
 
 /** 店舗が登録した写真・動画だけ。関連付けた投稿は content/item-posts.service.ts が扱う */
@@ -58,6 +62,9 @@ export const STORE_MEDIA = {
       select: {
         id: true,
         dish_id: true,
+        owner_store_id: true,
+        added_by_store_id: true,
+        deleted_at: true,
         media_type: true,
         media_path: true,
         media_processing_status: true,
@@ -68,17 +75,44 @@ export const STORE_MEDIA = {
     },
   },
 } satisfies Prisma.restaurant_menu_items$restaurant_menu_item_mediaArgs;
+const MEDIA_ROW = STORE_MEDIA.select.dish_media.select;
+/** どの料理からも外れた行。非表示になっていても、表示中の行と同じく使用してよい */
+const UNLINKED = {
+  restaurant_menu_item_media: { none: {} },
+} satisfies Prisma.dish_mediaWhereInput;
+/** 種類の変更で移す素材。投稿を含む */
+const MOVED_LINK = {
+  menu_item_id: true,
+  kind: true,
+  sort_order: true,
+  linked_by: true,
+  dish_media: {
+    select: {
+      ...MEDIA_ROW,
+      render_type: true,
+      dish_media_external_embeddings: {
+        omit: { dish_media_id: true, dish_id: true },
+      },
+    },
+  },
+} satisfies Prisma.restaurant_menu_item_mediaSelect;
+type MovedLink = Prisma.restaurant_menu_item_mediaGetPayload<{
+  select: typeof MOVED_LINK;
+}>;
 type MediaLink = Prisma.restaurant_menu_item_mediaGetPayload<{
   select: (typeof STORE_MEDIA)['select'];
 }>;
 type Media = MediaLink['dish_media'];
 /** startsTranscode: この保存で動画の変換を始める */
-type Written = Media & { startsTranscode: boolean };
+export type Written = Media & { startsTranscode: boolean };
 /** 検査を通った動画。保存先のパス → 長さ（ミリ秒） */
 export type CheckedVideos = ReadonlyMap<string, number>;
 
-/** `media` を省略すると、写真・動画は変えずに、料理の種類の変更だけを反映する */
-type Target = { itemId: string; media?: readonly MenuMediaInput[] };
+type Target = { itemId: string; media: readonly MenuMediaInput[] };
+/** 種類を変更した料理。from は変更の前の `dishes` の ID で、種類が未設定だった場合は null */
+export type MovedItem = { itemId: string; from: string | null; to: string };
+/** 素材を置く先: この料理（itemId）が使う `dishes` の行 */
+type Place = { storeId: string; itemId: string; dishId: string };
 
 const VIDEO_EXTENSIONS = { 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
 /** 動画の送信に使う URL の有効期間。500MB を低速の回線で送る場合を含める */
@@ -89,7 +123,9 @@ const VIDEO_UPLOAD_SECONDS = 60 * 60;
  *
  * 【設計】
  * - 写真・動画は一般向けの投稿と同じ `dish_media` に置く。料理との対応は `restaurant_menu_item_media` が持つ。
- * - `dish_media.dish_id` は «店舗 × 料理の種類»。料理の種類を変更すると、写真・動画も移す。
+ * - `dish_media.dish_id` は «店舗 × 料理の種類» で、料理の `dish_id` と一致する素材だけを表示する。料理の種類を変更すると、
+ *   店舗の写真・動画と、店舗が追加した SNS の投稿を、新しい種類へ移す（moveToDish）。利用者の投稿と口コミは、元の種類に残す。
+ * - 鍵・運営による停止・使われなくなった素材の扱いは、dish-media/store-media-writes.ts の共通の処理を使う。
  * - 投稿者のいる投稿と区別するため、`user_id` は入れずに `owner_store_id` を入れる。
  * - 動画は、端末が保存先へ直接送信する。容量・形式・長さは、料理を保存する前にサーバーがファイルを読んで確かめる。
  *   変換は利用者の投稿と同じ処理（core/transcoder）で行い、完了するまで一般向けに表示しない。
@@ -101,7 +137,6 @@ export class MenuMediaService {
     private readonly transaction: BusinessTransaction,
     private readonly intake: ImageIntake,
     private readonly storage: StorageService,
-    private readonly dishes: DishesRepository,
     private readonly cloudTasks: CloudTasksService,
     private readonly transcoder: TranscoderService,
     private readonly logger: AppLoggerService,
@@ -211,25 +246,83 @@ export class MenuMediaService {
   }
 
   /**
-   * 料理の写真・動画を、送られてきた並びにそろえる。料理の列を書いた後、同じトランザクションの中で呼ぶ。
-   * 戻り値は、コミットの後に `process` へ渡す。
+   * 種類を変更した料理の素材を、新しい種類へ移す。料理の列を書いた後、同じトランザクションの中で呼ぶ。
+   * 店舗の鍵と、対象の投稿の鍵（lockPostsOfItems）を取った後に限る。keptPostCount は、元の種類に残した投稿の件数。
+   *
+   * 【設計】対象は、店舗の写真・動画と、店舗が追加した SNS の投稿。変更の前の種類が未設定の場合（種類を空欄にして保存し、
+   * 後で別の種類を選択した場合）は、対応が残る素材のすべてを対象とする。
+   * 店舗が選択した利用者の投稿は、移す先にも同じ投稿がある場合だけ、その投稿に付け替える。
+   */
+  async moveToDish(
+    tx: Tx,
+    store: LockedStore,
+    items: readonly MovedItem[],
+  ): Promise<{ written: Written[]; keptPostCount: number }> {
+    if (items.length === 0) return { written: [], keptPostCount: 0 };
+    const links = await tx.restaurant_menu_item_media.findMany({
+      where: {
+        menu_item_id: { in: items.map((item) => item.itemId) },
+        dish_media: { is: { deleted_at: null } },
+      },
+      orderBy: STORE_MEDIA.orderBy,
+      select: MOVED_LINK,
+    });
+    const linksOf = new Map<string, MovedLink[]>();
+    for (const link of links)
+      linksOf.set(link.menu_item_id, [
+        ...(linksOf.get(link.menu_item_id) ?? []),
+        link,
+      ]);
+    const written: Written[] = [];
+    let keptPostCount = 0;
+    for (const { itemId, from, to } of items)
+      for (const link of linksOf.get(itemId) ?? []) {
+        const { id, dish_id } = link.dish_media;
+        if (dish_id === to || (from !== null && dish_id !== from)) continue;
+        const place = { storeId: store.storeId, itemId, dishId: to };
+        // 先に移した料理が、同じ素材を移動・複製している場合があるため、読み直す
+        const media = await tx.dish_media.findUniqueOrThrow({
+          where: { id },
+          select: MOVED_LINK.dish_media.select,
+        });
+        if (media.dish_id === to || media.deleted_at) continue;
+        const placed = media.dish_media_external_embeddings
+          ? await this.placePost(tx, store, place, {
+              ...link,
+              dish_media: media,
+            })
+          : media.owner_store_id === store.storeId && media.media_path
+            ? (await isStoppedFile(tx, store.storeId, media.media_path))
+              ? null
+              : await this.placeFile(tx, place, media.media_path, media)
+            : null;
+        if (placed === 'kept') keptPostCount += 1;
+        if (!placed || placed === 'kept') continue;
+        written.push(placed);
+        if (placed.id === id) continue;
+        await relink(tx, link, placed.id);
+        await removeUnusedMedia(tx, store.storeId, [id]);
+      }
+    return { written, keptPostCount };
+  }
+
+  /**
+   * 料理の写真・動画を、送られてきた並びにそろえる。料理の列を書いた後（種類を変更した場合は moveToDish の後）、
+   * 同じトランザクションの中で呼ぶ。店舗の鍵を取った後に限る。戻り値は、コミットの後に `process` へ渡す。
    */
   async sync(
     tx: Tx,
-    store: StoreContext,
-    actor: ActorContext,
+    store: LockedStore,
+    personId: string,
     targets: readonly Target[],
     videos: CheckedVideos,
   ): Promise<Written[]> {
     if (targets.length === 0) return [];
-    // 同じ写真を複数の料理が使う。登録と取り外しが同時に行われても、使用中の写真を削除しない
-    await lockMedia(tx, store.storeId);
     const rows = await tx.restaurant_menu_items.findMany({
       where: { id: { in: targets.map((target) => target.itemId) } },
       select: {
         id: true,
-        restaurant_id: true,
-        dish_category_id: true,
+        dish_id: true,
         restaurant_menu_item_media: STORE_MEDIA,
       },
     });
@@ -240,21 +333,21 @@ export class MenuMediaService {
       const current = row.restaurant_menu_item_media.map(
         (link) => link.dish_media,
       );
-      const wanted: readonly MenuMediaInput[] =
-        wantedOf.get(row.id) ?? current.map(({ id }) => ({ id }));
+      const wanted = wantedOf.get(row.id) ?? [];
       if (wanted.length === 0 && current.length === 0) continue;
-      if (wanted.length > 0 && !row.dish_category_id)
+      if (wanted.length > 0 && !row.dish_id)
         throw unprocessable('DISH_CATEGORY_REQUIRED', undefined, {
           itemIds: [row.id],
         });
       const media: Written[] = [];
-      if (wanted.length > 0 && row.dish_category_id) {
-        const dish = await this.dishes.createOrGetDishForCategory(tx, {
-          restaurant_id: row.restaurant_id,
-          category_id: row.dish_category_id,
-        });
+      if (row.dish_id) {
+        const place = {
+          storeId: store.storeId,
+          itemId: row.id,
+          dishId: row.dish_id,
+        };
         for (const one of wanted)
-          media.push(await this.place(tx, store, row.id, dish.id, one, videos));
+          media.push(await this.place(tx, place, one, videos));
       }
       const ids = [...new Set(media.map((one) => one.id))];
       const videoIds = new Set(
@@ -265,11 +358,11 @@ export class MenuMediaService {
       if (!isSame) {
         const dropped = current.filter((one) => !ids.includes(one.id));
         dropped.forEach((one) => removed.add(one.id));
-        await this.link(tx, row.id, ids, dropped, personOf(actor));
+        await this.link(tx, row.id, ids, dropped, personId);
       }
       written.push(...media);
     }
-    await this.removeUnused(tx, [...removed]);
+    await removeUnusedMedia(tx, store.storeId, [...removed]);
     return written;
   }
 
@@ -286,10 +379,11 @@ export class MenuMediaService {
     );
     const results = await Promise.allSettled(
       waiting.flatMap(({ id, media_type, media_path, thumbnail_path }) => [
-        ...(media_type === 'image'
+        // SNS の投稿にはファイルが無い。複製した行の縮小画像だけを作る
+        ...(media_type === 'image' && media_path
           ? [
               this.cloudTasks.enqueueResizeImage(
-                dishMediaResizeOf(id, 'media_path', media_path as string),
+                dishMediaResizeOf(id, 'media_path', media_path),
               ),
             ]
           : []),
@@ -333,79 +427,208 @@ export class MenuMediaService {
     }
   }
 
-  /** 送られてきた 1 点を、この料理の種類（dish）の素材にする */
+  /** 送られてきた 1 点を、この料理の種類（`dishes`）の素材にする */
   private async place(
     tx: Tx,
-    store: StoreContext,
-    itemId: string,
-    dishId: string,
+    place: Place,
     input: MenuMediaInput,
     videos: CheckedVideos,
   ): Promise<Written> {
-    const { select } = STORE_MEDIA.select.dish_media;
+    const { storeId, dishId } = place;
     let chosen: Media | null = null;
     let path: string | null | undefined;
     if ('id' in input) {
-      chosen = await this.findChosen(tx, store.storeId, input.id);
+      // 料理から外した直後に «元に戻す» を押した場合は、削除した行を選ぶ
+      chosen = await tx.dish_media.findFirst({
+        where: {
+          id: input.id,
+          owner_store_id: storeId,
+          OR: [{ deleted_at: null }, UNLINKED],
+        },
+        select: MEDIA_ROW,
+      });
       path = chosen?.media_path;
-    } else if (isOwnUpload(store.storeId, input.uploadPath, 'webp')) {
+    } else if (isOwnUpload(storeId, input.uploadPath, 'webp')) {
       path = 'videoPath' in input ? input.videoPath : input.uploadPath;
     } else {
       throw unprocessable('IMAGE_UNREADABLE', 'photo does not belong to store');
     }
-    if (!path || (await this.isStopped(tx, store.storeId, path)))
+    if (!path || (await isStoppedFile(tx, storeId, path)))
       throw notFound('NOT_FOUND');
-    if (chosen?.dish_id === dishId)
+    if (chosen?.dish_id === dishId && !chosen.deleted_at)
       return { ...chosen, startsTranscode: false };
-    // 再送や、別の料理から移した場合に、同じ素材を 2 件にしない
-    const copies = await tx.dish_media.findMany({
-      where: {
-        owner_store_id: store.storeId,
-        deleted_at: null,
-        media_path: path,
-      },
-      orderBy: { created_at: 'asc' },
-      select,
-    });
-    const same = copies.find((media) => media.dish_id === dishId);
-    if (same) return this.retry(tx, same, 'videoPath' in input);
-    for (const { id } of copies) {
-      if (await this.isBoundToDish(tx, id, itemId)) continue;
-      const moved = await tx.dish_media.update({
-        where: { id },
-        data: {
-          dish_id: dishId,
-          updated_at: new Date(),
-          lock_no: { increment: 1 },
-        },
-        select,
-      });
-      return { ...moved, startsTranscode: false };
-    }
-    const isVideo = 'videoPath' in input || chosen?.media_type === 'video';
+    const placed = await this.placeFile(tx, place, path, chosen);
+    if (placed)
+      return placed.startsTranscode
+        ? placed
+        : this.retry(tx, placed, 'videoPath' in input);
     const durationMs =
-      'videoPath' in input
-        ? videos.get(input.videoPath)
-        : chosen?.video_duration_ms;
+      'videoPath' in input ? videos.get(input.videoPath) : undefined;
     if ('videoPath' in input && durationMs === undefined)
       throw invalidVideo('not_found');
+    return this.createFile(tx, place, {
+      media_type: 'videoPath' in input ? 'video' : 'image',
+      media_path: path,
+      thumbnail_path: 'uploadPath' in input ? input.uploadPath : path,
+      video_duration_ms: durationMs ?? null,
+    });
+  }
+
+  /**
+   * 登録済みのファイルを、この料理の種類の行にする。登録済みの行が無ければ null。
+   * - 移す先に同じファイルの行があれば、それを使う（外して非表示にした行は、表示に戻す）。同じ素材を 2 件にしないため
+   * - 同じ店舗のほかの料理か、口コミが使用中の行は残し、複製する
+   * - そのほかは行を移す。いいねと保存を保つため
+   */
+  private async placeFile(
+    tx: Tx,
+    { storeId, itemId, dishId }: Place,
+    path: string,
+    /** 移す行。省略すると、同じファイルの行から選ぶ */
+    chosen: Media | null,
+  ): Promise<Written | null> {
+    const rows = await tx.dish_media.findMany({
+      where: {
+        owner_store_id: storeId,
+        media_path: path,
+        OR: [{ deleted_at: null }, UNLINKED],
+      },
+      orderBy: [
+        { deleted_at: { sort: 'asc', nulls: 'first' } },
+        { created_at: 'asc' },
+      ],
+      select: MEDIA_ROW,
+    });
+    const same = rows.find((media) => media.dish_id === dishId);
+    if (same) return this.show(tx, same, {});
+    const sources = chosen ? [chosen] : rows;
+    for (const media of sources)
+      if (!(await isBoundToDish(tx, storeId, media.id, itemId)))
+        return this.show(tx, media, { dish_id: dishId });
+    if (sources.length === 0) return null;
+    const [{ media_type, thumbnail_path, video_duration_ms }] = sources;
+    return this.createFile(
+      tx,
+      { storeId, dishId },
+      {
+        media_type,
+        media_path: path,
+        thumbnail_path,
+        video_duration_ms,
+      },
+    );
+  }
+
+  /** 料理の種類（dish_id）を変える、または、外して非表示にした行を表示に戻す */
+  private async show(
+    tx: Tx,
+    media: Media,
+    change: { dish_id?: string },
+  ): Promise<Written> {
+    if (!media.deleted_at && !change.dish_id)
+      return { ...media, startsTranscode: false };
+    const shown = await tx.dish_media.update({
+      where: { id: media.id },
+      data: {
+        ...change,
+        deleted_at: null,
+        updated_at: new Date(),
+        lock_no: { increment: 1 },
+      },
+      select: MEDIA_ROW,
+    });
+    return { ...shown, startsTranscode: false };
+  }
+
+  private async createFile(
+    tx: Tx,
+    { storeId, dishId }: Pick<Place, 'storeId' | 'dishId'>,
+    file: {
+      media_type: string;
+      media_path: string;
+      thumbnail_path: string;
+      video_duration_ms: number | null;
+    },
+  ): Promise<Written> {
     const created = await tx.dish_media.create({
       data: {
+        ...file,
         dish_id: dishId,
-        owner_store_id: store.storeId,
-        media_type: isVideo ? 'video' : 'image',
-        media_path: path,
+        owner_store_id: storeId,
         media_processing_status: 'processing',
-        thumbnail_path:
-          'uploadPath' in input
-            ? input.uploadPath
-            : (chosen?.thumbnail_path ?? path),
         thumbnail_processing_status: 'processing',
-        video_duration_ms: durationMs ?? null,
       },
-      select,
+      select: MEDIA_ROW,
     });
-    return { ...created, startsTranscode: isVideo };
+    return { ...created, startsTranscode: file.media_type === 'video' };
+  }
+
+  /**
+   * SNS の投稿を、この料理の種類の行にする。対象ではない投稿は null、元の種類に残した投稿は 'kept' を返す。
+   * 規則は placeFile と同じ。移す先にある同じ投稿は、表示中の利用者の投稿か、この店舗が追加した投稿だけを使う
+   */
+  private async placePost(
+    tx: Tx,
+    { restaurantId }: LockedStore,
+    { storeId, itemId, dishId }: Place,
+    { kind, dish_media: media }: MovedLink,
+  ): Promise<Written | 'kept' | null> {
+    const post = media.dish_media_external_embeddings;
+    if (!post || !restaurantId) return null;
+    const isAddedByStore = media.added_by_store_id === storeId;
+    const known = await tx.dish_media_external_embeddings.findUnique({
+      where: {
+        provider_external_content_id_dish_id: {
+          provider: post.provider,
+          external_content_id: post.external_content_id,
+          dish_id: dishId,
+        },
+      },
+      select: { dish_media_id: true },
+    });
+    const same =
+      known &&
+      (await tx.dish_media.findUniqueOrThrow({
+        where: { id: known.dish_media_id },
+        select: MEDIA_ROW,
+      }));
+    const isUsable =
+      same &&
+      (same.added_by_store_id === storeId ||
+        (same.added_by_store_id === null && same.deleted_at === null));
+    if (!isAddedByStore && !(kind === 'store_post' && isUsable)) return null;
+    const key = {
+      provider: post.provider,
+      externalContentId: post.external_content_id,
+    };
+    if (await isStoppedPost(tx, restaurantId, key)) return null;
+    if (isUsable) return this.show(tx, same, {});
+    // 登録元の無い、非表示の同じ投稿がある。表示に戻す根拠が無いため、元の種類に残す
+    if (same) return 'kept';
+    if (!(await isBoundToDish(tx, storeId, media.id, itemId)))
+      return this.show(tx, media, { dish_id: dishId });
+    const copy = await tx.dish_media.create({
+      data: {
+        dish_id: dishId,
+        added_by_store_id: storeId,
+        media_type: media.media_type,
+        media_path: media.media_path,
+        media_processing_status: media.media_processing_status,
+        thumbnail_path: media.thumbnail_path,
+        // 縮小画像は行の ID ごとに作る
+        thumbnail_processing_status: media.thumbnail_path
+          ? 'processing'
+          : 'completed',
+        render_type: media.render_type,
+        video_duration_ms: media.video_duration_ms,
+      },
+      select: MEDIA_ROW,
+    });
+    await tx.dish_media_external_embeddings.create({
+      data: { ...post, dish_media_id: copy.id, dish_id: dishId },
+      select: { dish_media_id: true },
+    });
+    return { ...copy, startsTranscode: false };
   }
 
   /** 変換に失敗した動画を同じファイルで登録し直した場合だけ、変換をやり直す */
@@ -423,71 +646,9 @@ export class MenuMediaService {
         updated_at: new Date(),
         lock_no: { increment: 1 },
       },
-      select: STORE_MEDIA.select.dish_media.select,
+      select: MEDIA_ROW,
     });
     return { ...restarted, startsTranscode: true };
-  }
-
-  /**
-   * 運営が掲載を停止した素材か。停止した行は、料理との対応が残ったまま削除されている（`stopStoreMedia`）。
-   *
-   * 【設計】行の ID ではなくファイル（`media_path`）で判定する。ID だけで判定すると、送信済みのファイルの
-   * 再送や、別の料理に登録した複製から、停止した素材を再び掲載できる。
-   */
-  private async isStopped(
-    tx: Tx,
-    storeId: string,
-    path: string,
-  ): Promise<boolean> {
-    const stopped = await tx.dish_media.findFirst({
-      where: {
-        owner_store_id: storeId,
-        media_path: path,
-        deleted_at: { not: null },
-        restaurant_menu_item_media: { some: {} },
-      },
-      select: { id: true },
-    });
-    return stopped !== null;
-  }
-
-  /** 店舗が選んだ登録済みの素材。料理から外した直後に «元に戻す» を押したときは、削除も取り消す */
-  private async findChosen(
-    tx: Tx,
-    storeId: string,
-    id: string,
-  ): Promise<Media | null> {
-    const { select } = STORE_MEDIA.select.dish_media;
-    const where = { id, owner_store_id: storeId };
-    await tx.dish_media.updateMany({
-      where: {
-        ...where,
-        deleted_at: { not: null },
-        restaurant_menu_item_media: { none: {} },
-      },
-      data: {
-        deleted_at: null,
-        updated_at: new Date(),
-        lock_no: { increment: 1 },
-      },
-    });
-    return tx.dish_media.findFirst({
-      where: { ...where, deleted_at: null },
-      select,
-    });
-  }
-
-  /** ほかの料理が使用しているか、利用者がこの素材から記録を付けた場合は、別の料理の種類へ移せない */
-  private async isBoundToDish(
-    tx: Tx,
-    mediaId: string,
-    itemId: string,
-  ): Promise<boolean> {
-    const [{ is_bound }] = await tx.$queryRaw<{ is_bound: boolean }[]>`
-      SELECT EXISTS (SELECT 1 FROM restaurant_menu_item_media
-          WHERE dish_media_id = ${mediaId}::uuid AND menu_item_id <> ${itemId}::uuid)
-        OR EXISTS (SELECT 1 FROM dish_reviews WHERE created_dish_media_id = ${mediaId}::uuid) AS is_bound`;
-    return is_bound;
   }
 
   private async link(
@@ -511,55 +672,45 @@ export class MenuMediaService {
       JOIN dish_media media ON media.id = wanted.id
       ON CONFLICT (menu_item_id, dish_media_id) DO UPDATE SET sort_order = EXCLUDED.sort_order`;
   }
-
-  /** どの料理からも外れた素材。保存・いいねをした利用者には «削除された投稿» と表示する */
-  private async removeUnused(tx: Tx, ids: readonly string[]): Promise<void> {
-    if (ids.length === 0) return;
-    await tx.dish_media.updateMany({
-      where: {
-        id: { in: [...ids] },
-        owner_store_id: { not: null },
-        deleted_at: null,
-        restaurant_menu_item_media: { none: {} },
-      },
-      data: {
-        deleted_at: new Date(),
-        updated_at: new Date(),
-        lock_no: { increment: 1 },
-      },
-    });
-  }
 }
 
-/** 同じ店舗の写真・動画への変更を、1 件ずつ順に行う */
-const lockMedia = (tx: Tx, storeId: string) =>
-  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`menu-media:${storeId}`}, 0))`;
-
-/**
- * 運営による掲載の停止。登録した店舗の ID を返し、すでに掲載していなければ null を返す。
- *
- * 【設計】同じ写真・動画を別の料理にも登録していると、行は料理の種類ごとに分かれる。1 行だけを停止すると残りが
- * 表示され続けるため、同じファイルの行をすべて停止する。料理との対応は残し、停止の記録として使う（`isStopped`）。
- */
-export async function stopStoreMedia(
+/** 同じ店舗のほかの料理が使用しているか、口コミが付いている場合は、行を別の料理の種類へ移せない */
+async function isBoundToDish(
   tx: Tx,
-  id: string,
-): Promise<string | null> {
-  const media = await tx.dish_media.findFirst({
-    where: { id, owner_store_id: { not: null }, deleted_at: null },
-    select: { owner_store_id: true, media_path: true },
-  });
-  if (!media?.owner_store_id) return null;
-  await lockMedia(tx, media.owner_store_id);
-  const { count } = await tx.dish_media.updateMany({
-    where: { ...media, deleted_at: null },
-    data: {
-      deleted_at: new Date(),
-      updated_at: new Date(),
-      lock_no: { increment: 1 },
+  storeId: string,
+  mediaId: string,
+  itemId: string,
+): Promise<boolean> {
+  const [{ is_bound }] = await tx.$queryRaw<{ is_bound: boolean }[]>`
+    SELECT EXISTS (SELECT 1 FROM restaurant_menu_item_media link
+        JOIN restaurant_menu_items item ON item.id = link.menu_item_id AND item.owner_store_id = ${storeId}::uuid
+        WHERE link.dish_media_id = ${mediaId}::uuid AND link.menu_item_id <> ${itemId}::uuid)
+      OR EXISTS (SELECT 1 FROM dish_reviews review
+        WHERE review.created_dish_media_id = ${mediaId}::uuid AND review.deleted_at IS NULL) AS is_bound`;
+  return is_bound;
+}
+
+/** 料理との対応を、別の種類の行へ付け替える。並び順と、選択した人は変えない */
+async function relink(
+  tx: Tx,
+  link: MovedLink,
+  dishMediaId: string,
+): Promise<void> {
+  await tx.restaurant_menu_item_media.deleteMany({
+    where: {
+      menu_item_id: link.menu_item_id,
+      dish_media_id: link.dish_media.id,
     },
   });
-  return count > 0 ? media.owner_store_id : null;
+  // 投稿者が選択できる料理は、投稿 1 件に 1 つ。移す先の投稿に既にあれば、店舗が選択したものとして付ける
+  await tx.$executeRaw`
+    INSERT INTO restaurant_menu_item_media (menu_item_id, dish_media_id, kind, sort_order, linked_by)
+    SELECT ${link.menu_item_id}::uuid, ${dishMediaId}::uuid,
+      CASE WHEN ${link.kind} = 'author_post' AND EXISTS (SELECT 1 FROM restaurant_menu_item_media author
+        WHERE author.dish_media_id = ${dishMediaId}::uuid AND author.kind = 'author_post')
+        THEN 'store_post' ELSE ${link.kind} END,
+      ${link.sort_order}::int, ${link.linked_by}::uuid
+    ON CONFLICT (menu_item_id, dish_media_id) DO UPDATE SET sort_order = EXCLUDED.sort_order`;
 }
 
 const uploadDirectory = (storeId: string) =>

@@ -13,6 +13,8 @@ const item = (
   description: null,
   price,
   priceWithTax: null,
+  lunchPrice: null,
+  servingSlots: [],
   priceNote: null,
   isAlcohol: false,
   isNameUnsure: false,

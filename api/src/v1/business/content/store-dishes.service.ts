@@ -15,7 +15,6 @@ import {
   dishFiltersOf,
   type GuestDish,
   isDrinkCategory,
-  isOfficialOrigin,
   type MediaOrigin,
   toGuestDish,
 } from '@shared/domain/dishCards';
@@ -23,6 +22,7 @@ import {
   listingOf,
   type MenuItem,
   type MenuSection,
+  servedSlots,
 } from '@shared/domain/menu';
 import type { z } from 'zod';
 import { BusinessTransaction } from '../../../core/business';
@@ -31,12 +31,11 @@ import { roundToOneDecimal } from '../../../core/utils/backend-utils';
 import { NOT_AUTHORED_BY_DELETED_USER } from '../../dish-media/deleted-user-filter';
 import { buildDishMediaThumbnailUrl } from '../../dish-media/dish-media-thumbnail';
 import { DishMediaService } from '../../dish-media/dish-media.service';
-import { IS_LINKED_RMI } from '../../dish-media/menu-item-links';
-import { ORIGIN_RANK_OF_DM } from '../../dish-media/store-media';
+import { IS_ITEM_OF_DM, ORIGIN_RANK_OF_DM } from '../../dish-media/store-media';
 import { VISIBLE_DISH_MEDIA_CONDITIONS } from '../../dish-media/usable-dish-media-filter';
 import { PostDisclosures } from '../ads/post-disclosures';
-import { MenuReader, type StoreClock } from '../menus/menu-reader';
-import { PublishedStores } from './published-stores';
+import { MenuReader } from '../menus/menu-reader';
+import { type PublishedStore, PublishedStores } from './published-stores';
 
 /** 1 店舗で集計する素材の上限。店舗の素材を先に、投稿はいいねの多い順に読む */
 const MAX_MEDIA = 2_000;
@@ -53,7 +52,7 @@ type Built = {
 /**
  * #2246 一般向けの «この店の料理»。店舗が登録した料理と、お客様の投稿を 1 つの一覧にする。
  *
- * 【設計】1 枚の単位・並び順・表示名・公式・表紙の規則は shared/domain/dishCards.ts に置き、ここは DB の読み取りだけを行う。
+ * 【設計】1 枚の単位・並び順・表示名・出所・表紙の規則は shared/domain/dishCards.ts に置き、ここは DB の読み取りだけを行う。
  * 店舗向けの登録が無い店舗でも、投稿だけの一覧を返す。
  */
 @Injectable()
@@ -111,7 +110,6 @@ export class StoreDishesService {
         return entry
           ? {
               origin: one.origin,
-              isOfficial: isOfficialOrigin(one.origin),
               ...captionOf(one, card.dish, category),
               entry,
             }
@@ -147,6 +145,7 @@ export class StoreDishesService {
         tax,
         language,
         isDrink: categories.get(item.dishCategory.id)?.isDrink,
+        pausedSlots: store?.pausedSlots,
       }),
     );
     return {
@@ -159,7 +158,7 @@ export class StoreDishesService {
   }
 
   /** 掲載中の料理。店舗の表示順 */
-  private async listed(store: StoreClock | null) {
+  private async listed(store: PublishedStore | null) {
     const serviceDate = store ? await this.reader.serviceDate(store) : null;
     if (!store || !serviceDate)
       return { sections: [], items: [], tax: { standard: 0, food: 0 } };
@@ -171,7 +170,9 @@ export class StoreDishesService {
       sections,
       tax,
       items: items.flatMap((item) =>
-        item.dishCategory && listingOf(item, serviceDate) === 'listed'
+        item.dishCategory &&
+        listingOf(item, serviceDate) === 'listed' &&
+        servedSlots(item.servingSlots, store.pausedSlots).length > 0
           ? { ...item, dishCategory: item.dishCategory }
           : [],
       ),
@@ -196,12 +197,7 @@ export class StoreDishesService {
       SELECT dm.id, dm.dish_id, d.category_id,
         CASE
           WHEN dm.owner_store_id IS NOT NULL THEN 'store'
-          WHEN EXISTS (
-            SELECT 1 FROM restaurant_featured_media featured
-            JOIN restaurant_social_accounts account ON account.id = featured.social_account_id
-              AND account.verified_at IS NOT NULL
-            WHERE featured.dish_media_id = dm.id AND featured.owner_store_id = ${storeId}::uuid
-          ) THEN 'official'
+          WHEN dm.added_by_store_id IS NOT NULL THEN 'added'
           ELSE 'guest'
         END AS origin,
         dm.media_type = 'video' OR EXISTS (
@@ -215,7 +211,7 @@ export class StoreDishesService {
           FROM restaurant_menu_item_media rmim
           JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
             AND rmi.owner_store_id = ${storeId}::uuid
-            AND ${IS_LINKED_RMI}
+            AND ${IS_ITEM_OF_DM}
           WHERE rmim.dish_media_id = dm.id
         ), '[]'::jsonb) AS links
       FROM dish_media dm
@@ -284,13 +280,14 @@ export class StoreDishesService {
           dishMediaId: cover.id,
           thumbnailUrl: thumbnails.get(cover.id) ?? null,
           isVideo: cover.isVideo,
-          isOfficial: card.isOfficial,
+          origin: cover.origin,
           isSponsored: sponsored.has(cover.id),
         },
         mediaCount: card.media.length,
         servingSlots: card.servingSlots,
         isDrink: card.isDrink,
         isSoldOut: card.isSoldOut,
+        soldOutSlots: card.soldOutSlots,
       };
     });
   }

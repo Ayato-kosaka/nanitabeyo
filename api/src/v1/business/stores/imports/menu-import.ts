@@ -13,6 +13,11 @@ import { uuidFrom } from '../../../../core/business/content-hash';
 import { linkedRestaurant } from '../../media/photos.service';
 import { lockMenu } from '../../menus/menu-lock';
 import {
+  hidePostsOfDeletedItems,
+  lockPostsOfItems,
+} from '../../content/store-posts';
+import { lockActiveStore } from '../store-lock';
+import {
   type Applied,
   createdIdOf,
   type ImportStore,
@@ -26,6 +31,8 @@ import type { ImportWriter, RevertingJob } from './import-target';
 type Action = WriteAction<ImportedMenuItem>;
 type ItemColumns = Prisma.restaurant_menu_itemsUncheckedUpdateInput;
 type SectionOf = (name: string | null) => string | null;
+/** 昼と夜の価格。片方だけを変えると、もう片方の意味が変わるため、必ず一緒に扱う */
+const PRICE_PAIR = ['priceAmount', 'lunchPriceAmount'] as const;
 
 /**
  * #2194 / #2246 料理の取り込み。新しい料理は非公開で登録し、公開は、店舗が内容を確認してから行う。
@@ -39,6 +46,7 @@ type SectionOf = (name: string | null) => string | null;
 @Injectable()
 export class MenuImport implements ImportWriter {
   readonly chunkSize = 200;
+  readonly revertTogether = [PRICE_PAIR];
 
   constructor(private readonly transaction: BusinessTransaction) {}
 
@@ -73,6 +81,7 @@ export class MenuImport implements ImportWriter {
         description: row.description,
         descriptionEn: english?.description ?? null,
         priceAmount: amount(row.price_amount),
+        lunchPriceAmount: amount(row.lunch_price_amount),
         takeoutPriceAmount: amount(row.takeout_price_amount),
         deliveryPriceAmount: amount(row.delivery_price_amount),
         priceIncludesTax: row.price_includes_tax,
@@ -215,13 +224,27 @@ export class MenuImport implements ImportWriter {
         now?.isPublished === false && uncategorized.has(action.targetId);
       const patch: Partial<Record<string, unknown>> = {};
       const before: Partial<Record<string, unknown>> = {};
+      const isEdited = (key: string) =>
+        !now ||
+        (key in action.patch &&
+          !isSameValue(
+            now[key as keyof ImportedMenuItem],
+            action.before[key as keyof ImportedMenuItem],
+          ));
+      const isPriceEdited = PRICE_PAIR.some(isEdited);
       for (const [field, value] of Object.entries(action.patch)) {
         const key = field as keyof ImportedMenuItem;
-        if (!now || !isSameValue(now[key], action.before[key])) continue;
         if (key === 'isPublished' && isKeptUnpublished) continue;
+        if (!now || isEdited(key)) continue;
+        if (isPriceEdited && isPriceField(key)) continue;
         patch[field] = value;
         before[field] = action.before[key];
       }
+      if (now && Object.keys(patch).some(isPriceField))
+        for (const key of PRICE_PAIR) {
+          patch[key] ??= key in patch ? null : now[key];
+          before[key] = now[key];
+        }
       applied.set(action.rowNo, { patch, before, isKeptUnpublished });
       if (now) await this.write(tx, action.targetId, patch, sectionOf);
     }
@@ -238,7 +261,7 @@ export class MenuImport implements ImportWriter {
     );
     if (ids.length === 0) return new Set();
     const rows = await tx.restaurant_menu_items.findMany({
-      where: { id: { in: ids }, dish_category_id: null },
+      where: { id: { in: ids }, dish_id: null },
       select: { id: true },
     });
     return new Set(rows.map((row) => row.id));
@@ -277,10 +300,15 @@ export class MenuImport implements ImportWriter {
       select: { id: true },
     });
     if (patch.sizes) {
-      await tx.restaurant_menu_item_options.deleteMany({
-        where: { menu_item_id: id, kind: 'size' },
+      const where = { menu_item_id: id, kind: 'size' };
+      const sizes = await tx.restaurant_menu_item_options.findMany({
+        where,
+        select: { name: true, serving_slot: true },
       });
-      await writeSizes(tx, [{ id, sizes: patch.sizes }]);
+      await tx.restaurant_menu_item_options.deleteMany({ where });
+      // 表に無い項目（選べる時間帯）は、同じ名前のサイズから引き継ぐ
+      const slotOf = new Map(sizes.map((row) => [row.name, row.serving_slot]));
+      await writeSizes(tx, [{ id, sizes: patch.sizes }], slotOf);
     }
   }
 
@@ -296,7 +324,9 @@ export class MenuImport implements ImportWriter {
       db.$queryRaw<{ id: string }[]>`
         SELECT i.id FROM unnest(${uuids(created)}) AS i(id)
         WHERE EXISTS (SELECT 1 FROM restaurant_menu_item_media m WHERE m.menu_item_id = i.id)
-          OR EXISTS (SELECT 1 FROM booking.courses c WHERE c.menu_item_id = i.id)`,
+          OR EXISTS (SELECT 1 FROM business.stores s
+            CROSS JOIN jsonb_array_elements(COALESCE(s.draft_links -> 'posts', '[]'::jsonb)) post
+            WHERE s.id = ${store.storeId}::uuid AND post ->> 'item' = i.id::text)`,
     ]);
     const inUse = new Set(used.map((row) => row.id));
     return rows.map(
@@ -310,10 +340,13 @@ export class MenuImport implements ImportWriter {
     );
   }
 
-  /** 削除した料理は必ず非公開にする（表の CHECK 制約） */
+  /** 削除した料理は必ず非公開にする（表の CHECK 制約）。画面からの削除と同じ順に鍵を取り、付いている投稿を外す */
   async remove(job: RevertingJob, ids: readonly string[]): Promise<void> {
+    const { storeId } = job.store;
     await this.transaction.run(async (tx) => {
-      await lockMenu(tx, job.store.storeId);
+      const store = await lockActiveStore(tx, storeId);
+      await lockMenu(tx, storeId);
+      await lockPostsOfItems(tx, store, ids);
       await tx.restaurant_menu_items.updateMany({
         where: { id: { in: [...ids] }, deleted_at: null },
         data: {
@@ -322,6 +355,7 @@ export class MenuImport implements ImportWriter {
           lock_no: { increment: 1 },
         },
       });
+      await hidePostsOfDeletedItems(tx, storeId, ids);
     });
   }
 
@@ -373,6 +407,7 @@ export class MenuImport implements ImportWriter {
   }
 }
 
+const isPriceField = (key: string) => PRICE_PAIR.some((field) => field === key);
 const amount = (value: bigint | null) =>
   value === null ? null : Number(value);
 
@@ -396,6 +431,7 @@ function toItemColumns(patch: Partial<ImportedMenuItem>): ItemColumns {
     name: patch.name,
     description: patch.description,
     price_amount: patch.priceAmount,
+    lunch_price_amount: patch.lunchPriceAmount,
     takeout_price_amount: patch.takeoutPriceAmount,
     delivery_price_amount: patch.deliveryPriceAmount,
     price_includes_tax: patch.priceIncludesTax ?? undefined,
@@ -420,6 +456,7 @@ function toItemColumns(patch: Partial<ImportedMenuItem>): ItemColumns {
 const writeSizes = (
   tx: Tx,
   items: readonly { id: string; sizes: ImportedMenuItem['sizes'] }[],
+  slotOf: ReadonlyMap<string, string | null> = new Map(),
 ) =>
   tx.restaurant_menu_item_options.createMany({
     data: items.flatMap(({ id, sizes }) =>
@@ -428,6 +465,7 @@ const writeSizes = (
         kind: 'size',
         name: size.name,
         price_delta_amount: size.priceDelta,
+        serving_slot: slotOf.get(size.name) ?? null,
         sort_order: index,
       })),
     ),

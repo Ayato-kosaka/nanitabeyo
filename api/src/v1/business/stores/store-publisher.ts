@@ -44,11 +44,23 @@ export type DraftHours = {
   lastOrderFoodMinutes: number | null;
   lastOrderDrinkMinutes: number | null;
 };
-/** `stores.draft_links`。profile は、店舗マスターの行がまだ無い店の紹介文など（行ができたら移す） */
+/**
+ * 店舗マスターの運営者ではない間（認証の前、解約・交代の後）に登録した SNS の投稿。認証・再開の時点で登録する。
+ * item は選択した料理の ID、category は料理を選択していない場合の料理の種類
+ */
+export type DraftPost = { provider: string; id: string; url: string } & (
+  | { item: string }
+  | { category: string }
+);
+/**
+ * `stores.draft_links`。profile は、店舗マスターの行がまだ無い店の紹介文など（行ができたら移す）。
+ * posts は content/store-posts.ts だけが書き換える
+ */
 export type DraftLinks = {
   phone?: string | null;
   website?: string | null;
   profile?: Prisma.JsonObject;
+  posts?: DraftPost[];
 };
 export type SourcedWeek = {
   week: HoursSlot[][];

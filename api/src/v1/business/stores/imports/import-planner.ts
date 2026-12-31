@@ -21,6 +21,7 @@ import {
   type ImportRow,
   type ImportTable,
   lookupKeys,
+  type MenuCheck,
   missingFields,
   type PlanAction,
   planGuestImport,
@@ -48,6 +49,7 @@ export type PlannedImport = {
   planKey: string;
   needsTaxAnswer: boolean;
   asks: readonly ImportAsk[];
+  menuChecks: readonly MenuCheck[];
   samples: readonly ImportSample[];
 };
 
@@ -245,10 +247,12 @@ export class ImportPlanner {
       rows,
       existing: await this.menus.readExisting(db, store.storeId),
       previous: await readPrevious<ImportedMenuItem>(db, store.storeId, map),
+      choices: decisions.menuChoices,
     });
     return {
       ...this.settle(map, plan, {}, [], (record) => record.name),
       asks: [],
+      menuChecks: plan.checks.slice(0, MAX_ASKS),
       needsTaxAnswer: plan.needsTaxAnswer,
     };
   }
@@ -269,6 +273,7 @@ export class ImportPlanner {
         .update(JSON.stringify(stored))
         .digest('hex'),
       needsTaxAnswer: false,
+      menuChecks: [],
       samples: toSamples(plan.actions, titleOf),
     };
   }

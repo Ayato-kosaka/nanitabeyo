@@ -21,10 +21,12 @@ import {
   type Tx,
 } from '../../../core/business';
 import { LedgerWriter } from '../../../core/ledger';
+import { findOrCreateDishes } from '../../dishes/find-or-create-dishes';
 import { lockMenu } from '../menus/menu-lock';
 import { MENU_ORDER, unsectionedFirst } from '../menus/menu-reader';
 import { HoursService } from '../stores/hours.service';
 import { ReceptionService } from '../stores/reception.service';
+import { lockActiveStore } from '../stores/store-lock';
 import { revisionOf } from '../stores/store-values';
 import {
   hoursChanges,
@@ -241,7 +243,6 @@ export class StoreCopyService {
           ...row,
           id: randomUUID(),
           store_id: to.storeId,
-          menu_item_id: null,
           image_paths: [],
           translations: row.translations ?? {},
           service_period_ids: mapped(row.service_period_ids, periodIds),
@@ -283,19 +284,23 @@ export class StoreCopyService {
     );
   }
 
-  /** 見出しは名前の同じものへ入れ、無ければ作る。写真・動画と投稿の関連付けは写さない */
+  /** 見出しと料理の種類は、コピー先の同じものへ入れ、無ければ作る。写真・動画と投稿の関連付けは写さない */
   private async copyMenus(from: StoreContext, to: StoreContext): Promise<void> {
     const { restaurantId } = to;
     if (!restaurantId) return;
     await this.transaction.run(
       async (tx) => {
+        await lockActiveStore(tx, to.storeId);
         await lockMenu(tx, to.storeId);
         const [found, sections, existing, sectionsOfTarget] = await Promise.all(
           [
             tx.restaurant_menu_items.findMany({
               where: { owner_store_id: from.storeId, deleted_at: null },
               orderBy: MENU_ORDER,
-              include: { restaurant_menu_item_options: true },
+              include: {
+                restaurant_menu_item_options: true,
+                dishes: { select: { category_id: true } },
+              },
             }),
             tx.restaurant_menu_sections.findMany({
               where: { owner_store_id: from.storeId },
@@ -342,9 +347,17 @@ export class StoreCopyService {
 
         const ids = new Map(items.map((row) => [row.id, randomUUID()]));
         const firstItem = nextOrder(existing);
+        const dishIds = await findOrCreateDishes(
+          tx,
+          restaurantId,
+          items.flatMap((row) => row.dishes?.category_id ?? []),
+        );
         await tx.restaurant_menu_items.createMany({
           data: items.map(
-            ({ restaurant_menu_item_options: _options, ...row }, index) => ({
+            (
+              { restaurant_menu_item_options: _options, dishes: dish, ...row },
+              index,
+            ) => ({
               ...row,
               ...fresh,
               lock_no: 0,
@@ -352,10 +365,12 @@ export class StoreCopyService {
               restaurant_id: restaurantId,
               owner_store_id: to.storeId,
               section_id: row.section_id && sectionOf.get(row.section_id),
+              dish_id: dish && dishIds.get(dish.category_id),
               translations: row.translations ?? {},
               is_published: false,
               is_available: true,
-              sold_out_on: null,
+              lunch_sold_out_on: null,
+              dinner_sold_out_on: null,
               sort_order: firstItem + index,
               // 同じ料理でも、厨房が違えば混入の有無が変わる。店舗ごとに確認し直してもらう
               allergen_status: 'unchecked',

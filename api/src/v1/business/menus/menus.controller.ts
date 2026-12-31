@@ -106,9 +106,9 @@ export class MenusController {
   @RequireBusinessPermission('menu:sold_out')
   setStock(
     @CurrentStore() store: StoreContext,
-    @ZodBody(stockInput) { itemIds, state }: z.output<typeof stockInput>,
+    @ZodBody(stockInput) { itemIds, state, slot }: z.output<typeof stockInput>,
   ): Promise<ItemsResult> {
-    return this.items.setStock(store, itemIds, state);
+    return this.items.setStock(store, itemIds, state, slot ?? null);
   }
 
   /** 見出しの順番と、料理の見出し・順番 */

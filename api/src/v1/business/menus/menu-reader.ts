@@ -21,9 +21,18 @@ import { MenuMediaService, STORE_MEDIA } from './menu-media.service';
 const ITEM = {
   restaurant_menu_item_options: {
     orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
-    select: { kind: true, name: true, price_delta_amount: true },
+    select: {
+      kind: true,
+      name: true,
+      price_delta_amount: true,
+      serving_slot: true,
+    },
   },
-  dish_categories: { select: { id: true, labels: true, label_en: true } },
+  dishes: {
+    select: {
+      dish_categories: { select: { id: true, labels: true, label_en: true } },
+    },
+  },
   restaurant_menu_item_media: STORE_MEDIA,
 } satisfies Prisma.restaurant_menu_itemsInclude;
 type ItemRow = Prisma.restaurant_menu_itemsGetPayload<{ include: typeof ITEM }>;
@@ -191,6 +200,7 @@ const toItemFields = (
   name: row.name,
   description: row.description,
   priceAmount: toAmount(row.price_amount),
+  lunchPriceAmount: toAmount(row.lunch_price_amount),
   takeoutPriceAmount: toAmount(row.takeout_price_amount),
   deliveryPriceAmount: toAmount(row.delivery_price_amount),
   priceCurrency: row.price_currency,
@@ -203,10 +213,13 @@ const toItemFields = (
   allergenCheckedMs: row.allergen_checked_at?.getTime() ?? null,
   labels: row.labels as MenuLabel[],
   isSignature: row.is_signature,
-  stock: stockOf(
+  ...stockOf(
     {
       isAvailable: row.is_available,
-      soldOutOn: row.sold_out_on ? isoDate(row.sold_out_on) : null,
+      lunchSoldOutOn: row.lunch_sold_out_on && isoDate(row.lunch_sold_out_on),
+      dinnerSoldOutOn:
+        row.dinner_sold_out_on && isoDate(row.dinner_sold_out_on),
+      servingSlots: row.serving_slots as ServingSlot[],
     },
     serviceDate,
   ),
@@ -217,12 +230,13 @@ const toItemFields = (
   serveFromMinute: row.serve_from_minute,
   serveUntilMinute: row.serve_until_minute,
   translations: row.translations as Translations,
-  dishCategory: row.dish_categories && toCategoryChoice(row.dish_categories),
+  dishCategory: row.dishes && toCategoryChoice(row.dishes.dish_categories),
   options: row.restaurant_menu_item_options.map(
     (option): MenuOption => ({
       kind: option.kind as MenuOption['kind'],
       name: option.name,
       priceDelta: Number(option.price_delta_amount),
+      servingSlot: option.serving_slot as ServingSlot | null,
     }),
   ),
   sortOrder: row.sort_order,

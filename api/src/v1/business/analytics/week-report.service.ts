@@ -117,7 +117,7 @@ export class WeekReportService {
           AND ${dateSql(day.today)} BETWEEN cpn.valid_from AND cpn.valid_until) AS "hasCoupon",
         EXISTS (SELECT 1 FROM restaurant_menu_items item WHERE item.owner_store_id = cfg.store_id
           AND item.is_published) AS "hasMenu",
-        (SELECT count(*)::int FROM dish_media dm WHERE dm.owner_store_id = cfg.store_id
+        (SELECT count(DISTINCT dm.media_path)::int FROM dish_media dm WHERE dm.owner_store_id = cfg.store_id
           AND dm.media_type = 'image' AND dm.deleted_at IS NULL AND EXISTS (SELECT 1 ${LISTED_MENU_ITEM_OF_DM})) AS "photoCount"
       FROM booking.store_settings cfg WHERE cfg.store_id = ${store.storeId}::uuid`;
     // 受付の設定がまだ無い店舗。受け付けていないのと同じ
@@ -136,7 +136,11 @@ export class WeekReportService {
 /** いちばん多く断った曜日と時。時刻を聞く前に断ったものは数えない */
 function peakOf({
   declined: { current },
-}: ReservationFacts): { dayOfWeek: number; hour: number; groups: number } | null {
+}: ReservationFacts): {
+  dayOfWeek: number;
+  hour: number;
+  groups: number;
+} | null {
   const counts = new Map<string, number>();
   for (const { date, hour, groups } of current) {
     if (hour === null) continue;

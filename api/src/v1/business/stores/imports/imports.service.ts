@@ -183,6 +183,7 @@ export class ImportsService {
       planKey: planned.planKey,
       summary,
       asks: planned.asks,
+      menuChecks: planned.menuChecks,
       samples: planned.samples,
       newGuests: planned.stored.newGuests.length,
       missing: planned.plan.missingTargetIds.length,
