@@ -9,8 +9,9 @@
  * - 「確認」で見せた件数と、実行の直前に計算した件数が違えば 409 `EDITED_BY_OTHERS`。もう一度確認してもらう。
  */
 import { z } from "zod";
-import type { ColumnMap, KeptField, PlanSummary, ReadError, SkipReason } from "../domain/import";
+import type { ColumnMap, KeptField, MenuCheck, PlanSummary, ReadError, SkipReason } from "../domain/import";
 import { IMPORT_KINDS } from "../domain/import/fields";
+import { MENU_CHOICES } from "../domain/import/planMenus";
 import { IMPORT_LIMITS, TABLE_DELIMITERS, TABLE_ENCODINGS } from "../domain/import/read";
 import { idSchema } from "./common";
 
@@ -64,6 +65,8 @@ export const previewImportInput = z.object({
 	/** 電話番号が同じで名前が違う行の、店舗の答え */
 	choices: z.record(rowNo, guestChoiceSchema).default({}),
 	answerForRest: z.enum(["separate", "skip"]).nullable().default(null),
+	/** 料理の行についての、店舗の選択（`ImportPreview.menuChecks`）。選ぶまで登録しない行があっても、ほかの行は登録できる */
+	menuChoices: z.record(rowNo, z.enum(MENU_CHOICES)).default({}),
 	/** 過去の予約に時刻が無いときに登録する時刻（0 時からの分） */
 	defaultStartMinute: z.number().int().min(0).max(2_159).nullable().default(null),
 	/** メニューの価格が税込か、ファイルに書かれていないときの答え */
@@ -153,6 +156,8 @@ export type ImportPreview = {
 	summary: PlanSummary;
 	/** 店舗が選ぶ行。先頭の 200 件。残りは `answerForRest` でまとめて決める */
 	asks: readonly ImportAsk[];
+	/** 料理の行のうち、店舗が確認するもの。先頭の 200 件 */
+	menuChecks: readonly MenuCheck[];
 	samples: readonly ImportSample[];
 	/** 予約と一緒に登録する顧客の数 */
 	newGuests: number;

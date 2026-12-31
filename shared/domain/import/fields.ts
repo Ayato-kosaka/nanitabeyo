@@ -502,6 +502,15 @@ const menus: readonly FieldDefinition[] = [
 		example: "880",
 	},
 	{
+		id: "lunch_price",
+		label: "昼の価格",
+		words:
+			"昼の値段,昼の価格,昼価格,昼の料金,昼,ランチ価格,ランチの価格,ランチ料金,ランチ金額,ランチ単価,ランチ,lunchprice,lunch",
+		pattern: /(?:ランチ|昼|lunch).*(?:価格|値段|金額|料金|単価)|(?:価格|値段|金額|料金|単価).*(?:ランチ|昼|lunch)/,
+		avoid: /持ち?帰|テイクアウト|配達|デリバリー|takeout|delivery|takeaway/,
+		shape: "price",
+	},
+	{
 		id: "takeout_price",
 		label: "持ち帰り価格",
 		words:

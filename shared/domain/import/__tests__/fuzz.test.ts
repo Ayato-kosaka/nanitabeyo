@@ -194,8 +194,9 @@ function checkMenu(one: ImportedMenuItem) {
 	assert.ok(
 		length(one.name) >= 1 && length(one.name) <= 100 && length(one.description) <= 1000 && length(one.priceNote) <= 50,
 	);
-	for (const price of [one.priceAmount, one.takeoutPriceAmount, one.deliveryPriceAmount])
+	for (const price of [one.priceAmount, one.lunchPriceAmount, one.takeoutPriceAmount, one.deliveryPriceAmount])
 		assert.ok(price === null || price >= 0);
+	assert.ok(one.lunchPriceAmount === null || one.priceAmount !== null);
 	assert.equal(one.allergenStatus === "listed", one.allergens.length + one.mayContain.length > 0);
 	assert.ok(one.sizes.every(({ name }) => name !== "" && length(name) <= 50));
 }
@@ -447,6 +448,7 @@ test("でたらめな顧客・予約・メニューを書き出して読むと�
 			description: maybe(),
 			descriptionEn: null,
 			priceAmount: base,
+			lunchPriceAmount: next() < 0.5 ? null : base + 20,
 			takeoutPriceAmount: next() < 0.5 ? null : base + 10,
 			deliveryPriceAmount: null,
 			priceIncludesTax: next() < 0.5,

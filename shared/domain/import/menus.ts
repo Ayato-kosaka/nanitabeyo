@@ -15,7 +15,7 @@ import { convertRows, type RowEdits, type RowReader } from "./convert";
 import type { ImportRow } from "./notes";
 import type { ImportTable } from "./read";
 import { collapseSpaces, foldWidth, nameKey, nfkc, shortHash, splitItems } from "./text";
-import type { ServingSlot } from "../menu";
+import { priceAt, SERVING_SLOTS, type ServingSlot } from "../menu";
 
 export type AllergenStatus = "unchecked" | "none" | "listed";
 
@@ -28,7 +28,10 @@ export type ImportedMenuItem = {
 	nameEn: string | null;
 	description: string | null;
 	descriptionEn: string | null;
+	/** 店内の価格。昼の価格を別に登録した料理では、夜の価格 */
 	priceAmount: number | null;
+	/** 店内の昼の価格。null は priceAmount と同じ */
+	lunchPriceAmount: number | null;
 	takeoutPriceAmount: number | null;
 	deliveryPriceAmount: number | null;
 	/** null は «ファイルに書いていない»。店舗が選んだ値（options.priceIncludesTax）で埋まる */
@@ -192,6 +195,10 @@ export function convertMenus(
 			if (parsed.issue) reader.note("check", field, parsed.issue, reader.get(field));
 			return parsed.value;
 		};
+		const lunchPriceAmount = other("lunch_price");
+		// 昼の価格だけを持つ料理は登録できない（夜が時価の料理は、昼と夜を別の料理に分ける）
+		const isLunchPriceAlone = price.amount === null && lunchPriceAmount !== null;
+		if (isLunchPriceAlone) reader.note("check", "lunch_price", "lunch_price_alone", reader.get("lunch_price"));
 		const name = reader.cut("name", rawName, 100);
 		const sectionName = section === null ? null : reader.cut("section", section, 100);
 		const itemId = nfkc(reader.get("item_id")).trim() || null;
@@ -200,7 +207,7 @@ export function convertMenus(
 
 		const text = (field: string, max: number) => (reader.get(field) ? reader.cut(field, reader.get(field), max) : null);
 		return {
-			key: itemId ? `id:${itemId}` : menuItemKey(sectionName, name),
+			key: itemId ? `id:${itemId}` : menuItemKey(sectionName, name, onlySlotOf({ servingSlots })),
 			record: {
 				itemId,
 				sectionName,
@@ -209,6 +216,7 @@ export function convertMenus(
 				description: text("description", 1000),
 				descriptionEn: text("description_en", 1000),
 				priceAmount: price.amount,
+				lunchPriceAmount: isLunchPriceAlone || lunchPriceAmount === price.amount ? null : lunchPriceAmount,
 				takeoutPriceAmount: other("takeout_price"),
 				deliveryPriceAmount: other("delivery_price"),
 				priceIncludesTax,
@@ -229,9 +237,22 @@ export function convertMenus(
 	});
 }
 
-/** 料理の番号が無い表で、同じ料理だと判定するためのキー */
-export const menuItemKey = (section: string | null, name: string) =>
-	`item:${shortHash([section, name].map(nameKey).join("|"))}`;
+/** 料理の番号が無い表で、同じ料理だと判定するためのキー。昼と夜の行は分ける */
+const menuItemKey = (section: string | null, name: string, slot: ServingSlot | null) =>
+	`item:${shortHash([section, name, ...(slot ? [slot] : [])].map(nameKey).join("|"))}`;
+
+type SlotPrices = Pick<ImportedMenuItem, "servingSlots" | "priceAmount" | "lunchPriceAmount">;
+/** 昼と夜の一方だけで提供する料理・行の、その時間帯。両方なら null */
+export const onlySlotOf = ({ servingSlots }: Pick<ImportedMenuItem, "servingSlots">): ServingSlot | null =>
+	servingSlots.length === 1 ? servingSlots[0] : null;
+/** その時間帯の価格。null を渡すと、料理の価格（昼だけの料理は昼の価格） */
+export const priceIn = (item: SlotPrices, slot: ServingSlot | null): number | null =>
+	priceAt(item, slot ?? onlySlotOf(item) ?? "dinner");
+export const isServedIn = ({ servingSlots }: Pick<ImportedMenuItem, "servingSlots">, slot: ServingSlot) =>
+	servingSlots.length === 0 || servingSlots.includes(slot);
+/** 昼と夜の両方を選んだ料理は、終日と同じ */
+export const isSameSlots = (a: readonly ServingSlot[], b: readonly ServingSlot[]) =>
+	SERVING_SLOTS.every((slot) => isServedIn({ servingSlots: a }, slot) === isServedIn({ servingSlots: b }, slot));
 
 /** «税込» の列に ○ と × を付ける書き方もある */
 function readTaxCell(raw: string, header: string): TaxMark {

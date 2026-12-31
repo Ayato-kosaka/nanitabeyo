@@ -70,6 +70,7 @@ export const NOTE_CODES = [
 	"price_invalid",
 	"price_missing",
 	"price_tax_differs",
+	"lunch_price_alone",
 	"price_to_sizes",
 	// 予約
 	"status_unknown",
