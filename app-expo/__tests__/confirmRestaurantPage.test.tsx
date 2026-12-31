@@ -17,6 +17,7 @@ Google の値を送っていた、という壊れ方をそれでは検出でき�
 （selectRestaurantRoute.test.tsx と同じ理由）。
 */
 import React, { act } from "react";
+import { StyleSheet } from "react-native";
 import TestRenderer from "react-test-renderer";
 
 const mockPush = jest.fn();
@@ -84,6 +85,10 @@ const mockUpsert = jest.fn();
 jest.mock("@/stores/useRestaurantStore", () => ({
 	useRestaurantStore: { getState: () => ({ upsert: mockUpsert }) },
 }));
+/** Android のキーボードの高さ。0 は閉じている状態 */
+let mockKeyboardInset = 0;
+jest.mock("@/hooks/useKeyboardInset", () => ({ useKeyboardInset: () => mockKeyboardInset }));
+
 const mockSetPicked = jest.fn();
 jest.mock("@/features/restaurantPicker/stores/usePickedRestaurantStore", () => ({
 	usePickedRestaurantStore: { getState: () => ({ setPicked: mockSetPicked }) },
@@ -149,6 +154,7 @@ const createdPayload = () => {
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	mockKeyboardInset = 0;
 	mockRouteParams.current = { locale: "ja-JP", googlePlaceId: PLACE_ID };
 	mockCallBackend.mockImplementation((path: string) => {
 		if (path === "v1/restaurants/draft") return Promise.resolve(DRAFT);
@@ -302,5 +308,33 @@ describe("#1671 新規店舗の確認ページ", () => {
 
 		expect(mockBack).toHaveBeenCalled();
 		expect(mockCallBackend).not.toHaveBeenCalledWith("v1/restaurants", expect.anything());
+	});
+});
+
+/*
+#2369 この画面には、店名と住所の入力欄と、画面の下に固定した登録ボタンがある。
+キーボードを避ける処理が無く、Android では入力中の住所欄と登録ボタンがキーボードに隠れていた。
+*/
+describe("#2369 キーボードが出ている間も、入力欄と登録ボタンが隠れない", () => {
+	/** 登録ボタンから根へ向かって、下の余白を持つ器の値を合計する */
+	const paddingBelowSubmit = (tree: TestRenderer.ReactTestRenderer) => {
+		let total = 0;
+		let node = findByTestId(tree, "confirm-restaurant-submit").parent;
+		while (node) {
+			if (String(node.type) === "View") total += Number(StyleSheet.flatten(node.props.style)?.paddingBottom ?? 0);
+			node = node.parent;
+		}
+		return total;
+	};
+
+	it("キーボードの高さだけ、入力欄と登録ボタンの器を縮める", async () => {
+		mockKeyboardInset = 320;
+		const tree = await render(<ConfirmRestaurantScreen />);
+		expect(paddingBelowSubmit(tree)).toBe(320);
+	});
+
+	it("キーボードが閉じている間は、余白を足さない", async () => {
+		const tree = await render(<ConfirmRestaurantScreen />);
+		expect(paddingBelowSubmit(tree)).toBe(0);
 	});
 });
