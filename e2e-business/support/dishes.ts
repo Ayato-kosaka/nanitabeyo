@@ -59,6 +59,7 @@ const blankItem = (id: string, name: string): MenuItem => ({
 	name,
 	description: null,
 	priceAmount: null,
+	lunchPriceAmount: null,
 	takeoutPriceAmount: null,
 	deliveryPriceAmount: null,
 	priceCurrency: "JPY",
@@ -73,6 +74,7 @@ const blankItem = (id: string, name: string): MenuItem => ({
 	labels: [],
 	isSignature: false,
 	stock: "available",
+	soldOutSlots: [],
 	isPublished: false,
 	listedFrom: null,
 	listedUntil: null,
@@ -118,6 +120,7 @@ function itemOf(index: number, sectionId: string, isAlone: boolean): MenuItem {
 						? []
 						: [mediaOf(index)],
 		stock: at === 3 ? "today" : "available",
+		soldOutSlots: at === 3 ? ["lunch", "dinner"] : [],
 		isPublished: at % 10 !== 5 && at % 40 !== 7,
 		listedFrom: at === 8 ? "2027-01-05" : null,
 		listedUntil: at === 8 ? "2027-02-28" : null,
@@ -174,6 +177,8 @@ export const READING: MenuReading = {
 			description: null,
 			price: price as number | null,
 			priceWithTax: null,
+			lunchPrice: null,
+			servingSlots: [],
 			priceNote: null,
 			isAlcohol: false,
 			isNameUnsure: name === "せせり",
@@ -297,7 +302,8 @@ export class FakeDishes {
 			}
 			case "POST /menu-items/stock": {
 				const { itemIds, state } = body as StockInput;
-				this.replace((item) => (itemIds.includes(item.id) ? { ...item, stock: state } : item));
+				const soldOutSlots = state === "today" ? (["lunch", "dinner"] as const) : [];
+				this.replace((item) => (itemIds.includes(item.id) ? { ...item, stock: state, soldOutSlots } : item));
 				return ok({ items: this.catalog.items.filter(({ id }) => itemIds.includes(id)) });
 			}
 			case "POST /menu-items/copy": {
