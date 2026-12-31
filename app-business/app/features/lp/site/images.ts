@@ -94,7 +94,7 @@ export const IMAGES = {
 	/** 上が T7 の行、下が T4 の行 */
 	seatingPart: screen("seating-part", 780, 312, "4名の予約がT7に入り、21時からの予約がT7からT4へ移動した予約台帳"),
 	bookingPart: screen("booking-part", 702, 853, "予約の登録画面。19:00を選択すると、T7に配席することを表示している"),
-	floor: screen("floor", 1006, 597, "予約台帳のフロア。4名の予約を登録した直後で、T5に配席したことを表示している"),
+	floor: screen("floor", 1006, 643, "予約台帳のフロア。4名の予約を登録した直後で、T5に配席したことを表示している"),
 	booking: screen("booking", 1700, 1082, "予約の登録画面。4名・19時を選択すると、T7に配席することを表示している"),
 	offline: screen("offline", 1700, 1018, "インターネットに接続されていない状態で、予約を仮予約として登録した予約台帳"),
 	offlineCard: screen("offline-card", 584, 102, "4名・21時30分の予約に、仮予約と表示されている"),
@@ -122,7 +122,13 @@ export const IMAGES = {
 	/** スマートフォンの表示で使う部分 */
 	chooseTime: app("choose-time", 858, 156, "アプリで選択した条件。渋谷駅・夜ごはん・友達と"),
 	chooseDish: app("choose-dish", 516, 720, "アプリで、唐揚げの写真を表示し、料理を選択する画面"),
-	chooseStore: app("choose-store", 496, 692, "アプリの店舗の表示。酒場 灯りの、唐揚げの写真・店舗名・価格帯"),
+	/** 端末の地図の手前に、撮影したアプリの店舗の表示を拡大して重ねたもの */
+	chooseStore: app(
+		"choose-store",
+		496,
+		692,
+		"アプリで、唐揚げを提供する近くの店舗を、地図と、酒場 灯りの写真・店舗名・価格帯で表示した画面",
+	),
 	listing: app("listing", 900, 671, "アプリの店舗の表示。焼き鳥 とまり木の、焼き鳥の写真・店舗名・価格帯"),
 	dashimaki: photo("dashimaki", 1000, 1000, "だし巻き卵"),
 	sushi: photo("sushi", 480, 853, "握り寿司"),
