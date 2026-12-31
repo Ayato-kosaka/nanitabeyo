@@ -904,7 +904,8 @@ describe('コメントの通報と審査', () => {
       data: { user_id: user.userId, role: 'support' },
     });
     await passSecondFactor(api, user);
-    return api.caller({ authorization: `Bearer ${user.token}` });
+    const call = api.caller({ authorization: `Bearer ${user.token}` });
+    return Object.assign(call, { userId: user.userId });
   }
   const report = (call: Caller, targetId: string) =>
     call<{ reportId: string }>('post', '/v1/content-reports', {
@@ -974,6 +975,54 @@ describe('コメントの通報と審査', () => {
       isRemoved: true,
     });
     expect((await decide(operator, rest.id, removal)).status).toBe(204);
+    // どちらの通報にも、対応した担当者が残る。通報者には見せない
+    expect(
+      await api.db.content_reports.findMany({
+        where: { target_id: data.id },
+        select: { status: true, resolved_by: true },
+      }),
+    ).toEqual([
+      { status: 'actioned', resolved_by: operator.userId },
+      { status: 'actioned', resolved_by: operator.userId },
+    ]);
+    const own = await reader.call('get', '/v1/users/me/content-reports');
+    expect(JSON.stringify(own.body)).not.toContain(operator.userId);
+    expect(JSON.stringify(own.body)).not.toContain('規約に反するため');
+  });
+
+  it('通報に対応した担当者を 1 人だけ記録する。確認の依頼では記録せず、同時に対応した場合は先の 1 人とする', async () => {
+    const { reviewId } = await reviewed();
+    const [writer, reader] = [await createPerson(), await createPerson()];
+    const { data } = await comment(writer, reviewId, '確認が必要な内容');
+    const { reportId } = (await report(reader.call, data.id)).data;
+    const [first, second] = [await createOperator(), await createOperator()];
+    const resolved = async () =>
+      api.db.content_reports.findUniqueOrThrow({
+        where: { id: reportId },
+        select: { status: true, resolved_by: true },
+      });
+    expect(
+      (await decide(first, reportId, { decision: 'escalate' })).status,
+    ).toBe(204);
+    expect(await resolved()).toEqual({
+      status: 'reviewing',
+      resolved_by: null,
+    });
+    const results = await Promise.all([
+      decide(first, reportId, { decision: 'keep' }),
+      decide(second, reportId, { decision: 'remove', note: '規約に反する' }),
+    ]);
+    const statuses = results.map((result) => result.status);
+    expect([...statuses].sort()).toEqual([204, 409]);
+    const isKept = statuses[0] === 204;
+    expect(await resolved()).toEqual({
+      status: isKept ? 'rejected' : 'actioned',
+      resolved_by: (isKept ? first : second).userId,
+    });
+    // 後の担当者の削除は、取り消される
+    expect(await bodiesFor(reader.call, reviewId)).toEqual(
+      isKept ? ['確認が必要な内容'] : [],
+    );
   });
 
   it('店舗の返信を削除すると、店舗のオーナーに理由を知らせる。口コミは、ここから削除できない', async () => {

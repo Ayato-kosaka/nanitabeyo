@@ -139,6 +139,7 @@ export function StoreReportCard({ item }: { item: OpsStoreReport }) {
 	const voice = useT(voiceMessages);
 	const form = useDecision(`store-reports/${item.id}`);
 	const isOpen = item.status === "pending";
+	const answer = t(item.storeAnswer ?? "noAnswer");
 	return (
 		<>
 			<CardHead
@@ -158,7 +159,7 @@ export function StoreReportCard({ item }: { item: OpsStoreReport }) {
 							</span>
 						),
 					},
-					{ label: t("answer"), value: t(item.storeAnswer ?? "noAnswer") },
+					{ label: t("answer"), value: item.storeAnswerValue ? `${answer}（${item.storeAnswerValue}）` : answer },
 					{ label: t("received"), value: dayOf(item.createdMs) },
 					...(!isOpen && item.note ? [{ label: t("note"), value: item.note }] : []),
 				]}

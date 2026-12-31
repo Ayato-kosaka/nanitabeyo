@@ -22,10 +22,9 @@ export async function claimReports(
     data: {
       store_id: storeId,
       store_answer: null,
+      store_answer_value: null,
       store_answered_at: null,
       store_answered_by: null,
-      // 前の運営者が入力した店名（reported-changes.service.ts の correctNameOf）
-      resolution_note: null,
       updated_at: new Date(),
       lock_no: { increment: 1 },
     },

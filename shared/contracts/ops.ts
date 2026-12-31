@@ -130,9 +130,12 @@ export type OpsStoreReport = {
 	currentValue: string | null;
 	proposedValue: string | null;
 	storeAnswer: "accepted" | "disputed" | null;
+	/** 報告に正しい店名が無い場合に、店舗が入力した店名 */
+	storeAnswerValue: string | null;
 	createdMs: number;
 	storeAnsweredMs: number | null;
 	status: "pending" | "actioned" | "rejected";
+	/** 運営のメモ。店舗には見せない */
 	note: string | null;
 };
 /** 口コミ・投稿・コメントへの通報。店舗からの確認の依頼と、利用者からの通報 */

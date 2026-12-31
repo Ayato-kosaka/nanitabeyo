@@ -329,6 +329,52 @@ describe('店舗の回答', () => {
     expect(await statusOf(id)).toEqual(['actioned']);
   });
 
+  it('店舗が入力した店名は、運営のメモと別に保存する。運営がメモを書いても残り、店舗にはメモを見せない (番号 312)', async () => {
+    const shop = await openShop();
+    const id = await reported(shop, 'name');
+    await accepted(shop, id, '店舗が入力した店名');
+    expect(await rowOf(id)).toMatchObject({
+      store_answer_value: '店舗が入力した店名',
+      resolution_note: null,
+    });
+    // 店舗が申請を取り下げると、運営が報告を完了にする
+    const [request] = await requestsOf(shop);
+    await passSecondFactor(api, shop.store.owner);
+    const withdrawn = await shop.store.owner.call(
+      'post',
+      shop.store.path(`/change-requests/${request.id}/withdraw`),
+    );
+    expect(withdrawn.status).toBe(204);
+    const listed = async (status: string) =>
+      (
+        await operator<OpsStoreReport[]>(
+          'get',
+          `/v1/admin/store-reports?status=${status}&limit=200`,
+        )
+      ).data.find((item) => item.id === id);
+    expect(await listed('pending')).toMatchObject({
+      storeAnswer: 'accepted',
+      storeAnswerValue: '店舗が入力した店名',
+      note: null,
+    });
+    const decided = await operator(
+      'post',
+      `/v1/admin/store-reports/${id}/decision`,
+      { decision: 'rejected', note: '運営のメモ' },
+    );
+    expect(decided.status).toBe(204);
+    expect(await listed('done')).toMatchObject({
+      storeAnswerValue: '店舗が入力した店名',
+      note: '運営のメモ',
+    });
+    const seen = await shop.store.manager.call<StoreReportList>(
+      'get',
+      shop.store.path('/voices/reports'),
+    );
+    expect(seen.data.reports.map((report) => report.id)).toEqual([id]);
+    expect(JSON.stringify(seen.data)).not.toContain('運営のメモ');
+  });
+
   it('違う店名の報告は完了にせず、次の申請を作る。却下した場合も同じ (番号 310・311)', async () => {
     const shop = await openShop();
     const [first, same, second] = [

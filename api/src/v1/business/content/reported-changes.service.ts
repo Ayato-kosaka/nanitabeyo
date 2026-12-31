@@ -11,19 +11,19 @@ export const changeKindOf = (field: string) =>
   CHANGE_OF_FIELD[field as RestaurantReportField];
 
 /**
- * 報告の正しい店名。お客様が書いていない報告では、認めた店舗が入力した店名（対応の記録に保存する）。
+ * 報告の正しい店名。お客様が書いていない報告では、認めた店舗が入力した店名（store_answer_value）。
  * proposed_value は、お客様が入力した値だけを持つ。店舗の店名を入れると、運営者が替わった後に、お客様の入力と区別できない
  */
 type NamedReport = {
   proposed_value: string | null;
-  resolution_note: string | null;
+  store_answer_value: string | null;
 };
 export const correctNameOf = (report: NamedReport) =>
-  report.proposed_value ?? report.resolution_note;
+  report.proposed_value ?? report.store_answer_value;
 export const nameEnteredByStore = (
   { proposed_value }: Pick<NamedReport, 'proposed_value'>,
   name: string | null,
-) => (proposed_value === null ? { resolution_note: name } : {});
+) => (proposed_value === null ? { store_answer_value: name } : {});
 
 type Asker = { storeId: string; organizationId: string; personId: string };
 
@@ -103,7 +103,7 @@ export class ReportedChangesService {
               field: 'name',
               OR: [
                 { proposed_value: name },
-                { proposed_value: null, resolution_note: name },
+                { proposed_value: null, store_answer_value: name },
               ],
             }
           : { field: 'closed' }),
@@ -128,13 +128,13 @@ export class ReportedChangesService {
           store_answer: 'accepted',
           OR: [
             { proposed_value: { not: null } },
-            { resolution_note: { not: null } },
+            { store_answer_value: { not: null } },
           ],
         },
         orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
         select: {
           proposed_value: true,
-          resolution_note: true,
+          store_answer_value: true,
           store_answered_by: true,
         },
       });

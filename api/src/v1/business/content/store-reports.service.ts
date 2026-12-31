@@ -38,7 +38,7 @@ const REPORT = {
   id: true,
   field: true,
   proposed_value: true,
-  resolution_note: true,
+  store_answer_value: true,
   store_answer: true,
   store_answered_at: true,
   created_at: true,
