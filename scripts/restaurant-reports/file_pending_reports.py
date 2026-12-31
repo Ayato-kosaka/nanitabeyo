@@ -96,20 +96,22 @@ def marker(report_id: str) -> str:
 # 取ってこなければ、うっかり本文へ差し込むことが構造的にできない
 # （«書かない» を気をつけで守らない）。
 #
-# #2377 運営の対応が必要になった報告だけを選ぶ。契約していない店 / 店舗が認めた店名・閉店の承認 / 店舗が
+# #2377 運営の対応が必要になった報告だけを選ぶ。担当の店舗が無い / 店舗が認めた店名・閉店の承認 / 店舗が
 # «誤りではない» と回答してから 90 日以内の、同じ項目の報告 / 解約した店舗 / 7 日間回答が無い。
+# 契約の前に届き、店舗がまだ受け取っていない報告も、担当の店舗が無い。その場合も `is_contracted` は真にする
+# （店舗を特定できる情報を載せないため）。
 # 運営の画面の一覧（api の operator-reports.ts）と同じ条件にする。2 つの結果が同じであることは、api の結合試験
 # （store-reports.int-spec.ts）が、この SQL をそのまま流して確かめる。
 PENDING_SQL = """
-  SELECT report.id::text, report.restaurant_id::text, report.field, report.created_at, store.is_contracted
+  SELECT report.id::text, report.restaurant_id::text, report.field, report.created_at,
+    report.store_id IS NOT NULL OR EXISTS (
+      SELECT 1 FROM business.stores operator WHERE operator.restaurant_id = report.restaurant_id
+        AND operator.verification_status = 'verified' AND operator.status <> 'closed') AS is_contracted
   FROM restaurant_reports report
-  CROSS JOIN LATERAL (SELECT report.store_id IS NOT NULL OR EXISTS (
-    SELECT 1 FROM business.stores operator WHERE operator.restaurant_id = report.restaurant_id
-      AND operator.verification_status = 'verified' AND operator.status <> 'closed') AS is_contracted) store
   WHERE report.status = 'pending'
     AND report.github_issue_number IS NULL
     AND (
-      NOT store.is_contracted
+      report.store_id IS NULL
       OR report.store_answer = 'accepted'
       OR EXISTS (SELECT 1 FROM restaurant_reports before
         WHERE before.restaurant_id = report.restaurant_id AND before.field = report.field AND before.id <> report.id

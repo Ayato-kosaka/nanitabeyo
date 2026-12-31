@@ -106,7 +106,8 @@ export const opsQueueInput = z.object({
 });
 /**
  * 店舗情報の誤りの報告を、運営が対応する理由。
- * no_store: 店舗管理画面を利用している店舗が無い / store_accepted: 店舗が認めた店名・閉店の承認 /
+ * no_store: 担当の店舗が無い（契約の前に届き、店舗がまだ受け取っていない報告を含む） /
+ * store_accepted: 店舗が認めた店名・閉店の承認 /
  * reported_again: 店舗が「誤りではない」と回答してから 90 日以内の、同じ項目の報告 / no_answer: 回答の期限を過ぎた /
  * store_closed: 店舗が解約した
  */

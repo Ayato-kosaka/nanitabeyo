@@ -145,20 +145,21 @@ class EndToEndTest(unittest.TestCase):
             " verified_at) VALUES (%s, %s, 'テスト店', 'Asia/Tokyo', %s, 'verified', now())",
             (store, organization, self.restaurant),
         )
-        # 契約の前に届いた報告も、店舗が回答できるため、期限まで待つ
+        self.cur.execute(
+            "UPDATE restaurant_reports SET store_id = %s WHERE restaurant_id = %s", (store, self.restaurant)
+        )
         self.assertEqual(self.run_script().returncode, 0)
         self.assertEqual(self.numbers(), [None, None])
         self.cur.execute(
-            "UPDATE restaurant_reports SET store_id = %s, store_answer = 'accepted', store_answered_by = %s,"
-            " store_answered_at = now() WHERE restaurant_id = %s AND field = 'name'",
-            (store, organization, self.restaurant),
+            "UPDATE restaurant_reports SET store_answer = 'accepted', store_answered_by = %s, store_answered_at = now()"
+            " WHERE restaurant_id = %s AND field = 'name'",
+            (organization, self.restaurant),
         )
         self.assertEqual(self.run_script().returncode, 0)
         self.assertEqual(sorted(self.numbers(), key=str), [1, None])
-        # 店舗へ渡す前（store_id が空欄）に期限を過ぎた報告も、店舗を特定できる情報を載せない
+        # 契約の前に届き、店舗がまだ受け取っていない報告も、店舗を特定できる情報を載せない
         self.cur.execute(
-            "UPDATE restaurant_reports SET created_at = now() - interval '8 days'"
-            " WHERE restaurant_id = %s AND store_id IS NULL",
+            "UPDATE restaurant_reports SET store_id = NULL WHERE restaurant_id = %s AND field <> 'name'",
             (self.restaurant,),
         )
         self.assertEqual(self.run_script().returncode, 0)

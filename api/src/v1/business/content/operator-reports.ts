@@ -9,16 +9,14 @@ const DISPUTED_DAYS = 90;
  * #2377 未処理の誤り報告（`report`）を、運営が対応する理由。店舗の対応を待つ間は NULL。
  *
  * 【設計】
- * - 契約店舗は、店舗マスターの現在の運営者で判定する。契約の前に届いた報告は、担当が空欄のままでも、店舗が回答できるため。
- *   チケットを作成済みの報告は、店舗へ渡さないため、契約の後も運営が対応する。
+ * - 担当の店舗が無い報告は、契約の前に届いたものを含めて、運営が対応する。店舗が報告の一覧を開くと、店舗の担当に替わる
+ *   （claim-reports.ts。チケットを作成済みの報告を除く）。
  * - 閉店した店舗は回答できないため、期限を待たない。
  * - チケットの作成（scripts/restaurant-reports）も同じ条件を使う。言語が違うため、2 つの結果が同じであることを、
  *   結合試験（store-reports）で確かめる。
  */
 const REASON = Prisma.sql`CASE
-  WHEN report.store_id IS NULL AND (report.github_issue_number IS NOT NULL OR NOT EXISTS (
-    SELECT 1 FROM business.stores operator WHERE operator.restaurant_id = report.restaurant_id
-      AND operator.verification_status = 'verified' AND operator.status <> 'closed')) THEN 'no_store'
+  WHEN report.store_id IS NULL THEN 'no_store'
   WHEN report.store_answer = 'accepted' THEN 'store_accepted'
   WHEN EXISTS (SELECT 1 FROM restaurant_reports before
     WHERE before.restaurant_id = report.restaurant_id AND before.field = report.field AND before.id <> report.id
