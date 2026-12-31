@@ -20,7 +20,7 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
-import { LedgerWriter } from '../../../core/ledger';
+import type { InboxChange } from '../../business/content/report-inbox';
 import { ReportedChangesService } from '../../business/content/reported-changes.service';
 import { DocumentFiles } from '../../business/stores/document-files';
 import { OwnershipService } from '../../business/stores/ownership.service';
@@ -78,7 +78,6 @@ export class StoreReviewsService {
     private readonly documents: DocumentFiles,
     private readonly audit: AuditService,
     private readonly reported: ReportedChangesService,
-    private readonly ledger: LedgerWriter,
   ) {}
 
   // ---- 本人確認 ----
@@ -177,7 +176,7 @@ export class StoreReviewsService {
     input: Decision,
   ): Promise<void> {
     const userId = profileUserId(actor);
-    await this.transaction.run(async (tx) => {
+    const changes = await this.transaction.run(async (tx) => {
       const { count } = await tx.store_verifications.updateMany({
         where: { id, status: 'pending' },
         data: {
@@ -208,16 +207,17 @@ export class StoreReviewsService {
           targetId: id,
           detail: { rejectCode: input.rejectCode },
         });
-        return;
+        return [];
       }
       // 店舗マスターに無い店は、«新しい店» の申請を認めるときに一緒に決まる
-      if (!row.stores.restaurant_id) return;
-      await this.ownership.grant(tx, row.store_id, {
+      if (!row.stores.restaurant_id) return [];
+      return this.ownership.grant(tx, row.store_id, {
         method: row.method,
         actor,
         userId,
       });
     });
+    this.ownership.announce(changes);
   }
 
   // ---- 店名・住所・閉店・新しい店 ----
@@ -252,7 +252,7 @@ export class StoreReviewsService {
     input: Decision,
   ): Promise<void> {
     const userId = profileUserId(actor);
-    const { storeId, seq } = await this.transaction.run(async (tx) => {
+    const changes = await this.transaction.run(async (tx) => {
       const request = await tx.store_change_requests.findUnique({
         where: { id },
         select: { store_id: true },
@@ -279,8 +279,17 @@ export class StoreReviewsService {
         where: { id: row.store_id },
         select: { organization_id: true, restaurant_id: true },
       });
+      const changes: InboxChange[] = [];
       if (input.decision === 'approve') {
-        await this.applyChange(tx, row, store.restaurant_id, actor, input);
+        changes.push(
+          ...(await this.applyChange(
+            tx,
+            row,
+            store.restaurant_id,
+            actor,
+            input,
+          )),
+        );
       } else if (row.kind === 'new_restaurant') {
         await this.markRejected(tx, row.store_id);
       }
@@ -306,9 +315,10 @@ export class StoreReviewsService {
         targetId: id,
         detail: { kind: row.kind },
       });
-      return { storeId: row.store_id, seq };
+      if (seq !== null) changes.push({ storeId: row.store_id, seq });
+      return changes;
     });
-    if (seq !== null) this.ledger.announce(storeId, seq);
+    this.ownership.announce(changes);
   }
 
   private async applyChange(
@@ -317,7 +327,7 @@ export class StoreReviewsService {
     linkedTo: string | null,
     actor: ActorContext,
     input: Approval,
-  ): Promise<void> {
+  ): Promise<InboxChange[]> {
     const after = row.after as Partial<NewRestaurant>;
     if (row.kind === 'new_restaurant') {
       const userId = profileUserId(actor);
@@ -338,12 +348,11 @@ export class StoreReviewsService {
           reviewed_at: new Date(),
         },
       });
-      await this.ownership.grant(tx, row.store_id, {
+      return this.ownership.grant(tx, row.store_id, {
         method: 'new_restaurant',
         actor,
         userId,
       });
-      return;
     }
     // 申請の後に運営者が替わっていれば拒否する。承認すると、前の運営者の内容で店名や閉店が変わるため。
     // 営業の再開の申請は閉店中に届くため、閉店中の店舗も受け付ける
@@ -391,6 +400,7 @@ export class StoreReviewsService {
         throw new Error(`CHANGE_REQUEST_KIND:${row.kind}`);
     }
     await this.publisher.notifyChannels(tx, row.store_id);
+    return [];
   }
 
   private async createRestaurant(
@@ -506,7 +516,7 @@ export class StoreReviewsService {
     input: z.output<typeof disputeDecisionInput>,
   ): Promise<void> {
     const userId = profileUserId(actor);
-    await this.transaction.run(async (tx) => {
+    const changes = await this.transaction.run(async (tx) => {
       const isMoved = input.decision === 'move';
       const { count } = await tx.store_ownership_disputes.updateMany({
         where: { id, status: 'open' },
@@ -541,8 +551,9 @@ export class StoreReviewsService {
           },
         });
       }
+      let changes: InboxChange[] = [];
       if (isMoved) {
-        await this.ownership.move(tx, row.claimant_store_id, {
+        changes = await this.ownership.move(tx, row.claimant_store_id, {
           actor,
           userId,
         });
@@ -558,7 +569,9 @@ export class StoreReviewsService {
         targetType: 'store_ownership_dispute',
         targetId: id,
       });
+      return changes;
     });
+    this.ownership.announce(changes);
   }
 
   private async markRejected(tx: Tx, storeId: string): Promise<void> {

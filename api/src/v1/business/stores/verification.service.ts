@@ -359,7 +359,7 @@ export class VerificationService {
     actor: ActorContext,
     id: string,
   ): Promise<void> {
-    await this.transaction.run(async (tx) => {
+    const changes = await this.transaction.run(async (tx) => {
       const { count } = await tx.store_verifications.updateMany({
         where: { id, store_id: store.storeId, status: 'pending' },
         data: { updated_at: new Date() },
@@ -387,13 +387,14 @@ export class VerificationService {
         },
         select: { id: true },
       });
-      if (needsReview) return;
-      await this.ownership.grant(tx, store.storeId, {
+      if (needsReview) return [];
+      return this.ownership.grant(tx, store.storeId, {
         method: row.method,
         actor,
         userId: profileUserId(actor),
       });
     });
+    this.ownership.announce(changes);
   }
 
   /** この申請より前から、第三者の出どころにあった番号とサイトだけを返す */

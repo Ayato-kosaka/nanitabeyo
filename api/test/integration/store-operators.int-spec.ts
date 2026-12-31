@@ -1,4 +1,5 @@
 import type { DishCardMedia } from '@shared/contracts/dishes';
+import type { InboxList } from '@shared/contracts/inbox';
 import type {
   OpsContent,
   OpsContentStop,
@@ -90,13 +91,13 @@ const twoShops = async (): Promise<[Shop, Shop]> => {
 };
 
 /** 認証を完了し、店舗マスターの運営者にする。前の運営者がいれば交代する */
-const makeOperator = ({ store }: Shop) => {
+const makeOperator = async ({ store }: Shop): Promise<void> => {
   const actor: ActorContext = {
     kind: 'operator',
     userId: operator.userId,
     role: 'admin',
   };
-  return api
+  await api
     .get(BusinessContextService)
     .runAs(actor, () =>
       api
@@ -243,6 +244,50 @@ const removeAccount = ({ store }: Shop, account: string) =>
       `/social-accounts?platform=tiktok&url=${encodeURIComponent(`https://www.tiktok.com/${account}`)}`,
     ),
   );
+
+// ---- 店舗情報の誤りの報告 ----
+
+/** お客様が報告を送り、報告の ID を返す */
+async function reported(
+  { restaurantId }: Shop,
+  field: string,
+  proposedValue?: string,
+): Promise<string> {
+  const { data } = await visitorOf(api)<{ reportId: string }>(
+    'post',
+    '/v1/restaurant-reports',
+    { restaurantId, field, proposedValue },
+  );
+  return data.reportId;
+}
+const answerReport = (
+  { store }: Shop,
+  id: string,
+  answer: string,
+  name?: string,
+) =>
+  store.manager.call<StoreReport>(
+    'post',
+    store.path(`/voices/reports/${id}/answer`),
+    { answer, name },
+  );
+const reportsOf = async ({ store }: Shop) =>
+  (
+    await store.manager.call<StoreReportList>(
+      'get',
+      store.path('/voices/reports'),
+    )
+  ).data.reports;
+/** 受付箱にある、誤りの報告の項目名 */
+const inboxOf = async ({ store }: Shop, status: 'open' | 'done') =>
+  (
+    await store.manager.call<InboxList>(
+      'get',
+      store.path(`/inbox?status=${status}&kind=correction`),
+    )
+  ).data.items
+    .map(({ payload }) => payload.field)
+    .toSorted();
 
 // ---- 運営 ----
 
@@ -553,6 +598,71 @@ describe('運営者の交代', () => {
       status: 'rejected',
     });
   });
+
+  it('引き継いだ報告は、前の店舗の受付箱では対応済みになり、新しい店舗の受付箱に加わる。A に戻ると、A の受付箱で未対応に戻る (番号 392)', async () => {
+    const [a, b] = await twoShops();
+    const hours = await reported(a, 'opening_hours', '11:00〜20:00');
+    const name = await reported(a, 'name');
+    const menu = await reported(a, 'menu', '唐揚げは 800 円');
+    expect((await answerReport(a, name, 'accepted', '店名')).status).toBe(200);
+    expect((await answerReport(a, menu, 'disputed')).status).toBe(200);
+    expect(await inboxOf(a, 'open')).toEqual(['opening_hours']);
+    await makeOperator(b);
+    expect(await inboxOf(a, 'open')).toEqual([]);
+    expect(await inboxOf(a, 'done')).toEqual(['menu', 'name', 'opening_hours']);
+    // 完了した報告は引き継がない
+    expect(await inboxOf(b, 'open')).toEqual(['name', 'opening_hours']);
+    expect(await inboxOf(b, 'done')).toEqual([]);
+    expect((await answerReport(b, hours, 'disputed')).status).toBe(200);
+    expect(await inboxOf(b, 'open')).toEqual(['name']);
+    expect(await inboxOf(b, 'done')).toEqual(['opening_hours']);
+
+    await makeOperator(a);
+    expect(await inboxOf(b, 'open')).toEqual([]);
+    expect(await inboxOf(b, 'done')).toEqual(['name', 'opening_hours']);
+    expect(await inboxOf(a, 'open')).toEqual(['name']);
+    expect(await inboxOf(a, 'done')).toEqual(['menu', 'opening_hours']);
+    expect(await reportsOf(a)).toMatchObject([
+      { id: name, answer: null, status: 'pending' },
+      { id: menu, answer: 'disputed' },
+    ]);
+    // 再び B に替わっても、同じ報告の項目は 1 件のまま
+    await makeOperator(b);
+    expect(await inboxOf(b, 'open')).toEqual(['name']);
+    expect(await inboxOf(a, 'open')).toEqual([]);
+    expect(
+      await api.db.inbox_items.count({
+        where: { store_id: { in: [a.store.storeId, b.store.storeId] } },
+      }),
+    ).toBe(5);
+  });
+
+  it.each([
+    ['回答が先', true],
+    ['交代が先', false],
+  ])(
+    '前の店舗の回答と、運営者の交代が同時でも、報告は新しい店舗の受付箱だけに残る。%s (番号 392・393)',
+    async (_, isAnswerFirst) => {
+      const [a, b] = await twoShops();
+      const id = await reported(a, 'closed');
+      const answer = () => answerReport(a, id, 'accepted');
+      const move = () => makeOperator(b);
+      const results = await inOrder<unknown>(
+        api,
+        (tx) => lockStoreMedia(tx, a.store.storeId),
+        isAnswerFirst ? [answer, move] : [move, answer],
+      );
+      expect(results[isAnswerFirst ? 0 : 1]).toMatchObject(
+        isAnswerFirst ? { status: 200 } : { code: 'STORE_NOT_VERIFIED' },
+      );
+      expect(await inboxOf(a, 'open')).toEqual([]);
+      expect(await inboxOf(a, 'done')).toEqual(['closed']);
+      expect(await inboxOf(b, 'open')).toEqual(['closed']);
+      expect(await reportsOf(b)).toMatchObject([
+        { id, answer: null, status: 'pending' },
+      ]);
+    },
+  );
 
   it('前の運営者・申請中の店舗が登録した投稿は、新しい運営者の種類の変更・ページの非公開・解約の間も、表示に影響しない (番号 386・388・390・411・413)', async () => {
     const [before, after] = await twoShops();
@@ -1366,6 +1476,9 @@ describe('同時の操作', () => {
     expect(
       await api.db.restaurant_reports.findUniqueOrThrow({ where }),
     ).toMatchObject({ store_id: after.store.storeId });
+    // 受付箱も、一覧を開いた時点で替わる
+    expect(await inboxOf(before, 'open')).toEqual([]);
+    expect(await inboxOf(after, 'open')).toEqual(['closed']);
   });
 
   it('店舗マスターに無い店舗の登録の申請は、認証の前の店舗からでも承認できる (番号 417)', async () => {

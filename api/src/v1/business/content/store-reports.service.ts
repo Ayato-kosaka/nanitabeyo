@@ -27,6 +27,7 @@ import { personOf } from '../media/photos.service';
 import { profileUserId } from '../stores/store-actor';
 import { lockActiveStore, lockOperator } from '../stores/store-lock';
 import { claimReports } from './claim-reports';
+import { addReportItem, type InboxChange } from './report-inbox';
 import {
   changeKindOf,
   correctNameOf,
@@ -54,7 +55,7 @@ const MAX_REPORTS = 200;
  *
  * 【設計】
  * - 契約店舗がある店の依頼は、運営の対応が必要になるまで、チケットを作らない（条件は operator-reports.ts）。
- * - 受付箱の項目の ID は依頼の ID と同じにする。どちらの画面で対応しても、もう片方が片付く。
+ * - 依頼は受付箱にも加える（report-inbox.ts）。依頼の画面で回答すると、受付箱の項目も対応済みになる。
  * - 営業時間・メニュー・コースは、店舗の回答で完了する。店名と閉店は、店舗が認めると変更の申請を作り、運営が承認または
  *   却下した時点で完了する（reported-changes.service.ts）。別の店舗へのなりすましと、誤って検索から外れることを防ぐため。
  */
@@ -84,15 +85,15 @@ export class StoreReportsService {
         select: { id: true },
       });
       if (!store) return null;
-      const seq = await this.ledger.addInboxItem(tx, store.id, {
-        id: reportId,
-        kind: 'correction',
-        payload: { code: 'store_report', field },
-      });
+      // 引き継ぎ（claim-reports.ts）と同じく、報告の行 → 受付箱の順に変更する
       await tx.restaurant_reports.update({
         where: { id: reportId },
         data: { store_id: store.id },
         select: { id: true },
+      });
+      const seq = await addReportItem(tx, this.ledger, store.id, {
+        id: reportId,
+        field,
       });
       return { storeId: store.id, seq };
     });
@@ -102,15 +103,18 @@ export class StoreReportsService {
   async list(store: StoreContext): Promise<StoreReportList> {
     // 本人確認の前に届いた分、届いたときに渡せなかった分、運営者の交代と同時に届いた分を受け取る
     if (store.isVerified)
-      await this.transaction.run(async (tx) => {
-        const { isOperator, restaurantId } = await lockActiveStore(
-          tx,
-          store.storeId,
-          { allowsClosed: true },
-        );
-        if (isOperator && restaurantId)
-          await claimReports(tx, restaurantId, store.storeId);
-      });
+      this.announce(
+        await this.transaction.run(async (tx) => {
+          const { isOperator, restaurantId } = await lockActiveStore(
+            tx,
+            store.storeId,
+            { allowsClosed: true },
+          );
+          return isOperator && restaurantId
+            ? claimReports(tx, this.ledger, restaurantId, store.storeId)
+            : [];
+        }),
+      );
     const rows = await this.transaction.db.restaurant_reports.findMany({
       where: { store_id: store.storeId },
       orderBy: [
@@ -129,13 +133,18 @@ export class StoreReportsService {
     reportId: string,
     { answer, name }: z.output<typeof answerReportInput>,
   ): Promise<StoreReport> {
-    const { row, seq } = await this.transaction.run(async (tx) => {
+    const { row, changes } = await this.transaction.run(async (tx) => {
       const { restaurantId } = await lockOperator(
         tx,
         store.storeId,
         store.restaurantId,
       );
-      await claimReports(tx, restaurantId, store.storeId);
+      const changes = await claimReports(
+        tx,
+        this.ledger,
+        restaurantId,
+        store.storeId,
+      );
       const where = { id: reportId, store_id: store.storeId };
       const report = await tx.restaurant_reports.findFirst({
         where,
@@ -150,7 +159,7 @@ export class StoreReportsService {
         report.store_answer === answer &&
         (kind !== 'name' || !newName || newName === correctNameOf(report))
       )
-        return { row: report, seq: null };
+        return { row: report, changes };
       if (kind === 'name' && !newName)
         throw unprocessable('REPORT_NAME_REQUIRED');
       const now = new Date();
@@ -200,10 +209,15 @@ export class StoreReportsService {
         where: { id: reportId },
         select: REPORT,
       });
-      return { row, seq };
+      if (seq !== null) changes.push({ storeId: store.storeId, seq });
+      return { row, changes };
     });
-    if (seq !== null) this.ledger.announce(store.storeId, seq);
+    this.announce(changes);
     return toReport(row);
+  }
+
+  private announce(changes: readonly InboxChange[]): void {
+    for (const { storeId, seq } of changes) this.ledger.announce(storeId, seq);
   }
 }
 

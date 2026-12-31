@@ -6,8 +6,10 @@ import {
   conflict,
   type Tx,
 } from '../../../core/business';
+import { LedgerWriter } from '../../../core/ledger';
 import { handOverAddedPosts } from '../../dish-media/store-media-writes';
 import { claimReports } from '../content/claim-reports';
+import type { InboxChange } from '../content/report-inbox';
 import { lockRelatedPosts } from '../content/store-posts';
 import { lockStores } from './store-lock';
 import { StorePublisher } from './store-publisher';
@@ -20,32 +22,38 @@ const RESPOND_DAYS = 7;
  *
  * 【設計】1 つの店を認められる事業者は 1 つだけ（DB の一意が最後に守る）。先に認められた事業者がいるときは
  * 自動で奪わない。前の店長が辞めた後に電話へ出ただけ、ということが起こるため。
+ * grant と move は、運営者の交代で変えた受付箱を返す。確定した後に `announce` に渡す
  */
 @Injectable()
 export class OwnershipService {
   constructor(
     private readonly publisher: StorePublisher,
     private readonly audit: AuditService,
+    private readonly ledger: LedgerWriter,
   ) {}
 
   async grant(
     tx: Tx,
     storeId: string,
     input: { method: string; actor: ActorContext; userId: string },
-  ): Promise<'verified' | 'disputed'> {
+  ): Promise<InboxChange[]> {
     const { restaurantId, isDemo } = await this.publisher.readStore(
       tx,
       storeId,
     );
     if (!restaurantId || isDemo) throw conflict('STORE_NOT_LINKED');
     const current = await this.lockOwnership(tx, restaurantId, storeId);
-    if (current?.id === storeId) return 'verified';
+    if (current?.id === storeId) return [];
     if (current && current.status !== 'closed') {
       await this.openDispute(tx, restaurantId, current.id, storeId);
-      return 'disputed';
+      return [];
     }
-    await this.transfer(tx, restaurantId, current?.id ?? null, storeId, input);
-    return 'verified';
+    return this.transfer(tx, restaurantId, current?.id ?? null, storeId, input);
+  }
+
+  /** grant・move のトランザクションが確定した後に、戻り値を渡して呼ぶ。待たせない */
+  announce(changes: readonly InboxChange[]): void {
+    for (const { storeId, seq } of changes) this.ledger.announce(storeId, seq);
   }
 
   /** 確認済みの店舗に対して、別の会社から出ている登録の申請 */
@@ -64,12 +72,12 @@ export class OwnershipService {
     tx: Tx,
     storeId: string,
     input: { actor: ActorContext; userId: string },
-  ): Promise<void> {
+  ): Promise<InboxChange[]> {
     const { restaurantId } = await this.publisher.readStore(tx, storeId);
     if (!restaurantId) throw conflict('STORE_NOT_LINKED');
     const current = await this.lockOwnership(tx, restaurantId, storeId);
-    if (current?.id === storeId) return;
-    await this.transfer(tx, restaurantId, current?.id ?? null, storeId, {
+    if (current?.id === storeId) return [];
+    return this.transfer(tx, restaurantId, current?.id ?? null, storeId, {
       ...input,
       method: 'dispute',
     });
@@ -104,6 +112,8 @@ export class OwnershipService {
    * 【設計】
    * - 2 つの店舗の投稿の鍵を、最初にまとめて取る。前の店舗の投稿を外した後に、新しい店舗の投稿の鍵を取ると、投稿の ID の
    *   順にならず、利用者の取り込みと互いに待ち合う。
+   * - 誤り報告は、店舗の設定の行を変える前に引き継ぐ。受付箱を変えると、店舗ごとの番号の行（booking.store_sync）の鍵を
+   *   取る。予約と設定の変更も、この鍵を最初に取るため、順序が違うと互いに待ち合う。
    * - 前の運営者の未処理の申請（店名・閉店など）は取り消す。承認すると、前の運営者の内容が反映されるため。
    */
   private async transfer(
@@ -112,10 +122,16 @@ export class OwnershipService {
     fromStoreId: string | null,
     toStoreId: string,
     input: { method: string; actor: ActorContext; userId: string },
-  ): Promise<void> {
+  ): Promise<InboxChange[]> {
     await lockRelatedPosts(tx, restaurantId, {
       storeIds: [toStoreId, ...(fromStoreId ? [fromStoreId] : [])],
     });
+    const changes = await claimReports(
+      tx,
+      this.ledger,
+      restaurantId,
+      toStoreId,
+    );
     if (fromStoreId) await this.revoke(tx, fromStoreId);
     await handOverAddedPosts(tx, restaurantId, toStoreId);
     await tx.store_change_requests.updateMany({
@@ -126,8 +142,8 @@ export class OwnershipService {
       },
       data: { status: 'withdrawn', updated_at: new Date() },
     });
-    await claimReports(tx, restaurantId, toStoreId);
     await this.verify(tx, toStoreId, input);
+    return changes;
   }
 
   private async verify(

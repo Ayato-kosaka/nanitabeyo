@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { RestaurantReportField } from '@shared/v1/constants/restaurantReports';
 import { AuditService, type Tx } from '../../../core/business';
 import { LedgerWriter } from '../../../core/ledger';
+import { closeReportItem } from './report-inbox';
 
 /** 運営の承認が必要な変更（store_change_requests.kind）。ここに無い項目は、店舗の回答だけで完了する */
 const CHANGE_OF_FIELD: Partial<
@@ -160,9 +161,6 @@ export class ReportedChangesService {
     storeId: string,
     reportId: string,
   ): Promise<number | null> {
-    return this.ledger.changeInboxItem(tx, storeId, reportId, () => ({
-      status: 'done',
-      handledMs: Date.now(),
-    }));
+    return closeReportItem(tx, this.ledger, storeId, reportId);
   }
 }

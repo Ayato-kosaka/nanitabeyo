@@ -170,7 +170,12 @@ export class LedgerWriter {
     id: string,
     change: (
       item: InboxItem,
-    ) => Partial<Pick<InboxItem, 'payload' | 'status' | 'handledMs'>>,
+    ) => Partial<
+      Pick<
+        InboxItem,
+        'payload' | 'status' | 'handledBy' | 'handledName' | 'handledMs'
+      >
+    >,
   ): Promise<number | null> {
     const seq = await this.ledger.lockStore(tx, storeId);
     const [item] = await this.ledger.readRows(tx, storeId, 'inbox_items', [id]);
