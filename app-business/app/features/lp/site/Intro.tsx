@@ -457,10 +457,12 @@ export function Demo({ d }: { d: Width }) {
 		return (
 			<div className="sec trial">
 				{title}
-				{/* 図の全体を、デモへのリンクにする */}
+				{/* 図の全体を、デモへのリンクにする。画面は、ほかの節と同じ端末の枠に入れ、見本であることを示す */}
 				<a className="trial-screen" {...linkTo("full-demo")}>
-					<b>{DEMO.result}</b>
-					<Pic name="floor" />
+					<div className="screen">
+						<b>{DEMO.result}</b>
+						<Pic name="floor" />
+					</div>
 					<span className="btn btn-sub">
 						{DEMO.action}
 						<i />

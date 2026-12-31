@@ -531,7 +531,21 @@ test("スマートフォン: デモの画面の見本を選択すると、デモ
 	const link = demo.getByRole("link").locator("visible=true");
 	await expect(link).toHaveCount(1);
 	await expect(link).toContainText("デモ画面を操作する");
-	await demo.getByRole("img", { name: /予約台帳のフロア/ }).click();
+	const screen = demo.getByRole("img", { name: /予約台帳のフロア/ });
+	// 画面の見本は、見出しとともに端末の枠の中に入れ、画面の端まで広げない
+	for (const width of [360, 375, 390]) {
+		await page.setViewportSize({ width, height: 844 });
+		const frame = await link.locator(".screen").evaluate((element) => {
+			const { left, right } = element.getBoundingClientRect();
+			return { left, right: innerWidth - right, border: Number.parseFloat(getComputedStyle(element).borderLeftWidth) };
+		});
+		expect(frame.left, `幅 ${width}`).toBeGreaterThanOrEqual(20);
+		expect(frame.right, `幅 ${width}`).toBeGreaterThanOrEqual(20);
+		expect(frame.border, `幅 ${width}`).toBeGreaterThanOrEqual(5);
+		// 画像の中の最も小さい文字は 13px（撮影した幅は 3 倍で 1006px）
+		expect((13 * 3 * (await screen.boundingBox())!.width) / 1006, `幅 ${width}`).toBeGreaterThanOrEqual(12);
+	}
+	await screen.click();
 	await expect(page).toHaveURL(/\/app\/demo\/ledger/);
 });
 

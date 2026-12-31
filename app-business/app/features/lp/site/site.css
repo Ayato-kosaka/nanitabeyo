@@ -3002,7 +3002,7 @@ html:has(.lp) {
 	margin-top: 14px;
 	font-size: 15px;
 }
-/* 予約台帳のデモ。画面の見本を幅いっぱいに置き、図の全体をデモへのリンクにする */
+/* 予約台帳のデモ。画面の見本を端末の枠に入れ、図の全体をデモへのリンクにする */
 .lp-sp .trial {
 	background: #fff1a3;
 }
@@ -3013,27 +3013,23 @@ html:has(.lp) {
 }
 .lp-sp .trial-screen {
 	display: block;
-	margin: var(--sp-head) calc(-1 * var(--sp-side)) 0;
 }
-.lp-sp .trial-screen > b {
-	display: block;
-	padding: 12px var(--sp-side);
+.lp-sp .trial-screen .screen {
+	margin-top: 0;
 	background: var(--lp-line);
+}
+.lp-sp .trial-screen b {
+	display: block;
+	padding: 4px 12px 9px;
 	color: #fff;
 	font-size: 18px;
 	font-weight: 900;
 	line-height: 1.5;
 	text-align: center;
 }
-.lp-sp .trial-screen img {
-	display: block;
-	width: 100%;
-	border-bottom: 8px solid var(--lp-line);
-}
 .lp-sp .sec .trial-screen .btn {
 	display: flex;
-	width: auto;
-	margin: 20px var(--sp-side) 0;
+	margin-top: 16px;
 }
 /* 機能一覧。面の色で 2 つに分け、写真と画面を、文の反対側の端からはみ出させる */
 .lp-sp .feature {
@@ -3766,8 +3762,11 @@ html:has(.lp) {
 	word-break: auto-phrase;
 	text-wrap: pretty;
 }
-/* 幅 360px の端末。解決の文の幅を広げ、札を 2 つ並べる項目を 1 行に収め、機能の名前と画面の間を空ける */
+/* 幅 360px の端末。解決の文の幅を広げ、札を 2 つ並べる項目を 1 行に収め、機能の名前と画面の間、デモの画面の左右を空ける */
 @media (max-width: 375px) {
+	.lp-sp .trial-screen .screen {
+		border-width: 5px;
+	}
 	.lp-sp .feature.is-ledger {
 		grid-template-columns: minmax(0, 1fr) 207px;
 	}

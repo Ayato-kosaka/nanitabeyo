@@ -191,7 +191,7 @@ test.describe("画像の撮影", () => {
 	/*
 	#2238 【設計】スマートフォンの表示では、画面の一部だけを、端末での文字の大きさ（12px 以上）のまま使う。
 	切り出すときに、次の部分を除く。ledger-rows・offline-rows: 左のメニューと定員の列、最初の予約より前の時刻。
-	seating-part: 同じ部分と、T7・T4 のほかの行。floor: 日付と卓の種別の行、T1〜T3 のほかの卓。
+	seating-part: 同じ部分と、T7・T4 のほかの行。floor: T4・T5 の行と、登録した後の通知のほかの部分（左右の端は、地の色を延ばす）。
 	booking-part:「ほかの時刻」の行。guest-part: 人数と日付の部分。ledger-list: 夜の 3 件のほかの行。
 	*/
 	test.describe("スマートフォンの表示で使う部分", () => {
@@ -240,17 +240,20 @@ test.describe("画像の撮影", () => {
 		});
 
 		test("フロア", async ({ page }) => {
-			await openLedger(page, 388, 900);
+			// 端末の枠の内側に、T4・T5 の行が収まる幅
+			await openLedger(page, 332, 900);
 			await page.goto("/app/demo/ledger/floor");
 			await hideDemoBar(page);
-			// 登録した予約が、画像に入る卓（T3）へ配席される日付と時刻
-			await page.getByRole("button", { name: "翌日" }).click();
-			await page.getByText("12月25日").waitFor();
-			await fillBooking(page, "2名", "17:00", "森 沙織");
-			await expect(page.getByTestId("seat-result")).toContainText("T3 に配席します");
+			// 登録した予約が、画像に入る卓（T5）へ、ほかの予約の移動なしに配席される日付と時刻
+			for (const date of ["12月25日", "12月26日"]) {
+				await page.getByRole("button", { name: "翌日" }).click();
+				await page.getByText(date).waitFor();
+			}
+			await fillBooking(page, "4名", "17:15", "森 沙織");
+			await expect(page.getByTestId("seat-result")).toContainText("T5 に配席します");
 			await page.getByRole("button", { name: "予約を登録する", exact: true }).last().click();
-			await page.getByText(/登録しました（T3）/).waitFor();
-			await page.getByRole("slider").fill(String(17 * 60));
+			await page.getByText(/登録しました（T5）/).waitFor();
+			await page.getByRole("slider").fill(String(17 * 60 + 15));
 			await save(page, "floor");
 		});
 
