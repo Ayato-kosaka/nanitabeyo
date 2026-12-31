@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { Page } from '@shared/contracts/common';
+import type { Page, pageInput } from '@shared/contracts/common';
 import type {
   contentReportDecisionInput,
   OpsContent,
   OpsContentKind,
   OpsContentReport,
+  OpsContentStop,
   opsContentInput,
   opsQueueInput,
   OpsStoreReport,
@@ -16,6 +17,7 @@ import type { RestaurantReportField } from '@shared/v1/constants/restaurantRepor
 import type { z } from 'zod';
 import { Prisma } from '../../../../../shared/prisma/client';
 import {
+  type ActorContext,
   AuditService,
   BusinessTransaction,
   conflict,
@@ -27,13 +29,23 @@ import {
 import { StorageService } from '../../../core/storage/storage.service';
 import { buildCdnUrlFromPath } from '../../dish-media/dish-media-thumbnail';
 import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-media';
-import { stopStoreMedia } from '../../dish-media/store-media-writes';
+import {
+  deleteMediaStop,
+  findMediaStop,
+  stopStoreMedia,
+} from '../../dish-media/store-media-writes';
+import {
+  lockRelatedPosts,
+  publishDraftPosts,
+} from '../../business/content/store-posts';
 import {
   afterCursor,
   VideosService,
   writeCursor,
 } from '../../business/content/videos.service';
+import { personOf } from '../../business/media/photos.service';
 import { toStoreImage } from '../../business/media/store-image-files';
+import { lockStores } from '../../business/stores/store-lock';
 import { STORE_NAME, storeNameOf } from '../../business/stores/store-name';
 
 type ContentRow = {
@@ -44,23 +56,35 @@ type ContentRow = {
   title: string | null;
   body: string | null;
   image_path: string | null;
+  url: string | null;
   at: Date;
 };
 
 const DAY_MS = 86_400_000;
+/** 写真・動画の画像の保存先。SNS の投稿のサムネイルの複製も、ここにある */
+const MEDIA_IMAGE_DM = Prisma.sql`
+  CASE WHEN dm.media_type = 'video' OR dm.owner_store_id IS NULL THEN NULLIF(dm.thumbnail_path, '') ELSE dm.media_path END`;
 /** 店舗が掲載しているもの。お客様に表示していない下書き・閉店した店舗・練習用の店舗は含めない */
 const PUBLISHED = Prisma.sql`
   SELECT 'menu_photo' AS kind, dm.id, dm.owner_store_id, (SELECT rmi.name ${LISTED_MENU_ITEM_OF_DM} LIMIT 1) AS title,
-    NULL AS body, CASE WHEN dm.media_type = 'video' THEN dm.thumbnail_path ELSE dm.media_path END AS image_path, dm.created_at AS at
+    NULL AS body, ${MEDIA_IMAGE_DM} AS image_path, NULL AS url, dm.created_at AS at
   FROM dish_media dm WHERE dm.owner_store_id IS NOT NULL AND dm.deleted_at IS NULL AND EXISTS (SELECT 1 ${LISTED_MENU_ITEM_OF_DM})
   UNION ALL
-  SELECT 'photo', id, owner_store_id, caption, NULL, image_path, created_at
+  SELECT 'post', dm.id, dm.added_by_store_id, category.labels ->> 'ja', NULL, ${MEDIA_IMAGE_DM}, dmee.canonical_url, dm.created_at
+  FROM dish_media dm JOIN dishes dish ON dish.id = dm.dish_id
+  LEFT JOIN dish_categories category ON category.id = dish.category_id
+  JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
+  JOIN restaurant_profiles page ON page.restaurant_id = dish.restaurant_id
+    AND page.owner_store_id = dm.added_by_store_id AND page.is_published
+  WHERE dm.deleted_at IS NULL
+  UNION ALL
+  SELECT 'photo', id, owner_store_id, caption, NULL, image_path, NULL, created_at
   FROM restaurant_photos WHERE is_published
   UNION ALL
-  SELECT 'news', id, owner_store_id, title, body, image_path, updated_at
+  SELECT 'news', id, owner_store_id, title, body, image_path, NULL, updated_at
   FROM restaurant_news WHERE is_published AND ends_at > now()
   UNION ALL
-  SELECT 'reply', id, owner_store_id, NULL, body, NULL, updated_at
+  SELECT 'reply', id, owner_store_id, NULL, body, NULL, NULL, updated_at
   FROM dish_review_comments WHERE owner_store_id IS NOT NULL AND deleted_at IS NULL`;
 
 /**
@@ -85,7 +109,7 @@ export class ContentsService {
   ): Promise<Page<OpsContent>> {
     const rows = await this.transaction.db.$queryRaw<ContentRow[]>`
       SELECT content.kind, content.id, content.owner_store_id AS store_id, content.title, content.body,
-        content.image_path, content.at, COALESCE(store.display_name, restaurant.name, '') AS store_name
+        content.image_path, content.url, content.at, COALESCE(store.display_name, restaurant.name, '') AS store_name
       FROM (${PUBLISHED}) content
       JOIN business.stores store ON store.id = content.owner_store_id
       LEFT JOIN restaurants restaurant ON restaurant.id = store.restaurant_id
@@ -104,6 +128,7 @@ export class ContentsService {
         title: row.title,
         body: row.body,
         imageUrl: this.imageUrlOf(row),
+        url: row.url,
         publishedMs: row.at.getTime(),
       })),
       nextCursor:
@@ -116,10 +141,12 @@ export class ContentsService {
   async unpublish(
     kind: OpsContentKind,
     id: string,
+    actor: ActorContext,
     reason: string,
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
-      const storeId = await this.hide(tx, kind, id, reason);
+      const by = { personId: personOf(actor), reason };
+      const storeId = await this.hide(tx, kind, id, by);
       const store = await tx.stores.findUniqueOrThrow({
         where: { id: storeId },
         select: { organization_id: true },
@@ -149,9 +176,120 @@ export class ContentsService {
     });
   }
 
-  /** 料理の写真・動画は一般向けの投稿と同じ保存先に、ほかの画像は店舗の画像の保存先にある */
-  private imageUrlOf({ kind, image_path: path }: ContentRow): string | null {
-    if (kind !== 'menu_photo') return toStoreImage(path)?.fullUrl ?? null;
+  /** 停止中の写真・動画と、SNS の投稿 */
+  async stops({
+    cursor,
+    limit,
+  }: z.output<typeof pageInput>): Promise<Page<OpsContentStop>> {
+    const rows = await this.transaction.db.$queryRaw<
+      {
+        id: string;
+        kind: OpsContentStop['kind'];
+        store_name: string;
+        image_path: string | null;
+        url: string | null;
+        reason: string | null;
+        stopped_at: Date;
+      }[]
+    >`
+      SELECT stop.id, CASE WHEN stop.owner_store_id IS NULL THEN 'post' ELSE 'menu_photo' END AS kind,
+        COALESCE(store.display_name, restaurant.name) AS store_name, media.image_path, media.url, stop.reason, stop.stopped_at
+      FROM restaurant_media_stops stop
+      JOIN restaurants restaurant ON restaurant.id = stop.restaurant_id
+      LEFT JOIN business.stores store ON store.id = stop.owner_store_id
+      LEFT JOIN LATERAL (
+        SELECT ${MEDIA_IMAGE_DM} AS image_path, dmee.canonical_url AS url
+        FROM dish_media dm JOIN dishes dish ON dish.id = dm.dish_id
+        LEFT JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
+        WHERE dish.restaurant_id = stop.restaurant_id AND (
+          (dm.owner_store_id = stop.owner_store_id AND dm.media_path = stop.media_path)
+          OR (dmee.provider = stop.provider AND dmee.external_content_id = stop.external_content_id))
+        ORDER BY dm.created_at LIMIT 1
+      ) media ON true
+      WHERE true ${afterCursor(cursor, Prisma.sql`stop.stopped_at`, Prisma.sql`stop.id`)}
+      ORDER BY date_trunc('milliseconds', stop.stopped_at) DESC, stop.id DESC LIMIT ${limit + 1}`;
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        storeName: row.store_name,
+        imageUrl: this.imageUrlOf(row),
+        url: row.url,
+        reason: row.reason,
+        stoppedMs: row.stopped_at.getTime(),
+      })),
+      nextCursor:
+        rows.length > limit && last
+          ? writeCursor(last.stopped_at, last.id)
+          : null,
+    };
+  }
+
+  /**
+   * 掲載の停止を解除する。SNS の投稿は、停止の間に店舗の下書きに残っていた分も登録する。
+   * 鍵の順序は «店舗 → 投稿» のため、投稿の鍵より先に、店舗マスターの現在の運営者の鍵を取る
+   */
+  async liftStop(id: string, actor: ActorContext): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      const stop = await findMediaStop(tx, id);
+      if (!stop) throw notFound('NOT_FOUND');
+      const { restaurantId, ownerStoreId, externalContentId } = stop;
+      const findOperator = () =>
+        tx.stores.findFirst({
+          where: {
+            restaurant_id: restaurantId,
+            verification_status: 'verified',
+          },
+          select: { id: true, organization_id: true, status: true },
+        });
+      const known = ownerStoreId ?? (await findOperator())?.id;
+      if (known) await lockStores(tx, [known]);
+      if (externalContentId)
+        await lockRelatedPosts(tx, restaurantId, {
+          draftsOf: known,
+          ids: [externalContentId],
+        });
+      if (!(await deleteMediaStop(tx, stop)))
+        throw conflict('EDITED_BY_OTHERS');
+      // 鍵を待つ間に、解約または運営者の交代が完了した場合は、下書きを登録しない（再開・認証のときに登録する）
+      const operator = await findOperator();
+      if (
+        externalContentId &&
+        operator &&
+        operator.id === known &&
+        operator.status !== 'closed'
+      )
+        await publishDraftPosts(
+          tx,
+          { storeId: operator.id, restaurantId, isOperator: true },
+          personOf(actor),
+        );
+      const store = known
+        ? await tx.stores.findUnique({
+            where: { id: known },
+            select: { organization_id: true },
+          })
+        : null;
+      if (known && store)
+        await this.audit.record(tx, {
+          organizationId: store.organization_id,
+          storeId: known,
+          action: 'content.stop_lifted',
+          targetType: ownerStoreId ? 'menu_photo' : 'post',
+          targetId: id,
+        });
+    });
+  }
+
+  /** 料理の写真・動画と、SNS の投稿の画像は、一般向けの投稿と同じ保存先に、ほかの画像は店舗の画像の保存先にある */
+  private imageUrlOf({
+    kind,
+    image_path: path,
+  }: Pick<ContentRow, 'kind' | 'image_path'>): string | null {
+    if (kind !== 'menu_photo' && kind !== 'post')
+      return toStoreImage(path)?.fullUrl ?? null;
     return path && this.storage.generateCdnSignedURL(buildCdnUrlFromPath(path));
   }
 
@@ -160,11 +298,18 @@ export class ContentsService {
     tx: Tx,
     kind: OpsContentKind,
     id: string,
-    reason: string,
+    by: { personId: string; reason: string },
   ): Promise<string> {
-    if (kind === 'menu_photo') {
+    if (kind === 'menu_photo' || kind === 'post') {
+      const registrant =
+        kind === 'post'
+          ? { added_by_store_id: { not: null } }
+          : { owner_store_id: { not: null } };
+      const isListed = await tx.dish_media.count({
+        where: { id, deleted_at: null, ...registrant },
+      });
       // 料理からも外れる。保存した利用者には «削除された投稿» と表示する
-      const stopped = await stopStoreMedia(tx, id, { reason });
+      const stopped = isListed ? await stopStoreMedia(tx, id, by) : null;
       if (!stopped?.storeId) throw conflict('EDITED_BY_OTHERS');
       return stopped.storeId;
     }
@@ -193,20 +338,35 @@ export class ContentsService {
   }: z.output<typeof opsQueueInput>): Promise<OpsStoreReport[]> {
     const isPending = status === 'pending';
     const { db } = this.transaction;
+    const answerBy = new Date(Date.now() - REPORT_ANSWER_DAYS * DAY_MS);
+    const waiting = await db.restaurant_reports.findMany({
+      where: {
+        store_id: { not: null },
+        status: 'pending',
+        store_answer: null,
+        created_at: { gte: answerBy },
+      },
+      distinct: ['store_id'],
+      select: { store_id: true },
+    });
+    const closed = await db.stores.findMany({
+      where: {
+        id: { in: waiting.flatMap((row) => row.store_id ?? []) },
+        status: 'closed',
+      },
+      select: { id: true },
+    });
     const rows = await db.restaurant_reports.findMany({
       where: {
         store_id: { not: null },
         ...(isPending
           ? {
               status: 'pending',
-              // 回答の期限までは、店舗の対応を待つ
+              // 回答の期限までは、店舗の対応を待つ。閉店した店舗は回答できないため、待たない
               OR: [
                 { store_answer: { not: null } },
-                {
-                  created_at: {
-                    lt: new Date(Date.now() - REPORT_ANSWER_DAYS * DAY_MS),
-                  },
-                },
+                { created_at: { lt: answerBy } },
+                { store_id: { in: closed.map((store) => store.id) } },
               ],
             }
           : { status: { not: 'pending' } }),

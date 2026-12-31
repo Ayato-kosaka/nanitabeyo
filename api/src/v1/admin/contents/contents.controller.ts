@@ -1,11 +1,12 @@
-import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
-import type { Page } from '@shared/contracts/common';
+import { Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { type Page, pageInput } from '@shared/contracts/common';
 import {
   contentReportDecisionInput,
   OPS_CONTENT_KINDS,
   type OpsContent,
   type OpsContentKind,
   type OpsContentReport,
+  type OpsContentStop,
   opsContentInput,
   opsQueueInput,
   type OpsStoreReport,
@@ -14,6 +15,8 @@ import {
 } from '@shared/contracts/ops';
 import type { z } from 'zod';
 import {
+  type ActorContext,
+  CurrentActor,
   IdParam,
   notFound,
   RequireOperator,
@@ -43,10 +46,29 @@ export class ContentsController {
   unpublish(
     @Param('kind') kind: string,
     @IdParam('id') id: string,
+    @CurrentActor() actor: ActorContext,
     @ZodBody(unpublishInput) { reason }: z.output<typeof unpublishInput>,
   ): Promise<void> {
     if (!isContentKind(kind)) throw notFound('NOT_FOUND');
-    return this.contents.unpublish(kind, id, reason);
+    return this.contents.unpublish(kind, id, actor, reason);
+  }
+
+  @Get('content-stops')
+  @RequireOperator()
+  stops(
+    @ZodQuery(pageInput) input: z.output<typeof pageInput>,
+  ): Promise<Page<OpsContentStop>> {
+    return this.contents.stops(input);
+  }
+
+  @Delete('content-stops/:id')
+  @HttpCode(204)
+  @RequireOperator()
+  liftStop(
+    @IdParam('id') id: string,
+    @CurrentActor() actor: ActorContext,
+  ): Promise<void> {
+    return this.contents.liftStop(id, actor);
   }
 
   @Get('store-reports')
