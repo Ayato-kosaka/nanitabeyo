@@ -1,4 +1,5 @@
 import React, { act } from "react";
+import { StyleSheet } from "react-native";
 import TestRenderer from "react-test-renderer";
 
 /**
@@ -38,7 +39,8 @@ jest.mock("lucide-react-native", () => {
 // `Tabs.Screen` に渡された options をそのまま観測できるようにする
 jest.mock("expo-router", () => {
 	const react = require("react");
-	const Tabs = ({ children }: { children: React.ReactNode }) => react.createElement("Tabs", null, children);
+	const Tabs = ({ children, screenOptions }: { children: React.ReactNode; screenOptions?: unknown }) =>
+		react.createElement("Tabs", { screenOptions }, children);
 	Tabs.Screen = ({ name, options }: { name: string; options?: Record<string, unknown> }) =>
 		react.createElement("TabsScreen", { name, options: options ?? {} });
 	return { Tabs };
@@ -86,5 +88,27 @@ describe("#1092 通知タブの表示判定", () => {
 		// 「出てから消える」とタブ本数が 5→4 に変わりタブバー全体が再レイアウトするため、
 		// 未確定はゲスト側へ倒す（出ない→出る の方が害が小さい）
 		expect(getNotificationsHref(null)).toBeNull();
+	});
+});
+
+/*
+#2369 タブの部品は、1 つのタブの左右に 5 ずつ余白を持つ。幅 360・4 つのタブでは、文字に使える幅が 80 になる。
+日本語の「食べたい/食べた」は約 82 であり、「食べたい/食…」と省略されていた。文字だけがタブの幅の全体を使えるようにする。
+*/
+describe("#2369 下部のタブの文字が、幅 360 で省略されない", () => {
+	it("文字が、タブの左右の余白を含む幅を使う", () => {
+		mockUser = { is_anonymous: false };
+		let renderer!: TestRenderer.ReactTestRenderer;
+		act(() => {
+			renderer = TestRenderer.create(React.createElement(TabLayout));
+		});
+		const { screenOptions } = renderer.root.findAll((node) => String(node.type) === "Tabs")[0].props;
+		const { marginHorizontal, maxWidth } = StyleSheet.flatten(screenOptions.tabBarLabelStyle);
+
+		const TAB_WIDTH = 360 / 4;
+		const TAB_PADDING = 5;
+		expect(TAB_WIDTH - TAB_PADDING * 2 - marginHorizontal * 2).toBe(TAB_WIDTH);
+		// web の 1 行の文字は、既定で max-width が親の内側の幅（80）になる。上書きしないと、余白を戻しても広がらない
+		expect(maxWidth).toBeGreaterThanOrEqual(TAB_WIDTH);
 	});
 });

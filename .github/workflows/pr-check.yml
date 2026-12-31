@@ -354,6 +354,12 @@ jobs:
       - name: 影と Card の部品を検査
         run: pnpm --filter app-expo assert:flat-surfaces
 
+      # #2369 入力欄を持つ画面に、Android のキーボードを避ける処理があるか（#1629 で作成した検査）。
+      # どの workflow でも実行されていなかったため、店舗の内容を確認する画面の不足に気づけなかった。
+      # 依存ゼロ・ファイル走査のみ。
+      - name: 入力欄のある画面のキーボード回避を検査
+        run: pnpm --filter app-expo assert:keyboard-avoidance
+
       # #1196 エラートリアージの純関数群。外部I/Oゼロ（node:crypto のみ）で shared/dist にも
       # 依存しないため、shared build より前・最速の位置に置ける。
       # このテストが守っているのは主に「正規化ルール表が RE2 と JS の共通部分集合に留まること」で、
