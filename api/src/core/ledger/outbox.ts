@@ -225,7 +225,7 @@ export class OutboxDispatcher implements OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     this.isClosing = true;
     for (const timer of this.timers) clearTimeout(timer);
-    await Promise.allSettled(this.lanes.map((lane) => lane.running));
+    await Promise.allSettled(this.lanes.map(async (lane) => lane.running));
   }
 
   private async drainAll(lane: Lane): Promise<number> {
