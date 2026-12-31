@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import i18n from "@/lib/i18n";
-import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
 import { MediaData, recoverPendingMedia, selectMedia } from "@/lib/mediaSelection";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useLogger } from "@/hooks/useLogger";
@@ -20,7 +20,7 @@ import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
  */
 const AVATAR_PICKER_OWNER = "profile-avatar";
 
-interface AvatarImageCardProps {
+interface AvatarImageSectionProps {
 	/** 現在のアバター画像URL（なければプレースホルダ） */
 	avatarUrl: string | null | undefined;
 	/** 画像選択ボタン押下時のコールバック */
@@ -30,11 +30,11 @@ interface AvatarImageCardProps {
 }
 
 /**
- * プロフィール画像カード
+ * プロフィール画像の区画
  * - 現在の画像を表示
  * - タップで新しい画像を選択
  */
-export function AvatarImageCard({ avatarUrl, onSelectImage, onLayout }: AvatarImageCardProps) {
+export function AvatarImageSection({ avatarUrl, onSelectImage, onLayout }: AvatarImageSectionProps) {
 	const { lightImpact } = useHaptics();
 	const { logFrontendEvent } = useLogger();
 	const { showSnackbar } = useSnackbar();
@@ -126,9 +126,7 @@ export function AvatarImageCard({ avatarUrl, onSelectImage, onLayout }: AvatarIm
 	}, []);
 
 	return (
-		<Card onLayout={onLayout}>
-			<Text style={styles.label}>{i18n.t("Profile.labels.profileImage")}</Text>
-
+		<Section title={i18n.t("Profile.labels.profileImage")} onLayout={onLayout}>
 			<View style={styles.avatarWrapper}>
 				<TouchableOpacity
 					style={styles.avatarContainer}
@@ -161,7 +159,7 @@ export function AvatarImageCard({ avatarUrl, onSelectImage, onLayout }: AvatarIm
 			</View>
 
 			<Text style={styles.hint}>{i18n.t("Profile.hints.tapToSelectImage")}</Text>
-		</Card>
+		</Section>
 	);
 }
 
@@ -169,13 +167,6 @@ export function AvatarImageCard({ avatarUrl, onSelectImage, onLayout }: AvatarIm
 // パレットを受け取るファクトリにし、画面側で `useThemedStyles` から呼ぶ（`contexts/ThemeProvider.tsx`）。
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		label: {
-			fontSize: 16,
-			fontWeight: "600",
-			color: c.textPrimary,
-			marginBottom: 16,
-			alignSelf: "flex-start",
-		},
 		avatarWrapper: {
 			alignItems: "center",
 		},
@@ -190,18 +181,11 @@ const createStyles = (c: Palette) =>
 			height: "100%",
 			overflow: "hidden",
 			borderRadius: 20,
-			borderWidth: 3,
-			borderColor: c.surface,
-			// 影はテーマに依らず黒。暗面では実質見えないだけで、値としては黒のままでよい
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.15,
-			shadowRadius: 8,
-			elevation: 6,
 		},
 		avatarPlaceholder: {
 			width: "100%",
 			height: "100%",
+			borderRadius: 20,
 			backgroundColor: c.surfaceSubtle,
 			justifyContent: "center",
 			alignItems: "center",

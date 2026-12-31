@@ -9,7 +9,7 @@ paths:
 
 | 項目 | 内容 |
 | --- | --- |
-| 正本 | 本番で配信しているコミットの画面、`docs/product/README.md`（製品の定義）、`docs/design-guidelines.md`（色・文字・余白） |
+| 正本 | 本番で配信しているコミットの画面、`docs/product/README.md`（製品の定義）、`docs/design-guidelines.md`（色・文字・面・画像・余白） |
 | 比較する画像 | 本番の同じ画面、本番の検索画面（`app-expo/app/[locale]/(tabs)/search/index.tsx`）、基準画面（余白・写真の扱い・文言） |
 | 適用しない規則 | 紹介サイトの配色、「一般的な飲食店ページ」の構成 |
 
@@ -38,10 +38,11 @@ paths:
 7. 開いた直後に、利用者の目的の情報を表示する。補助の画面・一覧を最初から開いた状態にしない。
 8. 画面の削除・統合・移設では、変更前後の項目の対応表を PR に載せる。移設先の無い項目には、削除の理由と承認の記録を書く。
 9. 画面の文言は、`app-expo/locales/` の 8 言語へ同時に追加する。
+10. 画面の案も、実際の画面と部品（`docs/design-guidelines.md` §5）で作って撮影する。別に描いた絵で示さない。
 
 ## 撮影と検査
 
 - 幅 360 と 390、明るい配色と暗い配色、日本語と最も長い言語、投稿 0 件・1 件・多数、取得の失敗、通信なしを撮影する。
 - 見本のデータは、選んだ料理と一致する 5 店舗とし、価格帯・口コミ・動画・地図を含める。
 - 高さ・地図・画像のキャッシュ・スクロールは web と端末で結果が異なる。`e2e-mobile-test.yml` の録画で確認する。
-- 合格の条件は、`assert:no-hardcoded-colors`、`assert:catalog-screen-ids`、`design-judge` の判定の全件とする。
+- 合格の条件は、`assert:no-hardcoded-colors`、`assert:flat-surfaces`、`assert:catalog-screen-ids`、`design-judge` の判定の全件とする。

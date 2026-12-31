@@ -23,16 +23,15 @@
 ⚠️ ここに BlurModal を置かないこと（理由は profile/index.tsx 冒頭の Portal.Host の注意書きと同じ）。
 */
 import React, { useCallback } from "react";
-import { Platform, StyleSheet, ScrollView } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { Platform, StyleSheet, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
-import { Card } from "@/components/Card";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Section } from "@/components/Section";
 import { VersionInfo } from "@/components/VersionInfo";
 import type { Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { SettingsMenuItem } from "@/features/settings/components/SettingsMenuItem";
 import { useStoreReview } from "@/features/settings/hooks/useStoreReview";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -45,7 +44,6 @@ import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function AboutScreen() {
 	const styles = useThemedStyles(createStyles);
-	const { colors } = useAppTheme();
 	useScreenTrace("About");
 
 	const { lightImpact } = useHaptics();
@@ -102,7 +100,7 @@ export default function AboutScreen() {
 	}, [lightImpact, logFrontendEvent, locale]);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader title={i18n.t("Settings.about.title")} onPressBack={handleBack} testID="about-screen" />
 				<ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} testID="about-scroll">
@@ -112,10 +110,10 @@ export default function AboutScreen() {
 					  «この アプリについて» の中に並んでいるのが自然、という判断。
 
 					  #317 / #611 【設計】ストア導線だけは web では出さない（web にストアが無い）。
-					  ⚠️ カードごと `Platform.OS !== "web"` で囲まないこと。囲うと web で
+					  ⚠️ 区画ごと `Platform.OS !== "web"` で囲まないこと。囲うと web で
 					     «ご意見・不具合» まで丸ごと消える。**行単位**で出し分ける。
 					*/}
-					<Card style={styles.card}>
+					<Section rows divider>
 						{Platform.OS !== "web" && (
 							<SettingsMenuItem
 								label={i18n.t("Settings.support")}
@@ -132,9 +130,9 @@ export default function AboutScreen() {
 							testID="settings-feedback"
 							accessibilityRole="link"
 						/>
-					</Card>
+					</Section>
 
-					<Card style={styles.card}>
+					<Section rows divider>
 						{/* #1368 【仕様】モーダル起動から画面遷移(router.push)に変わったため link に変更(#950 の規約) */}
 						<SettingsMenuItem
 							label={i18n.t("Settings.communityGuidelines")}
@@ -161,21 +159,22 @@ export default function AboutScreen() {
 							testID="settings-copyright"
 							accessibilityRole="link"
 						/>
-					</Card>
+					</Section>
 
 					{/* #1495 / #1583 版数はこの画面の最後。問い合わせのとき «なに食べよについて» を
 					    開けば規約もガイドラインも版数も 1 画面で揃う */}
 					<VersionInfo />
 				</ScrollView>
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
-const createStyles = (_colors: Palette) =>
+const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: colors.surface,
 		},
 		safeArea: {
 			flex: 1,
@@ -184,11 +183,6 @@ const createStyles = (_colors: Palette) =>
 			flex: 1,
 		},
 		scrollContent: {
-			paddingTop: 8,
 			paddingBottom: 32,
-			gap: 16,
-		},
-		card: {
-			padding: 0,
 		},
 	});

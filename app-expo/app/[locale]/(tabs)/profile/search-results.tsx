@@ -4,13 +4,13 @@ import { X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import DishMediaMap from "@/features/dishMedia/components/DishMediaMap";
-import { LinearGradient } from "expo-linear-gradient";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLogger } from "@/hooks/useLogger";
 import { RestaurantLoading } from "@/features/dishMedia/components/RestaurantLoading";
 import { DishMediaEntriesStore, selectIdsByKey, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 import { shallow } from "zustand/shallow";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { overlayShadow } from "@/constants/Elevation";
+import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
 const idType = "dish_media" as const;
@@ -50,7 +50,7 @@ export default function ProfileSearchResultScreen() {
 	};
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			{/* Header with Back Button */}
 			{/* #1962 【設計】top は端末の安全領域から取る（理由は `restaurant/[restaurantId]/feed.tsx` の同じ箇所） */}
 			<View style={{ ...styles.closeButtonContainer, top: insets.top }}>
@@ -75,7 +75,7 @@ export default function ProfileSearchResultScreen() {
 					<RestaurantLoading />
 				</View>
 			)}
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -85,6 +85,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: c.surface,
 		},
 		closeButtonContainer: {
 			position: "absolute",
@@ -99,11 +100,6 @@ const createStyles = (c: Palette) =>
 			padding: 8,
 			borderRadius: 24,
 			backgroundColor: c.surface,
-			// 影はテーマに依らず黒。暗面では実質見えないだけで、値としては黒のままでよい
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.3,
-			shadowRadius: 12,
-			elevation: 6,
+			...overlayShadow,
 		},
 	});

@@ -35,6 +35,7 @@ import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import { type DishMediaBackgroundImageState } from "@/features/dishMedia/hooks/useDishMediaBackgroundImageResources";
 import { getDishMediaBackgroundImageUri } from "@/features/dishMedia/utils/backgroundImage";
 // #1509 全画面メディアの上の文字・黒背景は「常に同じ見え方」が仕様のため、テーマ非追従の FixedColors を使う
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 
 interface DishMediaContentProps {
@@ -494,9 +495,7 @@ const styles = StyleSheet.create({
 		fontSize: 28,
 		fontWeight: "700",
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 		marginBottom: 4,
 		letterSpacing: -0.5,
 		lineHeight: 34,
@@ -526,17 +525,13 @@ const styles = StyleSheet.create({
 	},
 	priceBandText: {
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 3,
+		...mediaTextShadow,
 	},
 	price: {
 		fontSize: 20,
 		fontWeight: "600",
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 		letterSpacing: 0.2,
 	},
 	ratingContainer: {
@@ -551,9 +546,7 @@ const styles = StyleSheet.create({
 	reviewCount: {
 		fontSize: 16,
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 		fontWeight: "500",
 	},
 	distanceContainer: {
@@ -565,9 +558,7 @@ const styles = StyleSheet.create({
 		fontSize: 20,
 		fontWeight: "600",
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 		letterSpacing: 0.2,
 	},
 	bottomSection: {
@@ -603,9 +594,7 @@ const styles = StyleSheet.create({
 		color: FixedColors.onMedia,
 		fontSize: 16,
 		marginTop: 12,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 	},
 	// #511 【設計】エラーオーバーレイスタイル
 	errorOverlay: {
@@ -618,8 +607,6 @@ const styles = StyleSheet.create({
 	errorText: {
 		color: FixedColors.onMedia,
 		fontSize: 16,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 	},
 });

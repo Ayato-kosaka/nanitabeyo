@@ -348,6 +348,12 @@ jobs:
       - name: 画面ファイルの色直書きを検査
         run: pnpm --filter app-expo assert:no-hardcoded-colors
 
+      # #2352 内容を囲む箱に影を付けた画面が、廃止した後に再び増えるのを止める。
+      # 影は constants/Elevation.ts の値だけを、理由付きの許可リストにあるファイルでだけ使える。
+      # 依存ゼロ・ファイル走査のみ。自己テストを先に流す。
+      - name: 影と Card の部品を検査
+        run: pnpm --filter app-expo assert:flat-surfaces
+
       # #1196 エラートリアージの純関数群。外部I/Oゼロ（node:crypto のみ）で shared/dist にも
       # 依存しないため、shared build より前・最速の位置に置ける。
       # このテストが守っているのは主に「正規化ルール表が RE2 と JS の共通部分集合に留まること」で、
@@ -720,6 +726,13 @@ jobs:
 
       - name: 依存関係をインストール
         run: pnpm install --frozen-lockfile
+
+      # 説明の無い表・列、廃止した表・列の説明の残り、図の更新漏れで失敗する（#2357）
+      - name: ER 図の原本と README が migration と一致すること
+        run: |
+          set -euo pipefail
+          pnpm db:erd:check
+          node --test infra/supabase/erd/scripts/__tests__/*.test.mjs
 
       - name: DB へ触る前に止める門番の自己テスト
         run: bash scripts/test-db-guards.sh

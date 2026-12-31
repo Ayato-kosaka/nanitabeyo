@@ -8,7 +8,7 @@ export const NOTIFICATION_CATEGORY_KEYS: NotificationCategoryKey[] = ["likes", "
 /**
  * 🔔 設定画面の「通知」カード（#1510 SET-02）の Screen Object。
  *
- * 対応コンポーネント: `app-expo/features/settings/components/NotificationSettingsCard.tsx`
+ * 対応コンポーネント: `app-expo/features/settings/components/NotificationSettingsSection.tsx`
  * e2e-web 側の対応物: `e2e-web/pages/SettingsPage.ts` の `notificationToggle()` 周辺。
  *
  * ## 押すのは行、状態は行から読む

@@ -225,7 +225,7 @@ function LocaleLayout() {
 													<Stack
 														screenOptions={{
 															header: () => null,
-															contentStyle: { backgroundColor: colors.background },
+															contentStyle: { backgroundColor: colors.surface },
 														}}>
 														<Stack.Screen name="(tabs)" options={{ header: () => null }} />
 														{/* #1375 実機確認（2 巡目）: ＋ からの取り込みは iOS ネイティブのシート

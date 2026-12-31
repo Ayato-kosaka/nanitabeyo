@@ -1769,14 +1769,14 @@ export default function DishCategoryImageReviewPage() {
 
 	/** #516 【設計】カテゴリカードのレンダリング */
 	const renderCategoryCard = useCallback(
-		(beforeItem: DishCategoryItem) => {
+		(beforeItem: DishCategoryItem, index: number) => {
 			const afterItem = AFTER_CATEGORY_MAP.get(beforeItem.id);
 			const sel = selectionMap[beforeItem.id];
 			const isBeforeSelected = sel?.choice === "before";
 			const isAfterSelected = sel?.choice === "after";
 
 			return (
-				<View key={beforeItem.id} style={styles.categoryCard}>
+				<View key={beforeItem.id} style={[styles.categoryRow, index > 0 && styles.categoryRowDivided]}>
 					{/* カテゴリ名 */}
 					<Text style={styles.categoryName}>{beforeItem.name}</Text>
 
@@ -2013,7 +2013,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			backgroundColor: c.background,
+			backgroundColor: c.surface,
 		},
 		header: {
 			paddingHorizontal: 16,
@@ -2067,16 +2067,13 @@ const createStyles = (c: Palette) =>
 			paddingHorizontal: 16,
 			paddingTop: 16,
 		},
-		categoryCard: {
-			backgroundColor: c.surface,
-			borderRadius: 12,
-			padding: 12,
-			marginBottom: 16,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.1,
-			shadowRadius: 4,
-			elevation: 3,
+		categoryRow: {
+			paddingBottom: 16,
+		},
+		categoryRowDivided: {
+			paddingTop: 16,
+			borderTopWidth: 1,
+			borderTopColor: c.borderMuted,
 		},
 		categoryName: {
 			fontSize: 16,

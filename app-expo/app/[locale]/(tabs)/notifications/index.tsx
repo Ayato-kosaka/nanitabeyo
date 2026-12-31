@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
+import { RowDivider } from "@/components/Section";
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity } from "react-native";
 // #1130 【修正】react-native の SafeAreaView は iOS 専用（Android では素の View に等しく inset を
 // 一切足さない）ため、Android だけヘッダーがステータスバーへ食い込んでいた。
@@ -281,10 +282,10 @@ export default function NotificationsScreen() {
 					{/* Right: Post Thumbnail */}
 					{isTargetDeleted ? (
 						/*
-						#1513 サムネイルと同じ 50x50 / 角丸 12 の «枠» を先に作り、その中を墓標に埋めさせる。
+						#1513 サムネイルと同じ 48x64 / 角丸 8 の «枠» を先に作り、その中を墓標に埋めさせる。
 						寸法を変えると行の高さが通知ごとに変わって一覧がガタつく。
 
-						⚠️ 墓標へ直接 `style={{width:50,height:50}}` を渡してはいけない。墓標の既定は
+						⚠️ 墓標へ直接 `style={{width:48,height:64}}` を渡してはいけない。墓標の既定は
 						   `flex: 1` で、**web では CSS の `flex` 短縮形が効いて `flex-basis: 0%` になる**
 						   ため、縦が主軸のこの枠では height が潰れて «平たい丸バッジ» になる
 						   （エビデンス 1 周目で実測。`flex: 0` を足しても CSS では `0 1 0%` なので直らない）。
@@ -361,49 +362,51 @@ export default function NotificationsScreen() {
 			</View>
 
 			{/* Notifications List */}
-			<View style={styles.notificationContainer}>
-				<View style={styles.sheet}>
-					{/* 初回ロードはリストをレンダリングせずローディング表示を出す */}
-					{notifications.isLoadingInitial && notifications.items.length === 0 ? (
-						<View style={styles.loadingContainer}>
-							<LoadingIndicator size="large" />
-						</View>
-					) : (
-						<FlatList
-							data={notifications.items}
-							renderItem={renderNotificationItem}
-							keyExtractor={(item) => item.notification.id}
-							onEndReached={notifications.loadMore}
-							onEndReachedThreshold={0.5}
-							// #1629 `refreshing` / `onRefresh` を直接渡すと RN が色を持たない RefreshControl を
-							// 作り、ダークの地に OS 既定の暗いスピナーが出て見えない。GridList と同じ渡し方に揃える
-							refreshControl={
-								<RefreshControl
-									refreshing={notifications.isLoadingInitial}
-									onRefresh={notifications.refresh}
-									colors={[colors.brand]}
-									tintColor={colors.brand}
-								/>
-							}
-							// 初回ロードが終わった後に表示する「空」表示
-							ListEmptyComponent={
-								<View style={styles.emptyContainer}>
-									<Text style={styles.emptyText}>{i18n.t("Notifications.empty")}</Text>
+			<View style={styles.list}>
+				{/* 初回ロードはリストをレンダリングせずローディング表示を出す */}
+				{notifications.isLoadingInitial && notifications.items.length === 0 ? (
+					<View style={styles.loadingContainer}>
+						<LoadingIndicator size="large" />
+					</View>
+				) : (
+					<FlatList
+						data={notifications.items}
+						renderItem={renderNotificationItem}
+						ItemSeparatorComponent={RowDivider}
+						keyExtractor={(item) => item.notification.id}
+						onEndReached={notifications.loadMore}
+						onEndReachedThreshold={0.5}
+						// #1629 `refreshing` / `onRefresh` を直接渡すと RN が色を持たない RefreshControl を
+						// 作り、ダークの地に OS 既定の暗いスピナーが出て見えない。GridList と同じ渡し方に揃える
+						refreshControl={
+							<RefreshControl
+								refreshing={notifications.isLoadingInitial}
+								onRefresh={notifications.refresh}
+								colors={[colors.brand]}
+								tintColor={colors.brand}
+							/>
+						}
+						// 初回ロードが終わった後に表示する「空」表示
+						ListEmptyComponent={
+							<View style={styles.emptyContainer}>
+								<Text style={styles.emptyText}>{i18n.t("Notifications.empty")}</Text>
+							</View>
+						}
+						// フッターローダーは items が存在する場合にのみ表示する
+						ListFooterComponent={
+							notifications.isLoadingMore && notifications.items.length > 0 ? (
+								<View style={styles.loadingContainer}>
+									<LoadingIndicator size="small" />
+									<Text style={styles.loadingText}>{i18n.t("Notifications.loadingMore")}</Text>
 								</View>
-							}
-							// フッターローダーは items が存在する場合にのみ表示する
-							ListFooterComponent={
-								notifications.isLoadingMore && notifications.items.length > 0 ? (
-									<View style={styles.loadingContainer}>
-										<LoadingIndicator size="small" />
-										<Text style={styles.loadingText}>{i18n.t("Notifications.loadingMore")}</Text>
-									</View>
-								) : null
-							}
-							contentContainerStyle={styles.scrollContent}
-						/>
-					)}
-				</View>
+							) : null
+						}
+						contentContainerStyle={[
+							styles.scrollContent,
+							notifications.items.length === 0 && styles.scrollContentEmpty,
+						]}
+					/>
+				)}
 			</View>
 		</SafeAreaView>
 	);
@@ -413,7 +416,7 @@ const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			backgroundColor: colors.background,
+			backgroundColor: colors.surface,
 		},
 		header: {
 			flexDirection: "row",
@@ -437,46 +440,27 @@ const createStyles = (colors: Palette) =>
 			paddingVertical: 4,
 			minWidth: 24,
 			alignItems: "center",
-			shadowColor: colors.brand,
-			shadowOffset: { width: 0, height: 4 },
-			shadowOpacity: 0.3,
-			shadowRadius: 8,
-			elevation: 6,
 		},
 		unreadBadgeText: {
 			fontSize: 13,
 			fontWeight: "700",
 			color: FixedColors.onFilled,
 		},
-		notificationContainer: {
+		list: {
 			flex: 1,
-			marginTop: 16,
-			borderTopLeftRadius: 32,
-			borderTopRightRadius: 32,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 10,
-		},
-		sheet: {
-			flex: 1,
-			backgroundColor: colors.surface,
-			borderTopLeftRadius: 32,
-			borderTopRightRadius: 32,
-			overflow: "hidden",
-			paddingTop: 24,
 		},
 		scrollContent: {
-			paddingHorizontal: 16,
 			paddingBottom: 32,
+		},
+		// 0 件・失敗の表示を、画面の中央に置くために伸ばす
+		scrollContentEmpty: {
+			flexGrow: 1,
+			justifyContent: "center",
 		},
 		notificationItem: {
 			flexDirection: "row",
 			alignItems: "center",
-			borderBottomWidth: 1,
-			borderBottomColor: colors.divider,
-			backgroundColor: colors.surface,
+			paddingHorizontal: 16,
 			paddingVertical: 12,
 			position: "relative",
 		},
@@ -531,14 +515,14 @@ const createStyles = (colors: Palette) =>
 			justifyContent: "center",
 		},
 		postThumbnail: {
-			width: 50,
-			height: 50,
-			borderRadius: 12,
+			width: 48,
+			height: 64,
+			borderRadius: 8,
 		},
 		deletedThumbnail: {
-			width: 50,
-			height: 50,
-			borderRadius: 12,
+			width: 48,
+			height: 64,
+			borderRadius: 8,
 			// 角丸から墓標の面がはみ出さないように切る（中身は flex:1 で枠いっぱいに広がる）
 			overflow: "hidden",
 		},

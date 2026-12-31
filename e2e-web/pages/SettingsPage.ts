@@ -29,7 +29,7 @@ export class SettingsPage {
 	readonly copyrightItem: Locator;
 	/** ブロック済みの料理トピック行 */
 	readonly blockedDishCategoriesItem: Locator;
-	/** 表示言語行（#1508。Card 2 の最終行） */
+	/** 表示言語行（#1508） */
 	readonly languageItem: Locator;
 	/**
 	 * #1504 端末設定行（規約カードの直上）。
@@ -117,17 +117,17 @@ export class SettingsPage {
 	readonly dialogCancelButton: Locator;
 	/**
 	 * #1509 表示テーマの 3 択セレクタ（システム追従 / ライト / ダーク）のコンテナ。
-	 * `themeCardSurface` はこの直上の要素で、Card の面色（`Palette.surface`）を持つ。
+	 * `themeSurface` はこの直上の要素で、面の色（`Palette.surface`）を持つ。
 	 */
 	readonly themeSelector: Locator;
 	/**
-	 * テーマセレクタを載せている Card の面。
+	 * テーマセレクタを載せている `Section` の面。
 	 *
-	 * react-native-web は `Card` の `backgroundColor` をこの div の computed style に出すため、
+	 * react-native-web は `Section` の `backgroundColor` をこの div の computed style に出すため、
 	 * 「面がテーマで切り替わったか」を色で検証できる唯一の安定した観測点になる。
 	 * セレクタ自身（`themeSelector`）は背景を持たないので、こちらを見ること。
 	 */
-	readonly themeCardSurface: Locator;
+	readonly themeSurface: Locator;
 
 	constructor(page: Page) {
 		this.page = page;
@@ -164,7 +164,7 @@ export class SettingsPage {
 		this.dialogConfirmButton = page.getByTestId("dialog-confirm-button");
 		this.dialogCancelButton = page.getByTestId("dialog-cancel-button");
 		this.themeSelector = page.getByTestId("settings-theme-selector");
-		this.themeCardSurface = this.themeSelector.locator("xpath=..");
+		this.themeSurface = this.themeSelector.locator("xpath=..");
 	}
 
 	/**

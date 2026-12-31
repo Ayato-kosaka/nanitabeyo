@@ -1,7 +1,8 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { PrimaryButton } from "@/components/PrimaryButton";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { overlayShadow } from "@/constants/Elevation";
+import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import i18n from "@/lib/i18n";
 
@@ -21,17 +22,10 @@ interface EmptyStateProps {
 	 */
 	icon?: React.ReactNode;
 	/**
-	 * #1505 地の描き方。
-	 *
-	 * - `"card"`（既定）: 白いカードとして描く。**灰色の背景の上に置く**呼び出し向け
-	 *   （LikeTab / SaveTopicTab / blocked-topics はこちら）
-	 * - `"plain"`: 地も影も持たない。**白い面（シート）の中に置く**呼び出し向け。
-	 *   白いカードを白い面へ重ねても輪郭が見えず、余白だけが無駄に増えるため
-	 *
-	 * 高さも変える。`"card"` は `flex: 1` で伸び、`"plain"` は内容ぶんだけの高さになるので、
-	 * 親の `justifyContent` で上下中央に置ける（伸びていると中央寄せが効かない）。
+	 * - `"plain"`（既定）: 地も影も持たず、画面の面へ直接置く。高さは内容の分だけになる
+	 * - `"overlay"`: 地図の上に重ねる。下の地図と混ざらないよう、面と影を持つ
 	 */
-	variant?: "card" | "plain";
+	variant?: "plain" | "overlay";
 	/** CTA ボタンのラベル。未指定なら CTA を表示しない */
 	actionLabel?: string;
 	/** CTA ボタン押下時のハンドラ */
@@ -60,7 +54,7 @@ export function EmptyState({
 	message,
 	description,
 	icon,
-	variant = "card",
+	variant = "plain",
 	actionLabel,
 	onAction,
 	error,
@@ -69,11 +63,11 @@ export function EmptyState({
 }: EmptyStateProps) {
 	const styles = useThemedStyles(createStyles);
 	const isError = !!error;
-	const isPlain = variant === "plain";
+	const isOverlay = variant === "overlay";
 
 	return (
-		<View style={isPlain ? styles.plainContainer : styles.container} testID={testID}>
-			<View style={isPlain ? styles.plainCard : styles.card}>
+		<View style={isOverlay ? styles.overlayContainer : styles.container} testID={testID}>
+			<View style={isOverlay ? styles.overlayContent : styles.content}>
 				{/* アイコンは装飾。同じ内容を二重に読み上げさせない */}
 				{icon ? (
 					<View style={styles.icon} accessibilityElementsHidden importantForAccessibility="no">
@@ -104,31 +98,27 @@ export function EmptyState({
 
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
-		container: {
-			flex: 1,
-		},
-		// plain は内容ぶんの高さしか持たない。親（FlatList の contentContainerStyle 等）が
+		// 内容ぶんの高さしか持たない。親（FlatList の contentContainerStyle 等）が
 		// justifyContent: "center" で上下中央へ置けるようにするため
-		plainContainer: {
+		container: {
 			alignSelf: "stretch",
 		},
-		plainCard: {
+		content: {
 			paddingHorizontal: 24,
 			paddingVertical: 8,
 			alignItems: "center",
 			justifyContent: "center",
 		},
-		card: {
+		overlayContainer: {
+			flex: 1,
+		},
+		overlayContent: {
 			backgroundColor: colors.surface,
-			borderRadius: 20,
+			borderRadius: 16,
 			padding: 32,
 			alignItems: "center",
 			justifyContent: "center",
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.08,
-			shadowRadius: 16,
-			elevation: 4,
+			...overlayShadow,
 		},
 		icon: {
 			marginBottom: 12,

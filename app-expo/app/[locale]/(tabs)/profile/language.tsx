@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Check } from "lucide-react-native";
 import * as Localization from "expo-localization";
 import { useRouter, usePathname } from "expo-router";
 import type { ExternalPathString } from "expo-router";
 
-import { Card } from "@/components/Card";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { RowDivider, Section } from "@/components/Section";
 import i18n from "@/lib/i18n";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -149,11 +148,11 @@ export default function LanguageScreen() {
 	);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader testID="language-header" title={i18n.t("Settings.language.pageTitle")} onPressBack={handleBack} />
 				<ScrollView contentContainerStyle={styles.scrollContent}>
-					<Card style={styles.card}>
+					<Section rows>
 						{options.map((option, index) => {
 							const isSelected = preference === option.key;
 							return (
@@ -188,11 +187,11 @@ export default function LanguageScreen() {
 											/>
 										)}
 									</TouchableOpacity>
-									{index < options.length - 1 && <View style={styles.separator} />}
+									{index < options.length - 1 && <RowDivider />}
 								</React.Fragment>
 							);
 						})}
-					</Card>
+					</Section>
 				</ScrollView>
 				{isSwitching && (
 					<View style={styles.switchingOverlay} testID="language-switching-overlay">
@@ -201,7 +200,7 @@ export default function LanguageScreen() {
 					</View>
 				)}
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -209,15 +208,13 @@ const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: colors.surface,
 		},
 		safeArea: {
 			flex: 1,
 		},
 		scrollContent: {
 			paddingBottom: 32,
-		},
-		card: {
-			padding: 0,
 		},
 		row: {
 			flexDirection: "row",
@@ -230,11 +227,6 @@ const createStyles = (colors: Palette) =>
 			fontSize: 16,
 			color: colors.textPrimary,
 			fontWeight: "500",
-		},
-		separator: {
-			height: 1,
-			backgroundColor: colors.divider,
-			marginHorizontal: 16,
 		},
 		switchingOverlay: {
 			...StyleSheet.absoluteFillObject,

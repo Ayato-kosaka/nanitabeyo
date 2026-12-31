@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
 import { Navigation } from "lucide-react-native";
-import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
 import { LocationAutocomplete } from "@/components/LocationAutocomplete";
 import i18n from "@/lib/i18n";
 import { useLocationField, type SelectedLocation } from "@/features/search/hooks/useLocationField";
@@ -77,8 +77,7 @@ export function LocationSearchForm({
 	}, [initialLocationText, setLocationQuery]);
 
 	return (
-		<Card>
-			{title ? <Text style={styles.modalTitle}>{title}</Text> : null}
+		<Section title={title ?? undefined}>
 			<View style={styles.locationSection}>
 				<LocationAutocomplete
 					ref={inputRef}
@@ -107,7 +106,7 @@ export function LocationSearchForm({
 					testID={testID}
 				/>
 			</View>
-		</Card>
+		</Section>
 	);
 }
 
@@ -115,14 +114,6 @@ export function LocationSearchForm({
 // パレットを受け取るファクトリにし、画面側で `useThemedStyles` から呼ぶ（`contexts/ThemeProvider.tsx`）。
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		modalTitle: {
-			fontSize: 18,
-			fontWeight: "700",
-			color: c.textPrimary,
-			marginBottom: 16,
-			textAlign: "center",
-			letterSpacing: -0.3,
-		},
 		locationSection: {
 			flexDirection: "row",
 			alignItems: "flex-start",

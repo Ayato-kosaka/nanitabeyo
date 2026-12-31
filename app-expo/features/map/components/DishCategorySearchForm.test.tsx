@@ -1,18 +1,5 @@
-// #1130 【設計】BlurModal の中身が SafeArea へ食い込む件の不変条件テスト。
-//
-// 背景（Issue #1130）:
-// レビュー投稿時の料理カテゴリ検索モーダル（BlurModal + DishCategorySearchForm）は、中身が
-// `marginHorizontal` だけの素の View だった。BlurModal は中身へ safe area inset を足さないため、
-// 上端は既定の `paddingVertical`（32）ぶんしか下がらず、Android のステータスバー領域へ重なっていた。
-//
-// Issue が見本に挙げた「保存料理カテゴリの地点検索」（features/profile/components/LocationSearchForm.tsx）は
-// Card（margin 16 + paddingVertical 20）に包まれているため、中身の上端が 32 + 16 + 20 = 68px まで下がり、
-// 結果として SafeArea を避けている。ここではその構造の一致を固定する。
-//
-// エミュレータが無いので inset の実際の見え方は測れない。代わりに
-//   1. 両フォームの最外殻が同じ Card であること
-//   2. Card が中身へ与えるオフセット（外側の margin と内側の paddingVertical）が両者で一致すること
-// を赤で守る。
+// 料理カテゴリの検索と地点の検索が、同じ `Section` に載り、同じ余白から始まることを固定する（#1130）。
+// 端末の安全領域の見え方は、ここでは確認できない（エミュレータの試験が担当する）。
 import React, { act } from "react";
 import TestRenderer, { type ReactTestInstance } from "react-test-renderer";
 
@@ -22,7 +9,7 @@ jest.mock("@/components/LocationAutocomplete", () => ({ LocationAutocomplete: ()
 
 // ⚠️ ここで差し替えるのは見本（LocationSearchForm）が「依存するフック」だけ。
 // LocationSearchForm 本体は実物のまま描画すること。モックするとこの suite の主眼である
-// 「両フォームの Card オフセットの突き合わせ」が何も検証しなくなる。
+// 「両フォームの余白の突き合わせ」が何も検証しなくなる。
 //
 // #1133 で LocationSearchForm が useLocationField 経由になり、
 // useLocationSearch → useAPICall → useLogger → logQueue → lib/supabase が芋づるで読み込まれ、
@@ -50,7 +37,7 @@ jest.mock("@/features/search/hooks/useRecentLocations", () => ({
 	}),
 }));
 
-import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
 import { DishCategorySearchForm } from "./DishCategorySearchForm";
 import { LocationSearchForm } from "@/features/profile/components/LocationSearchForm";
 
@@ -71,44 +58,37 @@ const flattenStyle = (style: unknown): Record<string, unknown> => {
 	return {};
 };
 
-/**
- * Card が中身へ与えるオフセット。
- * Card は「外側 View（margin と影）＋ 内側 surface View（padding）」の 2 枚構成なので、
- * host 要素を上から 2 つ取れば外側・内側になる。
- */
-const cardOffsetOf = (root: ReactTestInstance): { margin: unknown; paddingVertical: unknown } => {
-	const hosts = root.findByType(Card).findAll((node) => typeof node.type === "string");
-	return {
-		margin: flattenStyle(hosts[0].props.style).margin,
-		paddingVertical: flattenStyle(hosts[1].props.style).paddingVertical,
-	};
+/** `Section` が中身へ与える余白 */
+const sectionPaddingOf = (root: ReactTestInstance): { paddingHorizontal: unknown; paddingVertical: unknown } => {
+	const host = root.findByType(Section).findAll((node) => typeof node.type === "string")[0];
+	const { paddingHorizontal, paddingVertical } = flattenStyle(host.props.style);
+	return { paddingHorizontal, paddingVertical };
 };
 
-describe("#1130 料理カテゴリ検索モーダルの中身が SafeArea を避ける", () => {
-	it("最外殻が Card になっている（旧実装の素の View だと落ちる）", () => {
+describe("#1130 料理カテゴリ検索の余白が地点の検索と一致する", () => {
+	it("最外殻が Section になっている（素の View だと落ちる）", () => {
 		const renderer = render(<DishCategorySearchForm onSuggestionSelect={jest.fn()} />);
 
-		expect(renderer.root.findAllByType(Card)).toHaveLength(1);
+		expect(renderer.root.findAllByType(Section)).toHaveLength(1);
 	});
 
-	it("見本（保存料理カテゴリの地点検索）と同じくタイトルを持つ", () => {
+	it("地点の検索と同じく見出しを持つ", () => {
 		const renderer = render(<DishCategorySearchForm onSuggestionSelect={jest.fn()} />);
 
-		// i18n はキーをそのまま返すモックなので、タイトルに使うキーを直接確認できる
+		// i18n はキーをそのまま返すモックなので、見出しに使うキーを直接確認できる
 		const titles = renderer.root.findAll(
 			(node) => typeof node.type === "string" && node.props?.children === "Map.actions.selectDishCategory",
 		);
 		expect(titles).not.toHaveLength(0);
 	});
 
-	it("Card が与えるオフセットが見本と一致する", () => {
+	it("余白が地点の検索と一致する", () => {
 		const target = render(<DishCategorySearchForm onSuggestionSelect={jest.fn()} />);
 		const reference = render(<LocationSearchForm onSubmit={jest.fn()} onCancel={jest.fn()} />);
 
-		const targetOffset = cardOffsetOf(target.root);
+		const padding = sectionPaddingOf(target.root);
 
-		expect(targetOffset).toEqual(cardOffsetOf(reference.root));
-		// 見本の実測値。Card 側の既定値が変わったらここも一緒に見直すこと
-		expect(targetOffset).toEqual({ margin: 16, paddingVertical: 20 });
+		expect(padding).toEqual(sectionPaddingOf(reference.root));
+		expect(padding).toEqual({ paddingHorizontal: 16, paddingVertical: 16 });
 	});
 });

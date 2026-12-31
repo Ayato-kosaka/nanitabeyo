@@ -1,0 +1,352 @@
+{
+	"accounts": {
+		"name": "決済の受取口座",
+		"description": "事業者が予約の決済代金を受け取る、決済会社の口座 1 件",
+		"reason": "代金を当社を経由せず、事業者へ直接入金するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "受取口座 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"provider": { "name": "決済会社", "note": "stripe、mock（動作確認用）" },
+			"provider_account_id": { "name": "決済会社の口座 ID" },
+			"is_live": { "name": "本番口座か", "note": "いいえの場合はテスト用の口座" },
+			"onboarding_status": { "name": "審査の状態", "note": "登録待ち・審査中・有効・制限あり・連携解除" },
+			"can_charge": { "name": "決済の可否", "note": "カード決済を受け付けられるか" },
+			"can_payout": { "name": "入金の可否", "note": "銀行口座への入金ができるか" },
+			"requirements": { "name": "不足している項目", "note": "審査に不足する項目の名称のみ。入力内容は保持しない" },
+			"requirements_due_at": { "name": "不足項目の提出期限" },
+			"payout_schedule": { "name": "入金の周期", "note": "手動・毎週・毎月" },
+			"synced_at": { "name": "最終同期日時", "note": "決済会社の情報を最後に取得した日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時更新による上書きを防ぐための番号" }
+		}
+	},
+	"billing_customers": {
+		"name": "請求先",
+		"description": "当社の利用料を支払う事業者の請求先 1 件",
+		"reason": "利用料の支払方法と請求書の送付先を管理するため",
+		"personalData": true,
+		"columns": {
+			"organization_id": { "name": "事業者 ID", "note": "1 事業者につき 1 件" },
+			"provider": { "name": "決済会社", "note": "stripe、mock（動作確認用）" },
+			"provider_customer_id": { "name": "支払者 ID", "note": "決済会社が発行した番号" },
+			"payment_method": { "name": "支払方法", "note": "カード・銀行振込" },
+			"card_brand": { "name": "カードの種類" },
+			"card_last4": { "name": "カード番号の下 4 桁", "note": "カード番号の全体は保持しない" },
+			"billing_name": { "name": "請求先の名称" },
+			"billing_email": { "name": "請求先のメール" },
+			"billing_cc_emails": { "name": "写しの送付先", "note": "請求書の写しを送るメール。5 件まで" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"credit_ledger": {
+		"name": "利用料の減額台帳",
+		"description": "利用料から差し引く金額（来店の還元・調整）1 件を記録する",
+		"reason": "減額の履歴を残すため。追記のみで、訂正は逆の行で行う",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "減額 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"period_start": { "name": "対象の請求期間", "note": "請求期間の開始日" },
+			"kind": { "name": "減額の種類", "note": "来店の還元・運営による調整・取消" },
+			"amount_minor": { "name": "金額", "note": "通貨の最小単位" },
+			"source_id": { "name": "発生元 ID", "note": "還元の場合はクーポン利用の ID" },
+			"idempotency_key": { "name": "重複防止キー", "note": "同じ減額の二重登録を防ぐ" },
+			"created_by": { "name": "登録者 ID", "note": "自動で登録した場合は空" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"disputes": {
+		"name": "支払いの異議申立て",
+		"description": "カードの名義人がカード会社へ申し立てた異議 1 件",
+		"reason": "異議への反論を、期限までに提出するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "異議申立て ID" },
+			"payment_id": { "name": "決済 ID" },
+			"provider_dispute_id": { "name": "決済会社の異議 ID" },
+			"amount_minor": { "name": "異議の金額", "note": "通貨の最小単位" },
+			"status": { "name": "異議の状態", "note": "決済会社の値。反論待ちなど" },
+			"reason": { "name": "異議の理由", "note": "決済会社の値" },
+			"evidence_due_at": { "name": "反論の提出期限" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"eligibility_snapshots": {
+		"name": "割引条件の日次判定",
+		"description": "店舗が割引の条件を満たすかの、1 日ごとの判定",
+		"reason": "割引の可否を、担当者の裁量によらず記録で決めるため",
+		"personalData": false,
+		"columns": {
+			"store_id": { "name": "店舗 ID" },
+			"date": { "name": "判定日" },
+			"rule": { "name": "割引規則", "note": "料金プランに定義した割引規則のコード" },
+			"is_met": { "name": "条件を満たしたか" },
+			"is_excused": { "name": "免除日か", "note": "当社や連携先の障害による未達は数えない" },
+			"detail": { "name": "判定の内訳", "note": "不足している項目と件数" }
+		}
+	},
+	"invoice_lines": {
+		"name": "請求書の明細",
+		"description": "利用料の請求書の明細 1 行。割引は負の金額で記載する",
+		"reason": "請求金額の内訳を店舗と項目ごとに示すため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "請求明細 ID" },
+			"invoice_id": { "name": "請求書 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"subscription_id": { "name": "利用契約 ID" },
+			"item": { "name": "項目コード", "note": "料金項目のコード。割引は対象項目と同じ" },
+			"rule": { "name": "割引・調整の規則", "note": "割引・調整の行のみ。月額と従量の行は空" },
+			"name": { "name": "明細の名称" },
+			"quantity": { "name": "数量" },
+			"unit_milli": { "name": "従量の単価", "note": "最小通貨単位の 1/1000。従量の行のみ" },
+			"amount_minor": { "name": "金額", "note": "通貨の最小単位。割引は負の値" },
+			"tax_rate_bp": { "name": "消費税率", "note": "1 万分率。1000 は 10%" },
+			"sort_order": { "name": "表示順" }
+		}
+	},
+	"invoices": {
+		"name": "利用料の請求書",
+		"description": "事業者へ発行する、1 請求期間分の利用料の請求書",
+		"reason": "利用料を事業者ごとに月 1 回まとめて請求するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "請求書 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"period_start": { "name": "請求期間の開始日" },
+			"period_end": { "name": "請求期間の終了日" },
+			"status": { "name": "請求書の状態", "note": "下書き・未払い・支払済み・無効・回収不能" },
+			"currency": { "name": "通貨", "note": "JPY など" },
+			"subtotal_minor": { "name": "小計（税抜）", "note": "通貨の最小単位" },
+			"tax_minor": { "name": "消費税額", "note": "端数処理は請求書・税率ごとに 1 回" },
+			"total_minor": { "name": "合計（税込）", "note": "小計と消費税額の合計" },
+			"provider_invoice_id": { "name": "決済会社の請求書 ID" },
+			"finalized_at": { "name": "確定日時" },
+			"paid_at": { "name": "支払日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"operations": {
+		"name": "決済会社への依頼",
+		"description": "決済会社へ送る処理の依頼 1 件。送信前に記録する",
+		"reason": "処理が中断しても、二重にならず再実行するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "依頼 ID" },
+			"payment_id": { "name": "決済 ID" },
+			"kind": { "name": "依頼の種類", "note": "決済の作成・確定・取消・キャンセル料・返金など" },
+			"idempotency_key": { "name": "重複防止キー", "note": "再実行による二重処理を防ぐ" },
+			"amount_minor": { "name": "金額", "note": "通貨の最小単位" },
+			"status": { "name": "依頼の状態", "note": "送信待ち・送信済み・完了・失敗" },
+			"requested_by": { "name": "依頼者 ID", "note": "自動処理の場合は空" },
+			"attempts": { "name": "試行回数" },
+			"next_attempt_at": { "name": "次回の実行日時" },
+			"last_error": { "name": "直近のエラー" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"payments": {
+		"name": "決済",
+		"description": "予約の決済・キャンセル料・利用料・広告費などの決済 1 件",
+		"reason": "すべての決済の状態と金額を 1 か所で管理するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "決済 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"purpose": { "name": "決済の目的", "note": "カード登録・事前決済・予約金・キャンセル料・請求書・広告費" },
+			"ref_id": { "name": "対象の ID", "note": "目的に応じた予約・請求書・募集などの ID" },
+			"account_id": { "name": "受取口座 ID", "note": "空の場合は当社の口座（利用料・広告費）" },
+			"parent_payment_id": { "name": "元の決済 ID", "note": "キャンセル料から、カード登録時の決済を参照" },
+			"policy_id": { "name": "予約の決済規則 ID" },
+			"provider": { "name": "決済会社", "note": "stripe、mock（動作確認用）" },
+			"is_live": { "name": "本番の決済か", "note": "いいえの場合はテストの決済" },
+			"provider_payment_id": { "name": "決済会社の決済 ID" },
+			"provider_setup_id": { "name": "カード登録 ID", "note": "決済会社が発行した番号" },
+			"provider_customer_id": { "name": "支払者 ID", "note": "決済会社が発行した番号" },
+			"provider_payment_method_id": { "name": "決済手段 ID", "note": "決済会社が発行した番号" },
+			"card_brand": { "name": "カードの種類" },
+			"card_last4": { "name": "カード番号の下 4 桁", "note": "カード番号の全体は保持しない" },
+			"status": { "name": "決済の状態", "note": "未処理・カード登録済み・与信済み・成功・失敗など" },
+			"amount_minor": { "name": "決済予定額", "note": "通貨の最小単位" },
+			"captured_minor": { "name": "確定額", "note": "実際に請求した金額。決済予定額以下" },
+			"refunded_minor": { "name": "返金額", "note": "返金の累計。確定額以下" },
+			"provider_fee_minor": { "name": "決済手数料", "note": "決済会社の手数料" },
+			"currency": { "name": "通貨", "note": "JPY など" },
+			"capture_before": { "name": "与信の期限", "note": "期限までに確定しない場合は失効する" },
+			"terms_snapshot": { "name": "同意した規則の写し", "note": "同意時点の規則。キャンセル料の計算に使用" },
+			"agreed_at": { "name": "同意日時", "note": "予約者が規則に同意した日時" },
+			"failure_code": { "name": "失敗の理由コード" },
+			"link_token_hash": { "name": "支払ページの確認用値", "note": "支払ページの URL の照合用。元の値は保持しない" },
+			"link_expires_at": { "name": "支払ページの期限" },
+			"idempotency_key": { "name": "重複防止キー", "note": "同じ決済の二重登録を防ぐ" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時更新による上書きを防ぐための番号" }
+		}
+	},
+	"plan_versions": {
+		"name": "料金プランの版",
+		"description": "利用料のプランの、版ごとの料金と割引の定義",
+		"reason": "料金の改定後も、契約時の料金を維持するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "料金プランの版 ID" },
+			"plan_code": { "name": "プランコード" },
+			"version": { "name": "版番号" },
+			"name": { "name": "プラン名" },
+			"is_public": { "name": "公開中か" },
+			"currency": { "name": "通貨", "note": "JPY など" },
+			"recurring_items": { "name": "月額の項目", "note": "項目名・金額・任意の追加か・税区分の一覧" },
+			"usage_rates": { "name": "従量の単価", "note": "項目名・単価・税区分の一覧" },
+			"discount_rules": { "name": "割引規則", "note": "条件の達成や来店の還元による割引の一覧" },
+			"entitlements": { "name": "利用できる機能", "note": "プランに含まれる機能の定義" },
+			"published_at": { "name": "公開日時", "note": "公開後の版は変更しない" },
+			"valid_from": { "name": "適用開始日時" },
+			"valid_until": { "name": "適用終了日時", "note": "空の場合は期限なし" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"price_agreements": {
+		"name": "個別の料金条件",
+		"description": "店舗ごとに個別に合意した料金の調整 1 件",
+		"reason": "個別条件を、理由・期限・承認者とともに残すため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "個別条件 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"applies_to": { "name": "対象の項目", "note": "調整の対象となる料金項目のコード" },
+			"amount_minor": { "name": "調整額", "note": "通貨の最小単位" },
+			"label": { "name": "明細での表示名" },
+			"reason": { "name": "理由", "note": "入力必須" },
+			"effective_from": { "name": "適用開始日" },
+			"effective_to": { "name": "適用終了日", "note": "入力必須。無期限にはできない" },
+			"approved_by": { "name": "承認者 ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"provider_events": {
+		"name": "決済会社からの通知",
+		"description": "決済会社から受信した通知、または動作確認用の決済の状態 1 件",
+		"reason": "通知を漏れなく、1 回だけ処理するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "通知 ID", "note": "決済会社が発行した番号" },
+			"provider": { "name": "決済会社", "note": "stripe、mock（動作確認用）" },
+			"type": { "name": "通知の種類", "note": "決済会社の値" },
+			"account_id": { "name": "決済会社の口座 ID", "note": "通知の対象となった口座" },
+			"is_live": { "name": "本番の通知か" },
+			"payload": { "name": "通知の本文", "note": "90 日で削除する" },
+			"received_at": { "name": "受信日時" },
+			"processed_at": { "name": "処理日時", "note": "空の場合は未処理" },
+			"attempts": { "name": "試行回数" },
+			"last_error": { "name": "直近のエラー" }
+		}
+	},
+	"refunds": {
+		"name": "返金",
+		"description": "決済に対する返金 1 件を記録する",
+		"reason": "一部返金を含む返金の履歴と理由を残すため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "返金 ID" },
+			"payment_id": { "name": "決済 ID" },
+			"provider_refund_id": { "name": "決済会社の返金 ID" },
+			"amount_minor": { "name": "返金額", "note": "通貨の最小単位" },
+			"status": { "name": "返金の状態", "note": "処理中・成功・失敗" },
+			"reason": { "name": "返金の理由", "note": "予約者の取消・店舗の取消・免除・重複・人数減など" },
+			"requested_by": { "name": "依頼者 ID", "note": "自動処理の場合は空" },
+			"idempotency_key": { "name": "重複防止キー", "note": "同じ返金の二重登録を防ぐ" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"reservation_policies": {
+		"name": "予約の決済規則",
+		"description": "事前決済・予約金・キャンセル料の規則の、版ごとの内容",
+		"reason": "規則の変更後も、予約時点の規則を適用するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "決済規則 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"policy_key": { "name": "規則の共通 ID", "note": "同じ規則の各版に共通する ID" },
+			"version": { "name": "版番号" },
+			"name": { "name": "規則の名称" },
+			"kind": { "name": "規則の種類", "note": "なし・カード登録・予約金・事前決済" },
+			"conditions": { "name": "適用条件", "note": "人数・コース・曜日・時間帯など。空はすべてに適用" },
+			"amount_minor": { "name": "金額", "note": "通貨の最小単位" },
+			"amount_per": { "name": "金額の単位", "note": "1 名あたり・1 組あたり" },
+			"cancel_tiers": { "name": "キャンセル料の段階", "note": "何日前・何時間前からの料率の一覧" },
+			"no_show_rate_bp": { "name": "無断不来店の料率", "note": "1 万分率。10000 は 100%" },
+			"average_spend_minor": { "name": "平均単価", "note": "席のみの予約で、料率を適用する基準の金額" },
+			"basis_note": { "name": "平均単価の根拠" },
+			"auto_charge_after_hours": { "name": "自動請求までの時間", "note": "無断不来店の場合。空は手動での請求のみ" },
+			"priority": { "name": "優先順位", "note": "値が小さい規則を先に適用" },
+			"is_active": { "name": "有効か" },
+			"published_at": { "name": "公開日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"store_accounts": {
+		"name": "店舗の受取口座",
+		"description": "店舗が現在使用している受取口座の割り当て",
+		"reason": "1 つの受取口座を、複数の店舗で共有するため",
+		"personalData": false,
+		"columns": {
+			"store_id": { "name": "店舗 ID", "note": "1 店舗につき 1 件" },
+			"account_id": { "name": "受取口座 ID" },
+			"linked_at": { "name": "割り当て日時" }
+		}
+	},
+	"subscriptions": {
+		"name": "利用契約",
+		"description": "店舗ごとの、当社サービスの利用契約 1 件",
+		"reason": "契約した料金プランと契約の状態を管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "利用契約 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"store_id": { "name": "店舗 ID", "note": "有効な契約は 1 店舗につき 1 件" },
+			"plan_version_id": { "name": "料金プランの版 ID", "note": "契約時点の版を維持する" },
+			"status": { "name": "契約の状態", "note": "試用中・有効・支払い遅延・解約済み" },
+			"enabled_items": { "name": "追加した項目", "note": "有効にした任意の月額項目のコード" },
+			"trial_ends_at": { "name": "試用の終了日時" },
+			"started_at": { "name": "契約開始日時" },
+			"cancel_at": { "name": "解約日時", "note": "解約が効力を生じる日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時更新による上書きを防ぐための番号" }
+		}
+	},
+	"tax_rates": {
+		"name": "消費税率",
+		"description": "国・税区分・適用開始日ごとの消費税率",
+		"reason": "税率の改定を、プログラムの変更なしで反映するため",
+		"personalData": false,
+		"columns": {
+			"country": { "name": "国", "note": "JP など" },
+			"category": { "name": "税区分", "note": "標準・飲食料品" },
+			"valid_from": { "name": "適用開始日" },
+			"rate_bp": { "name": "税率", "note": "1 万分率。1000 は 10%" }
+		}
+	},
+	"usage_records": {
+		"name": "従量の利用実績",
+		"description": "従量課金の対象となる利用 1 件（電話の応対など）",
+		"reason": "従量課金を、二重に数えず集計するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "利用実績 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"item": { "name": "項目コード", "note": "従量の料金項目" },
+			"quantity": { "name": "数量" },
+			"occurred_at": { "name": "利用日時" },
+			"source_key": { "name": "発生元のキー", "note": "同じ利用の二重計上を防ぐ。通話の ID など" }
+		}
+	}
+}

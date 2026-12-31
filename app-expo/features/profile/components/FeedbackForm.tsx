@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from "react";
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, Platform } from "react-native";
 import Constants from "expo-constants";
-import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import i18n from "@/lib/i18n";
 import { useAPICall } from "@/hooks/useAPICall";
@@ -9,7 +9,7 @@ import { useHaptics } from "@/hooks/useHaptics";
 import { useLogger } from "@/hooks/useLogger";
 import type { CreateFeedbackDto } from "@shared/api/v1/dto";
 import { Keyboard } from "react-native";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
 interface FeedbackFormProps {
@@ -177,7 +177,7 @@ export function FeedbackForm({
 
 	return (
 		<>
-			<Card style={{ gap: 16 }}>
+			<Section style={{ gap: 16 }}>
 				{/* #951 【設計】タイトルは呼び出し元の画面(profile/feedback)の ScreenHeader が表示するため、
 				    フォーム内では重複表示しない */}
 
@@ -256,7 +256,7 @@ export function FeedbackForm({
 						</Text>
 					) : null}
 				</View>
-			</Card>
+			</Section>
 			<PrimaryButton
 				style={{ marginHorizontal: 16 }}
 				onPress={handleSubmit}
@@ -303,17 +303,13 @@ const createStyles = (colors: Palette) =>
 			color: colors.textSecondaryStrong,
 		},
 		feedbackInput: {
-			backgroundColor: colors.surfaceMuted,
-			borderRadius: 12,
+			borderWidth: 1,
+			borderColor: colors.trackMuted,
+			borderRadius: 8,
 			paddingHorizontal: 12,
 			paddingVertical: 12,
 			fontSize: 15,
 			color: colors.textPrimary,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 1 },
-			shadowOpacity: 0.05,
-			shadowRadius: 2,
-			elevation: 1,
 		},
 		feedbackTextArea: {
 			minHeight: 120,
@@ -339,7 +335,6 @@ const createStyles = (colors: Palette) =>
 			marginTop: 4,
 		},
 		feedbackInputError: {
-			borderWidth: 1,
 			borderColor: colors.danger,
 			backgroundColor: colors.dangerTintSoft,
 		},

@@ -52,8 +52,6 @@ const createStyles = (c: Palette) =>
 			gap: 12,
 			minHeight: 64,
 			paddingVertical: 14,
-			borderBottomWidth: 1,
-			borderBottomColor: c.divider,
 		},
 		pressed: { opacity: 0.6 },
 		text: { flex: 1, gap: 2 },

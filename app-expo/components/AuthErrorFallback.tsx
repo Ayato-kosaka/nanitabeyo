@@ -2,7 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import i18n from "@/lib/i18n";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 
 // #1089 【設計】匿名サインインが失敗すると user が null のまま固定され、SplashHandler が
@@ -24,7 +24,7 @@ export const AuthErrorFallback = ({ isRateLimited, isRetrying, onRetry }: AuthEr
 
 	return (
 		<View style={styles.container} testID="auth-error-fallback">
-			<View style={styles.card}>
+			<View style={styles.content}>
 				<Text style={styles.text}>
 					{i18n.t(isRateLimited ? "Common.errors.authRateLimited" : "Common.errors.authUnavailable")}
 				</Text>
@@ -51,18 +51,10 @@ const createStyles = (c: Palette) =>
 			padding: 16,
 			backgroundColor: c.surface,
 		},
-		card: {
-			backgroundColor: c.surface,
-			borderRadius: 20,
-			padding: 32,
+		content: {
+			paddingHorizontal: 16,
 			alignItems: "center",
 			justifyContent: "center",
-			// 影はテーマに依らず黒。暗面では実質見えないだけで、値としては黒のままでよい
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.08,
-			shadowRadius: 16,
-			elevation: 4,
 		},
 		text: {
 			fontSize: 16,

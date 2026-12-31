@@ -3,7 +3,6 @@ import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import i18n from "@/lib/i18n";
 import { useLocalSearchParams, router } from "expo-router";
-import { LinearGradient } from "expo-linear-gradient";
 import { ChevronLeft } from "lucide-react-native";
 import { useAPICall } from "@/hooks/useAPICall";
 import {
@@ -14,10 +13,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DishMediaFeed from "@/features/dishMedia/components/DishMediaFeed";
 import { FixedColors, type Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 
 export default function ReviewPostScreen() {
-	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
 	const { id: dishReviewId } = useLocalSearchParams<{ id?: string }>();
 	const { callBackend } = useAPICall();
@@ -94,7 +92,7 @@ export default function ReviewPostScreen() {
 				{/* 半透明の黒バッジ（メディアフィードの上）に載るアイコンなのでテーマで振らない */}
 				<ChevronLeft size={28} color={FixedColors.onMedia} onPress={handleBack} />
 			</View>
-			<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+			<View style={styles.container}>
 				{/* #644 【設計】データ取得中はローディング表示 */}
 				{dishMediaEntry ? (
 					<DishMediaFeed entriesKey={entriesKey} idType="dish_reviews" />
@@ -116,7 +114,7 @@ export default function ReviewPostScreen() {
 						<LoadingIndicator size="large" />
 					</View>
 				)}
-			</LinearGradient>
+			</View>
 		</>
 	);
 }
@@ -124,7 +122,7 @@ export default function ReviewPostScreen() {
 // #1509 【設計】テーマ依存のスタイルはファクトリで組む（contexts/ThemeProvider.tsx の useThemedStyles）
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		container: { flex: 1 },
+		container: { flex: 1, backgroundColor: c.surface },
 		loadingContainer: {
 			flex: 1,
 			justifyContent: "center",

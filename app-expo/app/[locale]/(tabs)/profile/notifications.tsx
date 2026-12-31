@@ -4,8 +4,8 @@
 
 #1629 【修正】通知設定は **動いていたものが移設漏れで落ちた**。
 
-#1510(SET-02) は `NotificationSettingsCard` を当時の `profile/settings.tsx` へ
-正しくマウントしていた（`{!isGuest && <NotificationSettingsCard />}`）。
+#1510(SET-02) は `NotificationSettingsSection` を当時の `profile/settings.tsx` へ
+正しくマウントしていた（`{!isGuest && <NotificationSettingsSection />}`）。
 その後 #1583 のコミット `a95e7369`「旧設定画面 profile/settings.tsx を削除する」が
 画面ごと消し、**旧画面の 14 項目のうち 13 項目には移設先を用意したのに、
 通知カードだけ移設先を作らなかった**。結果、カード・フック・API・DB・i18n は
@@ -22,15 +22,14 @@
    （出し分けは profile/index.tsx 側）。
 */
 import React, { useCallback } from "react";
-import { StyleSheet, ScrollView } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { StyleSheet, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
 import { ScreenHeader } from "@/components/ScreenHeader";
 import type { Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
-import { NotificationSettingsCard } from "@/features/settings/components/NotificationSettingsCard";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { NotificationSettingsSection } from "@/features/settings/components/NotificationSettingsSection";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
@@ -40,7 +39,6 @@ import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function NotificationSettingsScreen() {
 	const styles = useThemedStyles(createStyles);
-	const { colors } = useAppTheme();
 	useScreenTrace("NotificationSettings");
 
 	const { lightImpact } = useHaptics();
@@ -72,7 +70,7 @@ export default function NotificationSettingsScreen() {
 	useAndroidHardwareBack(handleBack);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					title={i18n.t("Settings.notifications.navigationLabel")}
@@ -83,12 +81,12 @@ export default function NotificationSettingsScreen() {
 					style={styles.scrollView}
 					contentContainerStyle={styles.scrollContent}
 					testID="notification-settings-scroll">
-					{/* カードが «OS が拒否中» の案内行・読み込み・失敗時の再試行まで自前で持つ。
+					{/* 部品が «OS が拒否中» の案内行・読み込み・失敗時の再試行まで自前で持つ。
 					    この画面はそれを置くだけで、状態を二重に持たない */}
-					<NotificationSettingsCard />
+					<NotificationSettingsSection />
 				</ScrollView>
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -96,6 +94,7 @@ const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: colors.surface,
 		},
 		safeArea: {
 			flex: 1,
@@ -103,13 +102,7 @@ const createStyles = (colors: Palette) =>
 		scrollView: {
 			flex: 1,
 		},
-		// 画面の地はグラデーションが担う。ここで色を持つのはヘッダー下の境界だけ
-		divider: {
-			backgroundColor: colors.border,
-		},
 		scrollContent: {
-			paddingHorizontal: 16,
-			paddingTop: 16,
 			paddingBottom: 32,
 		},
 	});

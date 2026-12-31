@@ -71,29 +71,18 @@ export const DishCategoryThumbnail = React.memo(function DishCategoryThumbnail({
 	);
 });
 
-// #1629 【修正】枠線・影がライト固定の直書きで、ダークの地の上で明るい枠が浮いていた。
-// 選択中の «ブランド色の枠» という役割は変えず、非選択の枠だけテーマへ追従させる。
+// 選択中は «ブランド色の枠» で示し、非選択の枠だけテーマへ追従させる
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		thumbnail: {
-			aspectRatio: 1, // 正方形
-			borderRadius: 12,
+			aspectRatio: 3 / 4,
+			borderRadius: 8,
 			overflow: "hidden",
 			borderWidth: 2,
 			borderColor: colors.border,
-			shadowColor: colors.border,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.3,
-			shadowRadius: 4,
-			elevation: 4,
 		},
 		thumbnailActive: {
 			borderColor: colors.brand,
-			shadowColor: colors.brand,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.3,
-			shadowRadius: 4,
-			elevation: 4,
 		},
 		thumbnailImage: {
 			width: "100%",

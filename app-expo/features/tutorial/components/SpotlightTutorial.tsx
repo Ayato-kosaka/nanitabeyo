@@ -17,6 +17,7 @@ import Svg, { Defs, Mask, Rect as SvgRect } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { Pointer } from "lucide-react-native";
+import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import i18n from "@/lib/i18n";
@@ -807,11 +808,7 @@ const createStyles = (c: Palette) =>
 			position: "absolute",
 			backgroundColor: c.surface,
 			borderRadius: 20,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 8 },
-			shadowOpacity: 0.24,
-			shadowRadius: 20,
-			elevation: 16,
+			...overlayShadow,
 		},
 		calloutContent: {
 			paddingHorizontal: 20,

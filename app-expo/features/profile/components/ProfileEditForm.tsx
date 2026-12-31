@@ -1,10 +1,10 @@
 import React, { useState, useCallback, useRef } from "react";
 import { Text, TextInput, StyleSheet } from "react-native";
-import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import i18n from "@/lib/i18n";
 import { KeyboardAwareForm } from "@/components/KeyboardAwareForm";
-import { AvatarImageCard } from "./AvatarImageCard";
+import { AvatarImageSection } from "./AvatarImageSection";
 import type { MediaData } from "@/lib/mediaSelection";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLogger } from "@/hooks/useLogger";
@@ -14,7 +14,7 @@ import type { UpdateUserProfileDto } from "@shared/api/v1/dto";
 import type { GetUserProfileResponse, UpdateUserProfileResponse } from "@shared/api/v1/res";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useProfileStore } from "../stores/useProfileStore";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
 // #481 【仕様】APIと揃えた文字数制限
@@ -30,7 +30,7 @@ const FIELD = ["display_name", "avatar", "bio"] as const;
  * - `picked`: 新しい画像を選んだ → アップロードして、そのパスを送る
  * - `removed`: 既存のアバターを外した → `avatar_path: null` を送る（削除）
  *
- * ⚠️ `removed` を作れる UI は今のところ無い（AvatarImageCard に削除ボタンが無い）。
+ * ⚠️ `removed` を作れる UI は今のところ無い（AvatarImageSection に削除ボタンが無い）。
  * それでも型として置いてあるのは、**「null を送る = 削除」という契約をここ 1 箇所に閉じ込める**ためで、
  * 削除導線が生えたときに保存側を書き換えずに済む。
  */
@@ -108,7 +108,7 @@ export function ProfileEditForm({ onSaved }: ProfileEditFormProps) {
 	 *
 	 * これが無かったせいで «ユーザーが画像を選んだのか / 選べていなかったのか» がログから
 	 * 判定できず、「画像が上がらない」の切り分けに実機のやり直しを何度も要求していた。
-	 * 選択の成否はここでしか観測できない（失敗時のログは AvatarImageCard が持つ）。
+	 * 選択の成否はここでしか観測できない（失敗時のログは AvatarImageSection が持つ）。
 	 */
 	const handleSelectAvatar = useCallback(
 		(media: Pick<MediaData, "uri" | "mimeType">) => {
@@ -294,7 +294,7 @@ export function ProfileEditForm({ onSaved }: ProfileEditFormProps) {
 			fields={FIELD}
 			bottomNode={
 				<PrimaryButton
-					style={{ marginHorizontal: 16 }}
+					style={{ marginHorizontal: 16, marginVertical: 12 }}
 					disabled={isLoading}
 					onPress={handleSave}
 					label={i18n.t("Common.save")}
@@ -304,10 +304,9 @@ export function ProfileEditForm({ onSaved }: ProfileEditFormProps) {
 			}>
 			{({ recordY, onFocusFactory }) => (
 				<>
-					<AvatarImageCard avatarUrl={avatarPreviewUri} onSelectImage={handleSelectAvatar} />
+					<AvatarImageSection avatarUrl={avatarPreviewUri} onSelectImage={handleSelectAvatar} />
 
-					<Card onLayout={recordY("display_name")}>
-						<Text style={styles.label}>{i18n.t("Profile.labels.displayName")}</Text>
+					<Section title={i18n.t("Profile.labels.displayName")} onLayout={recordY("display_name")}>
 						<TextInput
 							style={[styles.input, displayNameError && styles.inputError]}
 							value={display_name ?? undefined}
@@ -325,10 +324,9 @@ export function ProfileEditForm({ onSaved }: ProfileEditFormProps) {
 							{(display_name ?? "").length}/{DISPLAY_NAME_MAX_LENGTH}
 						</Text>
 						{displayNameError ? <Text style={styles.errorText}>{displayNameError}</Text> : null}
-					</Card>
+					</Section>
 
-					<Card onLayout={recordY("bio")}>
-						<Text style={styles.label}>{i18n.t("Profile.labels.bio")}</Text>
+					<Section title={i18n.t("Profile.labels.bio")} onLayout={recordY("bio")}>
 						<TextInput
 							style={[styles.input, styles.bioInput, bioError && styles.inputError]}
 							value={bio ?? undefined}
@@ -347,7 +345,7 @@ export function ProfileEditForm({ onSaved }: ProfileEditFormProps) {
 							{(bio ?? "").length}/{BIO_MAX_LENGTH}
 						</Text>
 						{bioError ? <Text style={styles.errorText}>{bioError}</Text> : null}
-					</Card>
+					</Section>
 				</>
 			)}
 		</KeyboardAwareForm>
@@ -358,31 +356,19 @@ export function ProfileEditForm({ onSaved }: ProfileEditFormProps) {
 // パレットを受け取るファクトリにし、画面側で `useThemedStyles` から呼ぶ（`contexts/ThemeProvider.tsx`）。
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		label: {
-			fontSize: 16,
-			fontWeight: "600",
-			color: c.textPrimary,
-			marginBottom: 8,
-		},
 		input: {
-			backgroundColor: c.surfaceMuted,
-			borderRadius: 12,
+			borderWidth: 1,
+			borderColor: c.trackMuted,
+			borderRadius: 8,
 			paddingHorizontal: 12,
 			paddingVertical: 12,
 			fontSize: 15,
 			color: c.textPrimary,
-			// 影はテーマに依らず黒。暗面では実質見えないだけで、値としては黒のままでよい
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 1 },
-			shadowOpacity: 0.05,
-			shadowRadius: 2,
-			elevation: 1,
 			minHeight: 48,
 		},
 		bioInput: { minHeight: 80 },
 		// #481 【設計】FeedbackForm パターンに合わせたエラー/カウンター表示スタイル
 		inputError: {
-			borderWidth: 1,
 			borderColor: c.danger,
 			backgroundColor: c.dangerTintSoft,
 		},
