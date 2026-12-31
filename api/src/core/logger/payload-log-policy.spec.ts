@@ -53,11 +53,12 @@ describe('#2194 ログに残すもの', () => {
     expect(logged.url).not.toContain('?');
   });
 
-  it('お客様の情報と、コメント・通報・報告の本文を扱う SQL の引数は出さない', () => {
+  it('お客様の情報と、コメント・通報・報告の本文、掲載の停止の理由を扱う SQL の引数は出さない', () => {
     for (const query of [
       'INSERT INTO "dev"."dish_review_comments" ("id","body") VALUES ($1,$2)',
       'INSERT INTO "public"."content_reports" ("reason_text") VALUES ($1)',
       'UPDATE "dev"."restaurant_reports" SET "resolution_note" = $1',
+      'INSERT INTO "dev"."restaurant_media_stops" ("reason","stopped_by") VALUES ($1,$2)',
       'SELECT 1 FROM dish_review_comments comment WHERE comment.body = $1',
       'SELECT "booking"."guests"."id" FROM "booking"."guests" WHERE "phone" = $1',
       'SELECT 1 FROM business.audit_logs log WHERE log.target_id = $1',

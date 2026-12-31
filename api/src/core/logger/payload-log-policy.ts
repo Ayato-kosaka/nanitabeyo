@@ -31,9 +31,9 @@ export function isPrivatePath(url: string | undefined): boolean {
 
 /** 店向けのスキーマに触る SQL（ORM は "booking"."guests"、生 SQL は booking.guests と書く） */
 const BUSINESS_SQL = /\b"?(business|booking|payments|ads|voice)"?\./i;
-/** #2377 コメント・通報・報告の表。PRIVATE_PATHS と同じ理由で、本文を出さない */
+/** #2377 コメント・通報・報告と、掲載の停止（理由と、運営の担当者の ID）の表。PRIVATE_PATHS と同じ理由で、本文を出さない */
 const FREE_TEXT_SQL =
-  /\b(dish_review_comments|content_reports|restaurant_reports)\b/i;
+  /\b(dish_review_comments|content_reports|restaurant_reports|restaurant_media_stops)\b/i;
 
 /**
  * 本番以外で記録する、SQL の引数。店向けの表への問い合わせでは、引数に客の氏名・電話・PIN のハッシュが載る
