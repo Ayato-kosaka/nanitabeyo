@@ -259,7 +259,17 @@ describe('掲載内容の審査', () => {
       where: { id: store.storeId },
       data: { status: 'closed', closed_at: new Date() },
     });
-    expect(await published(operator, store.storeId)).toMatchObject(listed);
+    // 運営者でなくなった店舗のものは、一般の利用者に表示しないため、一覧にも含めない
+    for (const [status, expected] of [
+      ['unverified', []],
+      ['verified', listed],
+    ] as const) {
+      await api.db.stores.update({
+        where: { id: store.storeId },
+        data: { verification_status: status },
+      });
+      expect(await published(operator, store.storeId)).toMatchObject(expected);
+    }
     for (const { kind, id } of listed) {
       const { status } = await operator.call(
         'post',
