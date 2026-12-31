@@ -188,6 +188,7 @@ export function Flow({ d, price }: BlockProps) {
 				<h3 className="start-name">
 					<span className="tag is-free">{listing.tag}</span>
 					{listing.title.sp}
+					<Pic name="apron" />
 				</h3>
 				<ol>
 					{listing.steps.map(([icon, title, body], index) => (

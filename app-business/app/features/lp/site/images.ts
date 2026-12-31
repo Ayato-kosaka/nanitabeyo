@@ -94,7 +94,7 @@ export const IMAGES = {
 	/** 上が T7 の行、下が T4 の行 */
 	seatingPart: screen("seating-part", 780, 312, "4名の予約がT7に入り、21時からの予約がT7からT4へ移動した予約台帳"),
 	bookingPart: screen("booking-part", 702, 853, "予約の登録画面。19:00を選択すると、T7に配席することを表示している"),
-	floor: screen("floor", 1006, 597, "予約台帳のフロア。4名の予約を登録した直後で、T5に配席したことを表示している"),
+	floor: screen("floor", 1006, 643, "予約台帳のフロア。4名の予約を登録した直後で、T5に配席したことを表示している"),
 	booking: screen("booking", 1700, 1082, "予約の登録画面。4名・19時を選択すると、T7に配席することを表示している"),
 	offline: screen("offline", 1700, 1018, "インターネットに接続されていない状態で、予約を仮予約として登録した予約台帳"),
 	offlineCard: screen("offline-card", 584, 102, "4名・21時30分の予約に、仮予約と表示されている"),

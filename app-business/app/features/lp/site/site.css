@@ -3035,11 +3035,11 @@ html:has(.lp) {
 }
 .lp-sp .trial-screen b {
 	display: block;
-	padding: 4px 12px 9px;
+	padding: 0 12px 3px;
 	color: #fff;
 	font-size: 18px;
 	font-weight: 900;
-	line-height: 1.5;
+	line-height: 1.4;
 	text-align: center;
 }
 .lp-sp .sec .trial-screen .btn {
@@ -3578,9 +3578,18 @@ html:has(.lp) {
 	background: var(--lp-sand);
 }
 .lp-sp .start-name {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 10px;
+}
+/* 人物は、節の見出しの右の空いた所に置く。節の高さは変えない */
+.lp-sp .start-name img {
+	position: absolute;
+	right: 0;
+	bottom: calc(100% - 2px);
+	width: auto;
+	height: calc(var(--u) * 80);
 }
 .lp-sp .start > ol {
 	margin: 8px 0 24px;
