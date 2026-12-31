@@ -57,6 +57,8 @@ export type PayoutTerms = {
 	minPayoutMinor: number;
 	/** 締めた月の翌月の振込日 */
 	payoutDay: number;
+	/** 最低額を振り込むときの、振込手数料の見込み。手数料は報酬から差し引く（投稿した人の負担） */
+	minPayoutFeeMinor: number;
 };
 
 /** `GET /v1/users/me/post-rewards/summary`。マイページの 2 行に添える、現在の状態 */
@@ -96,8 +98,8 @@ export type MyPostRewards = {
 	currency: string;
 	/** 確定した報酬のうち、まだ振り込んでいない額 */
 	confirmedMinor: number;
-	/** 次の振込。最低額に達していないときは null */
-	nextPayout: { on: string; amountMinor: number } | null;
+	/** 次の振込。最低額に達していないときは null。amountMinor は、手数料を差し引いた、口座に届く額の見込み */
+	nextPayout: { on: string; amountMinor: number; feeMinor: number } | null;
 	payoutTerms: PayoutTerms;
 	/** 未登録のときは null */
 	payoutAccount: PayoutAccount | null;
@@ -160,7 +162,10 @@ export type RewardPayoutList = {
 		id: string;
 		/** 振込日（予定を含む） */
 		on: string;
+		/** 手数料を差し引いた、口座に届く額 */
 		amountMinor: number;
+		/** 差し引いた手数料。amountMinor との合計が、確定した報酬の額 */
+		feeMinor: number;
 		currency: string;
 		status: RewardPayoutStatus;
 	}[];

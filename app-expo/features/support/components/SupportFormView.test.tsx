@@ -72,7 +72,7 @@ it("補助の選択に無い額も入力でき、内訳がすぐに変わる", (
 	type("1234");
 	expect(labelOf("support-creators")).toBe("投稿した人への報酬（60%） 740円");
 	expect(labelOf("support-operator")).toBe("運営（40%） 494円");
-	expect(labelOf("support-fee")).toBe("決済の費用（応援額の5%） 62円");
+	expect(labelOf("support-fee")).toBe("決済と分配の費用（応援額の5%） 62円");
 	expect(labelOf("support-charge")).toBe("お支払いの合計 1,296円");
 	act(() => node("support-pay-button", "label").props.onPress());
 	expect(onPay).toHaveBeenCalledWith(1234);

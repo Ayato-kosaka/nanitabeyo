@@ -41,6 +41,9 @@ export function RewardHowView({ rules }: { rules: RewardRules }) {
 				<Txt style={styles.refund} testID="reward-how-refund">
 					{i18n.t("Rewards.refundNote")}
 				</Txt>
+				<Txt style={styles.refund} testID="reward-how-own-support">
+					{i18n.t("Rewards.ownSupportNote")}
+				</Txt>
 			</Section>
 			<Section title={i18n.t("Rewards.exampleTitle", { amount: money(supportMinor) })}>
 				<Txt style={styles.lead}>{i18n.t("Rewards.exampleLead", { amount: money(poolMinor), percent })}</Txt>

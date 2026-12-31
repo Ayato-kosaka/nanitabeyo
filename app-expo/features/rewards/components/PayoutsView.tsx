@@ -10,7 +10,7 @@ import { useRewardFormat } from "@/features/rewards/lib/format";
 import { asApiList } from "@/lib/apiList";
 import i18n from "@/lib/i18n";
 
-/** 振込の履歴。日付と状態を左、額を右に置く。年が変わる所に見出しを付ける */
+/** 振込の履歴。日付と状態を左、口座に届いた額と、報酬・手数料の内訳を右に置く。年が変わる所に見出しを付ける */
 export function PayoutsView({ payouts }: { payouts: RewardPayoutList }) {
 	const format = useRewardFormat();
 	const insets = useSafeAreaInsets();
@@ -32,19 +32,28 @@ export function PayoutsView({ payouts }: { payouts: RewardPayoutList }) {
 			renderItem={({ item }) => {
 				const status = i18n.t(`Rewards.payout_${item.status}`);
 				const amount = format.money(item.amountMinor, item.currency);
+				const breakdown = i18n.t("Rewards.payoutDetail", {
+					amount: format.money(item.amountMinor + item.feeMinor, item.currency),
+					fee: format.money(item.feeMinor, item.currency),
+				});
 				return (
 					<View
 						style={styles.row}
 						accessible
-						accessibilityLabel={[format.fullDate(item.on), status, amount].join(" ")}
+						accessibilityLabel={[format.fullDate(item.on), status, amount, breakdown].join(" ")}
 						testID="reward-payout">
 						<View style={styles.text}>
 							<Txt>{format.fullDate(item.on)}</Txt>
 							<Txt tone="note">{status}</Txt>
 						</View>
-						<Txt tone="strong" isEnd>
-							{amount}
-						</Txt>
+						<View style={styles.amount}>
+							<Txt tone="strong" isEnd>
+								{amount}
+							</Txt>
+							<Txt tone="note" isEnd>
+								{breakdown}
+							</Txt>
+						</View>
 					</View>
 				);
 			}}
@@ -56,4 +65,5 @@ const styles = StyleSheet.create({
 	emptyList: { flexGrow: 1, justifyContent: "center" },
 	row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
 	text: { flex: 1, gap: 2 },
+	amount: { flexShrink: 1, maxWidth: "60%", gap: 2 },
 });

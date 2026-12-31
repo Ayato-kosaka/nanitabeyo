@@ -20,7 +20,7 @@ export type SupportTerms = {
 	chargeLimitMinor: number;
 	/** 応援額のうち、投稿した人への報酬にする割合。1 円未満は切り捨てる */
 	creatorRateBp: number;
-	/** 応援額に加える、決済の費用の割合。1 円未満は切り上げる */
+	/** 応援額に加える、決済と分配の費用の割合。1 円未満は切り上げる */
 	feeRateBp: number;
 };
 
@@ -79,7 +79,7 @@ export type SupportCount = { now: number; before: number };
  * （画面で「支払いの確認中」を待たせない）。
  */
 export type SupportResult = Support & {
-	/** 応援額に決済の費用を加えた、お支払いの合計 */
+	/** 応援額に決済と分配の費用を加えた、お支払いの合計 */
 	chargeMinor: number;
 	posts: { dishMediaId: string; dishName: string; thumbnailUrl: string | null }[];
 	counts: {

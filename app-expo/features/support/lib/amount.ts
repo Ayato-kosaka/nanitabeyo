@@ -18,7 +18,7 @@ export type SupportBreakdown = {
 	creatorsMinor: number;
 	/** 運営 */
 	operatorMinor: number;
-	/** 決済の費用 */
+	/** 決済と分配の費用 */
 	feeMinor: number;
 	/** お支払いの合計 */
 	chargeMinor: number;

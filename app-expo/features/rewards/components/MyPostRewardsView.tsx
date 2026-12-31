@@ -72,6 +72,9 @@ export function MyPostRewardsView({
 											amount: format.money(nextPayout.amountMinor, currency),
 										})}
 									</Txt>
+									<Txt tone="note" testID="rewards-payout-fee">
+										{i18n.t("Rewards.payoutAfterFee", { fee: format.money(nextPayout.feeMinor, currency) })}
+									</Txt>
 									{needsAccount ? <Txt tone="note">{i18n.t("Rewards.needsAccount")}</Txt> : null}
 								</>
 							) : (
@@ -136,7 +139,7 @@ export function MyPostRewardsView({
 	);
 }
 
-/** 確定した報酬の合計が最低額に達した月の、翌月の振込日に振り込むこと */
+/** 確定した報酬の合計が最低額に達した月の、翌月の振込日に振り込むことと、手数料の負担 */
 export const payoutRule = (
 	money: (amountMinor: number, currency: string) => string,
 	{ minPayoutMinor, currency, payoutDay }: PayoutTerms,

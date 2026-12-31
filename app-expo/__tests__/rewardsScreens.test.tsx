@@ -91,7 +91,7 @@ const post = (n: number, extra: Partial<PostReward> = {}): PostReward => ({
 	...extra,
 });
 /** 実際の条件とは別の値 */
-const TERMS = { currency: "JPY", minPayoutMinor: 2000, payoutDay: 20 };
+const TERMS = { currency: "JPY", minPayoutMinor: 2000, payoutDay: 20, minPayoutFeeMinor: 400 };
 const RULES = {
 	currency: "JPY",
 	creatorRateBp: 5000,
@@ -217,11 +217,12 @@ describe("投稿の報酬", () => {
 		expect(has(root, "rewards-register-account")).toBe(false);
 	});
 
-	it("達したら振込の日と額を出し、振込先が未登録の人にだけ登録の操作を出す", async () => {
-		const nextPayout = { on: "2027-01-15", amountMinor: 3500 };
+	it("達したら振込の日と、手数料を引いた額を出し、振込先が未登録の人にだけ登録の操作を出す", async () => {
+		const nextPayout = { on: "2027-01-15", amountMinor: 3090, feeMinor: 410 };
 		respond({ [MINE]: mine({ confirmedMinor: 3500, nextPayout }) });
 		const root = await render(<RewardsScreen />);
-		expect(textOf(root, "rewards-next-payout")).toBe("1月15日(金)に3,500円を振込");
+		expect(textOf(root, "rewards-next-payout")).toBe("1月15日(金)に3,090円を振込");
+		expect(textOf(root, "rewards-payout-fee")).toBe("振込手数料の見込み 410円を引いた額です。");
 		expect(has(root, "rewards-remaining")).toBe(false);
 		await press(root, "rewards-register-account");
 		expect(mockPush).toHaveBeenLastCalledWith({
@@ -367,13 +368,15 @@ describe("投稿した店舗への応援", () => {
 });
 
 describe("振込", () => {
-	it("履歴に、日付・状態・額を出す", async () => {
-		const item = { id: "1", on: "2026-12-15", amountMinor: 3150, currency: "JPY" };
+	it("履歴に、日付・状態・口座に届いた額と、報酬・手数料の内訳を出す", async () => {
+		const item = { id: "1", on: "2026-12-15", amountMinor: 2640, feeMinor: 510, currency: "JPY" };
 		respond({ [`${MINE}/payouts`]: { items: [{ ...item, status: "paid" }], payoutTerms: TERMS } });
-		expect(textOf(await render(<RewardPayoutsScreen />), "reward-payout")).toBe("2026年12月15日 振込済み 3,150円");
+		expect(textOf(await render(<RewardPayoutsScreen />), "reward-payout")).toBe(
+			"2026年12月15日 振込済み 2,640円 報酬 3,150円・手数料 510円",
+		);
 		respond({ [`${MINE}/payouts`]: { items: [], payoutTerms: TERMS } });
 		expect(textOf(await render(<RewardPayoutsScreen />), "reward-payouts-empty")).toContain(
-			"合計2,000円に達した月の翌月20日に、登録した振込先へ振り込みます。",
+			"合計2,000円に達した月の翌月20日に、登録した振込先へ振り込みます。振込手数料は報酬から差し引きます。",
 		);
 	});
 
@@ -382,6 +385,9 @@ describe("振込", () => {
 		respond({ [ACCOUNT]: { account: null, payoutTerms: TERMS }, [`${ACCOUNT}/registrations`]: { url } });
 		const root = await render(<PayoutAccountScreen />);
 		expect(root.findAll((node) => node.type === ("TextInput" as never))).toHaveLength(0);
+		// 手数料の負担は、登録へ進む前に示す
+		expect(textOf(root, "payout-account")).toContain("振込手数料 約400円（2,000円の場合）");
+		expect(has(root, "payout-account-fee-note")).toBe(true);
 		mockOpenPayment.mockImplementationOnce(async () => {
 			respond({ [ACCOUNT]: { account: { bankName: "見本銀行", last4: "0123" }, payoutTerms: TERMS } });
 		});
@@ -448,5 +454,6 @@ describe("計算の方法", () => {
 		expect(example).toContain("投稿B 4人 8点 400円");
 		expect(example).toContain("合計 10人 20点 1,000円");
 		expect(textOf(root, "reward-how-refund")).toContain("応援した人へ全額を返金し、報酬はありません");
+		expect(textOf(root, "reward-how-own-support")).toBe("ご自身が応援した分からは、ご自身の投稿に報酬は出ません。");
 	});
 });
