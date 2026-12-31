@@ -264,8 +264,8 @@ const postIdOf = (shop: Shop, plan: Plan, post: PlannedPost) =>
 	seedId(`${shop.key}:campaign-post:${plan.key}:${post.creator}`);
 
 export async function writeCampaigns(tx: Tx, shops: readonly Shop[], context: CampaignContext): Promise<void> {
-	await writeRule(tx);
-	await writeCreators(tx, context.nowMs);
+	const ruleId = await writeRule(tx);
+	await writeCreators(tx, ruleId, context.nowMs);
 	const plans = plansOf(context.today);
 	const money = new AdsMoney();
 	for (const shop of shops) {
@@ -279,20 +279,21 @@ export async function writeCampaigns(tx: Tx, shops: readonly Shop[], context: Ca
 	await assertCoverage(tx);
 }
 
-const ruleIdOf = (version: number) => seedId(`ads:rule:${version}`);
-
-async function writeRule(tx: Tx): Promise<void> {
+/** 同じ版が既にある DB（手元の API が登録したものなど）では、その行を使う */
+async function writeRule(tx: Tx): Promise<string> {
+	const { version } = DEVELOPMENT_ADS_RULE;
 	await tx.rule_versions.createMany({
 		data: {
 			...DEVELOPMENT_ADS_RULE,
-			id: ruleIdOf(DEVELOPMENT_ADS_RULE.version),
+			id: seedId(`ads:rule:${version}`),
 			valid_from: new Date("2026-01-02"),
 		},
 		skipDuplicates: true,
 	});
+	return (await tx.rule_versions.findFirstOrThrow({ where: { version }, select: { id: true } })).id;
 }
 
-async function writeCreators(tx: Tx, nowMs: number): Promise<void> {
+async function writeCreators(tx: Tx, ruleId: string, nowMs: number): Promise<void> {
 	await tx.users.createMany({
 		data: CREATORS.map(({ userId, name, username }) => ({
 			id: userId,
@@ -316,7 +317,7 @@ async function writeCreators(tx: Tx, nowMs: number): Promise<void> {
 			// 停止は、振込の一覧を作った後に行う（settle）
 			status: "active",
 			terms_version: termsOf(account),
-			terms_rule_version_id: ruleIdOf(DEVELOPMENT_ADS_RULE.version),
+			terms_rule_version_id: ruleId,
 			terms_agreed_at: agreedAt,
 			created_at: agreedAt,
 		})),
@@ -326,7 +327,7 @@ async function writeCreators(tx: Tx, nowMs: number): Promise<void> {
 			id: seedId(`ads:consent:${userId}`),
 			creator_user_id: userId,
 			terms_version: termsOf(account),
-			rule_version_id: ruleIdOf(DEVELOPMENT_ADS_RULE.version),
+			rule_version_id: ruleId,
 			is_adult_confirmed: true,
 			resident_country: "JP",
 			agreed_at: agreedAt,

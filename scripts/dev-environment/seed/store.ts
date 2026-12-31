@@ -276,6 +276,10 @@ async function main(): Promise<void> {
 						select: { id: true },
 					});
 				}
+				// 予約の明細に、予約した時点のコースの説明文を残す。台帳を書くときは、まだ説明文が無い
+				await tx.$executeRaw`
+					UPDATE booking.reservation_courses line SET content = course.description
+					FROM booking.courses course WHERE course.id = line.course_id AND course.store_id = ${storeId}::uuid`;
 				const recentDays = days.filter((day) => day.serviceDate >= addDays(today, -RECENT_DAYS));
 				const context: RecordContext = { nowMs, today, days: recentDays, phone: shop.phoneE164 };
 				await writeStoreRecords(tx, shop, context);

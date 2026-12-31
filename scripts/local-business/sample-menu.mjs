@@ -140,9 +140,12 @@ const GRAND = {
 				description: "にんにく醤油に一晩漬けています",
 				isSignature: true,
 				labels: ["popular"],
+				// 昼も夜も提供し、昼だけ価格が違う料理
+				lunchPriceAmount: 580,
 				options: [
 					{ kind: "size", name: "大盛り（8 個）", priceDelta: 280 },
 					{ kind: "addition", name: "タルタルソース", priceDelta: 100 },
+					{ kind: "addition", name: "ごはんとみそ汁", priceDelta: 150, servingSlot: "lunch" },
 				],
 				...listed(["chicken", "wheat", "soybean", "egg"]),
 				...en("Fried chicken"),
@@ -232,6 +235,8 @@ const added = [
 	)),
 ];
 await call("POST", "/menu-items/stock", { itemIds: [grand[1].id], state: "today" });
+const karaage = grand.find(({ name }) => name === "鶏の唐揚げ");
+await call("POST", "/menu-items/stock", { itemIds: [karaage.id], state: "today", slot: "lunch" });
 if (args.big) {
 	const names = ["ねぎま", "つくね", "唐揚げ", "刺身", "冷奴", "枝豆", "焼きそば", "お茶漬け", "酢の物", "玉子焼き"];
 	const sections = Object.fromEntries(
