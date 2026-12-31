@@ -128,6 +128,8 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
           COMMIT_ID: ${{ github.sha }}
+          # 紹介サイトの料金の表示。開発用のサイトには渡さない（渡さない場合、料金の節を表示しない）
+          SITE_PRICING: ${{ inputs.target == 'production' && vars.SITE_PRICING || '' }}
         run: |
           set -euo pipefail
           (cd app-expo && pnpx eas-cli env:pull "$TARGET" --non-interactive --path "$RUNNER_TEMP/eas.env")
@@ -148,6 +150,7 @@ jobs:
             echo "VITE_APP_VERSION=$(node -p "require('./app-business/package.json').version")"
             # 部品の見本（/dev/ui）と手元の鍵で入る口は、開発用のサイトにだけ付ける
             if [ "$TARGET" = "development" ]; then echo "VITE_ENABLE_DEV_TOOLS=1"; fi
+            if [ -n "$SITE_PRICING" ]; then echo "VITE_SITE_PRICING=$(jq -c . <<< "$SITE_PRICING")"; fi
           } >> "$GITHUB_ENV"
 
       - name: ビルド
