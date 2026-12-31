@@ -66,13 +66,22 @@ export const DISHES: readonly Dish[] = [
 	{ name: "生ビール", category: "ビール", section: "飲み物", price: 600, photo: "beer" },
 	{ name: "レモンサワー", category: "サワー", section: "飲み物", price: 520, photo: "lemon-sour" },
 ];
+/** 公開の条件（10 品以上）を満たす品数にするため、料理の一覧だけに加える 1 品 */
+const DESSERT: Dish = {
+	name: "クレームブリュレ",
+	category: "クレームブリュレ",
+	section: "デザート",
+	price: 480,
+	photo: "creme-brulee",
+};
 
 /** 料理の画面。登録した内容は、その場で一覧に反映される */
 export async function openSampleDishes(page: Page, uploads: readonly string[] = []): Promise<FakeDishes> {
 	const dishes = await openDishes(page, 1);
 	const { catalog } = dishes;
 	const [blank] = catalog.items as [MenuItem];
-	const sections = [...new Set(DISHES.map(({ section }) => section))].map((name, index) => ({
+	const list = [...DISHES, DESSERT];
+	const sections = [...new Set(list.map(({ section }) => section))].map((name, index) => ({
 		id: idOf(100 + index),
 		name,
 		translations: {},
@@ -81,7 +90,7 @@ export async function openSampleDishes(page: Page, uploads: readonly string[] = 
 	dishes.catalog = {
 		...catalog,
 		sections,
-		items: DISHES.map(({ name, category, section, price, photo }, index) => ({
+		items: list.map(({ name, category, section, price, photo }, index) => ({
 			...blank,
 			id: idOf(1000 + index),
 			name,
@@ -108,6 +117,24 @@ export async function openSampleDishes(page: Page, uploads: readonly string[] = 
 	return dishes;
 }
 
+/** 来店と通知の場面で使用するお客様。画面に表示する氏名は、台帳の見本の氏名（isGuest）を TEXTS で置き換えたもの */
+export const GUEST = { name: "Emily Carter", email: "emily.carter@example.com", otherEmail: "emily.c@example.com" };
+export const isGuest = ({ guestName }: { guestName: string | null }) => guestName?.startsWith(GUEST.name) ?? false;
+/** 予約経路の名称とお客様のメールアドレスを、見本の内容に置き換える */
+const named = (state: LedgerState): LedgerState => ({
+	...state,
+	reservations: Object.fromEntries(
+		Object.entries(state.reservations).map(([id, row]) => [
+			id,
+			{
+				...row,
+				sourceMedia: row.sourceMedia && "グルメサイト（見本）",
+				guestEmail: isGuest(row) ? GUEST.email : row.guestEmail,
+			},
+		]),
+	),
+});
+
 let movable: Movable | undefined;
 /**
  * 予約台帳の見本。台帳を表示するすべての場面で、同じ予約を使用する。
@@ -115,7 +142,7 @@ let movable: Movable | undefined;
  */
 export function sampleMovable(): Movable {
 	if (movable) return movable;
-	const many = ledgerOf("many");
+	const many = named(ledgerOf("many"));
 	const waiting = Object.values(many.reservations).find((row) => row.isUnassigned && row.partySize === 6)!;
 	const nine = Object.values(many.tables).find((table) => table.name === "T9")!;
 	const assigned = after(many, { type: "seating.assign", reservationId: waiting.id, tableIds: [nine.id], lock: false });

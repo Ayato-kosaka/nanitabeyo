@@ -9,7 +9,17 @@ import { openSetup } from "../support/storeSetup";
 import { TODAY } from "../support/test";
 import type { Flow } from "./flows";
 import { SHOP } from "./open";
-import { DISHES, floorFrom, openNewOwner, openSampleDishes, photoFile, sampleLedger, sampleMovable } from "./sample";
+import {
+	DISHES,
+	floorFrom,
+	GUEST,
+	isGuest,
+	openNewOwner,
+	openSampleDishes,
+	photoFile,
+	sampleLedger,
+	sampleMovable,
+} from "./sample";
 
 /** アカウントの作成・店舗の登録・料理の登録・席の入れ替え・お客様への通知の場面。場面の順は flows.ts で決める */
 const button = (at: Page | Locator, name: string | RegExp) =>
@@ -111,12 +121,8 @@ const storeSetup: Flow = {
 			scene.say("契約する会社名と、担当者のお名前を入力します");
 			const company = page.getByLabel(/^契約する会社名または屋号/);
 			await scene.zoom(company, page.getByLabel(/^お名前/));
-			// 店舗名が入力されているため、削除してから入力する
-			await company.fill("");
 			await scene.type(company, "灯り商店");
-			const owner = page.getByLabel(/^お名前/);
-			await owner.fill("");
-			await scene.type(owner, "宇佐美 千歳");
+			await scene.type(page.getByLabel(/^お名前/), "宇佐美 千歳");
 			scene.hold(0.6);
 			await scene.zoom();
 			await scene.tap(button(page, "この店舗を登録する"), { wait: steps });
@@ -136,7 +142,6 @@ const storeSetup: Flow = {
 			const roomSeats = seats("個室1室あたりの人数");
 			await scene.type(seats("個室"), String(SEATS.privateRooms));
 			await scene.see(roomSeats);
-			await roomSeats.fill("");
 			await scene.type(roomSeats, String(SEATS.privateRoomSeats));
 			await scene.reveal(page.getByText("作成される配置"), 0.12);
 			scene.hold(1.6);
@@ -154,7 +159,7 @@ const storeSetup: Flow = {
 const floorSetup: Flow = {
 	id: "flow-floor-setup",
 	title: "店舗の登録（席とフロア）",
-	text: "配置図の上で、卓の位置・卓名・人数を変更する。変更は、予約台帳の配席とネット予約の空席に反映される。",
+	text: "配置図の上で、卓の位置と卓名を変更する。変更は、予約台帳の配席とネット予約の空席に反映される。",
 	chapter: "store",
 	device: "pc",
 	poster: 1,
@@ -166,22 +171,22 @@ const floorSetup: Flow = {
 		await table("T10").first().waitFor();
 		return async (scene) => {
 			await scene.start();
-			scene.say("登録した席数から作成された配置図を、店内に合わせて変更します");
+			scene.say("席数から作成された配置図を、店内に合わせて変更します");
 			scene.hold(1.4);
 			const box = (await table("T10").first().boundingBox())!;
 			scene.say("卓はドラッグで移動できます");
 			await scene.drag(table("T10").first(), [box.x + box.width / 2 + 40, box.y + box.height / 2 + 90]);
 			scene.hold(1);
 			await scene.still("卓をドラッグして、実際の配置に合わせる。", table("T10").first());
-			scene.say("卓を選択すると、卓名・席種・人数を変更できます");
+			scene.say("卓を選択して、卓名を変更します");
 			const name = page.getByLabel("卓名", { exact: true });
 			await scene.tap(table("T10"), { wait: name });
-			await name.fill("");
+			await scene.zoom(table("T10"), name);
 			await scene.type(name, "窓側");
 			scene.hold(1.2);
 			await scene.still("卓名・席種・最多人数・配席の優先度を、卓ごとに設定する。");
 			await scene.tap(button(page, "保存する"), { wait: page.getByTestId("toast") });
-			scene.say("保存した内容は、予約台帳とネット予約の空席に反映されます");
+			scene.say("保存した内容は、予約台帳とネット予約に反映されます");
 			scene.hold(2);
 			await scene.still("保存した配置は、予約台帳のフロアに表示される。");
 		};
@@ -210,18 +215,19 @@ const dishNew: Flow = {
 			await scene.still("料理の一覧。写真・価格・公開の状態・売り切れを確認できる。");
 			scene.say("「料理を登録する」を選択します");
 			await scene.tap(button(page, "料理を登録する").filter({ visible: true }), { wait: name });
-			scene.say("縦長の写真を選択します。複数枚をまとめて登録できます");
+			scene.say("縦長の写真を選択します。複数枚を登録できます");
 			page.once("filechooser", (chooser) => void chooser.setFiles(photos.map(photoFile)));
 			await scene.tap(page.getByText("端末から選択する").first(), {
 				wait: page.getByRole("button", { name: "3点目の操作" }),
 			});
 			scene.hold(1.6);
 			await scene.still("先頭の写真が一覧の表紙になる。並び順と表示範囲は変更できる。");
-			scene.say("料理名を入力すると、料理の種類の候補を表示します");
+			scene.say("料理名を入力し、候補から料理の種類を選択します");
 			await scene.type(name, "鶏の唐揚げ");
 			const decide = button(page, "「唐揚げ」に決定する");
 			await scene.see(decide);
 			await scene.tap(decide);
+			scene.say("価格を入力します");
 			await scene.type(page.getByLabel("価格", { exact: true }), "680");
 			scene.say("お客様への表示を、登録の前に確認できます");
 			await scene.zoom(page.getByLabel("お客様への表示").first());
@@ -268,7 +274,7 @@ const reseat: Flow = {
 		const guest = "久遠寺 透子";
 		return async (scene) => {
 			await scene.start();
-			scene.say(`${clock}は、${fromB}と${fromA}に予約があり、6名が入る空席がありません`);
+			scene.say(`${clock}は、卓${fromB}・${fromA}に予約があり、6名の空席がありません`);
 			scene.hold(1.6);
 			await scene.zoom(ledger.card(first), ledger.card(second));
 			scene.hold(3);
@@ -278,7 +284,7 @@ const reseat: Flow = {
 			await scene.tap(button(page, "予約を登録する"), { wait: button(form, "6名") });
 			const time = form.getByRole("button", { name: `${clock} 席の移動が必要`, exact: true });
 			await scene.tap(button(form, "6名"), { wait: time });
-			scene.say("ほかの予約の席を移すと入る時刻を、区別して表示します");
+			scene.say("ほかの予約の席を移すと受け付けられる時刻を表示します");
 			await scene.tap(time, { wait: result });
 			await scene.zoom(time, result);
 			scene.hold(2.2);
@@ -287,13 +293,13 @@ const reseat: Flow = {
 			scene.say("お名前を入力し、「席の移動を確認する」を選択します");
 			await scene.type(form.getByLabel("お名前"), guest);
 			await scene.tap(button(form, "席の移動を確認する"), { wait: review });
-			scene.say("移す予約と、移動の前後の卓を確認して、登録します");
+			scene.say("移す予約と、移動の前後の卓を確認して登録します");
 			await scene.zoom(review);
 			scene.hold(3);
 			await scene.still("移す予約と、移動の前後の卓を、登録の前に確認する。", review);
 			await scene.zoom();
 			await scene.tap(button(review, "席を移して登録する"), { wait: ledger.card(guest) });
-			scene.say(`2組を${toB}と${toA}へ移し、空いた${table}に6名の予約を登録しました`);
+			scene.say(`2組を卓${toB}・${toA}へ移し、卓${table}に6名の予約を登録しました`);
 			scene.hold(2);
 			await scene.zoom(ledger.card(first), ledger.card(second), ledger.card(guest));
 			scene.hold(5);
@@ -304,7 +310,7 @@ const reseat: Flow = {
 
 const tableChange: Flow = {
 	id: "flow-table-change",
-	title: "席の変更",
+	title: "卓の変更",
 	text: "予約の詳細から卓を選択するか、台帳の上でドラッグして、卓を変更する。直後は 1 回の操作で元に戻せる。",
 	chapter: "store",
 	device: "pc",
@@ -325,24 +331,25 @@ const tableChange: Flow = {
 			scene.say("予約を選択し、「卓を変更する」を選択します");
 			await scene.tap(card, { wait: button(ledger.panel, "卓を変更する") });
 			await scene.tap(button(ledger.panel, "卓を変更する"), { wait: picker });
-			await scene.zoom(picker);
-			scene.say("卓ごとに、空席の状況と人数の条件を確認できます");
-			scene.hold(2);
+			scene.say("卓ごとに、選択できるかどうかと理由を表示します");
+			const choice = (table: string) => picker.getByRole("button", { name: new RegExp(`^${table}\\s`) });
+			await scene.zoom(choice(near), picker.getByText(/と重複します$/).first());
+			scene.hold(2.6);
 			await scene.still("移動できる卓と、移動できない理由を表示する。", picker);
-			await scene.tap(picker.getByRole("button", { name: new RegExp(`^${to}\\s`) }), {
-				wait: page.getByTestId("toast"),
-			});
+			await scene.tap(choice(to), { wait: page.getByTestId("toast") });
 			await scene.zoom();
-			scene.say(`${to}へ変更しました。「元に戻す」も選択できます`);
-			scene.hold(1.6);
+			scene.say(`卓${to}へ変更しました。「元に戻す」で取り消せます`);
+			await scene.zoom(page.getByTestId("toast"));
+			scene.hold(1.8);
 			await scene.still("変更した直後は、「元に戻す」で取り消せる。", page.getByTestId("toast"));
 			scene.say("台帳の上で予約をドラッグしても、卓を変更できます");
 			// 詳細を閉じると、予約の時間帯がすべて表示される
+			await scene.zoom();
 			await scene.tap(button(ledger.panel, "閉じる"));
 			const lane = (await ledger.lane(near).boundingBox())!;
 			const box = (await card.boundingBox())!;
 			await scene.drag(card, [box.x + 40, lane.y + 26]);
-			await scene.zoom(card, ledger.lane(near).locator("[data-lane-label]"));
+			await scene.zoom(page.getByTestId("toast"));
 			scene.hold(1.8);
 			await scene.still("ドラッグした先の卓へ、予約が移動する。", card);
 		};
@@ -351,20 +358,17 @@ const tableChange: Flow = {
 
 const guestMessages: Flow = {
 	id: "flow-guest-messages",
-	title: "予約の通知の送信の記録",
+	title: "お客様への通知の記録と再送信",
 	text: "予約の確定と来店前の確認の通知について、送信の結果を予約ごとに確認し、未達の場合は宛先を修正して再送信する。",
 	chapter: "store",
 	device: "pc",
 	poster: 1,
 	open: async ({ page }) => {
 		const store = await openStore(page, { ledger: sampleLedger() });
-		const row = Object.values(store.state.reservations)
-			.filter((one) => one.status === "confirmed" && one.guestName && one.guestPhoneE164 && one.guestEmail)
-			.filter((one) => one.startMs > store.nowMs() + 10 * 60_000)
-			.sort((a, b) => a.startMs - b.startMs)[0]!;
+		const row = Object.values(store.state.reservations).find(isGuest)!;
 		const recipient = maskRecipient(row.guestEmail!);
 		store.messages.records = [
-			record(3, row, { recipient, kind: "reminder", status: "bounced", error: "address_unknown" }),
+			record(3, row, { recipient, kind: "reminder", status: "bounced", error: "unreachable" }),
 			record(30, row, { recipient, kind: "confirmed", status: "delivered" }),
 		];
 		await page.goto(`${store.root}/ledger/list?date=${TODAY}`);
@@ -378,30 +382,30 @@ const guestMessages: Flow = {
 		const dialog = page.getByRole("dialog", { name: "宛先を修正して再送信する" });
 		return async (scene) => {
 			await scene.start();
-			scene.say("予約の一覧で、来店前の確認への回答を確認します");
+			scene.say("予約の一覧で、来店前の確認メールへの回答を確認します");
 			await scene.reveal(item, 0.4);
 			scene.hold(1.4);
 			await scene.zoom(item.getByText("回答なし").first());
 			scene.hold(2.4);
 			await scene.zoom();
-			scene.say("予約の詳細に、通知の種類・日時・結果を表示します");
-			await page.goto(`${store.root}/reservations/${row.id}?date=${TODAY}`);
-			await scene.see(resend);
+			scene.say("予約を選択し、予約の詳細を開きます");
+			const more = page.getByRole("link", { name: "予約の内容・変更履歴を開く" }).filter({ visible: true });
+			await scene.tap(item.getByRole("button").first(), { wait: more });
+			await scene.tap(more, { wait: resend });
+			scene.say("通知が届いたかどうかを「到達」「未達」で表示します");
 			await scene.reveal(section, 0.15);
 			await scene.zoom(section);
-			scene.hold(2.2);
+			scene.hold(2.6);
 			await scene.still("到達と未達を、通知ごとに確認できる。", section);
-			scene.say("未達の場合は、宛先を修正して再送信します");
+			scene.say("通知が届かなかった場合は、宛先を修正して再送信します");
 			await scene.tap(resend, { wait: dialog });
 			const email = dialog.getByLabel("メールアドレス");
 			await scene.zoom(dialog);
-			// 登録済みのメールアドレスが入力されているため、削除してから入力する
-			await email.fill("");
-			await scene.type(email, "hanako.new@example.com");
+			await scene.type(email, GUEST.otherEmail);
 			await scene.tap(button(dialog, "再送信する"), {
 				wait: page.getByTestId("reservation-messages").getByRole("listitem").nth(2),
 			});
-			scene.say("再送信の結果も、同じ欄に記録します");
+			scene.say("再送信の結果も、同じ欄に記録されます");
 			await scene.zoom(section);
 			scene.hold(2.6);
 			await scene.still("再送信の記録が加わり、未達の表示は消える。", section);
