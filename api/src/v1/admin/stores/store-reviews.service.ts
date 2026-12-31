@@ -20,6 +20,8 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import { LedgerWriter } from '../../../core/ledger';
+import { ReportedChangesService } from '../../business/content/reported-changes.service';
 import { DocumentFiles } from '../../business/stores/document-files';
 import { OwnershipService } from '../../business/stores/ownership.service';
 import {
@@ -75,6 +77,8 @@ export class StoreReviewsService {
     private readonly page: PageService,
     private readonly documents: DocumentFiles,
     private readonly audit: AuditService,
+    private readonly reported: ReportedChangesService,
+    private readonly ledger: LedgerWriter,
   ) {}
 
   // ---- 本人確認 ----
@@ -248,7 +252,7 @@ export class StoreReviewsService {
     input: Decision,
   ): Promise<void> {
     const userId = profileUserId(actor);
-    await this.transaction.run(async (tx) => {
+    const { storeId, seq } = await this.transaction.run(async (tx) => {
       const request = await tx.store_change_requests.findUnique({
         where: { id },
         select: { store_id: true },
@@ -280,6 +284,17 @@ export class StoreReviewsService {
       } else if (row.kind === 'new_restaurant') {
         await this.markRejected(tx, row.store_id);
       }
+      const seq = await this.reported.settle(
+        tx,
+        {
+          storeId: row.store_id,
+          organizationId: store.organization_id,
+          personId: row.requested_by,
+        },
+        store.restaurant_id,
+        row,
+        input.decision === 'approve',
+      );
       await this.audit.record(tx, {
         organizationId: store.organization_id,
         storeId: row.store_id,
@@ -291,7 +306,9 @@ export class StoreReviewsService {
         targetId: id,
         detail: { kind: row.kind },
       });
+      return { storeId: row.store_id, seq };
     });
+    if (seq !== null) this.ledger.announce(storeId, seq);
   }
 
   private async applyChange(

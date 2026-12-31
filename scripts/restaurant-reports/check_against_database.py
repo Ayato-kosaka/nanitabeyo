@@ -89,6 +89,7 @@ class EndToEndTest(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.cur.execute("ALTER TABLE restaurant_reports DROP CONSTRAINT IF EXISTS test_block")
+        self.cur.execute("DELETE FROM business.stores WHERE restaurant_id = %s", (self.restaurant,))
         self.cur.execute("DELETE FROM restaurants WHERE id = %s", (self.restaurant,))
         self.conn.close()
         self.server.shutdown()
@@ -132,6 +133,37 @@ class EndToEndTest(unittest.TestCase):
         self.cur.execute("UPDATE restaurant_reports SET github_issue_number = NULL WHERE restaurant_id = %s", (self.restaurant,))
         self.assertEqual(self.run_script().returncode, 0)
         self.assertEqual((len(FakeGitHub.issues), self.numbers()), (2, [1, 2]))
+
+    def test_contracted_store_waits_and_is_not_identified(self) -> None:
+        organization, store = str(uuid.uuid4()), str(uuid.uuid4())
+        self.cur.execute(
+            "INSERT INTO business.organizations (id, name, created_by) VALUES (%s, 'テスト', %s)",
+            (organization, organization),
+        )
+        self.cur.execute(
+            "INSERT INTO business.stores (id, organization_id, display_name, timezone, restaurant_id, verification_status,"
+            " verified_at) VALUES (%s, %s, 'テスト店', 'Asia/Tokyo', %s, 'verified', now())",
+            (store, organization, self.restaurant),
+        )
+        # 契約の前に届いた報告も、店舗が回答できるため、期限まで待つ
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertEqual(self.numbers(), [None, None])
+        self.cur.execute(
+            "UPDATE restaurant_reports SET store_id = %s, store_answer = 'accepted', store_answered_by = %s,"
+            " store_answered_at = now() WHERE restaurant_id = %s AND field = 'name'",
+            (store, organization, self.restaurant),
+        )
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertEqual(sorted(self.numbers(), key=str), [1, None])
+        # 店舗へ渡す前（store_id が空欄）に期限を過ぎた報告も、店舗を特定できる情報を載せない
+        self.cur.execute(
+            "UPDATE restaurant_reports SET created_at = now() - interval '8 days'"
+            " WHERE restaurant_id = %s AND store_id IS NULL",
+            (self.restaurant,),
+        )
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertEqual(sorted(self.numbers(), key=str), [1, 2])
+        self.assertNotIn(self.restaurant, json.dumps(FakeGitHub.issues))
 
     def test_database_error_does_not_leak_the_row(self) -> None:
         # 番号の書き戻しで制約に触れると、Postgres のエラー文には行の中身が全部入る

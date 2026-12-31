@@ -5,7 +5,8 @@
 // ここで守るのは «オーナーと合意した受け入れ条件がコードのどこに現れているか»:
 //   条件 5  報告しても `restaurants` を更新しない（このサービスは店を 1 行も書かない）
 //   条件 6  `pending` として残る
-//   条件 10 同一ユーザー × 同一店 × 同一項目は 1 件（二重は 409 ではなく既存の受付番号）
+//   条件 10 同一ユーザー × 同一店 × 同一項目の未処理の報告は 1 件（二重は 409 ではなく既存の受付番号）
+//   #2377   「誤りではない」とされた報告と同じ人の同じ項目は、30 日間受け付けない
 //   共通    報告者は body ではなく JWT の uid から埋める
 //   共通    ユーザーの自由入力（proposedValue）をログへ出さない
 //
@@ -30,8 +31,10 @@ import { plainToInstance } from 'class-transformer';
 import { validate as validateDto } from 'class-validator';
 import {
   RESTAURANT_REPORT_FIELDS,
+  RESTAURANT_REPORT_FIELDS_WITH_OPTIONAL_VALUE,
   RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE,
   RESTAURANT_REPORT_PROPOSED_VALUE_MAX_LENGTH,
+  RESTAURANT_REPORT_REPEAT_DAYS,
 } from '@shared/v1/constants/restaurantReports';
 
 import { RestaurantReportsController } from './restaurant-reports.controller';
@@ -51,6 +54,12 @@ const FIELDS_WITH_VALUE = RESTAURANT_REPORT_FIELDS.filter(
   (f) => !RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE.includes(f),
 );
 
+/** 値が必須の項目 */
+const FIELDS_REQUIRING_VALUE = FIELDS_WITH_VALUE.filter(
+  (f) => !RESTAURANT_REPORT_FIELDS_WITH_OPTIONAL_VALUE.includes(f),
+);
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+
 /** Prisma の一意制約違反（P2002）を模した例外 */
 const uniqueViolation = () =>
   Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
@@ -69,7 +78,7 @@ describe('RestaurantReportsService', () => {
   let service: RestaurantReportsService;
   let repository: {
     create: jest.Mock;
-    findByReporterAndTarget: jest.Mock;
+    findLatest: jest.Mock;
     existsRestaurant: jest.Mock;
   };
   let logger: {
@@ -86,7 +95,7 @@ describe('RestaurantReportsService', () => {
       create: jest
         .fn()
         .mockResolvedValue({ id: 'report-1', status: 'pending' }),
-      findByReporterAndTarget: jest.fn().mockResolvedValue(null),
+      findLatest: jest.fn().mockResolvedValue(null),
       existsRestaurant: jest.fn().mockResolvedValue(true),
     };
     logger = {
@@ -143,15 +152,42 @@ describe('RestaurantReportsService', () => {
 
     it('二重報告は 409 ではなく既存の受付番号を返す（受け入れ条件 10）', async () => {
       repository.create.mockRejectedValue(uniqueViolation());
-      repository.findByReporterAndTarget.mockResolvedValue({
+      repository.findLatest.mockResolvedValue({
         id: 'report-existing',
-        status: 'rejected',
+        status: 'pending',
+        resolved_at: null,
       });
 
       await expect(service.create(d(), REPORTER)).resolves.toEqual({
         reportId: 'report-existing',
+        status: 'pending',
+        alreadyReported: true,
+      });
+    });
+
+    it('「誤りではない」とされた後は、期間が過ぎるまで受け付けない。対応済みの後は受け付ける (番号 11)', async () => {
+      const latest = (status: string, days: number) =>
+        repository.findLatest.mockResolvedValue({
+          id: 'report-latest',
+          status,
+          resolved_at: daysAgo(days),
+        });
+      latest('rejected', RESTAURANT_REPORT_REPEAT_DAYS - 1);
+      await expect(service.create(d(), REPORTER)).resolves.toEqual({
+        reportId: 'report-latest',
         status: 'rejected',
         alreadyReported: true,
+      });
+      expect(repository.create).not.toHaveBeenCalled();
+      latest('rejected', RESTAURANT_REPORT_REPEAT_DAYS + 1);
+      await expect(service.create(d(), REPORTER)).resolves.toMatchObject({
+        reportId: 'report-1',
+        alreadyReported: false,
+      });
+      latest('actioned', 0);
+      await expect(service.create(d(), REPORTER)).resolves.toMatchObject({
+        reportId: 'report-1',
+        alreadyReported: false,
       });
     });
 
@@ -185,7 +221,7 @@ describe('RestaurantReportsService', () => {
       },
     );
 
-    it.each(FIELDS_WITH_VALUE)(
+    it.each(FIELDS_REQUIRING_VALUE)(
       '%s は空白だけの入力を 400 で断る',
       async (field) => {
         await expect(
@@ -195,7 +231,19 @@ describe('RestaurantReportsService', () => {
       },
     );
 
-    it.each(FIELDS_WITH_VALUE)(
+    it.each(RESTAURANT_REPORT_FIELDS_WITH_OPTIONAL_VALUE)(
+      '%s は、値が無い報告と空白だけの報告を、値なしとして受け付ける (番号 22)',
+      async (field) => {
+        for (const proposedValue of [undefined, '   ']) {
+          await service.create(dto({ field, proposedValue }), REPORTER);
+          expect(repository.create).toHaveBeenLastCalledWith(
+            expect.objectContaining({ proposedValue: null }),
+          );
+        }
+      },
+    );
+
+    it.each(FIELDS_REQUIRING_VALUE)(
       '%s は値が無ければ 400 で断る',
       async (field) => {
         await expect(
@@ -242,7 +290,7 @@ describe('RestaurantReportsService', () => {
     await service.create(dto(), REPORTER);
     expect(Object.keys(repository)).toEqual([
       'create',
-      'findByReporterAndTarget',
+      'findLatest',
       'existsRestaurant',
     ]);
   });

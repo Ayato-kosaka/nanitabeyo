@@ -1,24 +1,36 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type answerReportInput,
   REPORT_ANSWER_DAYS,
   type ReportAnswer,
   type StoreReport,
   type StoreReportList,
 } from '@shared/contracts/voices';
-import type { RestaurantReportField } from '@shared/v1/constants/restaurantReports';
+import type {
+  RestaurantReportField,
+  RestaurantReportStatus,
+} from '@shared/v1/constants/restaurantReports';
+import type { z } from 'zod';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import {
   type ActorContext,
   AuditService,
   BusinessTransaction,
+  conflict,
   notFound,
   type StoreContext,
+  unprocessable,
 } from '../../../core/business';
 import { LedgerWriter } from '../../../core/ledger';
 import { hasBusinessStores } from '../../restaurants/managed-store';
 import { personOf } from '../media/photos.service';
+import { profileUserId } from '../stores/store-actor';
 import { lockActiveStore, lockOperator } from '../stores/store-lock';
 import { claimReports } from './claim-reports';
+import {
+  changeKindOf,
+  ReportedChangesService,
+} from './reported-changes.service';
 
 const REPORT = {
   id: true,
@@ -27,6 +39,7 @@ const REPORT = {
   store_answer: true,
   store_answered_at: true,
   created_at: true,
+  status: true,
   restaurants: { select: { name: true } },
 } satisfies Prisma.restaurant_reportsSelect;
 type Row = Prisma.restaurant_reportsGetPayload<{ select: typeof REPORT }>;
@@ -34,13 +47,13 @@ type Row = Prisma.restaurant_reportsGetPayload<{ select: typeof REPORT }>;
 const MAX_REPORTS = 200;
 
 /**
- * #2197 店舗情報の修正依頼（お客様の «この情報が違う»）を、先に店舗へ届ける。
+ * #2197 / #2377 店舗情報の修正依頼（お客様の «この情報が違う»）を、先に店舗へ届ける。
  *
  * 【設計】
- * - 本人確認の済んだ店舗がある店の依頼は、公開の場所（GitHub）に出さない。`store_id` が入った行は
- *   scripts/restaurant-reports が起票の対象から外す。
+ * - 契約店舗がある店の依頼は、運営の対応が必要になるまで、チケットを作らない（条件は operator-reports.ts）。
  * - 受付箱の項目の ID は依頼の ID と同じにする。どちらの画面で対応しても、もう片方が片付く。
- * - 店舗の答えで終わりにはしない（`status` は変えない）。最後に決めるのは運営。
+ * - 営業時間・メニュー・コースは、店舗の回答で完了する。店名と閉店は、店舗が認めると変更の申請を作り、運営が承認または
+ *   却下した時点で完了する（reported-changes.service.ts）。別の店舗へのなりすましと、誤って検索から外れることを防ぐため。
  */
 @Injectable()
 export class StoreReportsService {
@@ -48,6 +61,7 @@ export class StoreReportsService {
     private readonly transaction: BusinessTransaction,
     private readonly ledger: LedgerWriter,
     private readonly audit: AuditService,
+    private readonly changes: ReportedChangesService,
   ) {}
 
   /** 届いた依頼を店舗に渡す。担当する店舗が無ければ何もしない（運営が見る） */
@@ -110,27 +124,62 @@ export class StoreReportsService {
     store: StoreContext,
     actor: ActorContext,
     reportId: string,
-    answer: ReportAnswer,
+    { answer, name }: z.output<typeof answerReportInput>,
   ): Promise<StoreReport> {
     const { row, seq } = await this.transaction.run(async (tx) => {
-      await lockOperator(tx, store.storeId, store.restaurantId);
-      const seq = await this.ledger.changeInboxItem(
+      const { restaurantId } = await lockOperator(
         tx,
         store.storeId,
-        reportId,
-        () => ({ status: 'done', handledMs: Date.now() }),
+        store.restaurantId,
       );
+      await claimReports(tx, restaurantId, store.storeId);
+      const where = { id: reportId, store_id: store.storeId };
+      const report = await tx.restaurant_reports.findFirst({
+        where,
+        select: REPORT,
+      });
+      if (!report) throw notFound('NOT_FOUND');
+      // 同じ回答の送信し直し
+      if (report.store_answer === answer) return { row: report, seq: null };
+      const isFixed = answer === 'accepted';
+      const kind = isFixed ? changeKindOf(report.field) : undefined;
+      const newName = report.proposed_value ?? name ?? null;
+      if (kind === 'name' && !newName)
+        throw unprocessable('REPORT_NAME_REQUIRED');
+      const now = new Date();
       const { count } = await tx.restaurant_reports.updateMany({
-        where: { id: reportId, store_id: store.storeId },
+        where: { ...where, status: 'pending', store_answer: null },
         data: {
           store_answer: answer,
           store_answered_by: personOf(actor),
-          store_answered_at: new Date(),
-          updated_at: new Date(),
+          store_answered_at: now,
+          updated_at: now,
           lock_no: { increment: 1 },
+          ...(!kind && {
+            status: isFixed ? 'actioned' : 'rejected',
+            resolved_at: now,
+          }),
         },
       });
-      if (count === 0) throw notFound('NOT_FOUND');
+      // ほかの人が違う回答をしたか、運営が先に完了にした
+      if (count === 0) throw conflict('EDITED_BY_OTHERS');
+      if (kind)
+        await this.changes.request(
+          tx,
+          {
+            storeId: store.storeId,
+            organizationId: store.organizationId,
+            personId: profileUserId(actor),
+          },
+          restaurantId,
+          kind,
+          newName,
+        );
+      const seq = await this.changes.closeInboxItem(
+        tx,
+        store.storeId,
+        reportId,
+      );
       await this.audit.record(tx, {
         organizationId: store.organizationId,
         storeId: store.storeId,
@@ -159,4 +208,5 @@ const toReport = (row: Row): StoreReport => ({
   answeredMs: row.store_answered_at?.getTime() ?? null,
   createdMs: row.created_at.getTime(),
   answerByMs: row.created_at.getTime() + REPORT_ANSWER_DAYS * 86_400_000,
+  status: row.status as RestaurantReportStatus,
 });

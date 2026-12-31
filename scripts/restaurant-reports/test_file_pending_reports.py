@@ -9,7 +9,8 @@
 4. **うっかり本番へ起票しない**（環境は省略できず、本番は `--confirm-production` も要る）
 5. **DB のエラーの中身をログへ出さない**（ログも public）
 
-実際の DB と偽の GitHub に対して流す確認は `check_against_database.py`。
+実際の DB と偽の GitHub に対して流す確認は `check_against_database.py`。契約している店舗への報告を、運営の対応が
+必要になるまで起票しないことは、api の結合試験（`store-reports.int-spec.ts`）と `check_against_database.py` で確かめる。
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import pathlib
+import re
 import unittest
 
 MODULE_PATH = pathlib.Path(__file__).resolve().parent / "file_pending_reports.py"
@@ -30,7 +32,9 @@ REPORT = {
     "restaurant_id": "22222222-2222-4222-8222-222222222222",
     "field": "opening_hours",
     "created_at": "2026-09-24T12:00:00+00:00",
+    "is_contracted": False,
 }
+QUERIES = (mod.PENDING_SQL, mod.PENDING_WITHOUT_STORES_SQL)
 
 
 class IssueBodyTest(unittest.TestCase):
@@ -59,30 +63,42 @@ class IssueBodyTest(unittest.TestCase):
         self.assertNotIn("090-0000-0000", body)
         self.assertNotIn("u-1", body)
 
+    def test_contracted_store_is_not_identified(self) -> None:
+        """#2377 契約している店舗への指摘を、公開の場所に出さない。起票はするが、どの店舗かは書かない。"""
+        report = {**REPORT, "is_contracted": True}
+        body = mod.issue_body(report, web_base_url="https://example.com", schema="dev")
+        for text in (body, mod.issue_title(report)):
+            self.assertNotIn(REPORT["restaurant_id"], text)
+            self.assertNotIn("example.com", text)
+        self.assertEqual(mod.MARKER_RE.search(body).group(1), REPORT["id"])
+        self.assertIn("@Ayato-kosaka", body)
+
+    def test_every_field_has_a_label(self) -> None:
+        constants = (MODULE_PATH.parents[2] / "shared/api/v1/constants/restaurantReports.ts").read_text(encoding="utf-8")
+        listed = re.search(r"RESTAURANT_REPORT_FIELDS = \[(.*?)\]", constants, re.S).group(1)
+        self.assertEqual(set(re.findall(r'"(\w+)"', listed)), set(mod.FIELD_LABELS))
+
 
 class PendingSqlTest(unittest.TestCase):
     """⚠️ **«書かない» を気をつけで守らない。** 取ってこなければ差し込めない。"""
 
     def test_does_not_select_the_sensitive_columns(self) -> None:
-        select_clause = mod.PENDING_SQL.split("FROM")[0]
-        self.assertNotIn("proposed_value", select_clause)
-        self.assertNotIn("reporter_user_id", select_clause)
+        for sql in QUERIES:
+            self.assertNotIn("proposed_value", sql)
+            self.assertNotIn("reporter_user_id", sql)
 
     def test_only_takes_unfiled_pending_rows(self) -> None:
-        sql = " ".join(mod.PENDING_SQL.split())
-        self.assertIn("status = 'pending'", sql)
-        self.assertIn("github_issue_number IS NULL", sql)
-
-    def test_leaves_out_reports_passed_to_a_store(self) -> None:
-        sql = " ".join(mod.PENDING_SQL.split())
-        self.assertIn("to_jsonb(restaurant_reports) ->> 'store_id' IS NULL", sql)
+        for sql in QUERIES:
+            self.assertIn("status = 'pending'", sql)
+            self.assertIn("github_issue_number IS NULL", sql)
 
     def test_oldest_first(self) -> None:
-        sql = " ".join(mod.PENDING_SQL.split())
-        self.assertIn("ORDER BY created_at, id", sql)
+        self.assertIn("ORDER BY report.created_at, report.id", mod.PENDING_SQL)
+        self.assertIn("ORDER BY created_at, id", mod.PENDING_WITHOUT_STORES_SQL)
 
     def test_limit_is_bound_not_interpolated(self) -> None:
-        self.assertIn("LIMIT %(limit)s", mod.PENDING_SQL)
+        for sql in QUERIES:
+            self.assertIn("LIMIT %(limit)s", sql)
 
 
 class ArgsTest(unittest.TestCase):

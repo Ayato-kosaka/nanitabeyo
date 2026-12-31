@@ -11,8 +11,10 @@ import type {
   OpsStoreReport,
   storeReportDecisionInput,
 } from '@shared/contracts/ops';
-import { REPORT_ANSWER_DAYS } from '@shared/contracts/voices';
-import type { ContentReportReasonCode } from '@shared/v1/constants/contentReports';
+import type {
+  ContentReportReasonCode,
+  ContentReportTargetType,
+} from '@shared/v1/constants/contentReports';
 import type { RestaurantReportField } from '@shared/v1/constants/restaurantReports';
 import type { z } from 'zod';
 import { Prisma } from '../../../../../shared/prisma/client';
@@ -25,7 +27,9 @@ import {
   notFound,
   publishAlert,
   type Tx,
+  unprocessable,
 } from '../../../core/business';
+import { LedgerWriter } from '../../../core/ledger';
 import { StorageService } from '../../../core/storage/storage.service';
 import { buildCdnUrlFromPath } from '../../dish-media/dish-media-thumbnail';
 import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-media';
@@ -34,6 +38,11 @@ import {
   findMediaStop,
   stopStoreMedia,
 } from '../../dish-media/store-media-writes';
+import { findOperatorReports } from '../../business/content/operator-reports';
+import {
+  changeKindOf,
+  ReportedChangesService,
+} from '../../business/content/reported-changes.service';
 import {
   lockRelatedPosts,
   publishDraftPosts,
@@ -60,7 +69,6 @@ type ContentRow = {
   at: Date;
 };
 
-const DAY_MS = 86_400_000;
 /** 写真・動画の画像の保存先。SNS の投稿のサムネイルの複製も、ここにある */
 const MEDIA_IMAGE_DM = Prisma.sql`
   CASE WHEN dm.media_type = 'video' OR dm.owner_store_id IS NULL THEN NULLIF(dm.thumbnail_path, '') ELSE dm.media_path END`;
@@ -94,6 +102,7 @@ const PUBLISHED = Prisma.sql`
  * - 店舗の掲載は、公開の前に止めない（公開後に確認する）。止めたときは、理由を必ず店舗のオーナーへ知らせる。
  * - 利用者の口コミ・投稿は、ここから削除しない。削除は取り消せず、通報だけを根拠に消すと、低い評価を
  *   消すための通報が増える。運営は「掲載を継続する」か「責任者に確認を依頼する」までを決める。
+ * - 口コミへのコメントと店舗の返信は、通報を確認した上で、ここから削除できる（論理削除）。
  */
 @Injectable()
 export class ContentsService {
@@ -102,6 +111,8 @@ export class ContentsService {
     private readonly videos: VideosService,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
+    private readonly reported: ReportedChangesService,
+    private readonly ledger: LedgerWriter,
   ) {}
 
   async published(
@@ -144,35 +155,45 @@ export class ContentsService {
     actor: ActorContext,
     reason: string,
   ): Promise<void> {
-    await this.transaction.run(async (tx) => {
-      const by = { personId: personOf(actor), reason };
-      const storeId = await this.hide(tx, kind, id, by);
-      const store = await tx.stores.findUniqueOrThrow({
-        where: { id: storeId },
-        select: { organization_id: true },
-      });
-      const change = {
-        organizationId: store.organization_id,
-        storeId,
-      };
-      await this.audit.record(tx, {
-        ...change,
+    await this.transaction.run((tx) =>
+      this.stop(tx, kind, id, { personId: personOf(actor), reason }),
+    );
+  }
+
+  /** 公開を止めて、理由を店舗のオーナーへ知らせる */
+  private async stop(
+    tx: Tx,
+    kind: OpsContentKind,
+    id: string,
+    by: { personId: string; reason: string },
+  ): Promise<void> {
+    const { reason } = by;
+    const storeId = await this.hide(tx, kind, id, by);
+    const store = await tx.stores.findUniqueOrThrow({
+      where: { id: storeId },
+      select: { organization_id: true },
+    });
+    const change = {
+      organizationId: store.organization_id,
+      storeId,
+    };
+    await this.audit.record(tx, {
+      ...change,
+      action: 'content.unpublished',
+      targetType: kind,
+      targetId: id,
+      detail: { reason },
+    });
+    await publishAlert(tx, {
+      ...change,
+      event: 'store.review',
+      memberIds: await findOwnerIds(tx, store.organization_id),
+      params: {
         action: 'content.unpublished',
-        targetType: kind,
-        targetId: id,
-        detail: { reason },
-      });
-      await publishAlert(tx, {
-        ...change,
-        event: 'store.review',
-        memberIds: await findOwnerIds(tx, store.organization_id),
-        params: {
-          action: 'content.unpublished',
-          contentKind: kind,
-          body: reason,
-        },
-        key: `${kind}:${id}:${Date.now()}`,
-      });
+        contentKind: kind,
+        body: reason,
+      },
+      key: `${kind}:${id}:${Date.now()}`,
     });
   }
 
@@ -338,40 +359,15 @@ export class ContentsService {
   }: z.output<typeof opsQueueInput>): Promise<OpsStoreReport[]> {
     const isPending = status === 'pending';
     const { db } = this.transaction;
-    const answerBy = new Date(Date.now() - REPORT_ANSWER_DAYS * DAY_MS);
-    const waiting = await db.restaurant_reports.findMany({
-      where: {
-        store_id: { not: null },
-        status: 'pending',
-        store_answer: null,
-        created_at: { gte: answerBy },
-      },
-      distinct: ['store_id'],
-      select: { store_id: true },
-    });
-    const closed = await db.stores.findMany({
-      where: {
-        id: { in: waiting.flatMap((row) => row.store_id ?? []) },
-        status: 'closed',
-      },
-      select: { id: true },
-    });
+    const waiting = isPending ? await findOperatorReports(db, limit) : [];
+    const reasons = new Map(waiting.map(({ id, reason }) => [id, reason]));
     const rows = await db.restaurant_reports.findMany({
-      where: {
-        store_id: { not: null },
-        ...(isPending
-          ? {
-              status: 'pending',
-              // 回答の期限までは、店舗の対応を待つ。閉店した店舗は回答できないため、待たない
-              OR: [
-                { store_answer: { not: null } },
-                { created_at: { lt: answerBy } },
-                { store_id: { in: closed.map((store) => store.id) } },
-              ],
-            }
-          : { status: { not: 'pending' } }),
-      },
-      orderBy: isPending ? { created_at: 'asc' } : { resolved_at: 'desc' },
+      where: isPending
+        ? { id: { in: [...reasons.keys()] } }
+        : { status: { not: 'pending' } },
+      orderBy: isPending
+        ? [{ created_at: 'asc' }, { id: 'asc' }]
+        : { resolved_at: { sort: 'desc', nulls: 'last' } },
       take: limit,
       include: { restaurants: { select: { name: true } } },
     });
@@ -384,6 +380,7 @@ export class ContentsService {
     );
     return rows.map((row) => ({
       id: row.id,
+      reason: reasons.get(row.id) ?? null,
       storeName: names.get(row.store_id ?? '') ?? row.restaurants.name,
       restaurantId: row.restaurant_id,
       field: row.field as RestaurantReportField,
@@ -397,13 +394,39 @@ export class ContentsService {
     }));
   }
 
+  /**
+   * 店舗が認めた店名・閉店は、変更の申請の承認・却下で完了する。申請が残っている間は、ここから完了にできない。
+   * 申請を店舗が取り下げた後は、ここから完了にする
+   */
   async decideStoreReport(
     id: string,
     { decision, note }: z.output<typeof storeReportDecisionInput>,
   ): Promise<void> {
-    await this.transaction.run(async (tx) => {
+    const { storeId, seq } = await this.transaction.run(async (tx) => {
+      const found = await tx.restaurant_reports.findUnique({
+        where: { id },
+        select: { store_id: true },
+      });
+      if (!found) throw notFound('NOT_FOUND');
+      const storeId = found.store_id;
+      if (storeId) await lockStores(tx, [storeId]);
+      // 鍵を待つ間に、店舗が回答した場合がある
+      const report = await tx.restaurant_reports.findUniqueOrThrow({
+        where: { id },
+        select: { field: true, store_answer: true },
+      });
+      const kind =
+        report.store_answer === 'accepted'
+          ? changeKindOf(report.field)
+          : undefined;
+      if (storeId && kind) {
+        const requests = await tx.store_change_requests.count({
+          where: { store_id: storeId, kind, status: 'pending' },
+        });
+        if (requests > 0) throw conflict('CHANGE_REQUEST_PENDING');
+      }
       const { count } = await tx.restaurant_reports.updateMany({
-        where: { id, store_id: { not: null }, status: 'pending' },
+        where: { id, store_id: storeId, status: 'pending' },
         data: {
           status: decision,
           resolution_note: note ?? null,
@@ -413,10 +436,16 @@ export class ContentsService {
         },
       });
       if (count === 0) throw conflict('EDITED_BY_OTHERS');
+      if (!storeId) return { storeId, seq: null };
+      return {
+        storeId,
+        seq: await this.reported.closeInboxItem(tx, storeId, id),
+      };
     });
+    if (storeId && seq !== null) this.ledger.announce(storeId, seq);
   }
 
-  // ---- 口コミ・投稿への通報 ----
+  // ---- 口コミ・投稿・コメントへの通報 ----
 
   async contentReports({
     status,
@@ -426,7 +455,7 @@ export class ContentsService {
     const rows = await this.transaction.db.$queryRaw<
       {
         id: string;
-        target_type: string;
+        target_type: ContentReportTargetType;
         reason_code: string;
         reason_text: string | null;
         status: string;
@@ -446,11 +475,15 @@ export class ContentsService {
           WHERE log.store_id IN (SELECT id FROM business.stores WHERE restaurant_id = dish.restaurant_id)
             AND log.action = 'voice.flagged' AND log.target_id = report.target_id::text
             AND log.actor_id IN (SELECT id FROM business.members WHERE user_id = report.reporter_user_id)) AS is_from_store,
-        review.comment, review.rating::int AS rating,
+        COALESCE(reply.body, review.comment) AS comment,
+        CASE WHEN reply.id IS NULL THEN review.rating::int END AS rating,
         COALESCE(review.created_dish_media_id, media.id) AS media_id,
-        COALESCE(review.id, media.id) IS NULL OR COALESCE(review.deleted_at, media.deleted_at) IS NOT NULL AS is_removed
+        COALESCE(review.id, media.id) IS NULL
+          OR COALESCE(reply.deleted_at, review.deleted_at, media.deleted_at) IS NOT NULL AS is_removed
       FROM content_reports report
-      LEFT JOIN dish_reviews review ON report.target_type = 'dish_reviews' AND review.id = report.target_id
+      LEFT JOIN dish_review_comments reply ON report.target_type = 'dish_review_comments' AND reply.id = report.target_id
+      LEFT JOIN dish_reviews review ON review.id = reply.dish_review_id
+        OR (report.target_type = 'dish_reviews' AND review.id = report.target_id)
       LEFT JOIN dish_media media ON report.target_type = 'dish_media' AND media.id = report.target_id
       LEFT JOIN dishes dish ON dish.id = COALESCE(review.dish_id, media.dish_id)
       LEFT JOIN restaurants restaurant ON restaurant.id = dish.restaurant_id
@@ -467,7 +500,7 @@ export class ContentsService {
       const post = row.media_id ? posts.get(row.media_id) : undefined;
       return {
         id: row.id,
-        kind: row.target_type === 'dish_reviews' ? 'review' : 'post',
+        kind: REPORTED_KIND[row.target_type],
         restaurantName: row.restaurant_name,
         isFromStore: row.is_from_store,
         reason: row.reason_code as ContentReportReasonCode,
@@ -486,21 +519,27 @@ export class ContentsService {
 
   async decideContentReport(
     id: string,
+    actor: ActorContext,
     { decision, note }: z.output<typeof contentReportDecisionInput>,
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
       const report = await tx.content_reports.findUnique({ where: { id } });
       if (!report) throw notFound('NOT_FOUND');
-      const isKept = decision === 'keep';
+      if (decision === 'remove') {
+        if (report.target_type !== 'dish_review_comments')
+          throw unprocessable('CONTENT_NOT_REMOVABLE');
+        await this.removeComment(tx, report.target_id, actor, note ?? '');
+      }
+      const isDecided = decision !== 'escalate';
       const { count } = await tx.content_reports.updateMany({
         where: {
           id,
-          status: { in: isKept ? ['pending', 'reviewing'] : ['pending'] },
+          status: { in: isDecided ? ['pending', 'reviewing'] : ['pending'] },
         },
         data: {
-          status: isKept ? 'rejected' : 'reviewing',
+          status: REPORT_STATUS_AFTER[decision],
           resolution_note: note ?? report.resolution_note,
-          resolved_at: isKept ? new Date() : null,
+          resolved_at: isDecided ? new Date() : null,
           updated_at: new Date(),
           lock_no: { increment: 1 },
         },
@@ -508,4 +547,37 @@ export class ContentsService {
       if (count === 0) throw conflict('EDITED_BY_OTHERS');
     });
   }
+
+  /** 書いた人が先に削除している場合もある。その場合も、通報は対応済みにする */
+  private async removeComment(
+    tx: Tx,
+    id: string,
+    actor: ActorContext,
+    reason: string,
+  ): Promise<void> {
+    const comment = await tx.dish_review_comments.findUnique({
+      where: { id },
+      select: { owner_store_id: true, deleted_at: true },
+    });
+    if (!comment || comment.deleted_at) return;
+    if (comment.owner_store_id)
+      return this.stop(tx, 'reply', id, { personId: personOf(actor), reason });
+    const now = new Date();
+    await tx.dish_review_comments.updateMany({
+      where: { id, deleted_at: null },
+      data: { deleted_at: now, updated_at: now, lock_no: { increment: 1 } },
+    });
+  }
 }
+
+const REPORTED_KIND = {
+  dish_reviews: 'review',
+  dish_media: 'post',
+  dish_review_comments: 'comment',
+} as const satisfies Record<ContentReportTargetType, OpsContentReport['kind']>;
+
+const REPORT_STATUS_AFTER = {
+  keep: 'rejected',
+  escalate: 'reviewing',
+  remove: 'actioned',
+} as const;

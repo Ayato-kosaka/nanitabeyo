@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { LedgerCoreModule } from '../../core/ledger';
 import { AdsModule } from '../business/ads/ads.module';
 import { BillingModule } from '../business/billing/billing.module';
 import { CompanyModule } from '../business/company/company.module';
@@ -24,6 +25,7 @@ import { SupportOrganizationsService } from './support/support-organizations.ser
 /** #2194 運営の API（/v1/admin） */
 @Module({
   imports: [
+    LedgerCoreModule,
     AdsModule,
     StoresModule,
     LeadsModule,

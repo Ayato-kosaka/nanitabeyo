@@ -103,10 +103,11 @@ export class ContentsController {
   @RequireOperator()
   decideContentReport(
     @IdParam('id') id: string,
+    @CurrentActor() actor: ActorContext,
     @ZodBody(contentReportDecisionInput)
     input: z.output<typeof contentReportDecisionInput>,
   ): Promise<void> {
-    return this.contents.decideContentReport(id, input);
+    return this.contents.decideContentReport(id, actor, input);
   }
 }
 
