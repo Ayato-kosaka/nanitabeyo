@@ -77,5 +77,12 @@ export const IMAGES = {
 	search: app("search", 680, 1472, "アプリで、エリア・時間帯・同行者を選択する画面"),
 	dish: app("dish", 680, 1472, "アプリで、焼き鳥の写真を表示し、料理を選択する画面"),
 	map: app("map", 680, 1472, "アプリで、焼き鳥を提供する近くの店舗を、地図と料理の写真で表示した画面"),
+	/** 掲載だけの店舗の表示。クーポンは予約台帳の機能のため、表示しない */
+	mapListing: app(
+		"map-listing",
+		680,
+		1472,
+		"アプリで、焼き鳥を提供する近くの店舗を、地図・料理の写真・価格帯で表示した画面",
+	),
 } satisfies Record<string, Image>;
 export type ImageName = keyof typeof IMAGES;

@@ -100,7 +100,7 @@ export const shellMessages = defineMessages(
 		paused: "ネット予約の受付を停止しました",
 		resumed: "ネット予約の受付を再開しました",
 		receptionNote: "受付停止中も、電話と店頭の予約は登録できます。",
-		demoCut: "オフラインの動作を確認する",
+		demoCut: "通信が切れた場合を確認する",
 		demoConnect: "オンラインに戻す",
 	},
 	{

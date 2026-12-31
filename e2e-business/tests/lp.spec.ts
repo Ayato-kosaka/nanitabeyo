@@ -238,7 +238,7 @@ test("予約台帳のデモで、通信が切れた場合の動作を確認し�
 	).toHaveCount(1);
 	await page.goto("/app/demo/ledger");
 	const offline = page.getByTestId("strip-offline");
-	await page.getByRole("button", { name: "オフラインの動作を確認する" }).click();
+	await page.getByRole("button", { name: "通信が切れた場合を確認する" }).click();
 	await expect(offline).toContainText("インターネットに接続されていません");
 	await expectTidy(page);
 	await page.getByRole("button", { name: "オンラインに戻す" }).click();

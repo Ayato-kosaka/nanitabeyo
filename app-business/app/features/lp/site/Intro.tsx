@@ -145,7 +145,7 @@ function Seating({ d }: { d: Width }) {
 export function Solve({ d }: { d: Width }) {
 	const isPc = d === "pc";
 	const figures = [
-		{ name: "fig-listing", shot: <Phone name="map" />, person: "cook" },
+		{ name: "fig-listing", shot: <Phone name="mapListing" />, person: "cook" },
 		{ name: "fig-booking", shot: <Phone name="guestPage" />, person: "telOk" },
 		{ name: "fig-ledger", shot: <Tablet name={isPc ? "ledger" : "ledgerPart"} />, person: "copyOk" },
 		{ name: "fig-wide", shot: <Seating d={d} />, person: null },

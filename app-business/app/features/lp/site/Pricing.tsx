@@ -359,7 +359,7 @@ export function Simulation({ d, price }: Priced) {
 					<p className="sim-check" data-sim-out="check" hidden />
 					<Button to="apply">{FLOW.apply}</Button>
 					<p className="sim-start" data-sim-out="start">
-						<Rich text={FLOW.ledger.start.priced} price={price} />
+						<Rich text={`${FLOW.ledger.start.priced}|${SIM.firstDay}`} price={price} />
 					</p>
 					{(isPreparing("pos") || isPreparing("gourmet-sites")) && (
 						<p className="sim-start" data-sim-out="soon" hidden>
