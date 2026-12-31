@@ -233,7 +233,9 @@ test("job と step の名前が workflow と一致している", () => {
 		const names = [...yaml.matchAll(/^\s*(?:- )?name: (.+)$/gm)].map((match) =>
 			match[1]
 				.replace(/^"(.*)"$/, "$1")
-				.replace(/\$\{\{ (github\.event\.)?inputs\.(target|channel) \}\}/, "production"),
+				.replace(/\$\{\{ (github\.event\.)?inputs\.(target|channel) \}\}/, "production")
+				// 本番への配信では preview を指定できない（workflow が拒否する）ため、必ず空になる
+				.replace("${{ inputs.preview && ' preview' || '' }}", ""),
 		);
 		assert.ok(names.includes(job), `${workflow}: ${job}`);
 		if (step) assert.ok(names.includes(step), `${workflow}: ${step}`);
