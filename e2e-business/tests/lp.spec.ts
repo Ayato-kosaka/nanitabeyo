@@ -553,14 +553,17 @@ test("スマートフォン: 下部のボタンは、同じボタンが画面の
 	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
 	await page.goto(PRICED_HOME);
 	const bar = page.locator("#bottom-bar");
-	const plans = section(page, "price").locator(".fee");
-	for (const name of ["無料で掲載する", "予約台帳を申し込む"]) {
-		await plans.getByRole("link", { name }).locator("visible=true").scrollIntoViewIfNeeded();
+	// 下部に固定する 2 つのボタンと、同じ操作のボタンがある節
+	for (const [id, name] of [
+		["demo", "デモ画面を操作する"],
+		["price", "無料で掲載する"],
+	] as const) {
+		// 同じボタンが無く、お問い合わせの節も画面に入らない位置
+		await section(page, "flow").getByRole("heading", { level: 2 }).locator("visible=true").scrollIntoViewIfNeeded();
+		await expect(bar).toBeVisible();
+		await section(page, id).locator(".btn:visible").filter({ hasText: name }).scrollIntoViewIfNeeded();
 		await expect(bar, name).toBeHidden();
 	}
-	// 同じボタンが無く、お問い合わせの節も画面に入らない位置
-	await section(page, "flow").getByRole("heading", { level: 2 }).locator("visible=true").scrollIntoViewIfNeeded();
-	await expect(bar).toBeVisible();
 });
 
 test("予約台帳のデモで、通信が切れた場合の動作を確認し、元に戻せる", async ({ page }) => {

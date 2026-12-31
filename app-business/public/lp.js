@@ -152,7 +152,10 @@ function startBottomBar(bar) {
 	if (!bar || !first || !last) return;
 	// 固定するボタンと同じ操作のボタンが、本文にある間は、重ねて表示しない
 	const targets = [...bar.children].map((link) => link.dataset.lpId.replace("fixed-", ""));
-	const same = [...document.querySelectorAll("main .lp-sp .btn")].filter((link) => targets.includes(link.dataset.lpId));
+	// 図の全体がリンクの場合は、ボタンの外側の要素に、行き先の名前がある
+	const same = [...document.querySelectorAll("main .lp-sp .btn")].filter((button) =>
+		targets.includes(button.closest("[data-lp-id]")?.dataset.lpId),
+	);
 	const isInView = (link) => {
 		const { top, bottom } = link.getBoundingClientRect();
 		return bottom > 56 && top < innerHeight;
