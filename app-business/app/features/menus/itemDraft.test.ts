@@ -1,7 +1,7 @@
 import type { MenuCatalog } from "@shared/contracts/menus";
 import type { MenuItem, MenuMedia } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
-import { applyLayout, previousValues } from "./api";
+import { applyLayout, previousValues, stockAfter, undoStock } from "./api";
 import { DEMO_CATALOG } from "./demo";
 import { changedFields, changeOf, draftOf, emptyDraft, problemsOf, withFields, type DraftMedia } from "./itemDraft";
 
@@ -123,6 +123,32 @@ describe("直後の取り消し", () => {
 			isDeleted: false,
 			isPublished: true,
 		});
+	});
+});
+
+describe("売り切れの取り消し", () => {
+	it("昼だけ・夜だけを含むどの操作も、取り消すと元の状態に戻る", () => {
+		const at = { stock: "available", soldOutSlots: [], servingSlots: [] } as const;
+		const operations = [
+			["available", null],
+			["today", null],
+			["today", "lunch"],
+			["today", "dinner"],
+			["until_back", null],
+		] as const;
+		for (const [state, slot] of operations)
+			for (const [nextState, nextSlot] of operations) {
+				const before = stockAfter({ ...at }, state, slot);
+				const after = stockAfter({ ...at, ...before }, nextState, nextSlot);
+				const undo = undoStock(before, after);
+				expect([state, slot, nextState, nextSlot, stockAfter({ ...at, ...after }, undo.state, undo.slot)]).toEqual([
+					state,
+					slot,
+					nextState,
+					nextSlot,
+					before,
+				]);
+			}
 	});
 });
 

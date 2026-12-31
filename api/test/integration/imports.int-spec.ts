@@ -612,6 +612,29 @@ describe('料理の取り込み', () => {
     expect(await pricesOf(store)).toEqual([['冷奴', null, 680, ['dinner']]]);
   });
 
+  it('同じ表を 2 人が同時に取り込んでも、料理は 2 倍にならない。後の人は確認し直し、登録済みになる (番号 270)', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    const text = csv(`${HEAD}（税込）`, ',唐揚げ,,800', ',枝豆,夜,350');
+    const previews = [
+      await preview(store, 'menus', text),
+      await preview(store, 'menus', text),
+    ];
+    const start = ({ id, data }: (typeof previews)[number]) =>
+      store.owner.call('post', store.path(`/imports/${id}/run`), {
+        planKey: data.planKey,
+        hasConfirmedRights: true,
+      });
+    const replies = await Promise.all(previews.map(start));
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+    const later = replies.findIndex((reply) => reply.status === 409);
+    expect((await settle(store, previews[1 - later].id)).status).toBe('done');
+    expect((await start(previews[later])).code).toBe('IMPORT_PLAN_CHANGED');
+    const { data } = await preview(store, 'menus', text);
+    expect(data.summary).toMatchObject({ create: 0, updated: 0, unchanged: 2 });
+    expect(await pricesOf(store)).toHaveLength(2);
+  });
+
   it('登録済みの料理と価格だけが違う行は、店舗が選ぶまで登録せず、ほかの行は登録する (番号 227・228・229・295・296)', async () => {
     const { store } = await openShop(api);
     await passSecondFactor(api, store.owner);

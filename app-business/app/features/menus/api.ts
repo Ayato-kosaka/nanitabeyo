@@ -93,7 +93,11 @@ export function previousValues(item: MenuItem, set: MenuItemChange): MenuItemCha
 type Stock = Pick<MenuItem, "stock" | "soldOutSlots">;
 /** 保存した後の売り切れの表示。日付は比較にだけ使うため、固定の値でよい */
 const DAY = "2000-01-01";
-const stockAfter = (item: MenuItem, state: StockState, slot: ServingSlot | null): Stock => {
+export const stockAfter = (
+	item: Stock & Pick<MenuItem, "servingSlots">,
+	state: StockState,
+	slot: ServingSlot | null,
+): Stock => {
 	const kept = (one: ServingSlot) => (item.soldOutSlots.includes(one) ? DAY : null);
 	const {
 		isAvailable,
@@ -103,7 +107,7 @@ const stockAfter = (item: MenuItem, state: StockState, slot: ServingSlot | null)
 	return stockOf({ isAvailable, lunchSoldOutOn, dinnerSoldOutOn, servingSlots: item.servingSlots }, DAY);
 };
 /** after の状態から before に戻すために送信する値。昼だけ・夜だけの売り切れに戻す場合は、時間帯を付けて送信する */
-const undoStock = (before: Stock, after: Stock): { state: StockState; slot: ServingSlot | null } => {
+export const undoStock = (before: Stock, after: Stock): { state: StockState; slot: ServingSlot | null } => {
 	const [soldOut, ...others] = before.soldOutSlots;
 	if (before.stock !== "available" || !soldOut || others.length > 0) return { state: before.stock, slot: null };
 	const other = soldOut === "lunch" ? "dinner" : "lunch";

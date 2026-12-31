@@ -761,6 +761,30 @@ describe('同時の操作', () => {
   const statusOf = (replies: readonly Reply[]) =>
     replies.map((reply) => reply.status);
 
+  it('同じ店舗マスターの 2 つの店舗アカウントが、同じ種類の品目を同時に登録しても、料理の行は 1 件になる (番号 69)', async () => {
+    const shop = await openShop();
+    // 運営者の交代を申請中の、認証前の店舗アカウント
+    const pending = await openShopOf(api, false);
+    await api.db.stores.update({
+      where: { id: pending.store.storeId },
+      data: { restaurant_id: shop.restaurantId },
+    });
+    const added = await Promise.all(
+      [shop, pending, shop, pending].map(({ store }) =>
+        newDish(store, { dishCategoryId: 'Q4', isPublished: false }),
+      ),
+    );
+    const rows = await api.db.restaurant_menu_items.findMany({
+      where: { id: { in: added.map((item) => item.id) } },
+      select: { dish_id: true },
+    });
+    const dishes = await api.db.dishes.findMany({
+      where: { restaurant_id: shop.restaurantId, category_id: 'Q4' },
+    });
+    expect(dishes).toHaveLength(1);
+    expect(rows).toEqual(added.map(() => ({ dish_id: dishes[0].id })));
+  });
+
   it('昼と夜の売り切れを同時に登録しても、両方が残る (番号 131・264)', async () => {
     const shop = await openShop();
     const dish = await dishWithPhoto(shop);
