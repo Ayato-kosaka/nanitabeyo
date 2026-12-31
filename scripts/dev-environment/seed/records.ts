@@ -265,7 +265,11 @@ export async function writeCoupons(tx: Tx, shop: Shop, { nowMs, today, days }: R
 	await tx.coupons.createMany({ data: coupons });
 	const booked = days.flatMap((day) =>
 		Object.values(day.reservations).filter(
-			(r) => isBookedOnWeb(r) && r.serviceDate === day.serviceDate && r.serviceDate >= addDays(today, -30),
+			(r) =>
+				r.source === "store_page" &&
+				r.confirmedMs !== null &&
+				r.serviceDate === day.serviceDate &&
+				r.serviceDate >= addDays(today, -30),
 		),
 	);
 	await tx.coupon_redemptions.createMany({

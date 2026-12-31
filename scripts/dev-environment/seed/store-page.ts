@@ -85,7 +85,8 @@ export type MenuMedia = readonly {
 	kind: string;
 	sort_order: number;
 	linked_by: string;
-	category_id: string;
+	/** 品目の料理の種類。未設定は null */
+	category_id: string | null;
 	thumbnail_path: string | null;
 }[];
 export const readMenuMedia = (tx: Tx, storeIds: readonly string[]): Promise<MenuMedia> =>
@@ -94,7 +95,7 @@ export const readMenuMedia = (tx: Tx, storeIds: readonly string[]): Promise<Menu
 		FROM restaurant_menu_item_media link
 		JOIN restaurant_menu_items item ON item.id = link.menu_item_id AND item.owner_store_id = ANY(${storeIds}::uuid[])
 		JOIN dish_media media ON media.id = link.dish_media_id AND media.deleted_at IS NULL
-		JOIN dishes dish ON dish.id = media.dish_id`;
+		LEFT JOIN dishes dish ON dish.id = item.dish_id`;
 
 const wordsOf = (item: SeedItem): readonly string[] =>
 	item.category === undefined ? [item.name] : (item.category ?? []);
@@ -107,6 +108,19 @@ async function findCategories(tx: Tx, items: readonly SeedItem[]): Promise<(item
 	});
 	const byWord = new Map(rows.map((row) => [row.surface_form, row.dish_category_id]));
 	return (item) => wordsOf(item).flatMap((word) => byWord.get(word) ?? [])[0] ?? null;
+}
+
+/** 料理の種類 → この店舗の料理（dishes）の ID。無いものは作る */
+async function dishesOf(tx: Tx, restaurantId: string, categoryIds: readonly string[]): Promise<Map<string, string>> {
+	await tx.dishes.createMany({
+		data: [...new Set(categoryIds)].map((id) => ({ restaurant_id: restaurantId, category_id: id })),
+		skipDuplicates: true,
+	});
+	const rows = await tx.dishes.findMany({
+		where: { restaurant_id: restaurantId, category_id: { in: [...categoryIds] } },
+		select: { id: true, category_id: true },
+	});
+	return new Map(rows.map((row) => [row.category_id, row.id]));
 }
 
 /** 前に登録した写真・動画・関連付けを残したまま、料理を登録し直す。料理の種類が見つからなかった料理の名前を返す */
@@ -123,6 +137,12 @@ export async function writeMenus(
 	);
 	// 写真は料理の種類（dishes）に属する。写真のある料理は、登録済みの種類のままにする
 	const registered = new Map(media.map((link) => [link.menu_item_id, link.category_id]));
+	const categoryIdOf = (item: SeedItem) => registered.get(itemId(shop, item.name)) ?? categoryOf(item);
+	const dishes = await dishesOf(
+		tx,
+		shop.restaurantId,
+		sections.flatMap(([, items]) => items.flatMap((item) => categoryIdOf(item) ?? [])),
+	);
 	const written = new Set<string>();
 	const uncategorized: string[] = [];
 	const checkedAt = new Date(nowMs - 20 * DAY);
@@ -137,7 +157,7 @@ export async function writeMenus(
 				const id = itemId(shop, item.name);
 				const { allergens = [], state } = item;
 				const status = allergens.length > 0 ? "listed" : item.hasNoAllergens ? "none" : "unchecked";
-				const categoryId = registered.get(id) ?? categoryOf(item);
+				const categoryId = categoryIdOf(item);
 				written.add(id);
 				if (!categoryId && item.category !== null) uncategorized.push(item.name);
 				return {
@@ -161,7 +181,7 @@ export async function writeMenus(
 					allergens: [...allergens],
 					allergen_checked_at: status === "unchecked" ? null : checkedAt,
 					translations: item.en ? { en: { name: item.en } } : {},
-					dish_category_id: categoryId,
+					dish_id: categoryId && dishes.get(categoryId),
 					sort_order: index,
 				};
 			}),
