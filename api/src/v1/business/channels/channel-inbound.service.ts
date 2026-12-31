@@ -42,7 +42,7 @@ export type ChannelReceipt = {
 };
 /** 台帳への操作 1 つと、それを当てる日を決める時刻。または、もう要る操作が無いときの結果 */
 type Step = { command: LedgerCommand; atMs: number } | ChannelReceipt;
-/** 書く直前に、もっと新しい姿が届いた */
+/** 書く直前に、もっと新しい姿が届いた。または、同じ通知を別の処理が反映した */
 class Superseded extends Error {}
 
 /**
@@ -209,7 +209,10 @@ export class ChannelInboundService implements OnModuleInit {
           alongside: async (tx) => {
             await lockBooking(tx, connection.id, next);
             if (await this.isOld(tx, row)) throw new Superseded();
-            if (isLast) await this.record(tx, row.id, PROCESSED);
+            // 同じ通知を別の処理が先に反映していたら、その後の店の修正に重ねて書かない
+            const isMine =
+              !isLast || (await this.record(tx, row.id, PROCESSED));
+            if (!isMine) throw new Superseded();
           },
         });
       } catch (error) {

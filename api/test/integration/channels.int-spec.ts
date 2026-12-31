@@ -361,6 +361,13 @@ describe('サイトから届いた予約', () => {
       const write = writer.write.bind(writer);
       jest.spyOn(writer, 'write').mockImplementationOnce(replace(write));
     };
+    /** 次の 1 回の «次に要る操作» の決定だけを差し替える */
+    type NextStep = (...args: unknown[]) => Promise<unknown>;
+    const onNextStep = (replace: (nextStep: NextStep) => NextStep) => {
+      const steps = inbound as unknown as { nextStep: NextStep };
+      const nextStep = steps.nextStep.bind(inbound);
+      jest.spyOn(steps, 'nextStep').mockImplementationOnce(replace(nextStep));
+    };
     const results = async () =>
       [...(await events())]
         .sort((a, b) => a.revision - b.revision)
@@ -417,17 +424,11 @@ describe('サイトから届いた予約', () => {
 
       it('書くものが無いと決めた後、記録の前に届いても、最後の姿になる', async () => {
         await correct();
-        const steps = inbound as unknown as {
-          nextStep: (...args: unknown[]) => Promise<unknown>;
-        };
-        const nextStep = steps.nextStep.bind(inbound);
-        jest
-          .spyOn(steps, 'nextStep')
-          .mockImplementationOnce(async (...args) => {
-            const step = await nextStep(...args);
-            await inbound.receive(id, wire({ version: 3, adults: 2 }));
-            return step;
-          });
+        onNextStep((nextStep) => async (...args) => {
+          const step = await nextStep(...args);
+          await inbound.receive(id, wire({ version: 3, adults: 2 }));
+          return step;
+        });
         await inbound.receive(id, wire({ version: 2, adults: 1 }));
         expect(await reservations()).toMatchObject([{ partySize: 2 }]);
         expect(await results()).toEqual(['processed', 'ignored', 'processed']);
@@ -476,6 +477,28 @@ describe('サイトから届いた予約', () => {
         ]);
         expect(await results()).toEqual(['processed', 'processed']);
       });
+    });
+
+    it('同じ通知を 2 つの処理が扱っても、間に店が直した内容は消えない', async () => {
+      onNextStep((nextStep) => async (...args) => {
+        const { id: eventId } = await api.db.inbound_events.findFirstOrThrow({
+          where: { connection_id: id, status: 'received' },
+        });
+        await inbound.process(eventId);
+        await submit({
+          type: 'reservation.update',
+          id: (await reservations())[0].id,
+          changes: { partySize: 4 },
+          override: '電話で聞いた',
+        });
+        await moveToNextDay((await reservations())[0].id);
+        return nextStep(...args);
+      });
+      await inbound.receive(id, wire({ version: 2, adults: 3 }));
+      expect(await reservations(nextDay(DATE))).toMatchObject([
+        { partySize: 4 },
+      ]);
+      expect(await results()).toEqual(['processed', 'processed']);
     });
 
     it('同じ日で断られ続けるものは、失敗と記録して受信箱に出す', async () => {
