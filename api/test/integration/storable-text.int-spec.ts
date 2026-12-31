@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { StoreCourse } from '@shared/contracts/courses';
 import type { GuestDetail, GuestList } from '@shared/contracts/guests';
 import type { MutationsResult } from '@shared/contracts/ledger';
 import { startTestApi, type TestApi } from './support/api';
@@ -61,6 +62,39 @@ describe('店舗向けの入力', () => {
       store.staff.call<GuestList>('get', store.path(`/guests?q=${q}`));
     expect((await search('a%00')).status).toBe(400);
     expect((await search(encodeURIComponent('👨‍👩‍👧'))).status).toBe(200);
+  });
+
+  it('一覧の続きの印に書き込まれた文字は、読めない印として扱う', async () => {
+    const cursor = Buffer.from(JSON.stringify(['a\0', randomUUID()]));
+    const { status } = await store.staff.call<GuestList>(
+      'get',
+      store.path(`/guests?sort=name&cursor=${cursor.toString('base64url')}`),
+    );
+    expect(status).toBe(200);
+  });
+
+  it('名前の上限で絵文字が切れるコースも、写しを作れる', async () => {
+    const id = randomUUID();
+    const name = 'あ'.repeat(89);
+    await store.manager.call('post', store.path('/courses'), {
+      id,
+      name: `${name}🍢🍢`,
+      priceAmount: 4000,
+    });
+    const { status, data } = await store.manager.call<StoreCourse>(
+      'post',
+      store.path(`/courses/${id}/copy`),
+    );
+    expect([status, data?.name]).toEqual([201, `${name}（写し）`]);
+  });
+
+  it('権限の確認を先に行い、パスの文字は «無い» と返す', async () => {
+    const send = (call = store.staff.call, id: string = randomUUID()) =>
+      call('patch', store.path(`/guests/${id}`), { note: 'a\0' });
+    expect((await send(api.caller())).status).toBe(401);
+    expect((await send(store.viewer.call)).status).toBe(403);
+    const { status, code } = await send(store.staff.call, '%00');
+    expect([status, code]).toEqual([404, 'NOT_FOUND']);
   });
 
   it('台帳の操作は、その 1 件だけを断り、同じ束の残りは取り込む', async () => {

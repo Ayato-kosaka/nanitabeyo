@@ -10,6 +10,7 @@ import type {
   ReservationChanges,
 } from '@shared/domain/ledger/commands';
 import { toServiceTime } from '@shared/domain/serviceDate';
+import { cutText } from '@shared/domain/storableText';
 import type {
   channel_connections,
   inbound_events,
@@ -464,7 +465,7 @@ function wishOf(booking: ChannelBooking, mapped: Mapped) {
     guestEmail: guest.email,
     guestLanguage: guest.language,
     guestRequest:
-      [booking.request, ...unknown].filter(Boolean).join('\n').slice(0, 2000) ||
+      cutText([booking.request, ...unknown].filter(Boolean).join('\n'), 2000) ||
       null,
   };
 }

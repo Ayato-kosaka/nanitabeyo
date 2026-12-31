@@ -2,6 +2,7 @@ import type { StoreCopyChange } from '@shared/contracts/company';
 import type { StoreHours, StoreReception } from '@shared/contracts/stores';
 import { formatMinute } from '@shared/domain/serviceDate';
 import type { HoursSlot } from '@shared/domain/storeHours';
+import { cutText } from '@shared/domain/storableText';
 
 /** #2194 店舗のコピーの前に見せる「何が変わるか」。項目の名前は、それぞれの設定の画面と同じにする */
 type Column<T> = readonly [label: string, value: (row: T) => string];
@@ -23,7 +24,7 @@ const onOff = (value: boolean) => (value ? 'あり' : 'なし');
 const shorten = (value: string | null) => {
   if (!value) return NONE;
   const text = value.replace(/\s+/g, ' ');
-  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+  return text.length > 80 ? `${cutText(text, 80)}…` : text;
 };
 
 function compare<T>(

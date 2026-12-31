@@ -17,7 +17,7 @@ import {
   ZodBody,
   ZodQuery,
 } from '../../../core/business';
-import { AcceptsUnstorableText } from '../../../core/guards/storable-text.guard';
+import { AcceptsUnstorableText } from '../../../core/interceptors/storable-text.interceptor';
 import { LedgerReader } from '../../../core/ledger';
 import { CalendarService } from './calendar.service';
 import { LedgerService } from './ledger.service';

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { MessageError } from '@shared/contracts/messaging';
+import { cutText } from '@shared/domain/storableText';
 import { z } from 'zod';
 import { isSameText } from '../../../../core/business/secrets';
 import { signWebhook } from '../../../partner/webhook-sender';
@@ -14,11 +15,13 @@ import { busy, down, NoReply, postJson, refused } from './provider-request';
 
 /** 差出人名は「名前 <アドレス>」の形で渡す。区切りに使われる文字と制御文字を、空白にする */
 export function senderOf(name: string, address: string): string {
-  const safe = name
-    .replace(/[\p{Cc}\p{Cf}<>"(),:;@[\]\\]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80);
+  const safe = cutText(
+    name
+      .replace(/[\p{Cc}\p{Cf}<>"(),:;@[\]\\]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    80,
+  );
   return safe === '' ? address : `${safe} <${address}>`;
 }
 

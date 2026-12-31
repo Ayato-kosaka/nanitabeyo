@@ -13,7 +13,7 @@ import {
   BusinessContextService,
   notFound,
 } from '../../../core/business';
-import { AcceptsUnstorableText } from '../../../core/guards/storable-text.guard';
+import { AcceptsUnstorableText } from '../../../core/interceptors/storable-text.interceptor';
 import {
   type WebhookEndpoint,
   WebhookSignatureError,

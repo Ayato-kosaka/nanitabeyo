@@ -12,7 +12,7 @@ import {
   notFound,
   unauthenticated,
 } from '../../../../core/business';
-import { AcceptsUnstorableText } from '../../../../core/guards/storable-text.guard';
+import { AcceptsUnstorableText } from '../../../../core/interceptors/storable-text.interceptor';
 import { DeliveryConfig } from './delivery-config';
 import type { DeliveryReport } from './delivery-report';
 import { DeliveryResultsService } from './delivery-results.service';

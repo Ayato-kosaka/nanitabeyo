@@ -15,6 +15,7 @@ import type { Request, Response } from 'express';
 import { AI_SCOPES } from '@shared/domain/aiAccess';
 import { ThrottleAiService, ThrottleGuest } from '../../core/business';
 import { SkipResponseWrap } from '../../core/interceptors/response-wrap.interceptor';
+import { AcceptsUnstorableText } from '../../core/interceptors/storable-text.interceptor';
 import { AiServiceGuard } from '../ai-service.guard';
 import { AuthorizationService, requireUrls } from './authorization.service';
 import { OAuthClients } from './oauth-clients.service';
@@ -113,6 +114,7 @@ export class OAuthController {
 
   @Post('oauth/register')
   @ThrottleGuest()
+  @AcceptsUnstorableText('名称の制御文字は、空白にして受け取る（nameSchema）')
   register(@Body() body: unknown, @Res() res: Response): Promise<void> {
     return reply(
       res,

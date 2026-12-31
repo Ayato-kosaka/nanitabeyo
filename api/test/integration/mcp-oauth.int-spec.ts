@@ -35,12 +35,15 @@ const post = (path: string, body: Record<string, string>) =>
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(body).toString(),
   });
-const register = async (redirectUris = [REDIRECT]) => {
+const register = async (
+  redirectUris = [REDIRECT],
+  name = '試験用\u202eサービス',
+) => {
   const reply = await fetchFrom(api)(`${PUBLIC_URL}/oauth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      client_name: '試験用\u202eサービス',
+      client_name: name,
       redirect_uris: redirectUris,
     }),
   });
@@ -171,11 +174,15 @@ describe('接続の開始', () => {
 
   it('その場の登録では、https と端末の中のプログラムだけを戻り先として認める', async () => {
     expect((await register()).body.client_name).toBe('試験用 サービス');
+    // 保存できない文字も、断らずに空白にする
+    const { body } = await register([REDIRECT], `試験\0用${'あ'.repeat(76)}👶`);
+    expect(body.client_name).toBe(`試験 用${'あ'.repeat(76)}`);
     expect((await register(['http://localhost:1234/cb'])).status).toBe(201);
     for (const uri of [
       'http://evil.example/cb',
       'javascript:alert(1)',
       'https://a.example/#x',
+      'https://a.example/\0',
     ]) {
       const refused = await register([uri]);
       expect(refused).toMatchObject({

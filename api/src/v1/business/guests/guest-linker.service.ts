@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { findSameGuest } from '@shared/domain/guest';
 import type { Reservation } from '@shared/domain/ledger/types';
+import { cutText } from '@shared/domain/storableText';
 import type { reservations } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { uuidFrom } from '../../../core/business/content-hash';
@@ -199,7 +200,7 @@ export class GuestLinkerService implements OnModuleInit {
     const created = await tx.guests.create({
       data: {
         organization_id: organizationId,
-        name: name.slice(0, 100),
+        name: cutText(name, 100),
         phone_e164: contact.phoneE164,
         email: contact.email,
         allergies: row.allergies,

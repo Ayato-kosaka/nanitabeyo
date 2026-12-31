@@ -8,6 +8,7 @@ import {
   REPEATED_NO_SHOWS,
 } from '@shared/domain/guest';
 import { nameKey, toKatakana, VARIANT_MAP } from '@shared/domain/import/text';
+import { hasUnstorableText } from '@shared/domain/storableText';
 import { Prisma } from '../../../../../shared/prisma/client';
 
 type Sql = Prisma.Sql;
@@ -105,6 +106,7 @@ export function decodeCursor(text: string | undefined): Cursor | null {
     const isValid =
       Array.isArray(cursor) &&
       ['string', 'number'].includes(typeof cursor[0]) &&
+      !hasUnstorableText(cursor) &&
       /^[0-9a-f-]{36}$/.test(cursor[1]);
     return isValid ? cursor : null;
   } catch {

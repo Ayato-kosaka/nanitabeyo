@@ -5,6 +5,7 @@ import {
   type Translations,
 } from '@shared/domain/menu';
 import { type ReadPage, READING_PROBLEMS } from '@shared/domain/menuReading';
+import { cutText } from '@shared/domain/storableText';
 import { z } from 'zod';
 import { unavailable } from '../../../../core/business';
 import { AppLoggerService } from '../../../../core/logger/logger.service';
@@ -92,7 +93,7 @@ const cut = (max: number) =>
   z
     .string()
     .nullable()
-    .transform((value) => value?.trim().slice(0, max) || null);
+    .transform((value) => cutText(value?.trim() ?? '', max) || null);
 /** 入れられない価格（負・1,000 万円以上）は «価格なし» にして、店舗に確認してもらう */
 const price = z
   .number()
@@ -111,7 +112,7 @@ const readReply = z.object({
   items: z.array(
     z.object({
       section: cut(100),
-      name: z.string().transform((value) => value.trim().slice(0, 100)),
+      name: z.string().transform((value) => cutText(value.trim(), 100)),
       description: cut(1000),
       price,
       price_with_tax: price,
@@ -203,7 +204,7 @@ export class ClaudeMenuAssistant extends MenuAssistant {
       },
     });
     const translated = z.object({
-      name: z.string().transform((value) => value.trim().slice(0, 200)),
+      name: z.string().transform((value) => cutText(value.trim(), 200)),
       description: cut(2000),
     });
     const reply = z

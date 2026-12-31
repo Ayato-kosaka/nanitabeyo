@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AiClient } from '@shared/contracts/aiAccess';
+import { cutText } from '@shared/domain/storableText';
 import type { Prisma } from '../../../../shared/prisma/client';
 import { BusinessTransaction } from '../../core/business';
 import { newSecret } from '../../core/business/secrets';
@@ -24,11 +25,13 @@ const VERIFIED_HOSTS: ReadonlySet<string> = new Set([
 const nameSchema = z
   .string()
   .transform((value) =>
-    value
-      .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 80),
+    cutText(
+      value
+        .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      80,
+    ),
   )
   .pipe(z.string().min(1));
 const redirectUrisSchema = z

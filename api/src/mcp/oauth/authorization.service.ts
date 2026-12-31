@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { AI_SCOPES, type AiScope, isAiScope } from '@shared/domain/aiAccess';
+import { cutText } from '@shared/domain/storableText';
 import { BusinessTransaction, type Tx } from '../../core/business';
 import { isSameText } from '../../core/business/secrets';
 import { AiConnections } from '../connections/ai-connections.service';
@@ -98,7 +99,7 @@ export class AuthorizationService {
     }
     const back = {
       redirectUri,
-      state: typeof state === 'string' ? state.slice(0, 2000) : null,
+      state: typeof state === 'string' ? cutText(state, 2000) : null,
     };
     const parsed = authorizeSchema.safeParse(query);
     if (query.response_type !== 'code') {

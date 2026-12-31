@@ -1,3 +1,5 @@
+import { isStorableText } from '@shared/domain/storableText';
+
 const LOOPBACK = new Set(['127.0.0.1', '[::1]', 'localhost']);
 
 const parse = (value: string): URL | null => {
@@ -14,7 +16,7 @@ export const isLoopback = (url: URL) =>
 /** 登録してよい戻り先。https か、利用者の端末の中のプログラム（loopback）だけ */
 export function isUsableRedirectUri(value: string): boolean {
   const url = parse(value);
-  if (!url || value.includes('#')) return false;
+  if (!url || value.includes('#') || !isStorableText(value)) return false;
   if (url.username !== '' || url.password !== '') return false;
   return url.protocol === 'https:' || isLoopback(url);
 }

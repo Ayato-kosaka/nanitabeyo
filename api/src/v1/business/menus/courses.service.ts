@@ -12,6 +12,7 @@ import { dishesInCourse, dishFinder } from '@shared/domain/courseDish';
 import { type Translations, withoutStaleDrafts } from '@shared/domain/menu';
 import { conditionsFromJson } from '@shared/domain/paymentPolicy';
 import type { StoreImage } from '@shared/domain/storeImage';
+import { cutText } from '@shared/domain/storableText';
 import type { z } from 'zod';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import {
@@ -131,7 +132,7 @@ export class CoursesService {
           ...source,
           translations: source.translations ?? {},
           id,
-          name: `${source.name.slice(0, 90)}（写し）`,
+          name: `${cutText(source.name, 90)}（写し）`,
           // 直し終わる前に、同じ名前のコースが 2 つ客に見えないように
           is_active: false,
           sort_order: await this.nextOrder(tx, store.storeId),

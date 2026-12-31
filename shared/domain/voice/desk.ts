@@ -12,6 +12,7 @@
 import { periodsFor, type ServicePeriod } from "../availability";
 import { japaneseHolidayName } from "../holidays";
 import { addDays } from "../serviceDate";
+import { cutText } from "../storableText";
 import { formatClock } from "../storeHours";
 import { checkConfirmGate, isSameSlot, isSpokenCorrectly, type GateReason } from "./gate";
 import {
@@ -548,7 +549,7 @@ export async function leaveMessage(
 ): Promise<boolean> {
 	const content = {
 		kind: message.kind,
-		body: message.body.slice(0, 1000),
+		body: cutText(message.body, 1000),
 		isUrgent: message.isUrgent,
 		phoneE164: phoneOf(s),
 		guestName: s.draft.guestName ?? s.target?.guestName ?? s.evidence.guestName,

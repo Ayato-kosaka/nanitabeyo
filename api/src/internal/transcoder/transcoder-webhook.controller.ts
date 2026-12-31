@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { TranscoderWebhookDto } from './transcoder-webhook.dto';
 import { TranscoderWebhookService } from './transcoder-webhook.service';
-import { AcceptsUnstorableText } from '../../core/guards/storable-text.guard';
+import { AcceptsUnstorableText } from '../../core/interceptors/storable-text.interceptor';
 import { OIDCGuard } from '../oidc.guard';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { TranscoderJobPayload } from './transcoder-webhook.interface';

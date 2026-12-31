@@ -1,4 +1,5 @@
 import type { Amenity, PaymentMethod } from '@shared/contracts/stores';
+import { cutText } from '@shared/domain/storableText';
 
 export type PageFact = {
   label: string;
@@ -118,7 +119,7 @@ export function factsOfPage(profile: PageProfile | null): PageFact[] {
     !!access && {
       label: '行き方',
       keywords: ['行き方', '道順', '最寄', '場所', 'アクセス'],
-      answer: access.slice(0, 200),
+      answer: cutText(access, 200),
     },
   ];
   return facts.filter((fact): fact is PageFact => !!fact);

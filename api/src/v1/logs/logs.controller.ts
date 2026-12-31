@@ -33,7 +33,7 @@ import {
 import { AuthAnonGuard } from '../../core/auth/auth.guard';
 import { CurrentUser } from '../../core/auth/current-user.decorator';
 import { RequestUser } from '../../core/auth/auth.types';
-import { AcceptsUnstorableText } from '../../core/guards/storable-text.guard';
+import { AcceptsUnstorableText } from '../../core/interceptors/storable-text.interceptor';
 
 // ドメイン Service
 import { LogsService } from './logs.service';

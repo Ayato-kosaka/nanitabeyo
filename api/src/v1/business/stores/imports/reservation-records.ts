@@ -3,6 +3,7 @@ import type {
   ImportedReservation,
 } from '@shared/domain/import';
 import { toInstant } from '@shared/domain/serviceDate';
+import { cutText } from '@shared/domain/storableText';
 import type { Tx } from '../../../../core/business';
 import { type ImportStore, isoDate } from './import-rows';
 
@@ -137,5 +138,5 @@ export function toStaffNote(record: ImportedReservation): string | null {
     record.guestNameKana ? `読み: ${record.guestNameKana}` : null,
     record.guestCompany ? `会社: ${record.guestCompany}` : null,
   ].filter((line) => line !== null && line !== '');
-  return lines.length > 0 ? lines.join('\n').slice(0, 2_000) : null;
+  return lines.length > 0 ? cutText(lines.join('\n'), 2_000) : null;
 }

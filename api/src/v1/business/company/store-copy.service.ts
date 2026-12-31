@@ -9,6 +9,7 @@ import type {
 } from '@shared/contracts/company';
 import type { StoreHours, StoreReception } from '@shared/contracts/stores';
 import type { MessageChannel } from '@shared/domain/messaging';
+import { cutText } from '@shared/domain/storableText';
 import type { z } from 'zod';
 import {
   type ActorContext,
@@ -470,7 +471,7 @@ function changesOf(
       const names = new Set(target[part].map((row) => row.name));
       return source[part].map(({ name }) => ({
         part,
-        label: name.slice(0, MAX_NAME),
+        label: cutText(name, MAX_NAME),
         kind:
           names.has(name) || (part === 'menus' && !to.restaurantId)
             ? ('skip' as const)

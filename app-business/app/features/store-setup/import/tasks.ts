@@ -20,6 +20,7 @@ import {
 	toColumnMap,
 } from "@shared/domain/import";
 import type { ColumnMap, ImportKind } from "@shared/domain/import";
+import { cutText } from "@shared/domain/storableText";
 import type { ImportContext, ImportReadProblem, ImportTarget, PreviewImportInput } from "@shared/contracts/imports";
 
 export type ImportSource = { fileName: string; content: Uint8Array | string };
@@ -164,7 +165,7 @@ function samplesOf(table: ImportTable, index: number): string[] {
 	const samples: string[] = [];
 	for (const { cells } of table.rows) {
 		const text = cells[index]?.trim();
-		if (text && !samples.includes(text)) samples.push(text.slice(0, 60));
+		if (text && !samples.includes(text)) samples.push(cutText(text, 60));
 		if (samples.length === SAMPLES) break;
 	}
 	return samples;

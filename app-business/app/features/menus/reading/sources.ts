@@ -18,6 +18,7 @@ import {
 } from "@shared/domain/import";
 import { MENU_LABELS, parsePastedMenu, type MenuLabel, type TaxToday } from "@shared/domain/menu";
 import { type ReadItem, toReadingRows } from "@shared/domain/menuReading";
+import { cutText } from "@shared/domain/storableText";
 import { toDraftRow, type DraftRow, type ExtraValues, type TableNote } from "./draft";
 
 const newId = () => crypto.randomUUID();
@@ -60,7 +61,7 @@ function samplesOf(table: ImportTable, index: number): string[] {
 	const samples = new Set<string>();
 	for (const { cells } of table.rows) {
 		const text = cells[index]?.trim();
-		if (text) samples.add(text.slice(0, 60));
+		if (text) samples.add(cutText(text, 60));
 		if (samples.size === SAMPLES) break;
 	}
 	return [...samples];

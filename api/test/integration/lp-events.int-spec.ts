@@ -74,6 +74,14 @@ describe('紹介サイトの計測', () => {
       utm_medium: 'qr',
       referrer_host: null,
     });
+    // 紹介サイトは utm を 60 文字で切るため、絵文字が途中で切れることがある（#2391）
+    log.mockClear();
+    const cut = visit({ utm: { source: 'a\uD83D', medium: 'qr' } });
+    expect((await send(cut)).status).toBe(204);
+    expect(log.mock.calls[0][0].payload).toMatchObject({
+      utm_source: null,
+      utm_medium: 'qr',
+    });
   });
 
   it.each([

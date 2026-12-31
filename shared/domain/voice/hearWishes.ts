@@ -11,6 +11,7 @@
  * - «無い» と «食べられない» が 1 つの文に同居する（«私はないですけど、息子が卵を»）。句ごとに見て、
  *   食べられないものが 1 つでもあれば «無い» にしない。
  */
+import { cutText } from "../storableText";
 import type { Heard } from "./hearDate";
 import { foldName, settle, toHiragana, type Mention, type Span, type SpeechText } from "./text";
 import type { VoiceCourse, VoiceSeatType, VoiceStore } from "./types";
@@ -311,8 +312,8 @@ export function hearAllergies(text: SpeechText, options: HearAllergiesOptions = 
 				const words = clause.replace(/(?:です)?(?:が|けど|ので|し|よ|ね)*$/, "");
 				// «卵とえびなんですけど、少しなら大丈夫です» は、品名も条件も落とさない
 				const named = listed.filter((item) => isAsked || FOOD.test(item));
-				if (named.length > 0) items.push(...named.map((item) => `${item}（${words}）`.slice(0, 40)));
-				else if (isTopic || FOOD.test(head)) items.push(words.slice(0, 40));
+				if (named.length > 0) items.push(...named.map((item) => cutText(`${item}（${words}）`, 40)));
+				else if (isTopic || FOOD.test(head)) items.push(cutText(words, 40));
 			} else if (!isAskingBack) cleared.push(...splitItems(head));
 			listed = [];
 			continue;
@@ -365,5 +366,5 @@ export function hearWish(text: SpeechText): string | null {
 		.filter((piece) => piece !== "")
 		.join("、")
 		.replace(/^(?:あと|それと|それから|はい|できれば)/, "");
-	return wished === "" ? null : wished.slice(0, 100);
+	return wished === "" ? null : cutText(wished, 100);
 }

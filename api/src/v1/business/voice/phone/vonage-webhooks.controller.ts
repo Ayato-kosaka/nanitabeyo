@@ -15,7 +15,7 @@ import {
   notFound,
   unauthenticated,
 } from '../../../../core/business';
-import { AcceptsUnstorableText } from '../../../../core/guards/storable-text.guard';
+import { AcceptsUnstorableText } from '../../../../core/interceptors/storable-text.interceptor';
 import { SkipResponseWrap } from '../../../../core/interceptors/response-wrap.interceptor';
 import { PhoneCallsService } from './phone-calls.service';
 import { PhoneConfig } from './phone-config';

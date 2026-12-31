@@ -1,4 +1,5 @@
 import type { VoiceCall, VoiceTurnInput } from "@shared/contracts/voice";
+import { cutText } from "@shared/domain/storableText";
 import { isApiError } from "../../lib/api";
 import { createExternalStore } from "../../lib/externalStore";
 import type { VoiceApi } from "./api";
@@ -85,7 +86,7 @@ export class Conversation {
 		const { phase, call } = this.state.get();
 		if (!call || !["speaking", "listening", "waiting"].includes(phase) || !text.trim()) return;
 		this.silenceAll();
-		void this.send({ event: "heard", text: text.trim().slice(0, 500), alternatives: [], cutIn: false });
+		void this.send({ event: "heard", text: cutText(text.trim(), 500), alternatives: [], cutIn: false });
 	}
 
 	/** AI の話を止めて、話し始める */
@@ -198,7 +199,7 @@ export class Conversation {
 		const isSilent = heard.kind === "silence";
 		await this.send({
 			event: isSilent ? "silence" : "heard",
-			text: isSilent ? "" : heard.text.slice(0, 500),
+			text: isSilent ? "" : cutText(heard.text, 500),
 			alternatives: isSilent ? [] : heard.alternatives,
 			cutIn: this.hasCutIn,
 		});
