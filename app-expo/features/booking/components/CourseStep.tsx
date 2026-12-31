@@ -47,7 +47,7 @@ export function CourseStep({
 						onPress={() => onCourse(null)}
 						testID="booking-course-none"
 					/>
-					{courses.map((course) => (
+					{courses.map((course, index) => (
 						<ChoiceRow
 							key={course.id}
 							name={course.name}
@@ -55,6 +55,7 @@ export function CourseStep({
 							description={course.description}
 							imageUrl={course.imageUrls[0]}
 							isSelected={courseId === course.id}
+							isLast={index === courses.length - 1}
 							onPress={() => onCourse(course.id)}
 							testID={`booking-course-${course.id}`}
 						/>

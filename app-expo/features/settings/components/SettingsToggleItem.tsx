@@ -5,6 +5,9 @@ import { RowDivider } from "@/components/Section";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
+/** web の Switch だけが持つ、オンのつまみの色。渡さないと青緑になる */
+const WEB_THUMB = Platform.OS === "web" ? { activeThumbColor: FixedColors.onFilled } : null;
+
 interface SettingsToggleItemProps {
 	label: string;
 	value: boolean;
@@ -144,6 +147,7 @@ export function SettingsToggleItem({
 						accessibilityHint={isWeb ? description : undefined}
 						trackColor={{ false: colors.trackMuted, true: colors.brand }}
 						thumbColor={FixedColors.onFilled}
+						{...WEB_THUMB}
 						ios_backgroundColor={colors.trackMuted}
 						testID={testID ? `${testID}-switch` : undefined}
 					/>

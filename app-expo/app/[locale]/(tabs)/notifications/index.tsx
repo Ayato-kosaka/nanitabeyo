@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
+import { RowDivider } from "@/components/Section";
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity } from "react-native";
 // #1130 【修正】react-native の SafeAreaView は iOS 専用（Android では素の View に等しく inset を
 // 一切足さない）ため、Android だけヘッダーがステータスバーへ食い込んでいた。
@@ -371,6 +372,7 @@ export default function NotificationsScreen() {
 					<FlatList
 						data={notifications.items}
 						renderItem={renderNotificationItem}
+						ItemSeparatorComponent={RowDivider}
 						keyExtractor={(item) => item.notification.id}
 						onEndReached={notifications.loadMore}
 						onEndReachedThreshold={0.5}
@@ -458,8 +460,6 @@ const createStyles = (colors: Palette) =>
 		notificationItem: {
 			flexDirection: "row",
 			alignItems: "center",
-			borderBottomWidth: 1,
-			borderBottomColor: colors.borderMuted,
 			paddingHorizontal: 16,
 			paddingVertical: 12,
 			position: "relative",

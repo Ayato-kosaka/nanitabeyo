@@ -66,6 +66,7 @@ md ファイルとして残してよいのは、**コードを読んでも分か
 | `docs/research/`                          | 外部調査知識。数値・設問・出典の正は各カタログに一本化し、README は結論と運用方法だけを持つ                                                           |
 | `docs/detailed_design/`, `docs/sequence/` | 詳細設計の一次資料（CSV / Mermaid）                                                                                                                   |
 | `docs/ui-catalog*.md`                     | `pnpm catalog:doc` の生成物。手で編集しない                                                                                                           |
+| `infra/supabase/erd/`                     | ER 図の原本と、`pnpm db:erd` の生成物（`README.md`）。`README.md` は手で編集しない                                                                    |
 | 各パッケージの `README.md`                | そのディレクトリで閉じる話（`api/src/internal/resize-image/`, `infra/big-query/`, `e2e-web/`, `e2e-mobile/`, `catalog/`, `app-expo/features/*` など） |
 | `scripts/<日付_名前>/`                    | 一回きりのバッチ・PoC の作業ログ（凍結）                                                                                                              |
 | `.codex/`, `.claude/skills/`              | エージェント向けの規約とスキル定義                                                                                                                    |

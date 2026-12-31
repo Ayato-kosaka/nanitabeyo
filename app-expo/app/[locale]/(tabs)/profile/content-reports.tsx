@@ -23,6 +23,7 @@ import { router } from "expo-router";
 
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { RowDivider } from "@/components/Section";
 import { EmptyState } from "@/components/EmptyState";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -113,6 +114,7 @@ export default function ContentReportsScreen() {
 						data={items}
 						keyExtractor={(item) => item.id}
 						renderItem={renderItem}
+						ItemSeparatorComponent={RowDivider}
 						contentContainerStyle={[styles.listContent, items.length === 0 && styles.listContentEmpty]}
 						ListHeaderComponent={
 							items.length > 0 ? <Text style={styles.note}>{i18n.t("Report.history.note")}</Text> : null
@@ -162,8 +164,6 @@ const createStyles = (colors: Palette) =>
 		item: {
 			paddingHorizontal: 16,
 			paddingVertical: 14,
-			borderBottomWidth: 1,
-			borderBottomColor: colors.borderMuted,
 		},
 		itemReason: {
 			fontSize: 15,

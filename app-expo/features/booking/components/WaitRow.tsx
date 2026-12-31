@@ -16,8 +16,8 @@ import type { MyWait } from "@/features/booking/stores/useBookingsStore";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 
-/** キャンセル待ち 1 件。空いたら、このカードの中で 1 回押せば予約になる */
-export function WaitCard({
+/** キャンセル待ち 1 件。空いたら、この行の中で 1 回押せば予約になる */
+export function WaitRow({
 	api,
 	wait: saved,
 	round,
@@ -70,7 +70,7 @@ export function WaitCard({
 		clocks[0] === null || clocks[1] === null ? null : clocks[0] === clocks[1] ? clocks[0] : clocks.join(" – ");
 	const title = { waiting: "waitingShort", notified: "waitOffer", closed: "waitClosed", booked: "waitBooked" }[status];
 	return (
-		<View style={styles.card} testID={`waiting-${saved.id}`}>
+		<View style={styles.row} testID={`waiting-${saved.id}`}>
 			<Text style={[styles.status, offer && styles.statusOpen]}>{i18n.t(`Booking.${title}`)}</Text>
 			<Text {...localeTextProps(i18n.locale, styles.store)}>{wait.storeName}</Text>
 			<Text style={styles.facts}>
@@ -133,14 +133,7 @@ export function WaitCard({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		card: {
-			gap: 8,
-			padding: 16,
-			borderRadius: 12,
-			borderWidth: 1,
-			borderColor: c.borderMuted,
-			backgroundColor: c.surface,
-		},
+		row: { gap: 8, paddingVertical: 14 },
 		status: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
 		statusOpen: { fontSize: 16, fontWeight: "700", color: c.textPrimaryAlt },
 		store: { fontSize: 16, lineHeight: 23, fontWeight: "700", color: c.textPrimaryAlt },

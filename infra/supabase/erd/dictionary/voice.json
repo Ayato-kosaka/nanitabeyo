@@ -1,0 +1,147 @@
+{
+	"calls": {
+		"name": "通話",
+		"description": "自動音声が応対した通話 1 件を記録する",
+		"reason": "応対の結果・費用を確認し、期限後に会話を削除するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "通話 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"channel": { "name": "通話の経路", "note": "ブラウザー・電話" },
+			"mode": { "name": "応対の方式", "note": "規則のみ・言語モデル併用・音声モデル" },
+			"ledger": { "name": "予約台帳の区分", "note": "mock は動作確認用、real は実際の台帳" },
+			"provider": { "name": "音声モデルの提供元" },
+			"model": { "name": "音声モデル名" },
+			"provider_call_id": { "name": "回線側の通話 ID" },
+			"caller_e164": { "name": "発信者の電話番号", "note": "国番号付きの形式" },
+			"language": { "name": "言語", "note": "ja など" },
+			"purpose": { "name": "用件", "note": "予約・変更・取消・空席確認・空席待ち" },
+			"outcome": { "name": "応対の結果", "note": "予約成立・承認待ち・変更・伝言・転送・途中終了など" },
+			"ended_reason": { "name": "終了の理由", "note": "正常終了・切断など" },
+			"summary": { "name": "通話の要約", "note": "500 字まで。保存期限後に削除する" },
+			"reservation_id": { "name": "予約 ID", "note": "通話で作成・変更した予約" },
+			"session": { "name": "会話の途中状態", "note": "氏名・電話番号などを含む。保存期限後に削除する" },
+			"cost_milli": { "name": "通話の費用", "note": "最小通貨単位の 1/1000" },
+			"cost_currency": { "name": "費用の通貨" },
+			"usage": { "name": "利用量", "note": "音声モデルの利用量と、応対の確信度など" },
+			"latency": { "name": "応答時間", "note": "応答回数・合計時間・最長時間など" },
+			"rating": { "name": "評価", "note": "良い・問題あり" },
+			"rating_note": { "name": "評価のコメント", "note": "1000 字まで" },
+			"started_by": { "name": "開始者 ID", "note": "動作確認を開始した利用者" },
+			"audio_path": { "name": "録音の保存先" },
+			"started_at": { "name": "開始日時" },
+			"ended_at": { "name": "終了日時" },
+			"purge_after": { "name": "会話の保存期限", "note": "期限後に会話の内容を削除する" },
+			"purged_at": { "name": "会話の削除日時" },
+			"lock_no": { "name": "更新番号", "note": "同時更新による上書きを防ぐための番号" }
+		}
+	},
+	"phone_numbers": {
+		"name": "自動応対の電話番号",
+		"description": "自動音声が着信を受ける電話番号 1 件",
+		"reason": "着信した番号から、対象の店舗を特定するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "電話番号 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"phone_e164": { "name": "電話番号", "note": "国番号付きの形式" },
+			"provider": { "name": "回線の提供元" },
+			"status": { "name": "番号の状態", "note": "準備中・使用中・解約済み" },
+			"forwarding_verified_at": { "name": "転送の確認日時", "note": "最初の着信により転送を確認した日時" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"provider_rates": {
+		"name": "音声応対の単価",
+		"description": "音声モデル・回線の、適用開始日ごとの単価",
+		"reason": "通話ごとの費用を計算するため",
+		"personalData": false,
+		"columns": {
+			"provider": { "name": "提供元" },
+			"model": { "name": "モデル名" },
+			"meter": { "name": "計測項目", "note": "入力・出力の利用量、通話時間など" },
+			"unit": { "name": "単価の単位", "note": "100 万トークン・1 分" },
+			"amount": { "name": "単価", "note": "通貨の主単位（円・ドルなど）" },
+			"currency": { "name": "通貨" },
+			"effective_from": { "name": "適用開始日" }
+		}
+	},
+	"readbacks": {
+		"name": "予約内容の復唱",
+		"description": "予約内容の復唱 1 回と、発信者の返答を記録する",
+		"reason": "発信者の同意がない予約の確定を防ぐため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "復唱 ID" },
+			"call_id": { "name": "通話 ID" },
+			"kind": { "name": "手続きの種類", "note": "予約・変更・取消" },
+			"snapshot": { "name": "復唱した予約内容", "note": "確定時に照合し、相違があれば拒否する" },
+			"text": { "name": "復唱の文章" },
+			"status": { "name": "復唱の状態", "note": "復唱済み・中断・不一致・同意・拒否・失効" },
+			"accepted_turn_id": { "name": "同意した発話 ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"tool_calls": {
+		"name": "予約操作の実行記録",
+		"description": "通話中に実行した空席確認・予約などの操作 1 件",
+		"reason": "応対の誤りの原因を、操作の単位で確認するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "操作 ID" },
+			"call_id": { "name": "通話 ID" },
+			"seq": { "name": "通話内の順番" },
+			"name": { "name": "操作名" },
+			"args": { "name": "操作の入力" },
+			"result": { "name": "操作の結果" },
+			"is_ok": { "name": "成功したか" },
+			"code": { "name": "結果コード", "note": "失敗の理由など" },
+			"latency_ms": { "name": "所要時間", "note": "ミリ秒" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"turns": {
+		"name": "通話の発話",
+		"description": "通話中の発話 1 回分の文字の記録",
+		"reason": "応対の内容を、店舗が後から確認するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "発話 ID" },
+			"call_id": { "name": "通話 ID" },
+			"seq": { "name": "通話内の順番" },
+			"speaker": { "name": "話者", "note": "発信者・自動音声・システム" },
+			"text": { "name": "発話の内容" },
+			"is_interrupted": { "name": "中断されたか", "note": "発話の途中で相手が話し始めた場合など" },
+			"started_ms": { "name": "発話の開始時刻", "note": "通話開始からのミリ秒" },
+			"ended_ms": { "name": "発話の終了時刻", "note": "通話開始からのミリ秒" }
+		}
+	},
+	"voice_settings": {
+		"name": "自動応対の設定",
+		"description": "店舗ごとの、電話の自動音声応対の設定",
+		"reason": "応対の範囲と予約の確定方法を店舗ごとに決めるため",
+		"personalData": true,
+		"columns": {
+			"store_id": { "name": "店舗 ID", "note": "1 店舗につき 1 件" },
+			"is_enabled": { "name": "有効か" },
+			"paused_until": { "name": "一時停止の期限" },
+			"confirm_mode": { "name": "予約の確定方法", "note": "動作確認のみ・店舗の承認後に確定・自動で確定" },
+			"greeting_name": { "name": "名乗る店舗名", "note": "空の場合は店舗名を使用" },
+			"greeting_extra": { "name": "冒頭の追加案内", "note": "80 字まで" },
+			"max_party": { "name": "受付人数の上限", "note": "超える場合は従業員が対応する" },
+			"ask": { "name": "確認する項目", "note": "子ども・席・コース・アレルギーの確認の有無" },
+			"transfer_phone_e164": { "name": "転送先の電話番号", "note": "従業員へ転送する番号" },
+			"transfer_hours": { "name": "転送できる時間帯" },
+			"facts": { "name": "電話で案内する情報", "note": "店舗ページにない情報。持ち込みの可否など" },
+			"allow_change": { "name": "変更の受付の可否" },
+			"allow_cancel": { "name": "取消の受付の可否" },
+			"record_audio": { "name": "録音するか" },
+			"audio_days": { "name": "録音の保存日数", "note": "1〜365 日" },
+			"transcript_days": { "name": "会話の保存日数", "note": "文字の記録。1〜365 日" },
+			"voice_name": { "name": "音声の種類", "note": "空の場合は標準の音声" },
+			"speaking_rate": { "name": "話す速さ", "note": "遅い・標準・速い" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時更新による上書きを防ぐための番号" }
+		}
+	}
+}

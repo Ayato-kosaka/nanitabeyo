@@ -60,10 +60,8 @@ const createStyles = (c: Palette) =>
 		row: {
 			flexDirection: "row",
 			gap: 12,
+			paddingHorizontal: 16,
 			paddingVertical: 12,
-			borderBottomWidth: 1,
-			borderBottomColor: c.divider,
-			backgroundColor: c.surface,
 		},
 		pressed: { opacity: 0.6 },
 		icon: {

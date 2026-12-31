@@ -305,10 +305,9 @@ const createStyles = (c: Palette) =>
 			minHeight: 48,
 			paddingHorizontal: 12,
 			paddingVertical: 10,
-			borderRadius: 10,
+			borderRadius: 8,
 			borderWidth: 1,
-			borderColor: c.borderNeutral,
-			backgroundColor: c.surface,
+			borderColor: c.trackMuted,
 			// 16 未満だと、iOS のブラウザが入力のたびに画面を拡大する
 			fontSize: 16,
 			color: c.textPrimaryAlt,

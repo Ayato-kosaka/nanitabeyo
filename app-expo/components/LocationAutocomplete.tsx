@@ -634,7 +634,6 @@ const createStyles = (c: Palette) =>
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "space-between",
-			paddingHorizontal: 4,
 			paddingTop: 14,
 			paddingBottom: 4,
 		},
@@ -646,7 +645,6 @@ const createStyles = (c: Palette) =>
 		suggestionItem: {
 			flexDirection: "row",
 			alignItems: "center",
-			paddingHorizontal: 4,
 			paddingVertical: 16,
 			borderBottomWidth: 1,
 			borderBottomColor: c.borderMuted,

@@ -192,13 +192,6 @@ export const FixedColors = {
 	 * 端末のインジケータが光る色なので、アプリのテーマとは無関係に固定でなければならない。
 	 */
 	notificationLed: "#FF231F7C",
-	/**
-	 * #1629 半透明の «白い» 箱の上の文字（web の「アプリで開く」バナーの補助行）。
-	 * 箱の地は `rgba(255,255,255,0.92)` の固定で、下のページが透けることに意味がある
-	 * （テーマで暗くすると、その上の濃い文字と一緒に反転させる必要が出て絵が壊れる）。
-	 * 地が固定なので、その上の文字も振らない。
-	 */
-	onTranslucentWhite: "#333333",
 	confettiPieces: ["#F05537", "#FFB03A", "#FFE066", "#4ECDC4", "#8E7DFF", "#FF8FA3", "#3BC46A"],
 	/*
 	#1375 my-dishes の «食べたい / 食べた» を表す状態オレンジと、その相方の白。
@@ -400,14 +393,12 @@ export interface Palette {
 	backgroundAlt: string;
 	/** 地の上のわずかに沈んだ面（進捗トラック・アバターの地・順位カードの地。`#EEE` 系統） */
 	surfaceSunken: string;
-	/** さらに淡い補助面（引用ブロック・未選択の選択肢。`#F9F9F9` 系統） */
+	/** さらに淡い補助面（引用ブロック。`#F9F9F9` 系統） */
 	surfaceFaintAlt: string;
 	/** 副次的な（灰の）ボタン・無効なボタンの地（`#E0E0E0` 系統） */
 	surfaceDisabled: string;
 	/** 送信中のボタンの地（`#BDBDBD` 系統。surfaceDisabled より一段濃い） */
 	surfaceDisabledStrong: string;
-	/** 選択済みの選択肢の淡い青地（`#E3F2FD` 系統） */
-	surfaceSelectedInfo: string;
 	/** 一段深く沈んだ面（画像プレースホルダ・進捗ドットの地。`#DDD` 系統） */
 	surfaceSunkenStrong: string;
 	/** 画像の読み込み前に見えるカードの地（`#C9C9C9` 系統。ライトでは surfacePlaceholder より濃い） */
@@ -543,10 +534,9 @@ const light: Palette = {
 	// すべて対象ファイルに直書きされていたリテラルの写しで、ライトの見た目は 1px も変わらない。
 	backgroundAlt: "#F5F5F5", // dish-copy-survey / dish-ranking-summary / manual-*-supply の container
 	surfaceSunken: "#EEEEEE", // dish-ranking-summary の順位カード・アバター・進捗の地。元表記は #eee
-	surfaceFaintAlt: "#F9F9F9", // dish-copy-survey の未選択の選択肢 / dish-ranking-summary の引用ブロック
+	surfaceFaintAlt: "#F9F9F9", // dish-ranking-summary の引用ブロック
 	surfaceDisabled: "#E0E0E0", // manual-text-supply の「スキップ」「閉じる」ボタンの地
 	surfaceDisabledStrong: "#BDBDBD", // manual-text-supply の送信中（押せない）ボタンの地
-	surfaceSelectedInfo: "#E3F2FD", // dish-copy-survey の選択済みの選択肢
 	surfaceSunkenStrong: "#DDDDDD", // dish-ranking-summary の画像プレースホルダ / 進捗ドットの地。元表記は #DDD / #ddd
 	surfacePlaceholderAlt: "#C9C9C9", // dish-category-image-optimizer / -review の候補画像カードの地
 	borderSoft: "#DDDDDD", // dish-copy-survey / dish-ranking-summary の入力欄・区切り。元表記は #DDD / #ddd
@@ -659,7 +649,6 @@ const dark: Palette = {
 	surfaceFaintAlt: "#1C1B1B", // schemes.dark.surfaceContainerLow
 	surfaceDisabled: "#2A2A2A", // schemes.dark.surfaceContainerHigh（無効な面を地からわずかに浮かせる）
 	surfaceDisabledStrong: "#4A4A4A", // ctaBackgroundDisabled と同値（«押せない» を示す一段明るい灰）
-	surfaceSelectedInfo: "#1C2B36", // 青を暗面へ混色（brandTint と同じ作法。選択の «色の手掛かり» を残す）
 	surfaceSunkenStrong: "#353434", // schemes.dark.surfaceContainerHighest（surfaceSunken より一段浮かせる）
 	surfacePlaceholderAlt: "#2A2A2A", // schemes.dark.surfaceContainerHigh（surfacePlaceholder と同値へ収束）
 	borderSoft: "#444748", // schemes.dark.outlineVariant

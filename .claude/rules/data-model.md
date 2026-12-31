@@ -28,6 +28,9 @@ paths:
 - **DB の変更だけの子チケットと、DB の変更だけの PR に分ける。** アプリのコードの変更を同じ PR に含めない。
 - 子チケットには、変更する表・適用先・SQL・既存のデータへの影響・戻し方・必要な理由を書く。
 
+- migration を追加・変更した PR では、同じ PR で [ER 図の原本](../../infra/supabase/erd/README.md)（`dictionary/`・`areas.json`）を修正し、`pnpm db:erd` で README を更新する。`pnpm db:erd:check` が PR の検査で確認する。
+- オーナーへの DB の変更の説明には、`pnpm db:erd --base <変更前> --head <変更後>` が出力する差分の HTML を使う。
+
 ## migration の適用
 
 - `db-migrate.yml` だけで適用する。dry run で対象と接続先を確認し、`from_file` と `to_file` に同じ名前を入れて 1 本ずつ適用する。

@@ -6,9 +6,10 @@ import { fileURLToPath } from "node:url";
  * 画面を「1 枚の面」に保つ検査（docs/design-guidelines.md §3）。
  *
  * 次の 3 つを、下の許可リストに無いファイルで見つけたら落とす。
- *   1. 影の直書き（shadow*・elevation・boxShadow・textShadow*）
- *   2. 重なりの影（constants/Elevation.ts の overlayShadow・sheetShadow・mediaIconShadow）の使用
+ *   1. 影の直書き（shadow*・elevation・boxShadow・dropShadow・textShadow*、CSS の box-shadow・text-shadow・drop-shadow）
+ *   2. constants/Elevation.ts が公開する影の使用。名前はファイルから読むので、値を足しても対象に入る
  *   3. 名前が Card で終わる部品の定義と、react-native-paper の Card の読み込み
+ * react-native-paper と TrueSheet の既定の影、影の無い枠の箱は、この検査では見つけられない。
  *
  * 許可リストは「ファイル: [件数, 理由]」。件数が増えても減っても落ち、理由の無い行も落ちる。
  * 内容を囲む箱に影を付けたいときは、許可を足さずに components/Section.tsx と 1px の罫線を使う。
@@ -23,11 +24,36 @@ const SKIP_DIRS = new Set(["node_modules", "__tests__", "__mocks__"]);
 /** 影の値の正本。ここだけは直書きしてよい */
 const SOURCE_OF_TRUTH = "constants/Elevation.ts";
 
+const SHADOW_KEYS =
+	"shadow(?:Color|Offset|Opacity|Radius)|elevation|boxShadow|dropShadow|textShadow(?:Color|Offset|Radius)?";
+/** 影の値の名前。正本から読む */
+const SHADOW_NAMES = [
+	...readFileSync(path.join(appRoot, SOURCE_OF_TRUTH), "utf8").matchAll(/^export const (\w+)/gm),
+].map((match) => match[1]);
+if (SHADOW_NAMES.length === 0) {
+	console.error(`assert-flat-surfaces: ${SOURCE_OF_TRUTH} から影の名前を読めません`);
+	process.exit(1);
+}
+/** 影の値の使用。`as` で付けた別名の使用も数え、読み込みの行そのものは数えない */
+const shadowUses = (text) => {
+	const imports = [...text.matchAll(/\bimport\b[^;"']*?\bfrom\s*["'][^"']+["']/g)];
+	const names = new Set(SHADOW_NAMES);
+	for (const [statement] of imports)
+		for (const [, name, alias] of statement.matchAll(/\b(\w+)\s+as\s+(\w+)/g))
+			if (SHADOW_NAMES.includes(name)) names.add(alias);
+	return [...text.matchAll(new RegExp(`\\b(?:${[...names].join("|")})\\b`, "g"))].filter(
+		({ index }) => !imports.some((found) => index >= found.index && index < found.index + found[0].length),
+	);
+};
+
 const RULES = {
 	rawShadow: {
 		label: "影の直書き",
-		pattern:
-			/\b(?:shadow(?:Color|Offset|Opacity|Radius)|elevation|boxShadow|textShadow(?:Color|Offset|Radius)?)\s*[:=](?!=)/g,
+		// 値の指定（引用符付きのキーを含む）、`{ elevation }` の省略記法、CSS の文字列
+		pattern: new RegExp(
+			`\\b(?:${SHADOW_KEYS})["']?\\s*[:=](?!=)|(?<=[{,]\\s*)(?:${SHADOW_KEYS})(?=\\s*[,}])|\\b(?:box|text)-shadow\\s*:|\\bdrop-shadow\\(`,
+			"g",
+		),
 		allow: {
 			"constants/PaperTheme.ts": [2, "react-native-paper のテーマの型が要求する色の表。影ではない"],
 			"features/dishCategories/components/DishCategoryCardExpandTransition.tsx": [
@@ -37,23 +63,33 @@ const RULES = {
 		},
 	},
 	overlay: {
-		label: "重なりの影の使用",
-		pattern: /(?<!import\s*\{[^}]*)\b(?:overlayShadow|sheetShadow|mediaIconShadow)\b/g,
+		label: "constants/Elevation.ts の影の使用",
+		find: shadowUses,
 		allow: {
 			"app/[locale]/(tabs)/my-dishes/index.tsx": [1, "一覧と地図の上に重なる追加の丸いボタン"],
 			"app/[locale]/(tabs)/my-dishes/select-restaurant.tsx": [1, "地図の上に重なる店の確認"],
 			"app/[locale]/(tabs)/profile/search-results.tsx": [1, "地図の上の閉じるボタン"],
 			"app/[locale]/(tabs)/search/result.tsx": [2, "地図の上の閉じるボタンと共有ボタン"],
-			"app/[locale]/contribution-tasks/dish-category-manual-text-supply.tsx": [1, "ダイアログ"],
+			"app/[locale]/contribution-tasks/dish-category-manual-image-supply.tsx": [2, "写真の上の文字"],
+			"app/[locale]/contribution-tasks/dish-category-manual-text-supply.tsx": [3, "写真の上の文字 2 つと、ダイアログ"],
+			"app/[locale]/contribution-tasks/dish-copy-survey.tsx": [2, "写真の上の文字"],
 			"app/[locale]/contribution-tasks/dish-ranking-summary.tsx": [3, "一覧の上に重なるボタン 1 つと、ダイアログ 2 つ"],
 			"components/EmptyState.tsx": [1, "地図の上に重ねる variant=overlay だけが使う"],
 			"components/LocationAutocomplete.tsx": [1, "地図の上に重なる候補の一覧（overlay を指定した画面だけ）"],
-			"components/deepLinking/OpenInAppBanner.tsx": [2, "画面の上端に重なる案内と、その補足"],
-			"features/dishMedia/components/ActionButtons.tsx": [1, "写真・動画の上の白いアイコン"],
+			"components/VideoPlayer.tsx": [1, "動画の上の文字"],
+			"features/dishCategories/components/DishCategoryCard.tsx": [2, "写真の上の文字"],
+			"features/dishMedia/components/ActionButtons.tsx": [2, "写真・動画の上の白いアイコンと文字"],
+			"features/dishMedia/components/DishMediaContent.tsx": [7, "写真・動画の上の文字"],
 			"features/dishMedia/components/DishMediaMap.tsx": [2, "地図の上に重なる料理の写真と、そのつまみ"],
+			"features/dishMedia/components/ExternalEmbedPlayer.tsx": [1, "動画の上の文字"],
+			"features/dishMedia/components/ExternalEmbedPlayer.web.tsx": [1, "動画の上の文字"],
+			"features/myDishes/components/MyDishesCalendarView.tsx": [1, "写真の上の日付"],
 			"features/myDishes/components/MyDishesMapSheet.tsx": [1, "地図の下部に重なるシート"],
 			"features/myDishes/components/MyDishesMapView.tsx": [1, "地図の上の現在地ボタン"],
-			"features/onboarding/components/OnboardingPermissionScreen.tsx": [1, "OS の許可のダイアログの見本"],
+			"features/onboarding/components/OnboardingStepView.tsx": [1, "写真の上の文字"],
+			"features/profile/tabs/LikeTab.tsx": [1, "写真の上の文字"],
+			"features/profile/tabs/save/SaveDishCategoryTab.tsx": [1, "写真の上の文字"],
+			"features/rewards/components/PostRewardTile.tsx": [2, "写真の上の文字"],
 			"features/tutorial/components/SpotlightTutorial.tsx": [1, "画面の上に重なる案内の吹き出し"],
 		},
 	},
@@ -63,14 +99,9 @@ const RULES = {
 			/\b(?:function|const|class)\s+(?:[A-Z]\w*)?Card\b(?=\s*[<(=:{]|\s+extends)|\bimport\s*\{[^}]*\bCard\b[^}]*\}\s*from\s*["']react-native-paper["']/g,
 		allow: {
 			"components/ImageCardGrid.tsx": [1, "写真だけのタイル。影も枠も持たない"],
-			"features/booking/components/Coupons.tsx": [1, "特典 1 件の枠。影を持たない"],
-			"features/booking/components/WaitCard.tsx": [1, "順番待ちの状態の枠。影を持たない"],
+			"features/booking/components/Coupons.tsx": [1, "特典 1 件の行。影も枠も持たない"],
 			"features/dishCategories/components/DishCategoryCard.tsx": [1, "料理の提案の主役の写真"],
 			"features/dishCategories/components/DishCategoryVisualCard.tsx": [1, "料理の提案の主役の写真"],
-			"features/dishCategoryGroupVotes/components/DishCategoryGroupVoteCandidateCard.tsx": [
-				1,
-				"投票の候補の枠。影を持たない",
-			],
 			"features/dishCategoryGroupVotes/components/DishCategoryGroupVoteVoteCard.tsx": [1, "投票する料理の写真"],
 			"features/myDishes/components/MyDishesListView.tsx": [2, "写真だけのタイル。影も枠も持たない"],
 		},
@@ -86,7 +117,7 @@ const stripComments = (source) =>
 
 const hitsOf = (rule, source) => {
 	const text = stripComments(source);
-	return [...text.matchAll(rule.pattern)].map((match) => ({
+	return (rule.find ? rule.find(text) : [...text.matchAll(rule.pattern)]).map((match) => ({
 		line: text.slice(0, match.index).split("\n").length,
 		text: match[0].replace(/\s+/g, " ").trim(),
 	}));
@@ -127,15 +158,30 @@ if (process.argv.includes("--selftest")) {
 		["部品へ渡す影", "<Surface elevation={2} />", 1],
 		["CSS の影", 'boxShadow: "0 1px 2px red",', 1],
 		["文字の影", "textShadowRadius: 2,", 1],
+		["引用符付きのキー", '"shadowOpacity": 0.1,', 1],
+		["引用符付きの elevation", "'elevation': 4,", 1],
+		["省略記法", "const style = { elevation };", 1],
+		["並びの中の省略記法", "const style = { flex: 1, shadowRadius, top: 0 };", 1],
+		["filter の影", 'filter: [{ dropShadow: "0 1px 2px red" }],', 1],
+		["CSS の box-shadow", 'const css = "a{box-shadow: 0 1px 2px red}";', 1],
+		["CSS の drop-shadow", 'filter: "drop-shadow(0 1px 2px red)",', 1],
 		["重なりの影の使用", "card: { ...overlayShadow },", 1],
+		["写真の上の文字の影", "title: { ...mediaTextShadow },", 1],
+		[
+			"別名で読み込んだ影",
+			'import { overlayShadow as floating } from "@/constants/Elevation";\ncard: { ...floating },',
+			1,
+		],
+		["まとめて読み込んだ影", 'import * as E from "@/constants/Elevation";\ncard: { ...E.sheetShadow },', 1],
 		["配列で渡す重なりの影", "style={[styles.a, sheetShadow]}", 1],
 		["Card の定義", "export function SettingsCard() {}", 1],
 		["memo した Card", "const Card = memo(Inner);", 1],
 		["paper の Card", 'import { Card, Text } from "react-native-paper";', 1],
-		["写真の上の文字", "title: { ...mediaTextShadow },", 0],
 		["行のコメント", "// shadowOpacity: 0.1", 0],
 		["塊のコメント", "/* elevation: 4 */", 0],
 		["読み込みだけ", 'import { overlayShadow } from "@/constants/Elevation";', 0],
+		["別名の読み込みだけ", 'import { overlayShadow as floating } from "@/constants/Elevation";', 0],
+		["影と関係の無い別名", 'import { box as floating } from "./a";\ncard: { ...floating },', 0],
 		["複数行の読み込み", 'import {\n\tmediaTextShadow,\n\toverlayShadow,\n} from "@/constants/Elevation";', 0],
 		["Card を返す関数", "const renderCard = () => null;", 0],
 		["Card を含むだけの名前", "const cardWidth = 1; function ImageCardGrid() {}", 0],
@@ -182,7 +228,7 @@ if (errors.length > 0) {
 			...errors.map((error) => `  - ${error}`),
 			"",
 			"内容を箱で囲まず、components/Section.tsx と 1px の罫線で区切ってください（docs/design-guidelines.md §3）。",
-			"地図・写真・ほかの内容の上に重なる操作だけは、constants/Elevation.ts の値を使い、理由を添えて許可リストへ足します。",
+			"地図・写真・ほかの内容の上に重なる操作と、ダイアログ・案内の吹き出しだけは、constants/Elevation.ts の値を使い、理由を添えて許可リストへ足します。",
 		].join("\n"),
 	);
 	process.exit(1);

@@ -462,7 +462,7 @@ export default function DishCopySurveyPage() {
 			</Modal>
 
 			{/* 回答モーダル */}
-			<AnswerBlurModal>
+			<AnswerBlurModal paddingVertical={0} contentContainerStyle={[styles.answerPlane, { minHeight: screenHeight }]}>
 				{selectedDish && (
 					<AnswerModal
 						dish={selectedDish}
@@ -655,12 +655,12 @@ function AnswerModal({ dish, existingAnswer, onClose, onSave }: AnswerModalProps
 
 			{/* 候補選択 */}
 			<View style={styles.section}>
-				{dish.candidates.map((candidate) => {
+				{dish.candidates.map((candidate, index) => {
 					const isSelected = state.selectedMode === "candidate" && state.selectedSource === candidate.type;
 					return (
 						<Pressable
 							key={candidate.type}
-							style={[styles.candidateCard, isSelected && styles.candidateCardSelected]}
+							style={[styles.candidateRow, index > 0 && styles.rowDivided]}
 							onPress={() => handleModeChange("candidate", candidate.type)}>
 							<View style={styles.candidateHeader}>
 								{isSelected ? (
@@ -668,24 +668,24 @@ function AnswerModal({ dish, existingAnswer, onClose, onSave }: AnswerModalProps
 								) : (
 									<Circle size={24} color={colors.iconPlaceholder} />
 								)}
-								<Text style={styles.candidateTitle}>{candidate.title}</Text>
+								<Text style={[styles.candidateTitle, isSelected && styles.textSelected]}>{candidate.title}</Text>
 							</View>
-							<Text style={styles.candidateTagline}>{candidate.tagline}</Text>
+							<Text style={[styles.candidateTagline, isSelected && styles.textSelected]}>{candidate.tagline}</Text>
 						</Pressable>
 					);
 				})}
 
 				{/* Custom入力 */}
-				<Pressable
-					style={[styles.candidateCard, state.selectedMode === "custom" && styles.candidateCardSelected]}
-					onPress={() => handleModeChange("custom")}>
+				<Pressable style={[styles.candidateRow, styles.rowDivided]} onPress={() => handleModeChange("custom")}>
 					<View style={styles.candidateHeader}>
 						{state.selectedMode === "custom" ? (
 							<CheckCircle2 size={24} color={colors.brand} />
 						) : (
 							<Circle size={24} color={colors.iconPlaceholder} />
 						)}
-						<Text style={styles.candidateLabel}>自分で書く</Text>
+						<Text style={[styles.candidateLabel, state.selectedMode === "custom" && styles.textSelected]}>
+							自分で書く
+						</Text>
 					</View>
 					{state.selectedMode === "custom" && (
 						<View style={styles.customInputs}>
@@ -715,19 +715,21 @@ function AnswerModal({ dish, existingAnswer, onClose, onSave }: AnswerModalProps
 			{/* 食べたくなる度 */}
 			<View style={styles.section}>
 				<Text style={styles.sectionTitle}>食べたくなる度（必須）</Text>
-				{(["want_now", "ok", "no"] as AppetiteLevel[]).map((level) => {
+				{(["want_now", "ok", "no"] as AppetiteLevel[]).map((level, index) => {
 					const isSelected = state.appetite === level;
 					return (
 						<Pressable
 							key={level}
-							style={[styles.radioItem, isSelected && styles.radioItemSelected]}
+							style={[styles.optionRow, index > 0 && styles.rowDivided]}
 							onPress={() => setState((prev) => ({ ...prev, appetite: level }))}>
 							{isSelected ? (
 								<CheckCircle2 size={20} color={colors.brand} />
 							) : (
 								<Circle size={20} color={colors.iconPlaceholder} />
 							)}
-							<Text style={styles.radioLabel}>{APPETITE_LABELS[level]}</Text>
+							<Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected]}>
+								{APPETITE_LABELS[level]}
+							</Text>
 						</Pressable>
 					);
 				})}
@@ -736,12 +738,12 @@ function AnswerModal({ dish, existingAnswer, onClose, onSave }: AnswerModalProps
 			{/* 刺さったポイント */}
 			<View style={styles.section}>
 				<Text style={styles.sectionTitle}>刺さったポイント（任意・複数選択可）</Text>
-				{(Object.keys(REASON_LABELS) as ReasonKey[]).map((key) => {
+				{(Object.keys(REASON_LABELS) as ReasonKey[]).map((key, index) => {
 					const isChecked = state.reasons.includes(key);
 					return (
 						<Pressable
 							key={key}
-							style={[styles.checkItem, isChecked && styles.checkItemSelected]}
+							style={[styles.optionRow, index > 0 && styles.rowDivided]}
 							onPress={() => {
 								setState((prev) => ({
 									...prev,
@@ -753,7 +755,7 @@ function AnswerModal({ dish, existingAnswer, onClose, onSave }: AnswerModalProps
 							) : (
 								<Circle size={20} color={colors.iconPlaceholder} />
 							)}
-							<Text style={styles.checkLabel}>{REASON_LABELS[key]}</Text>
+							<Text style={[styles.optionLabel, isChecked && styles.optionLabelSelected]}>{REASON_LABELS[key]}</Text>
 						</Pressable>
 					);
 				})}
@@ -772,12 +774,12 @@ function AnswerModal({ dish, existingAnswer, onClose, onSave }: AnswerModalProps
 			{/* 刺さらなかった理由 */}
 			<View style={styles.section}>
 				<Text style={styles.sectionTitle}>他の候補が刺さらなかった理由（任意）</Text>
-				{(Object.keys(REJECTED_LABELS) as RejectedReason[]).map((key) => {
+				{(Object.keys(REJECTED_LABELS) as RejectedReason[]).map((key, index) => {
 					const isSelected = state.rejectedReason === key;
 					return (
 						<Pressable
 							key={key}
-							style={[styles.radioItem, isSelected && styles.radioItemSelected]}
+							style={[styles.optionRow, index > 0 && styles.rowDivided]}
 							onPress={() =>
 								setState((prev) => ({
 									...prev,
@@ -789,7 +791,7 @@ function AnswerModal({ dish, existingAnswer, onClose, onSave }: AnswerModalProps
 							) : (
 								<Circle size={20} color={colors.iconPlaceholder} />
 							)}
-							<Text style={styles.radioLabel}>{REJECTED_LABELS[key]}</Text>
+							<Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected]}>{REJECTED_LABELS[key]}</Text>
 						</Pressable>
 					);
 				})}
@@ -1019,6 +1021,11 @@ const createStyles = (c: Palette) =>
 			lineHeight: 24,
 			marginBottom: 24,
 		},
+		// 選択肢を地に直接置くので、背後のぼかした写真を透かさない
+		answerPlane: {
+			backgroundColor: c.surface,
+			paddingVertical: 32,
+		},
 		modalScrollContent: {
 			padding: 24,
 		},
@@ -1038,17 +1045,13 @@ const createStyles = (c: Palette) =>
 			color: c.textPrimarySoft,
 			marginBottom: 12,
 		},
-		candidateCard: {
-			backgroundColor: c.surfaceFaintAlt,
-			borderRadius: 12,
-			padding: 16,
-			marginBottom: 12,
-			borderWidth: 2,
-			borderColor: "transparent",
+		candidateRow: {
+			paddingVertical: 16,
 		},
-		candidateCardSelected: {
-			backgroundColor: c.surfaceSelectedInfo,
-			borderColor: c.brand,
+		// 2 行目からの上の罫線
+		rowDivided: {
+			borderTopWidth: 1,
+			borderTopColor: c.borderMuted,
 		},
 		candidateHeader: {
 			flexDirection: "row",
@@ -1071,6 +1074,9 @@ const createStyles = (c: Palette) =>
 			fontSize: 14,
 			color: c.textMuted,
 		},
+		textSelected: {
+			color: c.brand,
+		},
 		customInputs: {
 			marginTop: 12,
 			gap: 12,
@@ -1085,45 +1091,21 @@ const createStyles = (c: Palette) =>
 			borderColor: c.borderSoft,
 			minHeight: 44,
 		},
-		radioItem: {
+		optionRow: {
 			flexDirection: "row",
 			alignItems: "center",
 			gap: 12,
-			padding: 12,
-			backgroundColor: c.surfaceFaintAlt,
-			borderRadius: 8,
-			marginBottom: 8,
-			borderWidth: 2,
-			borderColor: "transparent",
+			minHeight: 48,
+			paddingVertical: 12,
 		},
-		radioItemSelected: {
-			backgroundColor: c.surfaceSelectedInfo,
-			borderColor: c.brand,
-		},
-		radioLabel: {
+		optionLabel: {
 			fontSize: 14,
 			color: c.textPrimarySoft,
 			flex: 1,
 		},
-		checkItem: {
-			flexDirection: "row",
-			alignItems: "center",
-			gap: 12,
-			padding: 12,
-			backgroundColor: c.surfaceFaintAlt,
-			borderRadius: 8,
-			marginBottom: 8,
-			borderWidth: 2,
-			borderColor: "transparent",
-		},
-		checkItemSelected: {
-			backgroundColor: c.surfaceSelectedInfo,
-			borderColor: c.brand,
-		},
-		checkLabel: {
-			fontSize: 14,
-			color: c.textPrimarySoft,
-			flex: 1,
+		optionLabelSelected: {
+			color: c.brand,
+			fontWeight: "700",
 		},
 		textArea: {
 			backgroundColor: c.surface,

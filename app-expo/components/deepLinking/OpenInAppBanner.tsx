@@ -16,7 +16,6 @@ import {
 	isIOSUserAgent,
 	resolveOpenInAppHref,
 } from "@/lib/openInAppUrl";
-import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
@@ -270,65 +269,67 @@ const OpenInAppBannerWeb: React.FC<OpenInAppBannerProps> = ({
 
 	return (
 		<View style={styles.overlay} pointerEvents="box-none">
-			<View style={styles.banner}>
-				<View style={styles.bannerInfo}>
-					<Image
-						source={require("@/assets/images/icon.webp")}
-						style={styles.icon}
-						contentFit="cover"
-						transition={0}
-						cachePolicy={"memory-disk"}
-					/>
-					<View style={styles.textBlock}>
-						<Text style={styles.bannerName}>{SITE_NAME_BY_PUBLIC_LOCALE[resolvePublicLocale(i18n.locale)]}</Text>
+			<View style={styles.band}>
+				<View style={styles.banner}>
+					<View style={styles.bannerInfo}>
+						<Image
+							source={require("@/assets/images/icon.webp")}
+							style={styles.icon}
+							contentFit="cover"
+							transition={0}
+							cachePolicy={"memory-disk"}
+						/>
+						<View style={styles.textBlock}>
+							<Text style={styles.bannerName}>{SITE_NAME_BY_PUBLIC_LOCALE[resolvePublicLocale(i18n.locale)]}</Text>
+						</View>
+					</View>
+
+					<View style={styles.actions}>
+						{/* メイン：OIA relay（外部起点に寄せてUL成功率を上げる） */}
+						<a
+							href={primaryHref}
+							style={openLinkStyle}
+							target="_self"
+							rel="noopener"
+							// JSで遷移は邪魔しない。押下検知だけ行う。
+							onClick={onTapOpen}
+							role="button"
+							aria-label={i18n.t("DeepLinking.openInApp")}>
+							<span style={{ color: FixedColors.onFilled, fontSize: 13, fontWeight: 800 }}>{i18n.t("DeepLinking.openInApp")}</span>
+						</a>
+
+						{/* ストア：自動ではなく“ボタン”で提供（ポリシー/ブロック回避・UX改善） */}
+						{!!storeUrl && (
+							<Pressable
+								style={styles.storeButton}
+								// target="_blank" 相当：RNW の Pressable では a タグじゃないので別タブで開く
+								// ただし “クリック同期” なのでブロックされにくい
+								// #1121 window.open 直書きをやめ、外部遷移の共通ヘルパーへ寄せた（Web 専用コンポーネントなので挙動は同じ）
+								onPress={() => void openExternalUrl(storeUrl)}>
+								<Text style={styles.storeButtonText}>{i18n.t("DeepLinking.getApp")}</Text>
+							</Pressable>
+						)}
 					</View>
 				</View>
 
-				<View style={styles.actions}>
-					{/* メイン：OIA relay（外部起点に寄せてUL成功率を上げる） */}
-					<a
-						href={primaryHref}
-						style={openLinkStyle}
-						target="_self"
-						rel="noopener"
-						// JSで遷移は邪魔しない。押下検知だけ行う。
-						onClick={onTapOpen}
-						role="button"
-						aria-label={i18n.t("DeepLinking.openInApp")}>
-						<span style={{ color: FixedColors.onFilled, fontSize: 13, fontWeight: 800 }}>{i18n.t("DeepLinking.openInApp")}</span>
-					</a>
+				{/* “最後の手段” を必要なときだけ出す（乱用しない） */}
+				{shouldShowFallback && (
+					<View style={styles.fallbackRow}>
+						<Text style={styles.fallbackText}>{i18n.t("DeepLinking.fallbackText")}</Text>
 
-					{/* ストア：自動ではなく“ボタン”で提供（ポリシー/ブロック回避・UX改善） */}
-					{!!storeUrl && (
-						<Pressable
-							style={styles.storeButton}
-							// target="_blank" 相当：RNW の Pressable では a タグじゃないので別タブで開く
-							// ただし “クリック同期” なのでブロックされにくい
-							// #1121 window.open 直書きをやめ、外部遷移の共通ヘルパーへ寄せた（Web 専用コンポーネントなので挙動は同じ）
-							onPress={() => void openExternalUrl(storeUrl)}>
-							<Text style={styles.storeButtonText}>{i18n.t("DeepLinking.getApp")}</Text>
-						</Pressable>
-					)}
-				</View>
+						<a
+							href={customSchemeUrl}
+							style={schemeLinkStyle}
+							onClick={() => {
+								becameHiddenRef.current = false;
+							}}
+							role="button"
+							aria-label={i18n.t("DeepLinking.tryScheme")}>
+							<span style={{ color: FixedColors.onFilled, fontSize: 12, fontWeight: 800 }}>{i18n.t("DeepLinking.tryScheme")}</span>
+						</a>
+					</View>
+				)}
 			</View>
-
-			{/* “最後の手段” を必要なときだけ出す（乱用しない） */}
-			{shouldShowFallback && (
-				<View style={styles.fallbackRow}>
-					<Text style={styles.fallbackText}>{i18n.t("DeepLinking.fallbackText")}</Text>
-
-					<a
-						href={customSchemeUrl}
-						style={schemeLinkStyle}
-						onClick={() => {
-							becameHiddenRef.current = false;
-						}}
-						role="button"
-						aria-label={i18n.t("DeepLinking.tryScheme")}>
-						<span style={{ color: FixedColors.onFilled, fontSize: 12, fontWeight: 800 }}>{i18n.t("DeepLinking.tryScheme")}</span>
-					</a>
-				</View>
-			)}
 
 			{/* In-App Browser 向けの補助案内（必要時だけ表示） */}
 			{showHelp && isInAppBrowser && (
@@ -376,12 +377,10 @@ const OpenInAppBannerComponent: React.FC<OpenInAppBannerProps> = (props) => {
 export const OpenInAppBanner = memo(OpenInAppBannerComponent);
 
 /*
-#1629 バナー本体（地・店名・「アプリを入手」）はテーマに追従させる。
-半透明の箱は追従させない:
-- fallbackRow は «下のページが透ける白い箱»。地を暗くすると、下に透けるページと
-  その上の濃い文字を一緒に反転させる必要が出て絵が壊れる。地が固定なので字も固定（onTranslucentWhite）
-- helpBox は «濃い色で塗り潰した吹き出し»。ライトでもダークでも同じだけ目立ってよいので固定、
-  上に載る字は onFilled（＝白）
+画面の上端に固定した帯。幅いっぱいの 1 枚の面とし、影ではなく下の罫線で内容と分ける。
+#1629 帯（地・店名・「アプリを入手」・補足）はテーマに追従させる。
+helpBox は «濃い色で塗り潰した吹き出し» で、ライトでもダークでも同じだけ目立ってよいので固定、
+上に載る字は onFilled（＝白）
 */
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
@@ -392,18 +391,18 @@ const createStyles = (colors: Palette) =>
 			left: 0,
 			right: 0,
 			zIndex: 1000,
-			paddingVertical: 8,
-			paddingHorizontal: 12,
+		},
+		band: {
+			backgroundColor: colors.promoBannerSurface,
+			borderBottomWidth: 1,
+			borderBottomColor: colors.borderMuted,
 		},
 		banner: {
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "space-between",
-			backgroundColor: colors.promoBannerSurface,
-			borderRadius: 10,
 			paddingVertical: 10,
-			paddingHorizontal: 12,
-			...overlayShadow,
+			paddingHorizontal: 16,
 		},
 		bannerInfo: {
 			flexDirection: "row",
@@ -443,25 +442,22 @@ const createStyles = (colors: Palette) =>
 			fontWeight: "800",
 		},
 		fallbackRow: {
-			marginTop: 8,
-			backgroundColor: "rgba(255,255,255,0.92)",
-			borderRadius: 10,
-			paddingVertical: 10,
-			paddingHorizontal: 12,
+			paddingBottom: 10,
+			paddingHorizontal: 16,
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "space-between",
-			...overlayShadow,
 		},
 		fallbackText: {
 			flex: 1,
 			paddingRight: 10,
 			fontSize: 12,
 			fontWeight: "600",
-			color: FixedColors.onTranslucentWhite,
+			color: colors.textPrimary,
 		},
 		helpBox: {
 			marginTop: 8,
+			marginHorizontal: 12,
 			backgroundColor: "rgba(26,26,26,0.96)",
 			borderRadius: 12,
 			paddingVertical: 12,

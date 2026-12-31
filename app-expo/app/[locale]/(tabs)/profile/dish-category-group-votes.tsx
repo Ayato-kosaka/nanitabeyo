@@ -486,6 +486,8 @@ const createStyles = (colors: Palette) =>
 		},
 		itemBody: {
 			flex: 1,
+			// 省略した題名と、右の点・矢印の間
+			marginRight: 12,
 		},
 		itemTitle: {
 			fontSize: 15,
@@ -506,7 +508,7 @@ const createStyles = (colors: Palette) =>
 			width: 6,
 			height: 6,
 			borderRadius: 3,
-			marginHorizontal: 8,
+			marginRight: 8,
 			backgroundColor: colors.textPrimaryAlt,
 		},
 		footerLoader: {

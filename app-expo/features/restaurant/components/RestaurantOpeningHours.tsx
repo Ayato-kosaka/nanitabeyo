@@ -231,7 +231,7 @@ const createStyles = (colors: Palette) =>
 			paddingTop: 4,
 			paddingBottom: 16,
 			borderTopWidth: 1,
-			borderTopColor: colors.divider,
+			borderTopColor: colors.borderMuted,
 		},
 		// 見出し行がトグル。押せる高さを確保する（44 未満にしない）
 		titleRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },

@@ -215,6 +215,7 @@ export function LoginForm({ testID, next }: LoginFormProps) {
 					<Image
 						source={require("@/assets/images/logo_apple_icon.png")}
 						style={styles.oauthIcon}
+						tintColor={colors.textPrimary}
 						cachePolicy="memory-disk"
 					/>
 					{isLoading ? (

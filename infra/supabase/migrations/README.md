@@ -32,7 +32,8 @@
 進め方:
 
 1. 親 Issue の下に **DB 変更だけのサブ Issue** を立てる（規則 4 の様式）
-2. **migration ファイルだけの小 PR** を作って main へマージする
+2. **migration ファイルと [ER 図の原本](../erd/README.md) だけの小 PR** を作って main へマージする
+   （表・列の説明が無い場合は、PR の検査が失敗する。アプリのコードは含めない）
    （schema.prisma / Prisma Client は次の適用ステップで自動 commit されるので含めなくてよい）
 3. main から `db-migrate.yml` を dispatch して dev へ適用する
    （`regenerate_prisma: true` なら introspect 結果が main へ自動 commit される）

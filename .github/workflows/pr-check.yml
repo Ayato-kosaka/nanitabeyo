@@ -727,6 +727,13 @@ jobs:
       - name: 依存関係をインストール
         run: pnpm install --frozen-lockfile
 
+      # 説明の無い表・列、廃止した表・列の説明の残り、図の更新漏れで失敗する（#2357）
+      - name: ER 図の原本と README が migration と一致すること
+        run: |
+          set -euo pipefail
+          pnpm db:erd:check
+          node --test infra/supabase/erd/scripts/__tests__/*.test.mjs
+
       - name: DB へ触る前に止める門番の自己テスト
         run: bash scripts/test-db-guards.sh
 

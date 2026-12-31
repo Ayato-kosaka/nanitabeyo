@@ -1769,14 +1769,14 @@ export default function DishCategoryImageReviewPage() {
 
 	/** #516 【設計】カテゴリカードのレンダリング */
 	const renderCategoryCard = useCallback(
-		(beforeItem: DishCategoryItem) => {
+		(beforeItem: DishCategoryItem, index: number) => {
 			const afterItem = AFTER_CATEGORY_MAP.get(beforeItem.id);
 			const sel = selectionMap[beforeItem.id];
 			const isBeforeSelected = sel?.choice === "before";
 			const isAfterSelected = sel?.choice === "after";
 
 			return (
-				<View key={beforeItem.id} style={styles.categoryRow}>
+				<View key={beforeItem.id} style={[styles.categoryRow, index > 0 && styles.categoryRowDivided]}>
 					{/* カテゴリ名 */}
 					<Text style={styles.categoryName}>{beforeItem.name}</Text>
 
@@ -2069,9 +2069,11 @@ const createStyles = (c: Palette) =>
 		},
 		categoryRow: {
 			paddingBottom: 16,
-			marginBottom: 16,
-			borderBottomWidth: 1,
-			borderBottomColor: c.borderMuted,
+		},
+		categoryRowDivided: {
+			paddingTop: 16,
+			borderTopWidth: 1,
+			borderTopColor: c.borderMuted,
 		},
 		categoryName: {
 			fontSize: 16,
