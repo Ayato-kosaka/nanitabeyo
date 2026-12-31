@@ -79,6 +79,9 @@ gh workflow run restaurant-reports-file.yml --ref main -f target=production -f m
 | B7  | **画面** | 本番のサイトを作る。GitHub の環境 `production` の Variables に `BUSINESS_HOSTING_SITE`（独自ドメインを付けたら `BUSINESS_WEB_URL` も）。B3 と同じ登録を本番のログインの設定へ                                                                     |
 | B8  |          | B6 の決定の後に、業務の表を本番の DB へ（B4 と同じ方法で 1 本ずつ適用して報告する。承認を求めない）→ `api-deploy.yml`（`production`）→ `business-web-deploy.yml`（`production`）。出した直後に、配信の決まりと `@smoke` の通しが本物の URL へ走る |
 
+B8 で `20261224T0000` を流した後に、`20261231T0200` と `20261231T0500` をもう一度 1 本ずつ流す。`20261224T0000` が作るロール
+`app_api_rw` には、先に作った 2 つの表（レビューへのコメント、掲載停止の記録）の権限が無く、もう一度流すと付く。
+
 ほかの会社の画面に台帳を埋め込むときは、環境の変数 `BUSINESS_EMBED_ANCESTORS` に親ページのオリジンを入れて
 `business-web-deploy.yml` を流し直す。未設定なら、どこにも埋め込めない。
 
