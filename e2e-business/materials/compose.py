@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """撮影した画面と操作の並び（scene.json）から、1.5 倍速の動画・一覧画像・静止画を書き出す。
 
+スマートフォンの場面では、PC の動画と 1 本につなぐための横長の動画（<id>-wide.mp4）も書き出す。説明の文字は、PC の動画と
+同じ大きさにする。
+
 使い方: python3 compose.py <scene.json>
 必要なもの: Pillow、ffmpeg（libx264）、日本語の太字の書体（MATERIALS_FONT で指定できる）
 """
@@ -14,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 SPEED, FPS = 1.5, 30
 CAPTION_MIN = 1.85  # 説明 1 件を表示する最短の秒数（1.5 倍速の後）
+READING = 8.8  # 1 秒あたりの字数の上限（9 字）に、コマ数への丸めの差を見込んだ値。説明の字数に応じて、最短の秒数を延ばす
 RING = 0.5  # 選択した位置の輪を表示する秒数
 ACCENT, BAND, BACK = (240, 85, 55), (31, 35, 40), (148, 163, 184)
 
@@ -23,7 +27,8 @@ is_phone = scene["device"] == "phone"
 WIDTH, HEIGHT = scene["size"]["width"], scene["size"]["height"]
 W = 780 if is_phone else 1920
 H = round(W * HEIGHT / WIDTH / 2) * 2
-B = 116 if is_phone else 184  # 説明の帯の高さ。PC の動画は、スマートフォンでも読める大きさの文字を 2 行まで表示する
+B = 160 if is_phone else 184  # 説明の帯の高さ。スマートフォンでも読める大きさの文字を 2 行まで表示する
+WIDE = (1920, 1200, 184)  # PC の動画の幅・画面の高さ・帯の高さ
 K = W / WIDTH  # 画面の 1px が、書き出しの何 px か
 
 
@@ -65,7 +70,7 @@ def push(seconds, **extra):
 
 def close_caption():
     if captions:
-        short = CAPTION_MIN - (clock - captions[-1]["t"])
+        short = max(CAPTION_MIN, len(captions[-1]["text"]) / READING) - (clock - captions[-1]["t"])
         if short > 0:
             push(short * SPEED)
         captions[-1]["end"] = clock
@@ -175,16 +180,15 @@ def split_lines(text, font, room):
     return [text[:i], text[i:]]
 
 
-def draw_band(text):
-    image = Image.new("RGB", (W, B), BAND)
-    size, margin = (28, 20) if is_phone else (66, 48)
+def draw_band(text, width, tall, size, margin):
+    image = Image.new("RGB", (width, tall), BAND)
     font = ImageFont.truetype(FONT[0], size, index=FONT[1])
-    lines = [text] if is_phone else split_lines(text, font, W - margin * 2)
-    while max(map(font.getlength, lines)) > W - margin * 2 and size > 20:
+    lines = split_lines(text, font, width - margin * 2)
+    while max(map(font.getlength, lines)) > width - margin * 2 and size > 20:
         size -= 1
         font = font.font_variant(size=size)
     for i, line in enumerate(lines):
-        y = B / 2 + (i - (len(lines) - 1) / 2) * size * 1.26
+        y = tall / 2 + (i - (len(lines) - 1) / 2) * size * 1.26
         ImageDraw.Draw(image).text((margin, y), line, font=font, fill="white", anchor="lm")
     return image
 
@@ -229,32 +233,55 @@ def is_still(span):
     return not moving and not any(span["t"] - RING < ring["t"] < end + 0.16 for ring in rings)
 
 
-encoder = subprocess.Popen(
-    ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H + B}", "-r", str(FPS), "-i", "-"]
-    + "-c:v libx264 -preset veryfast -crf 21 -tune animation -pix_fmt yuv420p -g 60 -movflags +faststart -an".split()
-    + [path_of(".mp4")],
-    stdin=subprocess.PIPE,
-)
-bands = [draw_band(c["text"]) for c in captions]
+def open_encoder(name, width, height):
+    return subprocess.Popen(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-r", str(FPS), "-i", "-"]
+        + "-c:v libx264 -preset veryfast -crf 21 -tune animation -pix_fmt yuv420p -g 60 -movflags +faststart -an".split()
+        + [path_of(name)],
+        stdin=subprocess.PIPE,
+    )
+
+
+def draw_wide(image, band):
+    """横長の 1 コマ。スマートフォンの画面を中央に置き、帯は PC の動画と同じ位置と大きさにする"""
+    width, tall, _ = WIDE
+    screen = image.resize((round(W * tall / H), tall), Image.LANCZOS)
+    wide = Image.new("RGB", (width, tall + band.height), (244, 242, 238))
+    wide.paste(screen, ((width - screen.width) // 2, 0))
+    wide.paste(band, (0, tall))
+    return wide
+
+
+encoder = open_encoder(".mp4", W, H + B)
+wide_encoder = open_encoder("-wide.mp4", WIDE[0], WIDE[1] + WIDE[2]) if is_phone else None
+bands = [draw_band(c["text"], W, B, *((52, 20) if is_phone else (66, 48))) for c in captions]
+wide_bands = [draw_band(c["text"], WIDE[0], WIDE[2], 66, 48) for c in captions] if is_phone else []
 ends = [None] * len(captions)  # 説明ごとの最後の画面。一覧画像と、再生前の画像に使用する
 current = -1
 for span in spans:
     while current + 1 < len(captions) and span["t"] >= captions[current + 1]["t"] - 1e-6:
         current += 1
-    image = data = None
+    image = data = wide_data = None
     for j in range(span["n"]):
         if data is None or not is_still(span):
+            screen = draw_screen(span, j)
             image = Image.new("RGB", (W, H + B), BAND)
-            image.paste(draw_screen(span, j), (0, 0))
+            image.paste(screen, (0, 0))
             if current >= 0:
                 image.paste(bands[current], (0, H))
             data = image.tobytes()
+            if wide_encoder:
+                band = wide_bands[current] if current >= 0 else Image.new("RGB", (WIDE[0], WIDE[2]), BAND)
+                wide_data = draw_wide(screen, band).tobytes()
         encoder.stdin.write(data)
+        if wide_encoder:
+            wide_encoder.stdin.write(wide_data)
     if current >= 0:
         ends[current] = image
-encoder.stdin.close()
-if encoder.wait():
-    sys.exit("動画を書き出せませんでした")
+for one in filter(None, (encoder, wide_encoder)):
+    one.stdin.close()
+    if one.wait():
+        sys.exit("動画を書き出せませんでした")
 
 ends[min(len(ends) - 1, scene["poster"])].save(path_of("-poster.jpg"), quality=84, optimize=True, progressive=True)
 columns, width = (6, 300) if is_phone else (3, 640)

@@ -24,7 +24,7 @@ type Item =
 	| { k: "caption"; text: string }
 	| { k: "zoom"; rect: Rect | null; s: number };
 
-/** 説明の文の最大の字数。PC は 2 行、スマートフォンは 1 行に収まり、表示している間に読み終える長さとする */
+/** 説明の文の最大の字数。2 行に収まり、表示している間に読み終える長さとする */
 const CAPTION_MAX = { pc: 44, phone: 25 };
 const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 
@@ -85,9 +85,14 @@ export class Scene {
 		await this.shot();
 		this.hold(0.5);
 	}
-	/** 入力する。文字が増える様子を数枚で表示する */
+	/** 入力する。文字が増える様子を数枚で表示する。入力済みの内容がある場合は、全体を選択して上書きする */
 	async type(target: Locator, text: string): Promise<void> {
 		await this.tap(target, { after: 0.1 });
+		if (await target.first().inputValue()) {
+			await target.first().selectText();
+			await this.shot(0);
+			this.hold(0.35);
+		}
 		const chars = [...text];
 		const size = Math.ceil(chars.length / 5);
 		for (let at = 0; at < chars.length; at += size) {
