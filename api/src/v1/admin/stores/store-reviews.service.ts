@@ -302,7 +302,7 @@ export class StoreReviewsService {
         },
         store.restaurant_id,
         row,
-        input.decision === 'approve',
+        { isApproved: input.decision === 'approve', operatorId: userId },
       );
       await this.audit.record(tx, {
         organizationId: store.organization_id,

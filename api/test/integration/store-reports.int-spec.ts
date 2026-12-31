@@ -22,18 +22,25 @@ const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 
 let api: TestApi;
 let operator: Caller;
+let operatorId: string;
 beforeAll(async () => {
   api = await startTestApi();
+  ({ call: operator, userId: operatorId } = await createOperator());
+});
+afterAll(() => api?.close());
+jest.setTimeout(60_000);
+
+async function createOperator(): Promise<{ call: Caller; userId: string }> {
   const user = createTestUser();
   await api.db.operators.create({
     data: { user_id: user.userId, role: 'admin' },
   });
   await passSecondFactor(api, user);
-  operator = api.caller({ authorization: `Bearer ${user.token}` });
-});
-afterAll(() => api?.close());
-jest.setTimeout(60_000);
-
+  return {
+    userId: user.userId,
+    call: api.caller({ authorization: `Bearer ${user.token}` }),
+  };
+}
 const openShop = (isVerified = true) => openShopOf(api, isVerified);
 const verify = ({ store }: Shop) =>
   api.db.stores.update({
@@ -90,8 +97,8 @@ const requestsOf = ({ store }: Shop) =>
     where: { store_id: store.storeId, status: 'pending' },
     select: { id: true, kind: true, after: true },
   });
-const decideRequest = (id: string, isApproved: boolean) =>
-  operator(
+const decideRequest = (id: string, isApproved: boolean, by = operator) =>
+  by(
     'post',
     `/v1/admin/change-requests/${id}/decision`,
     isApproved
@@ -724,5 +731,105 @@ describe('運営が対応する報告', () => {
       store.path('/voices/summary'),
     );
     expect(summary.data.openReportCount).toBe(0);
+  });
+});
+
+describe('誤り報告に対応した運営の担当者の記録', () => {
+  /** 報告の処理状態と、対応した担当者 */
+  const handledOf = (...ids: string[]) =>
+    Promise.all(
+      ids.map(async (id) => {
+        const row = await rowOf(id);
+        return [row.status, row.resolved_by];
+      }),
+    );
+
+  it.each(['actioned', 'rejected'])(
+    '運営が一覧から %s にした報告に、担当者を記録する。契約の無い店舗でも記録する',
+    async (decision) => {
+      const [free, contracted] = [await openShop(false), await openShop()];
+      const ids = [
+        await reported(free, 'closed'),
+        await reported(contracted, 'menu', '価格が違う'),
+      ];
+      for (const id of ids)
+        expect((await decideReport(id, decision)).status).toBe(204);
+      expect(await handledOf(...ids)).toEqual([
+        [decision, operatorId],
+        [decision, operatorId],
+      ]);
+      // 完了の後の操作は拒否し、記録した担当者を変えない
+      const other = await createOperator();
+      const again = await other.call(
+        'post',
+        `/v1/admin/store-reports/${ids[0]}/decision`,
+        { decision },
+      );
+      expect(again.code).toBe('EDITED_BY_OTHERS');
+      expect(await handledOf(ids[0])).toEqual([[decision, operatorId]]);
+    },
+  );
+
+  it.each([
+    ['承認', true, 'actioned'],
+    ['却下', false, 'rejected'],
+  ] as const)(
+    '変更の申請の%sで完了した報告に、申請を処理した担当者を記録する。次の申請の報告には記録しない (番号 310・311)',
+    async (_, isApproved, status) => {
+      const shop = await openShop();
+      const [first, same, next] = [
+        await reported(shop, 'name', '店名 A'),
+        await reported(shop, 'name', '店名 A'),
+        await reported(shop, 'name', '店名 B'),
+      ];
+      for (const id of [first, same, next]) await accepted(shop, id);
+      const [request] = await requestsOf(shop);
+      const { call, userId } = await createOperator();
+      const decided = await decideRequest(request.id, isApproved, call);
+      expect(decided.status).toBe(204);
+      expect(await handledOf(first, same, next)).toEqual([
+        [status, userId],
+        [status, userId],
+        ['pending', null],
+      ]);
+      // 次の申請を別の担当者が処理しても、先に完了した報告の担当者は変わらない
+      await decideOnly(shop, true);
+      expect(await handledOf(first, next)).toEqual([
+        [status, userId],
+        ['actioned', operatorId],
+      ]);
+    },
+  );
+
+  it('閉店の承認で同時に完了した、未回答の報告と契約の前に届いた報告にも、担当者を記録する (番号 309・371)', async () => {
+    const shop = await openShop(false);
+    const before = await reported(shop, 'closed');
+    await verify(shop);
+    const [answered, other] = [
+      await reported(shop, 'closed'),
+      await reported(shop, 'closed'),
+    ];
+    await accepted(shop, answered);
+    await change(before, { store_id: null });
+    await decideOnly(shop, true);
+    expect(await handledOf(before, answered, other)).toEqual([
+      ['actioned', operatorId],
+      ['actioned', operatorId],
+      ['actioned', operatorId],
+    ]);
+  });
+
+  it('店舗の回答だけで完了した報告には、担当者を記録しない (番号 22)', async () => {
+    const shop = await openShop();
+    const [fixed, wrong] = [
+      await reported(shop, 'menu', '違います'),
+      await reported(shop, 'menu', '違うと思います'),
+    ];
+    await accepted(shop, fixed);
+    expect((await answer(shop, wrong, 'disputed')).status).toBe(200);
+    expect(await handledOf(fixed, wrong)).toEqual([
+      ['actioned', null],
+      ['rejected', null],
+    ]);
   });
 });

@@ -452,6 +452,7 @@ export class ContentsService {
    */
   async decideStoreReport(
     id: string,
+    actor: ActorContext,
     { decision, note }: z.output<typeof storeReportDecisionInput>,
   ): Promise<void> {
     const { storeId, seq } = await this.transaction.run(async (tx) => {
@@ -483,6 +484,7 @@ export class ContentsService {
           status: decision,
           resolution_note: note ?? null,
           resolved_at: new Date(),
+          resolved_by: personOf(actor),
           updated_at: new Date(),
           lock_no: { increment: 1 },
         },

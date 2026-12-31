@@ -82,14 +82,15 @@ export class ReportedChangesService {
 
   /**
    * 申請の承認または却下に合わせて、報告を完了にする。店舗の鍵を取った後に呼び、確定した後に、返した番号を `announce` に渡す。
-   * 閉店を承認した場合は、同じ店舗マスターの、ほかの利用者の未回答の報告も完了にする（契約の前に届いた報告を含む）
+   * 閉店を承認した場合は、同じ店舗マスターの、ほかの利用者の未回答の報告も完了にする（契約の前に届いた報告を含む）。
+   * 対応した担当者（resolved_by）は、申請を処理した運営の担当者とする
    */
   async settle(
     tx: Tx,
     asker: Asker,
     restaurantId: string | null,
     change: { kind: string; after: unknown },
-    isApproved: boolean,
+    { isApproved, operatorId }: { isApproved: boolean; operatorId: string },
   ): Promise<number | null> {
     const { kind } = change;
     if (!restaurantId || (kind !== 'name' && kind !== 'closure')) return null;
@@ -115,6 +116,7 @@ export class ReportedChangesService {
       data: {
         status: isApproved ? 'actioned' : 'rejected',
         resolved_at: now,
+        resolved_by: operatorId,
         updated_at: now,
         lock_no: { increment: 1 },
       },
