@@ -150,9 +150,17 @@ function startBottomBar(bar) {
 	const first = document.getElementById("before-bar");
 	const last = document.getElementById("contact");
 	if (!bar || !first || !last) return;
+	// 固定するボタンと同じ操作のボタンが、本文にある間は、重ねて表示しない
+	const targets = [...bar.children].map((link) => link.dataset.lpId.replace("fixed-", ""));
+	const same = [...document.querySelectorAll("main .lp-sp .btn")].filter((link) => targets.includes(link.dataset.lpId));
+	const isInView = (link) => {
+		const { top, bottom } = link.getBoundingClientRect();
+		return bottom > 56 && top < innerHeight;
+	};
 	const update = () => {
 		const isPast = first.getBoundingClientRect().bottom < 56;
-		bar.classList.toggle("is-shown", isPast && last.getBoundingClientRect().top >= innerHeight - bar.offsetHeight);
+		const isBefore = last.getBoundingClientRect().top >= innerHeight - bar.offsetHeight;
+		bar.classList.toggle("is-shown", isPast && isBefore && !same.some(isInView));
 	};
 	addEventListener("scroll", update, { passive: true });
 	addEventListener("resize", update);
