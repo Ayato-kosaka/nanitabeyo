@@ -29,7 +29,7 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
-import { LedgerWriter } from '../../../core/ledger';
+import { LedgerWriter, OutboxDispatcher } from '../../../core/ledger';
 import { StorageService } from '../../../core/storage/storage.service';
 import { buildCdnUrlFromPath } from '../../dish-media/dish-media-thumbnail';
 import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-media';
@@ -114,6 +114,7 @@ export class ContentsService {
     private readonly storage: StorageService,
     private readonly reported: ReportedChangesService,
     private readonly ledger: LedgerWriter,
+    private readonly dispatcher: OutboxDispatcher,
   ) {}
 
   async published(
@@ -304,6 +305,8 @@ export class ContentsService {
           targetId: id,
         });
     });
+    // 下書きから登録した投稿の、サムネイルを取得する
+    this.dispatcher.kick();
   }
 
   /** 料理の写真・動画と、SNS の投稿の画像は、一般向けの投稿と同じ保存先に、ほかの画像は店舗の画像の保存先にある */

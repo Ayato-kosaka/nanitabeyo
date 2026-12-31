@@ -29,6 +29,7 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import { OutboxDispatcher } from '../../../core/ledger';
 import { restoreAuthorChoices } from '../../dish-media/menu-item-links';
 import { restoreAddedPosts } from '../../dish-media/store-media-writes';
 import { findOrCreateDishes } from '../../dishes/find-or-create-dishes';
@@ -78,6 +79,7 @@ export class MenuItemsService {
     private readonly reader: MenuReader,
     private readonly media: MenuMediaService,
     private readonly audit: AuditService,
+    private readonly dispatcher: OutboxDispatcher,
   ) {}
 
   async list(store: StoreContext): Promise<MenuCatalog> {
@@ -166,10 +168,12 @@ export class MenuItemsService {
       changes.flatMap(({ set }) => set.media ?? []),
     );
     const ids = changes.map((change) => change.id);
-    const { written, keptPostCount } = await this.transaction.run(
-      (tx) => this.write(tx, store, personOf(actor), changes, videos),
-      LONG,
-    );
+    const { written, keptPostCount, hasRegistered } =
+      await this.transaction.run(
+        (tx) => this.write(tx, store, personOf(actor), changes, videos),
+        LONG,
+      );
+    if (hasRegistered) this.dispatcher.kick();
     await this.media.process(written);
     return {
       ...(await this.read(store, ids)),
@@ -187,7 +191,12 @@ export class MenuItemsService {
     personId: string,
     requested: readonly Change[],
     videos: CheckedVideos,
-  ): Promise<{ written: Written[]; keptPostCount: number }> {
+  ): Promise<{
+    written: Written[];
+    keptPostCount: number;
+    /** 下書きの投稿を登録し、サムネイルの取得を加えたか */
+    hasRegistered: boolean;
+  }> {
     const locked = await lockActiveStore(tx, store.storeId);
     const withPosts = requested.filter(
       ({ set }) =>
@@ -296,10 +305,12 @@ export class MenuItemsService {
     );
     const deleted = changes.flatMap(({ id, set }) => (set.isDeleted ? id : []));
     await hidePostsOfDeletedItems(tx, store.storeId, deleted);
-    // 料理が削除済み、または種類が未設定だったために、下書きに残っていた投稿
-    if (restored.length > 0 || moved.length > 0)
-      await publishDraftPosts(tx, locked, personId);
-    return { written: [...written, ...placed], keptPostCount };
+    // 料理が削除済み・種類が未設定、または投稿者が別の料理（今回削除した料理）を選択していたために、下書きに残っていた投稿
+    const canPublish =
+      restored.length > 0 || moved.length > 0 || deleted.length > 0;
+    const hasRegistered =
+      canPublish && (await publishDraftPosts(tx, locked, personId));
+    return { written: [...written, ...placed], keptPostCount, hasRegistered };
   }
 
   /**

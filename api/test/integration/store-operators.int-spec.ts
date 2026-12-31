@@ -14,6 +14,7 @@ import {
   BusinessContextService,
   BusinessTransaction,
 } from '../../src/core/business';
+import { OutboxDispatcher } from '../../src/core/ledger';
 import { OwnershipService } from '../../src/v1/business/stores/ownership.service';
 import { SnsOembedService } from '../../src/v1/dish-media-imports/sns-oembed.service';
 import {
@@ -831,13 +832,30 @@ describe('投稿者が選択した料理', () => {
     });
     return {
       id,
-      select: async (itemId: string) => {
+      select: async (itemId: string | null) => {
         const path = `/v1/dish-media/${id}/menu-item`;
         const input = { menuItemId: itemId };
         expect((await author.call('put', path, input)).status).toBe(200);
       },
     };
   }
+  /** 投稿者が料理 «選択» を選択しているため、店舗が料理 «鶏» に登録した投稿が下書きに残っている状態 */
+  async function heldByAuthor(name: string) {
+    const [before, shop] = await twoShops();
+    const dish = await newDish(shop.store, { name: '鶏', isPublished: false });
+    await addPost(shop, name, dish.id);
+    await change(shop, dish.id, { dishCategoryId: null });
+    await makeOperator(shop);
+    // 種類が空欄の間に、投稿者が店舗の別の料理を選択する
+    const chosen = await newDish(shop.store, { name: '選択' });
+    const post = await authored(before, name);
+    await post.select(chosen.id);
+    await change(shop, dish.id, { dishCategoryId: 'Q1', isPublished: true });
+    expect(await draftsOf(shop)).toEqual([[name, 'by_author']]);
+    expect(await shown(shop)).toEqual([['Q1', '選択', 'guest', name]]);
+    return { shop, dish, chosen, post };
+  }
+  const settle = () => api.get(OutboxDispatcher).drain();
   const candidatesOf = async ({ store }: Shop, itemId: string) =>
     (
       await store.manager.call<ItemPosts>(
@@ -923,6 +941,105 @@ describe('投稿者が選択した料理', () => {
       ['Q1', '新鶏', 'guest', 'c-first'],
     ]);
     expect(await draftsOf(after)).toEqual([['c-second', 'by_author']]);
+  });
+
+  it('投稿者が選択を取り消すと、下書きに残っていた店舗の選択で料理に付ける', async () => {
+    const { shop, dish, post } = await heldByAuthor('h-unselect');
+    const other = await newDish(shop.store, { name: '別の鶏' });
+    // 投稿者が別の料理を選択している間は、下書きに残す
+    await post.select(other.id);
+    await settle();
+    expect(await draftsOf(shop)).toEqual([['h-unselect', 'by_author']]);
+    await post.select(null);
+    await settle();
+    expect(await draftsOf(shop)).toEqual([]);
+    expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', 'h-unselect']]);
+    // 登録した後は、店舗がほかの投稿と同じ操作で外せる
+    expect((await detach(shop, dish.id, post.id)).status).toBe(204);
+    expect(await shown(shop)).toEqual([['Q1', null, 'guest', 'h-unselect']]);
+  });
+
+  it('投稿者が店舗と同じ料理を選択し直すと、下書きを終える', async () => {
+    const { shop, dish, post } = await heldByAuthor('h-same');
+    await post.select(dish.id);
+    await settle();
+    expect(await draftsOf(shop)).toEqual([]);
+    expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', 'h-same']]);
+  });
+
+  it('投稿者が選択した料理を店舗が削除すると、下書きに残っていた店舗の選択で料理に付ける', async () => {
+    const { shop, chosen } = await heldByAuthor('h-deleted');
+    expect((await removeDish(shop, chosen.id)).status).toBe(200);
+    expect(await draftsOf(shop)).toEqual([]);
+    expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', 'h-deleted']]);
+    // 削除を取り消すと、投稿者の選択をもう一度優先する
+    expect((await restoreDish(shop, chosen.id)).status).toBe(200);
+    expect(await shown(shop)).toEqual([['Q1', '選択', 'guest', 'h-deleted']]);
+  });
+
+  it('解約の間に投稿者が選択を取り消した場合は、再開のときに登録する', async () => {
+    const { shop, post } = await heldByAuthor('h-closed');
+    expect((await closeOrganization(shop)).status).toBe(204);
+    await post.select(null);
+    await settle();
+    // 解約の間は、店舗の選択を表示に使わない
+    expect(await shown(shop)).toEqual([['Q1', null, 'guest', 'h-closed']]);
+    expect((await restore(shop)).status).toBe(204);
+    expect(await draftsOf(shop)).toEqual([]);
+    expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', 'h-closed']]);
+  });
+
+  it.each([
+    ['取り消しが先', true],
+    ['削除が先', false],
+  ])(
+    '投稿者の選択の取り消しと、店舗による選択先の料理の削除が同時でも、店舗の選択で 1 回だけ登録する。%s',
+    async (order, isAuthorFirst) => {
+      const name = `h-race-${isAuthorFirst}`;
+      const { shop, chosen, post } = await heldByAuthor(name);
+      const unselect = () => post.select(null);
+      const remove = async () => {
+        expect((await removeDish(shop, chosen.id)).status).toBe(200);
+      };
+      await inOrder(
+        api,
+        async (tx) => {
+          await lockStoreMedia(tx, shop.store.storeId);
+          await tx.$queryRaw`SELECT id FROM dish_media WHERE id = ${post.id}::uuid FOR UPDATE`;
+        },
+        isAuthorFirst ? [unselect, remove] : [remove, unselect],
+      );
+      await settle();
+      expect([order, await draftsOf(shop)]).toEqual([order, []]);
+      expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', name]]);
+      expect(
+        await api.db.restaurant_menu_item_media.count({
+          where: { dish_media_id: post.id },
+        }),
+      ).toBe(1);
+    },
+  );
+
+  it('店舗が下書きを保存する処理の途中に、投稿者が選択を取り消しても、下書きに残らない', async () => {
+    const { shop, post } = await heldByAuthor('h-saving');
+    const where = { id: shop.store.storeId };
+    const { draft_links } = await api.db.stores.findUniqueOrThrow({ where });
+    await api.db.stores.update({ where, data: { draft_links: {} } });
+    // 店舗の処理は、投稿者の選択を照合した後に、下書きを保存する。投稿者は、店舗の処理の完了を待たない
+    await api.db.$transaction(
+      async (tx) => {
+        await lockStoreMedia(tx, shop.store.storeId);
+        await post.select(null);
+        await tx.stores.update({
+          where,
+          data: { draft_links: draft_links as object },
+        });
+      },
+      { timeout: 20_000 },
+    );
+    await settle();
+    expect(await draftsOf(shop)).toEqual([]);
+    expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', 'h-saving']]);
   });
 });
 

@@ -35,6 +35,8 @@ import { findMenuItemsOf, linkByAuthor } from './menu-item-links';
 import type { PostMenuItem } from '@shared/contracts/dishes';
 import { DishMediaAssembler } from './dish-media.assembler';
 import { PostDisclosures } from '../business/ads/post-disclosures';
+import { enqueueDraftPosts } from '../business/content/store-post-jobs';
+import { OutboxDispatcher } from '../../core/ledger';
 import {
   DeleteDishMediaResponse,
   DishMediaEntry,
@@ -58,6 +60,7 @@ export class DishMediaService {
     private readonly cloudTasks: CloudTasksService,
     private readonly cls: ClsService,
     private readonly disclosures: PostDisclosures,
+    private readonly dispatcher: OutboxDispatcher,
   ) {}
 
   /* ------------------------------------------------------------------ */
@@ -337,10 +340,16 @@ export class DishMediaService {
       throw new NotFoundException('Dish media not found');
     if (media.user_id !== userId)
       throw new ForbiddenException('Not the owner of this dish media');
-    const problem = await this.prisma.withTransaction(
-      (tx: Prisma.TransactionClient) =>
-        linkByAuthor(tx, dishMediaId, userId, menuItemId),
+    const { problem, hasDrafts } = await this.prisma.withTransaction(
+      async (tx: Prisma.TransactionClient) => {
+        const problem = await linkByAuthor(tx, dishMediaId, userId, menuItemId);
+        // #2377 投稿者の選択のために店舗の下書きに残っていた投稿を、確定の後に登録する
+        const hasDrafts =
+          !problem && (await enqueueDraftPosts(tx, dishMediaId, userId));
+        return { problem, hasDrafts };
+      },
     );
+    if (hasDrafts) this.dispatcher.kick();
     if (problem === 'category_mismatch')
       throw new UnprocessableEntityException({
         code: ErrorCode.CATEGORY_MISMATCH,

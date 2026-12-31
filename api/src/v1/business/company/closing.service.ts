@@ -17,6 +17,7 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import { OutboxDispatcher } from '../../../core/ledger';
 import { ERASED_NAME } from '../guests/guest-eraser.service';
 import { lockPeople } from '../identity/people-access';
 import { mergeDraftLinks } from '../stores/draft-links';
@@ -42,6 +43,7 @@ export class ClosingService {
     private readonly context: BusinessContextService,
     private readonly publisher: StorePublisher,
     private readonly audit: AuditService,
+    private readonly dispatcher: OutboxDispatcher,
   ) {}
 
   async status(organizationId: string): Promise<ClosingStatus> {
@@ -330,6 +332,8 @@ export class ClosingService {
         { timeoutMs: 30_000 },
       ),
     );
+    // 下書きから登録した投稿の、サムネイルを取得する
+    this.dispatcher.kick();
   }
 
   // ---- 猶予が過ぎたあと ----

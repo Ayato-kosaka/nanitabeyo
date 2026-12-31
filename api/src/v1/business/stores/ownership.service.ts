@@ -6,7 +6,7 @@ import {
   conflict,
   type Tx,
 } from '../../../core/business';
-import { LedgerWriter } from '../../../core/ledger';
+import { LedgerWriter, OutboxDispatcher } from '../../../core/ledger';
 import { handOverAddedPosts } from '../../dish-media/store-media-writes';
 import { claimReports } from '../content/claim-reports';
 import type { InboxChange } from '../content/report-inbox';
@@ -30,6 +30,7 @@ export class OwnershipService {
     private readonly publisher: StorePublisher,
     private readonly audit: AuditService,
     private readonly ledger: LedgerWriter,
+    private readonly dispatcher: OutboxDispatcher,
   ) {}
 
   async grant(
@@ -51,9 +52,13 @@ export class OwnershipService {
     return this.transfer(tx, restaurantId, current?.id ?? null, storeId, input);
   }
 
-  /** grant・move のトランザクションが確定した後に、戻り値を渡して呼ぶ。待たせない */
+  /**
+   * grant・move のトランザクションが確定した後に、戻り値を渡して呼ぶ。待たせない。
+   * 受付箱の変更を知らせ、下書きから登録した投稿のサムネイルを取得する
+   */
   announce(changes: readonly InboxChange[]): void {
     for (const { storeId, seq } of changes) this.ledger.announce(storeId, seq);
+    this.dispatcher.kick();
   }
 
   /** 確認済みの店舗に対して、別の会社から出ている登録の申請 */

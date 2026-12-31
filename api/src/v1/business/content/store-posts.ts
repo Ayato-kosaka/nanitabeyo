@@ -22,6 +22,7 @@ import {
   removeDraftLinks,
 } from '../stores/draft-links';
 import type { LockedStore } from '../stores/store-lock';
+import { enqueuePostDetails } from './store-post-jobs';
 
 /**
  * #2377 店舗が追加した SNS の投稿と、その下書き（`stores.draft_links` の posts）。
@@ -296,16 +297,18 @@ export async function copyDraftPosts(
 
 /**
  * 下書きの投稿を、共有の行に登録する。登録できない投稿は下書きに残す。解約済みの店舗では呼ばない。
- * 運営者ではない店舗では、同じ投稿を同じ料理の種類で «料理なし» と «料理あり» の両方に持つ場合に、«料理あり» だけを残す
+ * 運営者ではない店舗では、同じ投稿を同じ料理の種類で «料理なし» と «料理あり» の両方に持つ場合に、«料理あり» だけを残す。
+ * 登録した投稿のサムネイルは、確定の後に取得する。その処理を加えた場合に true を返すため、確定した後に
+ * `OutboxDispatcher.kick` を呼ぶ
  */
 export async function publishDraftPosts(
   tx: Tx,
   store: LockedStore,
   personId: string,
-): Promise<void> {
+): Promise<boolean> {
   const { storeId, restaurantId, isOperator } = store;
   const posts = await readDraftPosts(tx, storeId);
-  if (posts.length === 0) return;
+  if (posts.length === 0) return false;
   // 料理の種類と停止の記録は、すべての投稿の鍵を取った後に読む
   if (isOperator && restaurantId)
     await lockPosts(
@@ -322,6 +325,7 @@ export async function publishDraftPosts(
     ),
   );
   const left: DraftPost[] = [];
+  const registeredIds = new Set<string>();
   for (const { post, itemId, categoryId, problem } of drafts) {
     if ('category' in post && chosen.has(keyOf(post, post.category))) continue;
     const canRegister = isOperator && restaurantId && categoryId && !problem;
@@ -333,8 +337,19 @@ export async function publishDraftPosts(
       }));
     // 照合の後に投稿者が別の料理を選択すると、料理に付けられない。店舗の選択を失わないように、下書きに残す
     if (!registered || registered.linkProblem) left.push(post);
+    if (registered) registeredIds.add(registered.dishMediaId);
   }
   if (left.length < posts.length) await saveDraftPosts(tx, storeId, left);
+  const unread = await tx.dish_media.findMany({
+    where: { id: { in: [...registeredIds] }, thumbnail_path: '' },
+    select: { id: true },
+  });
+  await enqueuePostDetails(
+    tx,
+    storeId,
+    unread.map((row) => row.id),
+  );
+  return unread.length > 0;
 }
 
 export const readDraftPosts = async (

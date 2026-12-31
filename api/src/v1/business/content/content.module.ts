@@ -21,6 +21,7 @@ import { StorePagesController } from './store-pages.controller';
 import { StorePagesService } from './store-pages.service';
 import { ReportedChangesService } from './reported-changes.service';
 import { StoreReportsService } from './store-reports.service';
+import { StorePostJobsService } from './store-post-jobs.service';
 import { VideosController } from './videos.controller';
 import { VideosService } from './videos.service';
 import { VoicesController } from './voices.controller';
@@ -59,6 +60,7 @@ import { VoicesService } from './voices.service';
     VoicesService,
     ReportedChangesService,
     StoreReportsService,
+    StorePostJobsService,
   ],
   exports: [
     ReportedChangesService,

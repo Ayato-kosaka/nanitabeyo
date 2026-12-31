@@ -26,6 +26,7 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import { OutboxDispatcher } from '../../../core/ledger';
 import { StorageService } from '../../../core/storage/storage.service';
 import {
   DishMediaImportsService,
@@ -116,6 +117,7 @@ export class VideosService {
     private readonly accounts: SocialAccountsService,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
+    private readonly dispatcher: OutboxDispatcher,
   ) {}
 
   async list(store: StoreContext): Promise<VideoList> {
@@ -273,7 +275,10 @@ export class VideosService {
       const [video] = await this.toVideos(tx, store.storeId, [dishMediaId]);
       return { video, registeredId: dishMediaId };
     });
-    if (registeredId) await this.importer.copyThumbnail(registeredId, read);
+    if (registeredId) {
+      await this.importer.copyThumbnail(registeredId, read);
+      this.dispatcher.kick();
+    }
     if (!video) throw notFound('NOT_FOUND');
     return video;
   }
@@ -286,7 +291,7 @@ export class VideosService {
     { menuItemIds }: z.output<typeof updateVideoInput>,
   ): Promise<StoreVideo | null> {
     const personId = personOf(actor);
-    return this.transaction.run(async (tx) => {
+    const video = await this.transaction.run(async (tx) => {
       const { locked, target, draft } = await this.lockVideo(
         tx,
         store,
@@ -332,6 +337,8 @@ export class VideosService {
         ? (await this.toVideos(tx, store.storeId, [videoId]))[0]
         : null;
     });
+    this.dispatcher.kick();
+    return video;
   }
 
   /** 店舗が追加した投稿を外す。お客様が使っている投稿は、お客様の投稿として残る */
