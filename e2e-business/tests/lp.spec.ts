@@ -55,7 +55,8 @@ async function openSimulation(page: Page) {
 }
 /** スマートフォンの構成では、詳しい内容を折りたたんでいる。閉じている欄があれば、利用者と同じ操作で開く */
 async function unfold(area: Locator) {
-	for (const summary of await area.locator("details.fold:not([open]) > summary:visible").all()) await summary.click();
+	const closed = area.locator("details.fold:not([open]) > summary:visible");
+	while ((await closed.count()) > 0) await closed.first().click();
 }
 
 test("料金の設定が無い場合は、料金の節も金額も入口も出さない", async ({ page }) => {
@@ -250,12 +251,25 @@ test("スマートフォン: 料金の枠から、予約台帳を申し込める
 	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
 	await page.goto(PRICED_HOME);
 	const price = section(page, "price");
-	// 欄を開かなくても、税込の月額と、料金の発生日が分かる
-	await expect(price.getByText("税込 12,210円").locator("visible=true")).toHaveCount(1);
-	await expect(
-		price.getByText(/翌月13日から利用でき、料金も同じ日に発生します。13日のお申し込みは/).locator("visible=true"),
-	).toHaveCount(1);
-	await price.getByRole("link", { name: "予約台帳を申し込む" }).click();
+	// 欄を開かなくても、税込の月額・契約の条件・料金の発生日が分かる
+	const plan = price.locator(".plans article:visible").nth(1);
+	await expect(plan).toContainText("税込 12,210円");
+	for (const [name, value] of [
+		["契約", "11か月単位"],
+		["解約金", "なし"],
+		["利用と料金の開始", "お申し込みの翌月13日"],
+	] as const) {
+		const row = plan.locator(".terms div").filter({ has: page.getByText(name, { exact: true }) });
+		await expect(row.locator("dd"), name).toHaveText(value);
+	}
+	// 当日に申し込む場合の例外は、申込みの手順の欄だけに書く
+	const exception = page.getByText(/13日のお申し込みは、当日から利用でき/).locator("visible=true");
+	await expect(exception).toHaveCount(0);
+	await unfold(section(page, "flow"));
+	await expect(exception).toHaveCount(1);
+	await unfold(price);
+	await expect(exception).toHaveCount(1);
+	await plan.getByRole("link", { name: "予約台帳を申し込む" }).click();
 	await expect(page.getByRole("combobox", { name: "ご用件" })).toHaveValue("apply");
 	await expect(send(page)).toBeVisible();
 });
@@ -291,12 +305,10 @@ test("スマートフォン: 最初の画面に、見出し・料理の写真・
 		await expect(first.getByRole("link", { name: "無料で掲載する" })).toBeInViewport({ ratio: 1 });
 		await expect(first.locator(".btn:visible")).toHaveCount(1);
 		await expect(first.getByText("0円")).toHaveCount(1);
-		const image = first.getByRole("img", { name: /すし処 灯り/ });
-		const shown = await image.evaluate(
-			(element) =>
-				element.closest(".first-stage")!.getBoundingClientRect().bottom - element.getBoundingClientRect().top,
-		);
-		expect(shown / height, size).toBeGreaterThanOrEqual(0.45);
+		// 申込みのボタンに隠れる部分を除いた高さ
+		const image = await first.getByRole("img", { name: /もつ鍋 湯けむり/ }).boundingBox();
+		const button = await first.getByRole("link", { name: "無料で掲載する" }).boundingBox();
+		expect((button!.y - image!.y) / height, size).toBeGreaterThanOrEqual(0.45);
 	}
 });
 
@@ -350,8 +362,10 @@ test("スマートフォン: 節の余白と文字の大きさがそろい、全
 					if (size < 16 || px(body, "line-height") / size < 1.75) found.push(`${name}: 本文 ${size}px`);
 				}
 				for (const title of item.querySelectorAll("h2")) {
-					const next = title.nextElementSibling ?? title.parentElement!.nextElementSibling!;
-					const gap = next.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
+					const after = title.nextElementSibling ?? title.parentElement!.nextElementSibling!;
+					// 見出しの直下の注記（提供の準備中）は、見出しの一部として扱う
+					const [head, next] = after.matches(".note") ? [after, after.nextElementSibling!] : [title, after];
+					const gap = next.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
 					// 予約台帳の料金（.intro）は、直下の画面の説明として、間を詰めている
 					if (!title.closest(".intro") && gap < 28) found.push(`${name}: 見出しと内容の間 ${gap}px`);
 				}
@@ -365,6 +379,57 @@ test("スマートフォン: 節の余白と文字の大きさがそろい、全
 		});
 		expect(problems, `幅 ${width}`).toEqual([]);
 	}
+});
+
+test("スマートフォン: 折りたたむ欄をすべて開いても、文字が枠と画面の端に近づきすぎない", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
+	await page.goto(PRICED_HOME);
+	await page.evaluate(() => document.fonts.ready);
+	await openAll(page);
+	for (const width of [360, 375, 390]) {
+		await page.setViewportSize({ width, height: 844 });
+		const problems = await page.evaluate(() => {
+			// 端末の画面の外まで続けて見せる画像と、横に送る項目の一覧を除く
+			const all = [...document.querySelectorAll("main .lp-sp *")].filter(
+				(item) => item.checkVisibility() && !item.closest(".carousel, .first-stage, .device, img, svg"),
+			);
+			const outside = all.filter((item) => {
+				const { left, right } = item.getBoundingClientRect();
+				return left < -0.5 || right > innerWidth + 0.5;
+			});
+			const frames =
+				".panel, .connections, .plans article, .more-fees, .benefit-cards, .flow .fold, .faq-list, .contact li";
+			const close = all.flatMap((item) => {
+				const frame = item.closest(frames)?.getBoundingClientRect();
+				if (!frame) return [];
+				const texts = [...item.childNodes].filter((node) => node.nodeType === 3 && node.textContent!.trim());
+				return texts.filter((node) => {
+					const range = document.createRange();
+					range.selectNodeContents(node);
+					const { left, right } = range.getBoundingClientRect();
+					return left - frame.left < 19.5 || frame.right - right < 19.5;
+				});
+			});
+			return [
+				...outside.map((item) => `画面の外: ${item.tagName}.${item.className}`),
+				...close.map((node) => `枠の余白: ${node.textContent!.slice(0, 16)}`),
+			];
+		});
+		expect(problems, `幅 ${width}`).toEqual([]);
+	}
+});
+
+test("スマートフォン: 下部のボタンは、同じボタンが画面の中にある間は表示しない", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
+	await page.goto(PRICED_HOME);
+	const bar = page.locator("#bottom-bar");
+	const plans = section(page, "price").locator(".plans");
+	for (const name of ["無料で掲載する", "予約台帳を申し込む"]) {
+		await plans.getByRole("link", { name }).locator("visible=true").scrollIntoViewIfNeeded();
+		await expect(bar, name).toBeHidden();
+	}
+	await section(page, "faq").getByRole("heading", { level: 2 }).locator("visible=true").scrollIntoViewIfNeeded();
+	await expect(bar).toBeVisible();
 });
 
 test("予約台帳のデモで、通信が切れた場合の動作を確認し、元に戻せる", async ({ page }) => {
