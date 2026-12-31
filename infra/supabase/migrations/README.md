@@ -204,7 +204,10 @@ gh api repos/{owner}/{repo}/actions/workflows/db-migrate.yml/runs
 > - `dev`: `20260924T0200` まで適用済み（[2026-09-25 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/36087074412)）。
 >   開発用の新しいプロジェクトも同じところまで適用済み（[手順](../../../docs/runbooks/split-development-database.md)）
 > - run のログは 90 日で消える。ログが無いときは、その run の commit にある最後のファイルを見る
-> - `20261224T*` は、どちらにも当たっていない（だから規則 5 のとおり直接直してよい）
+> - `20261224T*`: `public` には適用していない（規則 5 のとおり直接直してよい）。開発用の新しいプロジェクトには、
+>   2026-12-24 に `T0000`〜`T0600` を適用した（[最初の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51655395775)・
+>   [最後の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51674771573)）。その後に表の形を改めたため、
+>   `20261231T1200` で新しい形にそろえる（未適用。表・列を削除するため、承認が要る）
 > - 店の機能を本番へ出すときの順番は
 >   [release-store-features.md](../../../docs/runbooks/release-store-features.md)
 >

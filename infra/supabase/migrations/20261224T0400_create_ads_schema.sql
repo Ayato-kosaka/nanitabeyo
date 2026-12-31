@@ -122,6 +122,8 @@ CREATE TABLE IF NOT EXISTS ads.daily_metrics (
   site_opens     integer NOT NULL DEFAULT 0,
   reservations   integer NOT NULL DEFAULT 0,
   visits         integer NOT NULL DEFAULT 0,
+  -- 集計した日の料理カテゴリー。店舗が品目の料理を変えても、過去の実績の料理名を変えないため
+  dish_category_id text NULL REFERENCES dish_categories(id) ON DELETE SET NULL,
   updated_at     timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (restaurant_id, date, dish_media_id)
 );
