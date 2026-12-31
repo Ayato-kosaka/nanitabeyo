@@ -6,6 +6,7 @@ import { getLocale, type Translate } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDateShort, formatMinute, joinDateTime } from "../../lib/time";
 import type { menuMessages } from "./messages";
+import { shownPrices } from "./serving";
 import { slotChoiceOf } from "./slots";
 
 export const money = (amount: number, currency = "JPY") => formatMoney(amount, currency, getLocale());
@@ -34,6 +35,12 @@ export const serveTimeText = (
 	from === null || until === null
 		? t("serveAlways")
 		: t("timeRange", { from: formatMinute(from), until: formatMinute(until) });
+/** 店内の価格。昼の価格を別に登録した料理は、両方を並べる */
+export function pricesText(item: Parameters<typeof shownPrices>[0], t: T): string {
+	const { amount, lunch } = shownPrices(item);
+	if (amount === null) return t("noPrice");
+	return lunch === null ? money(amount) : t("priceBoth", { price: money(amount), lunch: money(lunch) });
+}
 /** 掲載する期間 */
 export function periodText({ listedFrom, listedUntil }: Pick<MenuItem, "listedFrom" | "listedUntil">, t: T): string {
 	const from = listedFrom && formatDateShort(listedFrom, getLocale());

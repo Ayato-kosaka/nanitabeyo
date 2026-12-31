@@ -2,7 +2,6 @@ import { ALLERGEN_WORDS } from "@shared/domain/import/allergens";
 import type { GuestDish } from "@shared/domain/dishCards";
 import { listingOf, MENU_LANGUAGES, type MenuItem, type TaxToday } from "@shared/domain/menu";
 import {
-	BadgeCheck,
 	Bookmark,
 	CalendarCheck,
 	ChevronLeft,
@@ -23,7 +22,7 @@ import { getLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDateShort } from "../../lib/time";
 import { IconButton, Select } from "../../ui";
-import { guestDishOf, priceText } from "./guestView";
+import { guestDishOf, priceTexts } from "./guestView";
 import type { DraftMedia, ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { Panel } from "./Panel";
@@ -35,7 +34,6 @@ const ON_PHOTO = "text-on-fill [text-shadow:0_0_2px_var(--scrim),0_1px_5px_var(-
 /** 管理画面が暗い配色のときも、見本の中は一般向けの画面と同じ配色にする（変えないと写真の上の文字が黒になる） */
 const GUEST_COLORS =
 	"[--ink-2:#374151] [--ink:#111827] [--on-fill:#ffffff] [--scrim:rgba(17,24,39,0.5)] [--surface:#ffffff]"; // design-ok: 一般向けアプリの配色
-const OFFICIAL = "bg-[#2e4ec4] text-on-fill"; // design-ok: 一般向けアプリの «公式» の色
 
 /**
  * お客様への表示。入力した内容を、一般向けの一覧の 1 枚と再生画面の形で表示する。
@@ -99,7 +97,11 @@ export function GuestPreview({
 						) : (
 							<div className="flex flex-col border-y border-line py-2 text-note">
 								<span className="[overflow-wrap:anywhere]">{dish.name || t("previewName")}</span>
-								<span className="font-semibold tabular-nums">{priceText(dish.price, t)}</span>
+								{priceTexts(dish.price, t).map((text) => (
+									<span key={text} className="font-semibold tabular-nums">
+										{text}
+									</span>
+								))}
 							</div>
 						)}
 						{media.length === 0 && <p className="text-sub text-ink-3">{t("previewNoMedia")}</p>}
@@ -136,31 +138,17 @@ export function GuestPreview({
 
 const srcOf = (media: DraftMedia) => media.url ?? media.source?.url;
 
-function Official() {
-	const t = useT(menuMessages);
-	return (
-		<span
-			className={cx(
-				OFFICIAL,
-				"inline-flex items-center gap-[0.25em] rounded-full px-[0.6em] py-[0.15em] font-bold whitespace-nowrap",
-			)}>
-			<BadgeCheck aria-hidden className="size-[1.1em]" />
-			{t("official")}
-		</span>
-	);
-}
-
 /** 一覧の 1 枚。文字は写真の下端だけに置く */
 function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }) {
 	const t = useT(menuMessages);
 	const [cover] = media;
 	const slot = slotChoiceOf(dish.servingSlots);
+	const [soldOutSlot] = dish.soldOutSlots;
 	return (
 		<div className={cx(GUEST_COLORS, "@container relative aspect-9/16 overflow-hidden rounded-s bg-surface-3")}>
 			<Picture media={cover} />
 			<div className={cx(ON_PHOTO, "absolute inset-0 flex flex-col justify-between p-[6cqw] text-[length:10.5cqw]")}>
-				<div className="flex items-start justify-between text-[length:9cqw] leading-none">
-					<Official />
+				<div className="flex items-start justify-end text-[length:9cqw] leading-none">
 					<span className="flex items-center gap-[0.3em] font-bold tabular-nums">
 						{cover.video && <Play aria-hidden className="size-[1.1em] fill-current" />}
 						{media.length > 1 && (
@@ -179,8 +167,15 @@ function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }
 								{t(`slot_${slot}`)}
 							</span>
 						)}
-						{priceText(dish.price, t)}
+						{priceTexts(dish.price, t).map((text) => (
+							<span key={text} className="inline-block">
+								{text}
+							</span>
+						))}
 					</span>
+					{!dish.isSoldOut && soldOutSlot && (
+						<span className="text-[length:9cqw]">{t(`previewSoldOut_${soldOutSlot}`)}</span>
+					)}
 				</div>
 			</div>
 			{dish.isSoldOut && (
@@ -268,8 +263,14 @@ function Player({
 							{dish.name || t("previewName")}
 						</p>
 						<p className="pt-[1cqw] font-bold tabular-nums">
-							<span className="text-[length:5.4cqw]">{priceText(dish.price, t)}</span>
-							{dish.price.amount !== null && <span className="text-[length:4cqw]">{t("previewTaxIncluded")}</span>}
+							{priceTexts(dish.price, t).map((text, index, { length }) => (
+								<span key={text} className="block text-[length:5.4cqw]">
+									{text}
+									{index === length - 1 && dish.price.amount !== null && (
+										<span className="text-[length:4cqw]">{t("previewTaxIncluded")}</span>
+									)}
+								</span>
+							))}
 						</p>
 					</div>
 					<div className="flex shrink-0 flex-col items-center gap-[4cqw]">
@@ -281,9 +282,6 @@ function Player({
 					<div className="flex min-w-0 flex-col gap-[2cqw]">
 						<span className="flex flex-wrap items-center gap-[1.5cqw] font-bold">
 							<span className="line-clamp-1 min-w-0 [overflow-wrap:anywhere]">{storeName}</span>
-							<span className="text-[length:3.8cqw] [text-shadow:none]">
-								<Official />
-							</span>
 						</span>
 						{dish.description && (
 							<p className="line-clamp-2 leading-snug [overflow-wrap:anywhere]">{dish.description}</p>

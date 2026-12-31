@@ -5,6 +5,7 @@ import { toGuestDish } from "@shared/domain/dishCards";
 import type { MenuItem, TaxToday } from "@shared/domain/menu";
 import type { ItemDraft } from "./itemDraft";
 import type { menuMessages } from "./messages";
+import { savedPrices } from "./serving";
 import { money } from "./text";
 
 type T = Translate<keyof (typeof menuMessages)["ja"]>;
@@ -20,6 +21,8 @@ export function guestDishOf(
 	return toGuestDish(
 		{
 			...values,
+			// 通常の価格を入力するまでは、昼の価格だけを表示しない（保存もしない）
+			...savedPrices(draft),
 			id: item?.id ?? "",
 			description: description.trim() || null,
 			priceNote: priceNote.trim() || null,
@@ -39,6 +42,14 @@ export function guestDishOf(
 	);
 }
 
+/** お客様に表示する価格。昼と夜で異なる料理は、両方を並べる */
+export const priceTexts = (price: GuestPrice, t: T): string[] =>
+	price.lunch
+		? [
+				t("previewLunch", { price: priceText({ ...price, ...price.lunch }, t) }),
+				t("previewDinner", { price: priceText(price, t) }),
+			]
+		: [priceText(price, t)];
 /** 1 枚の中の価格。金額が無ければ補足（時価など）、それも無ければ店舗への確認を案内する */
 export function priceText({ amount, currency, isFrom, note }: GuestPrice, t: T): string {
 	if (amount !== null) return isFrom ? t("previewFrom", { price: money(amount, currency) }) : money(amount, currency);

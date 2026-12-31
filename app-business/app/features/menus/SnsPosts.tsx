@@ -66,6 +66,7 @@ export function SnsPostButton({ onAdd }: { onAdd: (post: VideoPreview) => void }
 								</Button>
 							</div>
 						</div>
+						<p className="text-note text-ink-2">{t("snsAdded")}</p>
 						{found.playback === "not_playable" && <Notice tone="warn">{t("snsNotPlayable")}</Notice>}
 						{!found.isConfirmed && <Notice tone="warn">{text("unconfirmed")}</Notice>}
 					</div>

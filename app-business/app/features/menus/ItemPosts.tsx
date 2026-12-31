@@ -1,9 +1,8 @@
-import type { ItemPosts as Posts, LinkedPost } from "@shared/contracts/menus";
+import type { LinkedPost } from "@shared/contracts/menus";
 import type { GuestPost } from "@shared/contracts/storeVideos";
 import type { MenuItem } from "@shared/domain/menu";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { Badge, Button, ErrorState, showToast, SkeletonRows } from "../../ui";
@@ -11,11 +10,10 @@ import { useWrite } from "../photos/useWrite";
 import { videoMessages } from "../videos/messages";
 import { PostPicture } from "../videos/PostTile";
 import { menuKeys } from "./api";
+import { useItemPosts } from "./useItemPosts";
 import { menuMessages } from "./messages";
 import { Panel } from "./Panel";
 import { useWhen } from "./text";
-
-const PAGE = 12;
 
 /**
  * この料理のお客様の投稿。候補（料理の種類が同じ投稿）から店舗が確認して関連付け、取り消しもできる。
@@ -33,17 +31,7 @@ export function ItemPosts({
 	const client = useQueryClient();
 	const { write } = useWrite();
 	const [busyId, setBusyId] = useState<string | null>(null);
-	const queryKey = [...menuKeys.posts(store.id, item.id), item.dishCategory?.id];
-	const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
-		queryKey,
-		initialPageParam: null as string | null,
-		queryFn: ({ signal, pageParam }) =>
-			apiFetch<Posts>(storePath(store.id, `/menu-items/${item.id}/posts`), {
-				signal,
-				query: { limit: PAGE, ...(pageParam && { cursor: pageParam }) },
-			}),
-		getNextPageParam: (page) => page.candidates.nextCursor,
-	});
+	const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useItemPosts(item);
 	const linked = data?.pages[0].linked ?? [];
 	const candidates = data?.pages.flatMap((page) => page.candidates.items) ?? [];
 	const change = async (post: GuestPost, isLinking: boolean, isUndo = false) => {
@@ -70,7 +58,9 @@ export function ItemPosts({
 						{linked.map((post, index) => (
 							<Post key={post.id} post={post}>
 								{post.linkedBy === "author" ? (
-									<Badge>{t("postByAuthor")}</Badge>
+									<span>
+										<Badge>{t("postByAuthor")}</Badge>
+									</span>
 								) : (
 									<Button
 										aria-label={t("postUnlinkN", { n: index + 1 })}
@@ -132,7 +122,7 @@ function Group({
 			</h3>
 			{hint && <p className="text-note text-ink-3">{hint}</p>}
 			{children && children.length > 0 ? (
-				<ul className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-3">{children}</ul>
+				<ul className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-3">{children}</ul>
 			) : (
 				<p className="text-note text-ink-3">{empty}</p>
 			)}

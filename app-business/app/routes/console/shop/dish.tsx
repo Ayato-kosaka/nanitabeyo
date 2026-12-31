@@ -1,15 +1,15 @@
-import type { MenuCatalog, NewMenuItem } from "@shared/contracts/menus";
+import type { ItemsResult, MenuCatalog, NewMenuItem } from "@shared/contracts/menus";
 import type { MenuVideoProblem } from "@shared/contracts/storeMedia";
 import type { VideoPreview } from "@shared/contracts/storeVideos";
-import { guestPrice, type MenuItem } from "@shared/domain/menu";
+import type { MenuItem } from "@shared/domain/menu";
 import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
 import { ActionBar } from "../../../features/menus/ActionBar";
-import { AmountInput } from "../../../features/menus/AmountInput";
 import { useMenuAccess, useMenuCatalog, useMenuEditor } from "../../../features/menus/api";
 import { CategoryField } from "../../../features/menus/CategoryField";
+import { CategoryMove } from "../../../features/menus/CategoryMove";
 import { ConflictNotice } from "../../../features/menus/ConflictNotice";
 import { DishDetails } from "../../../features/menus/DishDetails";
 import { GuestPreview } from "../../../features/menus/GuestPreview";
@@ -22,6 +22,7 @@ import {
 	problemsOf,
 	withFields,
 	type DraftField,
+	type DraftProblem,
 	type ItemDraft,
 } from "../../../features/menus/itemDraft";
 import { ItemPosts } from "../../../features/menus/ItemPosts";
@@ -29,8 +30,11 @@ import { listSearch } from "../../../features/menus/listPlace";
 import { MediaField } from "../../../features/menus/MediaField";
 import { menuMessages } from "../../../features/menus/messages";
 import { Panel } from "../../../features/menus/Panel";
+import { lunchCheckOf } from "../../../features/menus/serving";
+import { ServingField } from "../../../features/menus/ServingField";
 import { PendingPosts, SnsPostButton } from "../../../features/menus/SnsPosts";
-import { money } from "../../../features/menus/text";
+import { StockField } from "../../../features/menus/StockField";
+import { countLeftPosts } from "../../../features/menus/useItemPosts";
 import { useWrite } from "../../../features/photos/useWrite";
 import { isApiError } from "../../../lib/api";
 import { cx } from "../../../lib/cx";
@@ -145,6 +149,10 @@ function DishForm({
 	const lockNo = useRef(item?.lockNo ?? 0);
 	const newId = useRef(crypto.randomUUID());
 	const [hasTried, setHasTried] = useState(false);
+	/** 店舗が確認した昼の価格。別の金額に変更した場合は、再度確認する */
+	const [checkedLunch, setCheckedLunch] = useState<number | null>(null);
+	/** 変更を取り消した回数。入力欄の開閉も最初の状態に戻す */
+	const [resetCount, setResetCount] = useState(0);
 	const [conflict, setConflict] = useState<Conflict | null>(null);
 	/** 写真・動画の送信の完了を待っている操作 */
 	const [waiting, setWaiting] = useState<After | null>(null);
@@ -152,16 +160,23 @@ function DishForm({
 	const [isSaving, setIsSaving] = useState(false);
 	const isLeaving = useRef(false);
 	const top = useRef<HTMLDivElement>(null);
+	/** 直前に操作した欄 */
+	const touched = useRef<Element | null>(null);
 
 	const set = (part: Partial<ItemDraft>) => setDraft((current) => ({ ...current, ...part }));
-	const found = problemsOf(draft);
-	// SNS の投稿は、料理の種類ごとに登録する
-	const problems: typeof found =
-		posts.length > 0 && !draft.dishCategory ? { ...found, category: "needCategory" } : found;
+	const unchecked = lunchCheckOf(item && before, draft);
+	const lunchCheck = draft.lunchPriceAmount === checkedLunch ? null : unchecked;
+	const problems: Partial<Record<DraftField, DraftProblem | "needLunchCheck">> = {
+		...(lunchCheck && { price: "needLunchCheck" }),
+		...problemsOf(draft),
+		// SNS の投稿は、料理の種類ごとに登録する
+		...(posts.length > 0 && !draft.dishCategory && { category: "needCategory" }),
+	};
 	const errorOf = (field: DraftField) => {
 		const problem = hasTried ? problems[field] : undefined;
 		// 送信中は誤りではないため、画面下のバーで完了を待つ
 		if (!problem || problem === "mediaSending") return null;
+		if (problem === "needLunchCheck") return t("lunchLeftBody");
 		return t(problem === "mediaFailed" ? "needMediaFailed" : problem);
 	};
 	const fields = changedFields(before, draft);
@@ -176,6 +191,10 @@ function DishForm({
 		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 		addEventListener("beforeunload", warn);
 		return () => removeEventListener("beforeunload", warn);
+	}, [isDirty]);
+	// 変更すると、画面の下に保存の操作が現れる。操作中の欄が、その下に隠れないようにする
+	useEffect(() => {
+		if (isDirty) touched.current?.scrollIntoView?.({ block: "nearest" });
 	}, [isDirty]);
 	// 続けて登録する場合は、先頭の «写真・動画» から始める
 	useEffect(() => {
@@ -228,11 +247,18 @@ function DishForm({
 		if (after === "next") onNext(draft);
 		else leave();
 	};
+	/** 種類を変更した場合は、変更前の種類に残った投稿の件数を示す */
+	const savedMessage = async (current: MenuItem, { keptPostCount = 0 }: ItemsResult) => {
+		const name = draft.name.trim();
+		const from = fields.includes("category") ? current.dishCategory : null;
+		const n = from ? await countLeftPosts(client, store.id, current, keptPostCount) : 0;
+		return from && n > 0 ? t("savedMoved", { name, n, from: from.name }) : t("saved", { name });
+	};
 	const save = async (current: MenuItem, version = lockNo.current): Promise<void> => {
 		if (fields.length > 0) {
 			const edit = { item: { ...current, lockNo: version }, set: changeOf(draft, fields) };
 			const quiet = ["EDITED_BY_OTHERS", "MENU_VIDEO_INVALID"];
-			const result = await editor.saveItems([edit], t("saved", { name: draft.name.trim() }), quiet);
+			const result = await editor.saveItems([edit], (saved) => savedMessage(current, saved), quiet);
 			if (!result.ok) {
 				if (!isApiError(result.error) || result.error.code !== "EDITED_BY_OTHERS")
 					return showVideoProblem(result.error);
@@ -280,12 +306,53 @@ function DishForm({
 		return status ? { ...one, video: { ...one.video!, status } } : one;
 	});
 	const shown = { ...draft, media };
-	const guest =
-		!draft.priceIncludesTax && draft.priceAmount !== null
-			? t("guestSees", { price: money(guestPrice(draft.priceAmount, draft, "store", catalog.tax)!) })
-			: null;
 	const preview = <GuestPreview draft={shown} item={item} tax={catalog.tax} serviceDate={catalog.serviceDate} />;
 	const isBusy = isSaving || waiting !== null;
+	const info = (
+		<Panel title={t("info")}>
+			<div className="grid items-start gap-5 @min-[560px]:grid-cols-2 @min-[800px]:grid-cols-1 @min-[960px]:grid-cols-2 has-[[data-wide]]:grid-cols-1!">
+				<Field label={t("name")} isRequired error={errorOf("name")}>
+					<Input
+						value={draft.name}
+						maxLength={100}
+						autoComplete="off"
+						onChange={(event) => set({ name: event.target.value })}
+					/>
+				</Field>
+				<CategoryField
+					key={`category-${resetCount}`}
+					name={draft.name}
+					value={draft.dishCategory}
+					error={errorOf("category")}
+					isRequired={draft.isPublished || posts.length > 0}
+					onChange={(dishCategory) => set({ dishCategory })}
+					saved={before.dishCategory}
+					effect={
+						item &&
+						before.dishCategory && (
+							<CategoryMove
+								item={item}
+								from={before.dishCategory}
+								to={draft.dishCategory?.id === before.dishCategory.id ? null : draft.dishCategory}
+							/>
+						)
+					}
+				/>
+			</div>
+		</Panel>
+	);
+	const serving = (
+		<ServingField
+			key={`serving-${resetCount}`}
+			draft={draft}
+			saved={before}
+			tax={catalog.tax}
+			error={errorOf("price")}
+			lunchCheck={lunchCheck}
+			onConfirmLunch={() => setCheckedLunch(draft.lunchPriceAmount)}
+			onChange={set}
+		/>
+	);
 	return (
 		<Page
 			title={t(item ? "editItem" : "newItem")}
@@ -310,6 +377,7 @@ function DishForm({
 										{
 											key: "copy",
 											label: t("copy"),
+											description: t("copyHint"),
 											onSelect: () =>
 												void editor.copyItem(item).then((copied) => {
 													if (!copied) return;
@@ -324,6 +392,7 @@ function DishForm({
 										{
 											key: "remove",
 											label: t("remove"),
+											description: t("removeHint"),
 											isDanger: true,
 											onSelect: () => {
 												leave();
@@ -338,7 +407,11 @@ function DishForm({
 					)}
 				</div>
 			}>
-			<div ref={top} className="@container">
+			<div
+				ref={top}
+				onPointerDownCapture={({ target }) => (touched.current = target as Element)}
+				onFocusCapture={({ target }) => (touched.current = target)}
+				className="@container [&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+16px)] max-md:[&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+72px+env(safe-area-inset-bottom))]">
 				{!catalog.canPublish && (
 					<div className="pb-4">
 						<Notice tone="warn" action={<LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>}>
@@ -357,7 +430,7 @@ function DishForm({
 						onChange={setView}
 					/>
 				</div>
-				<div className="grid items-start gap-4 pb-16 @min-[800px]:grid-cols-[minmax(0,1fr)_400px]">
+				<div className="grid items-start gap-4 pb-16 @min-[800px]:grid-cols-[minmax(0,1fr)_384px]">
 					<div className={cx("flex min-w-0 flex-col gap-4", view === "preview" && "@max-[800px]:hidden")}>
 						{conflict && item && (
 							<ConflictNotice
@@ -380,6 +453,7 @@ function DishForm({
 								}}
 							/>
 						)}
+						{item && <StockField item={item} serviceDate={catalog.serviceDate} editor={editor} />}
 						<MediaField
 							media={media}
 							error={errorOf("media")}
@@ -396,60 +470,15 @@ function DishForm({
 								/>
 							}
 						/>
-						<Panel title={t("info")}>
-							<div className="flex flex-col gap-5">
-								<Field label={t("name")} isRequired error={errorOf("name")}>
-									<Input
-										value={draft.name}
-										maxLength={100}
-										autoComplete="off"
-										onChange={(event) => set({ name: event.target.value })}
-									/>
-								</Field>
-								<CategoryField
-									name={draft.name}
-									value={draft.dishCategory}
-									error={errorOf("category")}
-									isRequired={draft.isPublished || posts.length > 0}
-									onChange={(dishCategory) => set({ dishCategory })}
-								/>
-								<div className="flex flex-col gap-2">
-									<div className="flex flex-wrap items-end gap-3">
-										<Field label={t("price")} className="w-40">
-											<AmountInput
-												unit={t("yen")}
-												value={draft.priceAmount}
-												onChange={(priceAmount) => set({ priceAmount })}
-											/>
-										</Field>
-										<ChipGroup
-											label={t("priceTax")}
-											options={[
-												{ value: "in", label: t("taxIncluded") },
-												{ value: "out", label: t("taxExcluded") },
-											]}
-											value={draft.priceIncludesTax ? "in" : "out"}
-											onChange={(value) => set({ priceIncludesTax: value === "in" })}
-										/>
-										<Field label={t("priceNote")} className="min-w-48 flex-1">
-											<Input
-												value={draft.priceNote}
-												maxLength={50}
-												placeholder={t("priceNoteHint")}
-												onChange={(event) => set({ priceNote: event.target.value })}
-											/>
-										</Field>
-									</div>
-									{guest && <p className="text-note text-ink-3">{guest}</p>}
-								</div>
-							</div>
-						</Panel>
+						{/* 登録は料理名から、編集は変更することの多い価格から始める。編集する料理の名称は、画面の題の行にある */}
+						{!item && info}
+						{serving}
+						{item && info}
 						<DishDetails
 							draft={draft}
 							item={item}
 							sections={catalog.sections}
 							serviceDate={catalog.serviceDate}
-							editor={editor}
 							errorOf={errorOf}
 							onChange={set}
 						/>
@@ -477,6 +506,8 @@ function DishForm({
 							variant="quiet"
 							onClick={() => {
 								setDraft(before);
+								setCheckedLunch(null);
+								setResetCount((count) => count + 1);
 								setPosts([]);
 								setHasTried(false);
 							}}>

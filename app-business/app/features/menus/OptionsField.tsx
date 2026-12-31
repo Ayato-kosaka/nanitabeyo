@@ -4,11 +4,21 @@ import { Button, IconButton, Input, Select } from "../../ui";
 import { AmountInput } from "./AmountInput";
 import type { ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
+import { SERVE_CHOICES } from "./serving";
 
 type Row = ItemDraft["options"][number];
 
 /** サイズ（大盛り・小）と追加（味玉・チーズ）。金額は «料理の価格との差» で持つ */
-export function OptionsField({ options, onChange }: { options: readonly Row[]; onChange: (options: Row[]) => void }) {
+export function OptionsField({
+	options,
+	hasSlots,
+	onChange,
+}: {
+	options: readonly Row[];
+	/** 昼と夜の両方に提供する料理。«昼だけのご飯セット» のように、選択できる時間帯を行ごとに指定できる */
+	hasSlots: boolean;
+	onChange: (options: Row[]) => void;
+}) {
 	const t = useT(menuMessages);
 	const update = (index: number, part: Partial<Row>) =>
 		onChange(options.map((row, at) => (at === index ? { ...row, ...part } : row)));
@@ -43,7 +53,7 @@ export function OptionsField({ options, onChange }: { options: readonly Row[]; o
 								<X aria-hidden className="size-5" />
 							</IconButton>
 						</div>
-						<div className="flex gap-2">
+						<div className="flex flex-wrap gap-2">
 							<Select
 								aria-label={t("optionSign", { n })}
 								className="w-28 shrink-0"
@@ -65,6 +75,15 @@ export function OptionsField({ options, onChange }: { options: readonly Row[]; o
 									update(index, { priceDelta: amount === null ? null : isLower ? -amount : amount })
 								}
 							/>
+							{hasSlots && (
+								<Select
+									aria-label={t("optionServed", { n })}
+									className="w-28 shrink-0"
+									options={SERVE_CHOICES.map((value) => ({ value, label: t(`serve_${value}`) }))}
+									value={row.servingSlot ?? "both"}
+									onChange={(slot) => update(index, { servingSlot: slot === "both" ? null : slot })}
+								/>
+							)}
 						</div>
 					</div>
 				);

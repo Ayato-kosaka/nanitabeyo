@@ -3,6 +3,7 @@ import type { MenuItemChange, MenuMediaInput } from "@shared/contracts/menus";
 import type { ImageWarning, MenuVideoProblem } from "@shared/contracts/storeMedia";
 import { MAX_MENU_VIDEOS, type MenuItem, type MenuMedia, type MenuOption, type VideoStatus } from "@shared/domain/menu";
 import { CENTER, type Focal } from "@shared/domain/storeImage";
+import { savedPrices, serveChoiceOf } from "./serving";
 
 /** この端末で選択した写真。画面を開いている間は、元の写真から表示範囲を変更できる */
 export type PhotoSource = { file: File; url: string; focal: Focal };
@@ -168,11 +169,7 @@ const toChange = (draft: ItemDraft) => ({
 	media: { media: draft.media.flatMap((media) => media.input ?? []) },
 	name: { name: draft.name.trim() },
 	category: { dishCategoryId: draft.dishCategory?.id ?? null },
-	// 価格を空欄にした料理には、昼の価格だけを登録できない
-	price: {
-		priceAmount: draft.priceAmount,
-		lunchPriceAmount: draft.priceAmount === null ? null : draft.lunchPriceAmount,
-	},
+	price: savedPrices(draft),
 	priceTax: { priceIncludesTax: draft.priceIncludesTax },
 	priceNote: { priceNote: draft.priceNote.trim() || null },
 	published: { isPublished: draft.isPublished },
@@ -247,6 +244,7 @@ export const withFields = (base: ItemDraft, draft: ItemDraft, fields: readonly D
 export type DraftProblem =
 	| "needName"
 	| "needCategory"
+	| "needPrice"
 	| "mediaFailed"
 	| "mediaSending"
 	| "needAllergens"
@@ -261,6 +259,9 @@ export function problemsOf(draft: ItemDraft): Partial<Record<DraftField, DraftPr
 		...(draft.name.trim() === "" && { name: "needName" }),
 		// 種類は、公開する料理にだけ必要（API の検査と同じ）
 		...(draft.isPublished && !draft.dishCategory && { category: "needCategory" }),
+		...(serveChoiceOf(draft) === "both" &&
+			draft.priceAmount === null &&
+			draft.lunchPriceAmount !== null && { price: "needPrice" }),
 		...(draft.allergenStatus === "listed" &&
 			draft.allergens.length + draft.mayContain.length === 0 && { allergy: "needAllergens" }),
 		...((from === null) !== (until === null) && { serveTime: "serveBoth" }),

@@ -3,7 +3,8 @@ import { useT } from "../../lib/i18n";
 import { Button } from "../../ui";
 import type { DraftField, ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
-import { money, periodText, serveTimeText, slotsText } from "./text";
+import { serveChoiceOf } from "./serving";
+import { money, periodText, pricesText, serveTimeText } from "./text";
 
 /** ほかの担当者と同じ項目を変更した場合に、両方の値を並べ、どちらを残すかを店舗が決める */
 export function ConflictNotice({
@@ -24,7 +25,7 @@ export function ConflictNotice({
 	/** 文字で比較できる値だけを表示する。写真や翻訳は «ほかの項目» にまとめる */
 	const shown: Partial<Record<DraftField, { label: string; text: (draft: ItemDraft) => string }>> = {
 		name: { label: t("name"), text: (draft) => draft.name },
-		price: { label: t("price"), text: (draft) => amount(draft.priceAmount) },
+		price: { label: t("price"), text: (draft) => pricesText(draft, t) },
 		takeoutPrice: { label: t("takeoutPrice"), text: (draft) => amount(draft.takeoutPriceAmount) },
 		deliveryPrice: { label: t("deliveryPrice"), text: (draft) => amount(draft.deliveryPriceAmount) },
 		priceTax: {
@@ -48,7 +49,7 @@ export function ConflictNotice({
 			label: t("serveTime"),
 			text: (draft) => serveTimeText(draft, t),
 		},
-		slots: { label: t("slots"), text: (draft) => slotsText(draft.servingSlots, t) },
+		slots: { label: t("servingSlots"), text: (draft) => t(`serve_${serveChoiceOf(draft)}`) },
 		period: { label: t("period"), text: (draft) => periodText(draft, t) },
 	};
 	const rows = fields.flatMap((field) => shown[field] ?? []);

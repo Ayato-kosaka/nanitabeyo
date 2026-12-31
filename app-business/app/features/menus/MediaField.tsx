@@ -109,9 +109,12 @@ export function MediaField({
 						</DndContext>
 						<div
 							className={cx(
-								"flex min-h-[132px] flex-1 flex-col items-center justify-center gap-2.5 rounded-m border border-dashed border-line-input px-3 py-4 text-center @min-[560px]:min-w-[272px]",
-								media.length === 0 && "@min-[560px]:min-h-[208px]",
-								isOver ? "bg-surface-3" : "bg-surface-2",
+								"flex flex-1 flex-col items-center justify-center gap-2.5 rounded-m border-dashed border-line-input text-center @min-[560px]:min-h-[132px] @min-[560px]:min-w-[220px] @min-[560px]:border @min-[560px]:px-3 @min-[560px]:py-4",
+								// 狭い幅では、登録済みの写真の下に追加のボタンだけを置く
+								media.length === 0
+									? "min-h-[132px] border px-3 py-4 @min-[560px]:min-h-[208px]"
+									: "@max-[560px]:items-stretch @max-[560px]:[&_button]:flex-1 @max-[560px]:[&_svg]:hidden",
+								isOver ? "bg-surface-3" : media.length === 0 ? "bg-surface-2" : "@min-[560px]:bg-surface-2",
 							)}>
 							{isFull ? (
 								<p className="text-note text-ink-3">{t("mediaFull", { max: MAX_MENU_MEDIA })}</p>

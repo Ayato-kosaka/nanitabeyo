@@ -5,14 +5,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef } from "react";
 import type { ItemsResult, LayoutInput, MenuCatalog, MenuItemChange, NewMenuItem } from "@shared/contracts/menus";
-import {
-	stockColumns,
-	stockOf,
-	type MenuItem,
-	type MenuSection,
-	type ServingSlot,
-	type StockState,
-} from "@shared/domain/menu";
+import type { MenuItem, MenuSection } from "@shared/domain/menu";
 import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
@@ -20,6 +13,7 @@ import { showToast } from "../../ui";
 import { useWrite } from "../photos/useWrite";
 import { DEMO_CATALOG } from "./demo";
 import { menuMessages } from "./messages";
+import { stockAfterAll, stockChoiceOf, stockStepsTo, type StockChoice, type StockStep } from "./serving";
 
 /** 料理と見出しを編集できるか。共用の端末では売り切れだけとする（変更のたびに店長の番号が必要になるため） */
 export function useMenuAccess() {
@@ -90,35 +84,6 @@ export function previousValues(item: MenuItem, set: MenuItemChange): MenuItemCha
 	return Object.fromEntries(Object.entries(before).filter(([key]) => changed.includes(key))) as MenuItemChange;
 }
 
-type Stock = Pick<MenuItem, "stock" | "soldOutSlots">;
-/** 保存した後の売り切れの表示。日付は比較にだけ使うため、固定の値でよい */
-const DAY = "2000-01-01";
-export const stockAfter = (
-	item: Stock & Pick<MenuItem, "servingSlots">,
-	state: StockState,
-	slot: ServingSlot | null,
-): Stock => {
-	const kept = (one: ServingSlot) => (item.soldOutSlots.includes(one) ? DAY : null);
-	const {
-		isAvailable,
-		lunchSoldOutOn = kept("lunch"),
-		dinnerSoldOutOn = kept("dinner"),
-	} = stockColumns(state, DAY, slot);
-	return stockOf({ isAvailable, lunchSoldOutOn, dinnerSoldOutOn, servingSlots: item.servingSlots }, DAY);
-};
-/** after の状態から before に戻すために送信する値。昼だけ・夜だけの売り切れに戻す場合は、時間帯を付けて送信する */
-export const undoStock = (before: Stock, after: Stock): { state: StockState; slot: ServingSlot | null } => {
-	const [soldOut, ...others] = before.soldOutSlots;
-	if (before.stock !== "available" || !soldOut || others.length > 0) return { state: before.stock, slot: null };
-	const other = soldOut === "lunch" ? "dinner" : "lunch";
-	return after.soldOutSlots.includes(other) ? { state: "available", slot: other } : { state: "today", slot: soldOut };
-};
-
-type StockOptions = {
-	/** 変更する時間帯。null は昼と夜の両方 */ slot?: ServingSlot | null;
-	isUndo?: boolean;
-};
-
 export type ItemEdit = { item: MenuItem; set: MenuItemChange };
 
 /** 料理と見出しの操作。売り切れと並べ替えは画面を先に変え、保存できなければ戻す */
@@ -150,53 +115,70 @@ export function useMenuEditor() {
 		[change],
 	);
 
+	/** 販売状況を変更する。操作が 2 回になる料理（昼だけ → 夜だけ）も、結果は 1 回で表示する */
 	const setStock = useCallback(
-		async (items: readonly MenuItem[], state: StockState, { slot = null, isUndo = false }: StockOptions = {}) => {
-			const ids = new Set(items.map((item) => item.id));
-			const paint = (next: (item: MenuItem) => Stock) =>
+		async (items: readonly MenuItem[], choice: StockChoice, { isUndo = false }: { isUndo?: boolean } = {}) => {
+			const stepsOf = new Map(items.map((item) => [item.id, stockStepsTo(choice, item)]));
+			const changed = items.map((item) => ({ ...item, ...stockAfterAll(item, stepsOf.get(item.id)!) }));
+			const paint = (next: readonly MenuItem[]) => {
+				const stocks = new Map(next.map(({ id, stock, soldOutSlots }) => [id, { stock, soldOutSlots }]));
 				change((catalog) => ({
 					...catalog,
-					items: catalog.items.map((item) => (ids.has(item.id) ? { ...item, ...next(item) } : item)),
+					items: catalog.items.map((item) => (stocks.has(item.id) ? { ...item, ...stocks.get(item.id) } : item)),
 				}));
-			paint((item) => stockAfter(item, state, slot));
-			const before = new Map(items.map((item) => [item.id, item]));
-			const revert = () =>
-				paint((item) => {
-					const { stock, soldOutSlots } = before.get(item.id) ?? item;
-					return { stock, soldOutSlots };
-				});
+			};
+			paint(changed);
 			if (!isDemo) {
-				const result = await write<ItemsResult>("POST", "/menu-items/stock", { itemIds: [...ids], state, slot });
-				if (!result.ok) return revert();
-				merge(result.data.items);
+				const groups = new Map<string, { steps: readonly StockStep[]; itemIds: string[] }>();
+				for (const { id } of items) {
+					const steps = stepsOf.get(id)!;
+					const key = JSON.stringify(steps);
+					groups.set(key, { steps, itemIds: [...(groups.get(key)?.itemIds ?? []), id] });
+				}
+				let isStarted = false;
+				for (const { steps, itemIds } of groups.values()) {
+					let saved: readonly MenuItem[] = [];
+					for (const step of steps) {
+						const result = await write<ItemsResult>("POST", "/menu-items/stock", { itemIds, ...step });
+						if (!result.ok) {
+							paint(items);
+							// 途中まで保存した場合は、保存されている状態を読み直す
+							if (isStarted) void reload();
+							return;
+						}
+						isStarted = true;
+						saved = result.data.items;
+					}
+					merge(saved);
+				}
 			}
 			if (isUndo) return;
 			const name = items.length === 1 ? items[0].name : t("nItems", { n: items.length });
-			const message = { available: "backInStock", today: "soldOutToday", until_back: "soldOutUntil" } as const;
 			showToast({
-				message: t(message[state], { name }),
+				message: t(`stockChanged_${choice}`, { name }),
 				action: {
 					label: t("undo"),
 					onPress: () => {
-						const groups = new Map<string, [ReturnType<typeof undoStock>, MenuItem[]]>();
-						for (const item of items) {
-							const changed = { ...item, ...stockAfter(item, state, slot) };
-							const undo = undoStock(item, changed);
-							const key = JSON.stringify(undo);
-							groups.set(key, [undo, [...(groups.get(key)?.[1] ?? []), changed]]);
-						}
-						for (const [undo, changed] of groups.values())
-							void setStock(changed, undo.state, { slot: undo.slot, isUndo: true });
+						const groups = new Map<StockChoice, MenuItem[]>();
+						items.forEach((item, index) => {
+							const before = stockChoiceOf(item);
+							groups.set(before, [...(groups.get(before) ?? []), changed[index]]);
+						});
+						for (const [before, rows] of groups) void setStock(rows, before, { isUndo: true });
 					},
 				},
 			});
 		},
-		[change, isDemo, merge, t, write],
+		[change, isDemo, merge, reload, t, write],
 	);
 
-	/** 料理を変更する。message を渡すと «元に戻す» の付いた通知を表示する */
+	/** 料理を変更する。message を渡すと «元に戻す» の付いた通知を表示する。保存の結果を含める場合は関数で渡す */
 	const saveItems = useCallback(
-		async (edits: readonly ItemEdit[], message?: string, quietCodes?: readonly string[]) => {
+		async (
+			edits: readonly ItemEdit[],
+			message?: string | ((result: ItemsResult) => Promise<string>),
+			quietCodes?: readonly string[],
+		) => {
 			const result = await write<ItemsResult>(
 				"PATCH",
 				"/menu-items",
@@ -215,7 +197,7 @@ export function useMenuEditor() {
 			merge(result.data.items);
 			if (message) {
 				showToast({
-					message,
+					message: typeof message === "string" ? message : await message(result.data),
 					action: {
 						label: t("undo"),
 						onPress: () => {

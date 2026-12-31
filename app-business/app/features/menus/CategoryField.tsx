@@ -1,7 +1,7 @@
 import type { CategorySuggestion, DishCategoryChoice } from "@shared/contracts/menus";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
@@ -54,6 +54,8 @@ export function CategoryField({
 	error,
 	onChange,
 	isRequired = true,
+	saved = null,
+	effect,
 }: {
 	/** 料理名。渡すと候補を表示する */
 	name?: string;
@@ -61,25 +63,57 @@ export function CategoryField({
 	error: string | null;
 	onChange: (value: DishCategoryChoice | null) => void;
 	isRequired?: boolean;
+	/** 保存済みの種類。渡すと、新しい種類を選択するまで、保存済みの種類のままとする */
+	saved?: DishCategoryChoice | null;
+	/** saved の種類を変更したときの影響。変更の操作を始めた時点で表示する */
+	effect?: ReactNode;
 }) {
 	const t = useT(menuMessages);
+	const [isPicking, setIsPicking] = useState(false);
+	const picker = useRef<HTMLDivElement>(null);
+	// 描画と同時に移す。次の描画まで待つと、入力を始めた欄から焦点が外れ、候補の一覧が閉じる
+	useLayoutEffect(() => {
+		if (isPicking) picker.current?.focus();
+	}, [isPicking]);
+	const isOpen = value === null || isPicking;
+	const isChanged = saved !== null && value?.id !== saved.id;
+	const choose = (choice: DishCategoryChoice) => {
+		setIsPicking(false);
+		onChange(choice);
+	};
 	const [text, setText] = useState("");
 	const query = useDebounced(text.trim());
 	const itemName = useDebounced(name.trim(), 400);
-	const choices = useChoices(query, value === null);
-	const { candidates, isLoading, isReady } = useCandidates(itemName, value === null);
+	const choices = useChoices(query, isOpen);
+	const found = useCandidates(itemName, isOpen);
+	const { isLoading, isReady } = found;
+	const candidates = found.candidates.filter(({ id }) => id !== value?.id);
 	return (
 		<Field label={t("category")} isRequired={isRequired} hint={t("categoryHint")} error={error}>
-			{value ? (
-				<div className="flex min-h-tap items-center gap-2">
+			{value && (
+				<div className="flex min-h-tap flex-wrap items-center gap-2">
 					<Check aria-hidden className="size-5 shrink-0 text-ok" />
 					<span className="text-body font-semibold">{value.name}</span>
-					<Button variant="quiet" onClick={() => onChange(null)}>
-						{t("categoryChange")}
-					</Button>
+					{isPicking ? (
+						<Button variant="quiet" onClick={() => setIsPicking(false)}>
+							{t("categoryKeep", { name: value.name })}
+						</Button>
+					) : (
+						<Button
+							variant={saved ? "secondary" : "quiet"}
+							onClick={() => (saved ? setIsPicking(true) : onChange(null))}>
+							{t("categoryChange")}
+						</Button>
+					)}
+					{isChanged && !isPicking && (
+						<Button variant="quiet" onClick={() => onChange(saved)}>
+							{t("categoryBack", { name: saved.name })}
+						</Button>
+					)}
 				</div>
-			) : (
-				<>
+			)}
+			{isOpen && (
+				<div ref={picker} tabIndex={-1} data-wide className="flex flex-col gap-1.5 outline-none">
 					{candidates.length > 0 && (
 						<div className="flex flex-wrap items-center gap-2">
 							<span className="text-note text-ink-3">{t("categoryCandidate")}</span>
@@ -87,13 +121,13 @@ export function CategoryField({
 								<Button
 									key={choice.id}
 									aria-label={t("categoryPick", { name: choice.name })}
-									onClick={() => onChange(choice)}>
+									onClick={() => choose(choice)}>
 									{choice.name}
 								</Button>
 							))}
 						</div>
 					)}
-					{isReady && !isLoading && candidates.length === 0 && (
+					{isReady && !isLoading && found.candidates.length === 0 && (
 						<p className="text-note text-ink-3">{t("categoryNone")}</p>
 					)}
 					<Combobox
@@ -103,12 +137,13 @@ export function CategoryField({
 						isLoading={choices.isLoading || query.length < MIN_SEARCH}
 						items={(choices.data ?? []).map((choice) => ({ value: choice.id, label: choice.name }))}
 						onSelect={(choice) => {
-							onChange({ id: choice.value, name: choice.label });
+							choose({ id: choice.value, name: choice.label });
 							setText("");
 						}}
 					/>
-				</>
+				</div>
 			)}
+			{saved && (isPicking || isChanged) && <div data-wide>{effect}</div>}
 		</Field>
 	);
 }

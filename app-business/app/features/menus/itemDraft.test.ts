@@ -1,9 +1,10 @@
 import type { MenuCatalog } from "@shared/contracts/menus";
 import type { MenuItem, MenuMedia } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
-import { applyLayout, previousValues, stockAfter, undoStock } from "./api";
+import { applyLayout, previousValues } from "./api";
 import { DEMO_CATALOG } from "./demo";
 import { changedFields, changeOf, draftOf, emptyDraft, problemsOf, withFields, type DraftMedia } from "./itemDraft";
+import { stockAfter, stockAfterAll, stockChoiceOf, stockStepsTo } from "./serving";
 
 const item: MenuItem = {
 	...DEMO_CATALOG.items[0],
@@ -110,6 +111,15 @@ describe("料理の変更", () => {
 	});
 });
 
+describe("昼の価格だけの登録", () => {
+	it("昼と夜の両方に提供する料理で、通常の価格が空欄の場合だけ、理由を示す", () => {
+		const draft = { ...draftOf(item), priceAmount: null, lunchPriceAmount: 580 };
+		expect(problemsOf(draft)).toMatchObject({ price: "needPrice" });
+		expect(problemsOf({ ...draft, servingSlots: ["dinner"] })).not.toHaveProperty("price");
+		expect(problemsOf({ ...draft, priceAmount: 680 })).not.toHaveProperty("price");
+	});
+});
+
 describe("直後の取り消し", () => {
 	it("変更した項目だけを、変更前の値に戻す", () => {
 		expect(previousValues(item, { priceAmount: 720, listedFrom: "2026-12-01", listedUntil: null })).toEqual({
@@ -138,16 +148,10 @@ describe("売り切れの取り消し", () => {
 		] as const;
 		for (const [state, slot] of operations)
 			for (const [nextState, nextSlot] of operations) {
-				const before = stockAfter({ ...at }, state, slot);
-				const after = stockAfter({ ...at, ...before }, nextState, nextSlot);
-				const undo = undoStock(before, after);
-				expect([state, slot, nextState, nextSlot, stockAfter({ ...at, ...after }, undo.state, undo.slot)]).toEqual([
-					state,
-					slot,
-					nextState,
-					nextSlot,
-					before,
-				]);
+				const before = stockAfter({ ...at }, { state, slot });
+				const after = { ...at, ...stockAfter({ ...at, ...before }, { state: nextState, slot: nextSlot }) };
+				const undone = stockAfterAll(after, stockStepsTo(stockChoiceOf(before), after));
+				expect([state, slot, nextState, nextSlot, undone]).toEqual([state, slot, nextState, nextSlot, before]);
 			}
 	});
 });

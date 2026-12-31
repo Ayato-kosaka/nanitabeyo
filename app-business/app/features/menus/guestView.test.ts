@@ -1,6 +1,6 @@
 import type { TaxToday } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
-import { guestDishOf, priceText } from "./guestView";
+import { guestDishOf, priceText, priceTexts } from "./guestView";
 import { emptyDraft, type ItemDraft } from "./itemDraft";
 
 const tax: TaxToday = { standard: 1000, food: 800 };
@@ -19,5 +19,20 @@ describe("お客様への表示の価格", () => {
 		expect(text({ priceNote: "時価" })).toBe("時価");
 		expect(text({ priceNote: "2 名様から、前日までに要予約" })).toBe("previewConditions");
 		expect(text({})).toBe("previewAskPrice");
+	});
+	it("昼の価格が異なる料理は両方を、昼だけ・夜だけの料理はその時間帯の価格だけを表示する", () => {
+		const ja = ((key: string, vars?: { price?: string }) => `${key}:${vars?.price ?? ""}`) as typeof t;
+		const texts = (part: Partial<ItemDraft>) => {
+			const draft = { ...emptyDraft(null), name: "唐揚げ", priceAmount: 680, lunchPriceAmount: 580, ...part };
+			return priceTexts(guestDishOf(draft, { tax, item: null, language: "ja" }).price, ja);
+		};
+		expect(texts({})).toEqual([
+			expect.stringMatching(/^previewLunch:.*580/),
+			expect.stringMatching(/^previewDinner:.*680/),
+		]);
+		expect(texts({ servingSlots: ["lunch"] })).toEqual([expect.stringContaining("580")]);
+		expect(texts({ servingSlots: ["dinner"] })).toEqual([expect.stringContaining("680")]);
+		// 通常の価格を消した直後に、昼の価格だけを表示しない
+		expect(texts({ priceAmount: null })).toEqual(["previewAskPrice:"]);
 	});
 });
