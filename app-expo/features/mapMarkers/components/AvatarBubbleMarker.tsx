@@ -44,9 +44,9 @@ import { FixedColors } from "@/constants/Palette";
 const BORDER_WIDTH = 2;
 const IMAGE_SIZE_OFFSET = BORDER_WIDTH * 2;
 
-/** #2280 ピンの下の文字のために空ける大きさ。幅は web だけで使い、最も長い言語でも 1 行に収まる値にする */
+/** #2280 ピンの下の文字のために空ける大きさ。文字は 2 行まで。幅は web だけで使い、最も長い言語でも折り返さない値にする */
 const LABEL_AREA_WIDTH = 160;
-const LABEL_AREA_HEIGHT = 22;
+const LABEL_AREA_HEIGHT = 36;
 
 type Props = RNMarkerProps & {
 	uri?: string;
@@ -211,7 +211,7 @@ export function AvatarBubbleMarker({
 				)}
 				{showsLabel && (
 					<View style={Platform.OS === "web" && styles.labelAreaWeb}>
-						<Text style={styles.label} numberOfLines={1} testID="map-marker-label">
+						<Text style={styles.label} numberOfLines={2} testID="map-marker-label">
 							{label}
 						</Text>
 					</View>
@@ -259,11 +259,13 @@ const styles = StyleSheet.create({
 	label: {
 		overflow: "hidden",
 		paddingHorizontal: 6,
+		paddingVertical: 2,
 		borderRadius: 4,
 		backgroundColor: FixedColors.mapMarkerLabel,
 		color: FixedColors.onMedia,
 		fontSize: 11,
-		lineHeight: 18,
+		lineHeight: 15,
 		fontWeight: "700",
+		textAlign: "center",
 	},
 });

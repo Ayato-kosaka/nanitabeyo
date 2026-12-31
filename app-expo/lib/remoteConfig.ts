@@ -131,6 +131,8 @@ type PersistedRemoteConfig = {
 // キャッシュ用のローカル変数（#1092 初期値は null ではなく埋め込みの既定値）
 let cachedValues: RemoteConfigValues = DEFAULT_REMOTE_CONFIG;
 let currentSource: RemoteConfigSource = "default";
+/** CDN からの取得を、再試行も含めてあきらめたか */
+let hasFetchFailed = false;
 /** AsyncStorage の読み出しを 1 プロセスに 1 回だけにする（`retry()` で再入するため） */
 let hasHydratedFromStorage = false;
 
@@ -345,3 +347,15 @@ export const getRemoteConfig = (): RemoteConfigValues => cachedValues;
  * @returns `default` / `cache` / `network`
  */
 export const getRemoteConfigSource = (): RemoteConfigSource => currentSource;
+
+/**
+ * #2280 この起動で使う値が決まったか。CDN から取得したか、再試行も含めて取得に失敗した後に true になる。
+ * 設定で閉じる画面が、届かない値を待ち続けないために使う。
+ */
+export const isRemoteConfigSettled = (): boolean => currentSource === "network" || hasFetchFailed;
+
+/** #2280 再試行も含めて取得に失敗したことを伝える（再試行は `SplashHandler` が行う） */
+export const markRemoteConfigFetchFailed = (): void => {
+	hasFetchFailed = true;
+	listeners.forEach((listener) => listener());
+};

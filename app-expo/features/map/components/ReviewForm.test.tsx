@@ -823,7 +823,7 @@ describe("#2280 店名の欄の下の、報酬の 1 行", () => {
 	};
 
 	beforeEach(() => {
-		mockReward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 };
+		mockReward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000, periodDays: 30 };
 	});
 	afterEach(() => {
 		mockReward = null;

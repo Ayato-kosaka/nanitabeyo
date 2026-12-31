@@ -40,10 +40,10 @@ jest.mock("@/features/support/lib/entry", () => {
 	return { supportEntryOf: (_os: string, isGuideShown: boolean) => actual.supportEntryOf(mockEntryOs, isGuideShown) };
 });
 
-const reward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 11.5 * 86_400_000 };
+const reward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 11.5 * 86_400_000, periodDays: 14 };
 
 function Store({ id = "store-1" }: { id?: string }) {
-	const { slots, sheet } = useStoreSupport(id);
+	const { slots, sheet } = useStoreSupport(id, "見本酒場");
 	return (
 		<>
 			{slots.reward}
@@ -117,6 +117,7 @@ describe("報酬の仕組みのシート", () => {
 		await press("restaurant-reward-line");
 		expect(has("support-reward-sheet")).toBe(true);
 		expect(texts()).toContain("合計 1,234円を投稿した人で分配・残り12日");
+		expect(texts()).toContain("応援の開始から14日間");
 	});
 
 	it("食べたを記録は、ログインしていれば記録の画面へ進む", async () => {
@@ -157,10 +158,15 @@ describe("この店舗を応援する", () => {
 		await open(async () => ({ reward: null }));
 		await press("restaurant-support-row");
 		expect(has("support-guide-sheet")).toBe(true);
+		expect(texts()).toContain("見本酒場を応援する");
 		expect(texts()).toContain("https://example.test/ja-JP/support/store-1");
+		// 長押しで選ぶとブラウザを開ける端末があるため、選択できる文字にしない
+		const [url] = tree.root.findAll((node) => node.props.testID === "support-guide-url");
+		expect(url!.props.selectable).toBeFalsy();
+		expect(url!.props.onPress).toBeUndefined();
 		await press("support-copy-button");
 		expect(mockCopy).toHaveBeenCalledWith("https://example.test/ja-JP/support/store-1");
-		expect(mockShowSnackbar).toHaveBeenCalledWith("リンクをコピーしました");
+		expect(mockShowSnackbar).toHaveBeenCalledWith("リンクをコピーしました\nブラウザで開いてください");
 		expect(mockPush).not.toHaveBeenCalled();
 	});
 

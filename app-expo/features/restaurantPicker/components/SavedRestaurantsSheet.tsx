@@ -467,9 +467,12 @@ function SavedRestaurantRow({
 				iconSize={28}
 				accessibilityLabel={item.restaurant.name}
 			/>
-			<View style={styles.savedRestaurantInfo}>
+			<View style={[styles.savedRestaurantInfo, reward && styles.savedRestaurantInfoWithReward]}>
 				<View>
-					<Text style={styles.savedRestaurantName} numberOfLines={1} ellipsizeMode="tail">
+					<Text
+						style={[styles.savedRestaurantName, reward && styles.savedRestaurantNameWithReward]}
+						numberOfLines={1}
+						ellipsizeMode="tail">
 						{item.restaurant.name}
 					</Text>
 					<RewardSplitLine reward={reward} />
@@ -584,6 +587,9 @@ const createStyles = (c: Palette) =>
 			color: c.textPrimary,
 			marginBottom: 8,
 		},
+		// 行の高さは固定なので、報酬の文が 2 行になる幅でも、下のボタンに重ならないよう余白を詰める
+		savedRestaurantInfoWithReward: { paddingTop: 0, paddingBottom: 4 },
+		savedRestaurantNameWithReward: { marginBottom: 2 },
 		headerHint: {
 			fontSize: 12,
 			color: c.textSecondary,

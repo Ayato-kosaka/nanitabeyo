@@ -19,7 +19,12 @@ jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: mockC
 jest.mock("@/contexts/AuthProvider", () => ({ useAuth: () => ({ user: null }) }));
 
 const DAY = 86_400_000;
-const offer = (days: number): RewardOffer => ({ totalMinor: 1234, currency: "JPY", endsMs: Date.now() + days * DAY });
+const offer = (days: number): RewardOffer => ({
+	totalMinor: 1234,
+	currency: "JPY",
+	endsMs: Date.now() + days * DAY,
+	periodDays: 30,
+});
 const store = (id: string, days: number): RewardStore => ({
 	restaurant: { id, name: id, latitude: 35, longitude: 139 },
 	thumbnailUrl: null,

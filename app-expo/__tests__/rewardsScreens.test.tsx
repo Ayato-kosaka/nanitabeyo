@@ -49,7 +49,7 @@ jest.mock("@/contexts/AuthProvider", () => ({
 let mockFlag = "true";
 jest.mock("@/lib/remoteConfig", () => ({
 	getRemoteConfig: () => ({ v1_rewards_enabled: mockFlag }),
-	getRemoteConfigSource: () => "network",
+	isRemoteConfigSettled: () => true,
 	subscribeRemoteConfig: () => () => {},
 }));
 const mockCallBackend = jest.fn();
@@ -333,7 +333,12 @@ describe("投稿した店舗への応援", () => {
 				restaurantName: `店舗 ${month}`,
 				thumbnailUrl: null,
 				supportMinor: 5000,
-				reward: { totalMinor: 2500, currency: "JPY", endsMs: month === "2027-01" ? NOW + 12 * DAY : NOW - DAY },
+				reward: {
+					totalMinor: 2500,
+					currency: "JPY",
+					endsMs: month === "2027-01" ? NOW + 12 * DAY : NOW - DAY,
+					periodDays: 14,
+				},
 			},
 		],
 	});
@@ -363,7 +368,7 @@ describe("振込", () => {
 		expect(textOf(await render(<RewardPayoutsScreen />), "reward-payout")).toBe("2026年12月15日 振込済み 3,150円");
 		respond({ [`${MINE}/payouts`]: { items: [], payoutTerms: TERMS } });
 		expect(textOf(await render(<RewardPayoutsScreen />), "reward-payouts-empty")).toContain(
-			"合計2,000円に達した月の翌月20日に振り込みます。",
+			"合計2,000円に達した月の翌月20日に、登録した振込先へ振り込みます。",
 		);
 	});
 
@@ -404,5 +409,6 @@ describe("計算の方法", () => {
 		expect(example).toContain("投稿A 6人 12点 600円");
 		expect(example).toContain("投稿B 4人 8点 400円");
 		expect(example).toContain("合計 10人 20点 1,000円");
+		expect(textOf(root, "reward-how-refund")).toContain("応援した人へ全額を返金し、報酬はありません");
 	});
 });

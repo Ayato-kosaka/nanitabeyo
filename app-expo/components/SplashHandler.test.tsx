@@ -29,10 +29,12 @@ jest.mock("expo-splash-screen", () => ({
 let mockRemoteConfigPromise: Promise<void>;
 let resolveRemoteConfig: () => void;
 let rejectRemoteConfig: (err: Error) => void;
+const mockMarkRemoteConfigFetchFailed = jest.fn();
 // #1092 PR2 で SplashHandler が getRemoteConfigSource() も読むようになったので併せて差し替える
 jest.mock("@/lib/remoteConfig", () => ({
 	initRemoteConfig: () => mockRemoteConfigPromise,
 	getRemoteConfigSource: () => "network",
+	markRemoteConfigFetchFailed: () => mockMarkRemoteConfigFetchFailed(),
 }));
 
 // #1092 PR3 実体の retry() は失敗するたびに指数バックオフで待つ（500ms → 1s → 2s）。
@@ -193,6 +195,14 @@ describe("#1092 SplashHandler は認証の完了を待たずに描画する", ()
 		const calls = mockLogFrontendEvent.mock.calls.filter(([arg]) => arg?.event_name === "remote_config_resolved");
 		expect(calls).toHaveLength(1);
 		expect(calls[0][0]).toMatchObject({ error_level: "warn", payload: { source: "network" } });
+	});
+
+	it("#2280 Remote Config の取得に失敗したときだけ、失敗を伝える（設定を待つ画面が、待ち続けない）", async () => {
+		mockMarkRemoteConfigFetchFailed.mockClear();
+		await mount();
+		expect(mockMarkRemoteConfigFetchFailed).not.toHaveBeenCalled();
+		await failRemoteConfig();
+		expect(mockMarkRemoteConfigFetchFailed).toHaveBeenCalledTimes(1);
 	});
 
 	it("認証が未確定のままでもスプラッシュを解除する", async () => {

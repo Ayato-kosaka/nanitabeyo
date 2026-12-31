@@ -1,6 +1,7 @@
 import type { MySupports, Support } from "@shared/contracts/supports";
 import React from "react";
-import { FlatList, StyleSheet, View } from "react-native";
+import { FlatList, ScrollView, StyleSheet } from "react-native";
+import { EmptyState } from "@/components/EmptyState";
 import { Section } from "@/components/Section";
 import { StoreRow, Txt } from "@/features/rewards/components/parts";
 import { useRewardFormat, type RewardFormat } from "@/features/rewards/lib/format";
@@ -22,12 +23,10 @@ export function SupportsView({ mine, onOpen }: { mine: MySupports; onOpen: (supp
 	const items = asApiList(mine.items);
 	if (items.length === 0) {
 		return (
-			<View style={styles.empty} testID="supports-empty">
-				<Txt style={styles.emptyTitle} accessibilityRole="header">
-					{i18n.t("Support.empty")}
-				</Txt>
-				<SupportHow />
-			</View>
+			<ScrollView contentContainerStyle={styles.empty} testID="supports-empty">
+				<EmptyState message={i18n.t("Support.empty")} />
+				<SupportHow periodDays={mine.periodDays} />
+			</ScrollView>
 		);
 	}
 	return (
@@ -60,6 +59,5 @@ export function SupportsView({ mine, onOpen }: { mine: MySupports; onOpen: (supp
 }
 
 const styles = StyleSheet.create({
-	empty: { flex: 1, paddingHorizontal: 16, paddingTop: 24, gap: 20 },
-	emptyTitle: { fontSize: 17, lineHeight: 24, fontWeight: "700" },
+	empty: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 24, gap: 16 },
 });

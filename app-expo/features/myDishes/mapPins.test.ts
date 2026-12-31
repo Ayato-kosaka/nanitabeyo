@@ -12,7 +12,7 @@ const pin = (id: string) =>
 const store = (id: string, thumbnailUrl: string | null = null): RewardStore => ({
 	restaurant: { id, name: id, latitude: 35, longitude: 139 },
 	thumbnailUrl,
-	reward: { totalMinor: 1234, currency: "JPY", endsMs: 1 },
+	reward: { totalMinor: 1234, currency: "JPY", endsMs: 1, periodDays: 30 },
 });
 
 it("記録のある店舗は 1 つのピンにまとめ、記録の写真と件数を残す", () => {

@@ -134,14 +134,20 @@ export function SupportFormView({
 									{ label: i18n.t("Support.charge"), value: charge, isTotal: true, testID: "support-charge" },
 								]}
 							/>
-							<Txt tone="note">{i18n.t("Support.notToStore")}</Txt>
-						</View>
-
-						<View style={styles.period}>
-							<Txt tone="strong">{i18n.t("Support.period")}</Txt>
-							<Txt testID="support-period">
-								{i18n.t("Support.periodValue", { from: date(form.startsOn), to: date(form.endsOn) })}
-							</Txt>
+							<Txt>{i18n.t("Support.notToStore")}</Txt>
+							<Txt testID="support-refund-rule">{i18n.t("Support.refundRule")}</Txt>
+							<View style={styles.period}>
+								<FactRows
+									isCompact
+									items={[
+										{
+											label: i18n.t("Support.period"),
+											value: i18n.t("Support.periodValue", { from: date(form.startsOn), to: date(form.endsOn) }),
+											testID: "support-period",
+										},
+									]}
+								/>
+							</View>
 						</View>
 					</View>
 				</>
@@ -164,5 +170,5 @@ const styles = StyleSheet.create({
 	chips: { flexDirection: "row", gap: 8 },
 	chip: { flex: 1, paddingHorizontal: 4 },
 	heading: { marginBottom: 4 },
-	period: { gap: 4 },
+	period: { marginTop: 8 },
 });

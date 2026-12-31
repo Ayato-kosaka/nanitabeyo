@@ -38,6 +38,9 @@ export function RewardHowView({ rules }: { rules: RewardRules }) {
 				<Txt tone="note" style={styles.note}>
 					{i18n.t("Rewards.ledgerNote", { percent })}
 				</Txt>
+				<Txt style={styles.refund} testID="reward-how-refund">
+					{i18n.t("Rewards.refundNote")}
+				</Txt>
 			</Section>
 			<Section title={i18n.t("Rewards.exampleTitle", { amount: money(supportMinor) })}>
 				<Txt style={styles.lead}>{i18n.t("Rewards.exampleLead", { amount: money(poolMinor), percent })}</Txt>
@@ -83,4 +86,5 @@ export function RewardHowView({ rules }: { rules: RewardRules }) {
 const styles = StyleSheet.create({
 	lead: { marginBottom: 16 },
 	note: { marginTop: 10 },
+	refund: { marginTop: 12 },
 });

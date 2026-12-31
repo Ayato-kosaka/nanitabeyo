@@ -54,6 +54,13 @@ it("最初は補助の選択の 1 つ目の額を入れ、お支払いの合計�
 	expect(node("support-pay-button", "label").props.label).toBe("支払いへ進む\u20031,260円");
 });
 
+it("支払う前に、集計の期間と、全額を返金する場合を示す", () => {
+	expect(labelOf("support-period")).toBe("集計の期間 12月30日(水)〜1月28日(木)");
+	expect(node("support-refund-rule", "children").props.children).toBe(
+		"投稿がない場合や、地図を開いた人などが0人の場合は、全額を返金します。",
+	);
+});
+
 it("補助の選択に無い額も入力でき、内訳がすぐに変わる", () => {
 	type("1234");
 	expect(labelOf("support-creators")).toBe("投稿した人への報酬（60%） 740円");

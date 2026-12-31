@@ -9,6 +9,8 @@ import { useLocale } from "@/hooks/useLocale";
 import { isGuestUser } from "@/lib/authGuest";
 import { generateShareUrl } from "@/lib/share";
 
+type Store = { id: string; name: string };
+
 /**
  * 応援の操作と、下からのシート。シートは、画面が最後に描く。
  *
@@ -16,8 +18,8 @@ import { generateShareUrl } from "@/lib/share";
  * - explain: 報酬の仕組みを表示する
  */
 export function useSupportSheet(): {
-	support: ((restaurantId: string) => void) | null;
-	explain: (restaurantId: string, reward: RewardOffer) => void;
+	support: ((store: Store) => void) | null;
+	explain: (store: Store, reward: RewardOffer) => void;
 	sheet: ReactNode;
 } {
 	const { locale } = useLocale();
@@ -27,10 +29,10 @@ export function useSupportSheet(): {
 	const close = useCallback(() => setContent(null), []);
 
 	const startSupport = useCallback(
-		(restaurantId: string) => {
+		({ id: restaurantId, name }: Store) => {
 			if (entry === "guide") {
 				const url = generateShareUrl(`${resolvePublicLocale(locale)}/support/${restaurantId}`);
-				setContent({ kind: "guide", url });
+				setContent({ kind: "guide", storeName: name, url });
 				return;
 			}
 			setContent(null);
@@ -41,12 +43,13 @@ export function useSupportSheet(): {
 	const support = entry ? startSupport : null;
 
 	const explain = useCallback(
-		(restaurantId: string, reward: RewardOffer) =>
+		(store: Store, reward: RewardOffer) =>
 			setContent({
 				kind: "reward",
 				reward,
 				onRecord: () => {
 					setContent(null);
+					const restaurantId = store.id;
 					// 記録は公開の投稿なので、ログインが要る（`add-record` と同じ）
 					if (isGuest) {
 						const next = `/${locale}/restaurant/${restaurantId}/review`;
@@ -55,7 +58,7 @@ export function useSupportSheet(): {
 					}
 					router.push({ pathname: "/[locale]/restaurant/[restaurantId]/review", params: { locale, restaurantId } });
 				},
-				onSupport: support ? () => support(restaurantId) : null,
+				onSupport: support ? () => support(store) : null,
 			}),
 		[isGuest, locale, support],
 	);

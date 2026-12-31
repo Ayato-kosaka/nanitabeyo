@@ -40,7 +40,7 @@ export type StartSupport = { amountMinor: number; currency: string; locale: stri
 /** 決済会社の支払いのページ。サーバーが、ログインしている利用者に結び付けて発行する */
 export type StartedSupport = { paymentUrl: string };
 
-/** running: 集計中、distributed: 投稿した人へ分配済み、refunded: 対象の投稿が無く全額を返金済み */
+/** running: 集計中、distributed: 投稿した人へ分配済み、refunded: 投稿が無いか、投稿からの成果が 0 件のため、全額を返金済み */
 export type SupportStatus = "running" | "distributed" | "refunded";
 
 export type Support = {
@@ -64,6 +64,8 @@ export type MySupports = {
 	currency: string;
 	/** 今月に支払った応援額の合計 */
 	monthMinor: number;
+	/** 応援 1 件を集計する日数。まだ応援の無い人への説明に表示する */
+	periodDays: number;
 	items: Support[];
 };
 
@@ -77,6 +79,8 @@ export type SupportCount = { now: number; before: number };
  * （画面で「支払いの確認中」を待たせない）。
  */
 export type SupportResult = Support & {
+	/** 応援額に決済の費用を加えた、お支払いの合計 */
+	chargeMinor: number;
 	posts: { dishMediaId: string; dishName: string; thumbnailUrl: string | null }[];
 	counts: {
 		mapOpen: SupportCount;
@@ -86,6 +90,6 @@ export type SupportResult = Support & {
 	};
 	/** 分配済みのときだけ */
 	distribution: { people: number; totalMinor: number; on: string } | null;
-	/** 全額を返金したときだけ。額は、決済の費用を含むお支払いの合計 */
+	/** 全額を返金したときだけ。返金した額 */
 	refund: { totalMinor: number; on: string } | null;
 };

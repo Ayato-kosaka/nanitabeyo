@@ -109,7 +109,7 @@ describe("#1375 / #1834 食べたい=オレンジ / 食べた=緑 の内訳表�
 	});
 
 	it("報酬のある店舗が帯にあるときだけ、凡例に «報酬あり» と、店名の下に報酬の行を出す", () => {
-		const reward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 };
+		const reward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000, periodDays: 30 };
 		const labels = (tree: TestRenderer.ReactTestRenderer) =>
 			tree.root.findAllByType(Text).map((node) => node.props.children);
 		const plain = render(<MyDishesMapSheet pins={[pin("記録だけ", 1, 0)]} onSelectPin={jest.fn()} />);

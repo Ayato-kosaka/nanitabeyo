@@ -78,6 +78,7 @@ export function PostedStoreSupportsView({ supports }: { supports: PostedStoreSup
 					<Section divider>
 						<Txt tone="note">{i18n.t("Rewards.supportsTotal")}</Txt>
 						<Txt tone="large">{format.money(supports.totalMinor, supports.currency)}</Txt>
+						<Txt tone="note">{i18n.t("Rewards.supportsNote")}</Txt>
 					</Section>
 				) : null
 			}

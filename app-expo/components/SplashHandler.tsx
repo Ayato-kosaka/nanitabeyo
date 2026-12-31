@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { useAuth } from "@/contexts/AuthProvider";
-import { getRemoteConfigSource, initRemoteConfig } from "@/lib/remoteConfig";
+import { getRemoteConfigSource, initRemoteConfig, markRemoteConfigFetchFailed } from "@/lib/remoteConfig";
 import { Env } from "@/constants/Env";
 import { retry } from "@/lib/retry";
 import { AuthErrorFallback } from "@/components/AuthErrorFallback";
@@ -63,6 +63,7 @@ export const SplashHandler = ({ children }: { children: React.ReactNode }) => {
 			});
 		} catch (err: any) {
 			initError = err;
+			markRemoteConfigFetchFailed();
 			if (Env.NODE_ENV === "development") {
 				console.error("[SplashHandler] RemoteConfig initialization failed:", err);
 			}

@@ -37,7 +37,7 @@ function Supports({ userId }: { userId: string }) {
 			if (!isPicking.current) return;
 			isPicking.current = false;
 			const picked = usePickedRestaurantStore.getState().consume();
-			if (picked) support?.(picked.restaurantId);
+			if (picked) support?.({ id: picked.restaurantId, name: picked.name });
 		}, [support]),
 	);
 

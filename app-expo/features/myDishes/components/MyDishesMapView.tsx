@@ -412,8 +412,9 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 	// #1396 M-1: 取得失敗時（hasFetchedInitial === false のまま）でも EmptyState を出し、
 	// 再試行の口（refresh）へ UI から到達できるようにする。一覧ビュー（GridList の
 	// ListEmptyComponent）と同じく hasFetchedInitial の成否に関わらず error を優先する。
-	// #2280 自分の記録の件数で判定する。報酬のある店舗のピンだけが出ている地図でも、記録のしかたを案内する
-	const showEmpty = !isLoading && (error !== null || (hasFetchedInitial && recordPins.length === 0));
+	// #2280 自分の記録の件数で判定する。ただし、報酬のある店舗のピンが見えている間は、案内でピンを隠さない
+	const showEmpty =
+		!isLoading && (error !== null || (hasFetchedInitial && recordPins.length === 0 && !hasVisibleReward));
 
 	/*
 	#1629【32】**«まだ 1 件も記録が無い» と «この範囲（条件）に無いだけ» を別の状態として扱う。**

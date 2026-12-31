@@ -1,6 +1,6 @@
 import type { RewardOffer } from "@shared/contracts/rewards";
 import React from "react";
-import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { useRewardFormat } from "@/features/rewards/lib/format";
@@ -37,14 +37,15 @@ export function RewardLine({
 	);
 }
 
-/** 店舗を選ぶ画面の、店名の下に出す 1 行。報酬の無い店舗では何も描かない */
+/** 店舗を選ぶ画面の、店名の下に出す 1 行。幅が足りないときは、残りの日数を次の行へ送る。報酬の無い店舗では何も描かない */
 export function RewardSplitLine({ reward }: { reward: RewardOffer | undefined }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useRewardFormat();
 	return reward ? (
-		<Text style={styles.split} numberOfLines={2} testID="reward-split-line">
-			{format.rewardSplit(reward)}
-		</Text>
+		<View style={styles.splitLine} testID="reward-split-line">
+			<Text style={styles.split}>{format.rewardSplit(reward)}</Text>
+			<Text style={styles.split}>{format.left(reward)}</Text>
+		</View>
 	) : null;
 }
 
@@ -55,6 +56,7 @@ export const withRewardNotice = (message: string, isRewarded: boolean): string =
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		line: { paddingHorizontal: 16, fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
+		splitLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 8 },
 		split: { fontSize: 12, lineHeight: 18, color: c.textSecondaryStrong },
 		target: { fontWeight: "700", color: c.textPrimaryAlt },
 	});

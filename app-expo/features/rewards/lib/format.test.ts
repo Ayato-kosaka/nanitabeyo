@@ -9,6 +9,7 @@ const reward = (hours: number, totalMinor = 1234, currency = "JPY") => ({
 	totalMinor,
 	currency,
 	endsMs: NOW + hours * HOUR,
+	periodDays: 30,
 });
 
 beforeAll(() => {
@@ -38,6 +39,11 @@ describe("報酬の残りの日数", () => {
 		expect(isRewardOpen(null, NOW)).toBe(false);
 		expect(isRewardOpen(undefined, NOW)).toBe(false);
 	});
+
+	it("終わりの時刻だけがあって額が無い応答では、«NaN円» と出さない", () => {
+		const { totalMinor: _totalMinor, ...withoutAmount } = reward(1);
+		expect(isRewardOpen(withoutAmount as ReturnType<typeof reward>, NOW)).toBe(false);
+	});
 });
 
 describe("報酬の書き方", () => {
@@ -45,7 +51,7 @@ describe("報酬の書き方", () => {
 		i18n.locale = "ja-JP";
 		const format = rewardFormat("ja-JP");
 		expect(format.amount(reward(288))).toBe("1,234円");
-		expect(format.pin(reward(288))).toBe("報酬 1,234円");
+		expect(format.pin(reward(288))).toBe("報酬の合計\n1,234円");
 		expect(format.headline(reward(288))).toBe("報酬の合計 1,234円・残り12日");
 	});
 
@@ -57,15 +63,13 @@ describe("報酬の書き方", () => {
 	});
 
 	it.each(["ja-JP", "en-US", "ko-KR", "zh-CN", "es-ES", "fr-FR", "hi-IN", "ar-SA"])(
-		"ピンの文字は、%s でも金額だけにしない",
+		"ピンの文字は、%s でも «合計» と金額の 2 行にする",
 		(locale) => {
 			i18n.locale = locale;
 			const format = rewardFormat(locale);
-			const words = format
-				.pin(reward(288))
-				.replace(format.amount(reward(288)), "")
-				.trim();
-			expect(words).toMatch(/^[\p{L}\p{M}]+$/u);
+			const [words, amount, ...rest] = format.pin(reward(288)).split("\n");
+			expect(words).toMatch(/^[\p{L}\p{M} ]+$/u);
+			expect([amount, ...rest]).toEqual([format.amount(reward(288))]);
 		},
 	);
 

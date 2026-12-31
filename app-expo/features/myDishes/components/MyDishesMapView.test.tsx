@@ -327,7 +327,7 @@ describe("#1375 ピンタップは Dish Feed（restaurant スコープ）へ遷�
 });
 
 describe("#2280 報酬のある店舗を、記録のピンと同じ地図に重ねる", () => {
-	const reward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 };
+	const reward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000, periodDays: 30 };
 	const rewardStore = (id: string, longitude: number): RewardStore => ({
 		restaurant: { id, name: id, latitude: 35.5, longitude },
 		thumbnailUrl: null,
@@ -379,10 +379,19 @@ describe("#2280 報酬のある店舗を、記録のピンと同じ地図に重�
 		expect(pinLabels.at(-1)).toBeUndefined();
 	});
 
-	it("自分の記録が 0 件のときは、報酬のある店舗が地図にあっても案内を出す", async () => {
+	it("自分の記録が 0 件でも、報酬のある店舗のピンが見えている間は、案内でピンを隠さない", async () => {
 		mockUseMyDishesMapPinsQuery.mockReturnValue(queryResult([]));
 		const tree = await render();
-		expect(tree.root.findAll((node) => node.props?.testID === "my-dishes-map-empty-overlay").length).toBeGreaterThan(0);
+		const hasGuide = () => tree.root.findAll((node) => node.props?.testID === "my-dishes-map-empty-overlay").length > 0;
+		expect(hasGuide()).toBe(false);
+		await act(async () => useMyDishesFilterStore.getState().patch({ showsRewards: false }));
+		expect(hasGuide()).toBe(true);
+	});
+
+	it("取得に失敗したときは、報酬のある店舗のピンが見えていても、理由と再試行を出す", async () => {
+		mockUseMyDishesMapPinsQuery.mockReturnValue({ ...queryResult([]), error: "失敗" });
+		const tree = await render();
+		expect(tree.root.findAll((node) => node.props?.testID === "my-dishes-map-empty-retry").length).toBeGreaterThan(0);
 	});
 
 	it("自分の記録があれば、報酬の表示をオフにしても案内を出さない", async () => {

@@ -5,10 +5,10 @@ import { useRewardsGate } from "./useRewardsGate";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let mockFlag = "true";
-let mockSource = "network";
+let mockIsSettled = true;
 jest.mock("@/lib/remoteConfig", () => ({
 	getRemoteConfig: () => ({ v1_rewards_enabled: mockFlag }),
-	getRemoteConfigSource: () => mockSource,
+	isRemoteConfigSettled: () => mockIsSettled,
 	subscribeRemoteConfig: () => () => undefined,
 }));
 let mockAuth: unknown;
@@ -42,7 +42,7 @@ const draw = () =>
 beforeEach(() => {
 	[mockPush, leave].forEach((mock) => mock.mockClear());
 	mockFlag = "true";
-	mockSource = "network";
+	mockIsSettled = true;
 	mockIsFocused = true;
 	round = 0;
 });
@@ -91,14 +91,14 @@ it("認証の確認が終わるまでは、移らずに待つ", async () => {
 	expect(leave).not.toHaveBeenCalled();
 });
 
-it("公開していないときは 1 つ前へ戻る。設定が届くまでは待つ", async () => {
+it("公開していないときは 1 つ前へ戻る。設定が決まるまでは待つ", async () => {
 	mockAuth = member;
 	mockFlag = "false";
-	mockSource = "default";
+	mockIsSettled = false;
 	await draw();
 	expect(userId).toBeNull();
 	expect(leave).not.toHaveBeenCalled();
-	mockSource = "network";
+	mockIsSettled = true;
 	await draw();
 	expect(leave).toHaveBeenCalledTimes(1);
 });

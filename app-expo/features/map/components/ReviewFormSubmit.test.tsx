@@ -447,7 +447,7 @@ describe("ReviewForm の写真なし投稿（#1398 B4 / R2）", () => {
 	});
 
 	it("写真のない記録は報酬の対象にならないため、報酬の案内を出さない（#2280）", async () => {
-		mockReward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 };
+		mockReward = { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000, periodDays: 30 };
 		await mountNoMediaReadyToSubmit();
 		await submitNoMedia();
 		expect(onSuccess).toHaveBeenLastCalledWith(expect.objectContaining({ isRewarded: false }));
@@ -546,7 +546,7 @@ describe("ReviewForm の新規写真投稿（#1560 1 トランザクション化
 	});
 
 	it.each([
-		["報酬のある店舗", { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000 }, true],
+		["報酬のある店舗", { totalMinor: 1234, currency: "JPY", endsMs: Date.now() + 86_400_000, periodDays: 30 }, true],
 		["報酬の無い店舗", null, false],
 	])("%s の投稿の完了に、報酬の状況を確認できる場所を添えるか（#2280）", async (_name, reward, isRewarded) => {
 		mockReward = reward;

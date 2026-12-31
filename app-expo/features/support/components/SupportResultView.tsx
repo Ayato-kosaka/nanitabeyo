@@ -39,10 +39,22 @@ export function SupportPaidView({ result, onSeeResult }: { result: SupportResult
 					testID="support-store"
 				/>
 				<View style={styles.padded}>
-					<FactRows
-						isCompact
-						items={[{ label: i18n.t("Support.period"), value: periodOf(result, format), testID: "support-period" }]}
-					/>
+					<View>
+						<FactRows
+							isCompact
+							items={[
+								{
+									label: i18n.t("Support.charge"),
+									value: format.money(result.chargeMinor, result.currency),
+									testID: "support-charge",
+								},
+								{ label: i18n.t("Support.period"), value: periodOf(result, format), testID: "support-period" },
+							]}
+						/>
+					</View>
+					<Txt style={styles.next} testID="support-refund-rule">
+						{i18n.t("Support.refundRule")}
+					</Txt>
 					<Txt style={styles.next}>{i18n.t("Support.next")}</Txt>
 				</View>
 			</ScrollView>
@@ -60,8 +72,14 @@ export function SupportResultView({ result, onOpenStore }: { result: SupportResu
 		thumbnailUrl ? [{ id: dishMediaId, imageUrl: thumbnailUrl, title: dishName }] : [],
 	);
 
+	const hasPosts = result.newPostCount > 0;
 	const outcome = refund
-		? { text: i18n.t("Support.refunded", { amount: format.money(refund.totalMinor, result.currency) }), on: refund.on }
+		? {
+				text: i18n.t(hasPosts ? "Support.refundedNoCount" : "Support.refunded", {
+					amount: format.money(refund.totalMinor, result.currency),
+				}),
+				on: refund.on,
+			}
 		: distribution
 			? {
 					text: i18n.t("Support.distributed", {
@@ -80,7 +98,10 @@ export function SupportResultView({ result, onOpenStore }: { result: SupportResu
 			<StoreRow
 				thumbnailUrl={result.thumbnailUrl}
 				name={result.restaurant.name}
-				lines={[format.support(result.amountMinor, result.currency)]}
+				lines={[
+					format.support(result.amountMinor, result.currency),
+					`${i18n.t("Support.charge")} ${format.money(result.chargeMinor, result.currency)}`,
+				]}
 				onPress={onOpenStore}
 				testID="support-store"
 			/>
@@ -100,9 +121,15 @@ export function SupportResultView({ result, onOpenStore }: { result: SupportResu
 				<Txt tone="note" style={outcome ? styles.periodAfterOutcome : undefined} testID="support-period">
 					{`${i18n.t("Support.period")}\u2003${periodOf(result, format)}`}
 				</Txt>
+				{outcome ? null : (
+					<Txt style={styles.rule} testID="support-refund-rule">
+						{i18n.t("Support.refundRule")}
+					</Txt>
+				)}
 			</Section>
 
-			{refund ? null : (
+			{/* 投稿が無かった返金では、0 の並ぶ表を出さない */}
+			{refund && !hasPosts ? null : (
 				<>
 					<Counts result={result} />
 					<Section style={styles.heading}>
@@ -147,6 +174,7 @@ const styles = StyleSheet.create({
 	screen: { flex: 1 },
 	outcome: { fontSize: 17, lineHeight: 25, fontWeight: "700" },
 	periodAfterOutcome: { marginTop: 8 },
+	rule: { marginTop: 8 },
 	heading: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
 	paid: { paddingBottom: 24 },
 	paidHead: { alignItems: "center", gap: 12, paddingTop: 32, paddingBottom: 20 },

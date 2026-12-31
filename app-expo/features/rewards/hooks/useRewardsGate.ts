@@ -5,14 +5,12 @@ import { useAuth } from "@/contexts/AuthProvider";
 import { useRewardsEnabled } from "@/features/rewards/hooks/useRewards";
 import { useLocale } from "@/hooks/useLocale";
 import { isGuestUser } from "@/lib/authGuest";
-import { getRemoteConfigSource, subscribeRemoteConfig } from "@/lib/remoteConfig";
-
-const isSettled = () => getRemoteConfigSource() === "network";
+import { isRemoteConfigSettled, subscribeRemoteConfig } from "@/lib/remoteConfig";
 
 /**
  * 応援と報酬の画面を表示してよい利用者の ID。表示できない間は null を返し、行き先へ移る。
  *
- * - 公開していない: leave で 1 つ前へ戻る。設定は描画の後に届くため、届くまでは移らずに待つ
+ * - 公開していない: leave で 1 つ前へ戻る。設定は描画の後に届くため、届くか、取得に失敗するまでは移らずに待つ
  * - ログインしていない: 既存のログイン画面へ移り、終わるとこの画面へ戻る。ログインせずに戻った場合は、leave で 1 つ前へ戻る
  *
  * 【設計】ログイン画面は replace ではなく push で開く。ログイン画面は、履歴があれば 1 つ前へ戻るため、
@@ -22,7 +20,7 @@ export function useRewardsGate(leave: () => void): string | null {
 	const { user, isAuthResolved } = useAuth();
 	const { locale } = useLocale();
 	const isEnabled = useRewardsEnabled();
-	const isClosed = useSyncExternalStore(subscribeRemoteConfig, isSettled, () => false) && !isEnabled;
+	const isClosed = useSyncExternalStore(subscribeRemoteConfig, isRemoteConfigSettled, () => false) && !isEnabled;
 	const isFocused = useIsFocused();
 	const isGuest = isGuestUser(user);
 	const isLoginNeeded = isEnabled && isAuthResolved && isGuest;

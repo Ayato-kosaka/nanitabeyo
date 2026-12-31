@@ -20,7 +20,7 @@ export type SupportSheetContent =
 	/** 報酬の仕組みと、記録・応援の操作 */
 	| { kind: "reward"; reward: RewardOffer; onRecord: () => void; onSupport: (() => void) | null }
 	/** アプリでの支払いの案内。url は、その店舗の応援の画面 */
-	| { kind: "guide"; url: string };
+	| { kind: "guide"; storeName: string; url: string };
 
 /**
  * 店舗の応援の、下からのシート。
@@ -32,7 +32,6 @@ export function SupportSheet({ content, onClose }: { content: SupportSheetConten
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
 	const paddingBottom = useSheetBottomPadding(20);
-	const isReward = content.kind === "reward";
 	return (
 		<Modal visible transparent animationType="slide" onRequestClose={onClose} accessibilityViewIsModal>
 			<View style={styles.backdrop}>
@@ -44,10 +43,12 @@ export function SupportSheet({ content, onClose }: { content: SupportSheetConten
 				/>
 				<View
 					{...withWritingDirection(isRtlLocale(i18n.locale) ? "rtl" : "ltr", [styles.sheet, { paddingBottom }])}
-					testID={isReward ? "support-reward-sheet" : "support-guide-sheet"}>
+					testID={content.kind === "reward" ? "support-reward-sheet" : "support-guide-sheet"}>
 					<View style={styles.header}>
 						<Txt style={styles.title} accessibilityRole="header">
-							{i18n.t(isReward ? "Support.target" : "Support.supportStore")}
+							{content.kind === "reward"
+								? i18n.t("Support.target")
+								: i18n.t("Support.supportNamed", { name: content.storeName })}
 						</Txt>
 						<TouchableOpacity
 							onPress={onClose}
@@ -59,7 +60,11 @@ export function SupportSheet({ content, onClose }: { content: SupportSheetConten
 							<X size={20} color={colors.textSecondary} />
 						</TouchableOpacity>
 					</View>
-					{isReward ? <RewardContent {...content} /> : <GuideContent url={content.url} onCopied={onClose} />}
+					{content.kind === "reward" ? (
+						<RewardContent {...content} />
+					) : (
+						<GuideContent url={content.url} onCopied={onClose} />
+					)}
 				</View>
 			</View>
 		</Modal>
@@ -77,7 +82,7 @@ function RewardContent({
 		<>
 			<Txt testID="support-reward-summary">{format.summary(reward)}</Txt>
 			<View style={styles.body}>
-				<SupportHow />
+				<SupportHow periodDays={reward.periodDays} />
 			</View>
 			<View style={styles.actions}>
 				<SubmitButton label={i18n.t("SnsImport.tabs.eaten")} onPress={onRecord} testID="support-record-button" />
@@ -101,9 +106,9 @@ function GuideContent({ url, onCopied }: { url: string; onCopied: () => void }) 
 	return (
 		<>
 			<Txt style={styles.guide}>{i18n.t("Support.guide")}</Txt>
-			{/* URL は、右から左の言語でも左から読む */}
+			{/* URL は、右から左の言語でも左から読む。長押しで選ぶとブラウザを開ける端末があるため、選択できる文字にしない */}
 			<View {...withWritingDirection("ltr", styles.url)}>
-				<Txt tone="note" selectable testID="support-guide-url">
+				<Txt tone="note" testID="support-guide-url">
 					{url}
 				</Txt>
 			</View>

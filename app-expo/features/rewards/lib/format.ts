@@ -7,9 +7,9 @@ import i18n from "@/lib/i18n";
 const DAY_MS = 86_400_000;
 type Ending = Pick<RewardOffer, "endsMs">;
 
-/** 期間中の報酬か。応答に報酬の項目が無い場合も、報酬なしとして扱う */
+/** 期間中の報酬か。応答に報酬の項目や額が無い場合も、報酬なしとして扱う */
 export const isRewardOpen = (reward: RewardOffer | null | undefined, nowMs = Date.now()): reward is RewardOffer =>
-	!!reward && reward.endsMs > nowMs;
+	!!reward && Number.isFinite(reward.totalMinor) && reward.endsMs > nowMs;
 
 /** 残りの日数。最後の日は «残り1日» */
 export const rewardDaysLeft = ({ endsMs }: Ending, nowMs = Date.now()): number =>
@@ -33,7 +33,7 @@ export type RewardFormat = {
 	money: (amountMinor: number, currency: string) => string;
 	/** 1,234円 */
 	amount: (reward: RewardOffer) => string;
-	/** 報酬 1,234円。料理の写真の下に出すため、料理の値段と読まれないよう «報酬» を必ず付ける */
+	/** «報酬の合計» と «1,234円» の 2 行。料理の写真の下に出すため、料理の値段とも、1 件の投稿で受け取る額とも読まれない書き方にする */
 	pin: (reward: RewardOffer) => string;
 	/** 報酬の合計 1,234円。幅の狭い、地図のシートのタイルだけで使う */
 	total: (reward: RewardOffer) => string;

@@ -12,6 +12,8 @@ export type RewardOffer = {
 	currency: string;
 	/** 集計が終わる時刻。残りの日数は画面で数える */
 	endsMs: number;
+	/** 応援 1 件を集計する日数。仕組みの説明に表示する */
+	periodDays: number;
 };
 
 export type RewardStore = {

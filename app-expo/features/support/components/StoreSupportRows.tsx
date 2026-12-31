@@ -62,7 +62,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		// web は hitSlop が効かないため、行の高さで押せる範囲を確保し、余白のぶんだけ前後に重ねる
 		line: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 36, marginVertical: -4 },
-		lineText: { flexShrink: 1, fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
+		lineText: { flex: 1, fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
 		// web では、隣の文が折り返すと縮む
 		chevron: { flexShrink: 0 },
 		target: { fontWeight: "700", color: c.textPrimaryAlt },
