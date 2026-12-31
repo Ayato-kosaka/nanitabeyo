@@ -292,7 +292,10 @@ describe('料理の変更', () => {
     // «本日のみ» は、翌営業日に自動で解除される
     await api.db.restaurant_menu_items.update({
       where: { id },
-      data: { sold_out_on: new Date(Date.now() - 3 * 86_400_000) },
+      data: {
+        lunch_sold_out_on: new Date(Date.now() - 3 * 86_400_000),
+        dinner_sold_out_on: new Date(Date.now() - 3 * 86_400_000),
+      },
     });
     expect((await readCatalog(store)).items[0].stock).toBe('available');
     // スタッフは一覧を表示できるが、売り切れのほかは変更できない

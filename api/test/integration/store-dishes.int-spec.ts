@@ -144,11 +144,11 @@ describe('この店の料理', () => {
       expect.objectContaining({ amount: 350, isFrom: true }),
     ]);
     expect(cards.map((card) => card.cover)).toMatchObject([
-      { dishMediaId: fried.media[0].id, isOfficial: true },
-      { dishMediaId: spicy.media[0].id, isOfficial: true },
-      { dishMediaId: popular, isOfficial: false },
-      { dishMediaId: skewers.media[0].id, isOfficial: true },
-      { dishMediaId: beer.media[0].id, isOfficial: true },
+      { dishMediaId: fried.media[0].id, origin: 'store' },
+      { dishMediaId: spicy.media[0].id, origin: 'store' },
+      { dishMediaId: popular, origin: 'guest' },
+      { dishMediaId: skewers.media[0].id, origin: 'store' },
+      { dishMediaId: beer.media[0].id, origin: 'store' },
     ]);
     expect(cards.every((card) => card.cover.thumbnailUrl)).toBe(true);
 
@@ -198,11 +198,11 @@ describe('この店の料理', () => {
       cursor = data.nextCursor;
     }
     expect(read.map((one) => one.entry.dish_media.id)).toEqual(order);
-    expect(read.map((one) => [one.origin, one.isOfficial])).toEqual([
-      ['store', true],
-      ['store', true],
-      ['guest', false],
-      ['guest', false],
+    expect(read.map((one) => one.origin)).toEqual([
+      'store',
+      'store',
+      'guest',
+      'guest',
     ]);
     expect(read.map((one) => [one.name, one.price?.amount ?? null])).toEqual([
       ['鶏の唐揚げ', 680],

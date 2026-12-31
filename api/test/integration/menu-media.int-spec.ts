@@ -17,7 +17,7 @@ import type {
 } from '@shared/v1/res';
 import sharp = require('sharp');
 import { TranscoderService } from '../../src/core/transcoder/transcoder.service';
-import { stopStoreMedia } from '../../src/v1/business/menus/menu-media.service';
+import { stopStoreMedia } from '../../src/v1/dish-media/store-media-writes';
 import { startTestApi, type Caller, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
 import {
@@ -199,7 +199,7 @@ describe('登録した写真を、一般向けの店舗提案に表示する', (
         type: 'registered',
         name: '鶏の唐揚げ',
         mediaCount: 2,
-        cover: { dishMediaId: item.media[0].id, isOfficial: true },
+        cover: { dishMediaId: item.media[0].id, origin: 'store' },
       },
     ]);
     expect(await inDetail(restaurantId)).toHaveLength(1);
@@ -487,7 +487,7 @@ describe('API を前の版へ戻す手順', () => {
     const add = async () => newDish(store, { media: [await uploaded(store)] });
     const [stopped, removed] = [await add(), await add()];
     await resizes.run();
-    await stopStoreMedia(api.db, stopped.media[0].id);
+    await stopStoreMedia(api.db, stopped.media[0].id, {});
     await changeDish(store, removed.id, { media: [] });
     const { userId } = await createReader(api);
     const postId = await createPost(api, restaurantId, { userId });

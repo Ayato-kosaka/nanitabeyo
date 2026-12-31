@@ -429,13 +429,23 @@ describe('予約の取り込み', () => {
 });
 
 describe('料理の取り込み', () => {
-  const load = async (store: TestStore, text: string) => {
+  const load = async (
+    store: TestStore,
+    text: string,
+    menuChoices: PreviewImportInput['menuChoices'] = {},
+  ) => {
     const planned = await preview(store, 'menus', text, {
       priceIncludesTax: true,
+      menuChoices,
     });
     return {
       id: planned.id,
       summary: planned.data.summary,
+      checks: planned.data.menuChecks.map(({ rowNo, reason, isHeld }) => [
+        rowNo,
+        reason,
+        isHeld,
+      ]),
       job: await run(store, planned.id, planned.data.planKey),
     };
   };
@@ -545,6 +555,7 @@ describe('料理の取り込み', () => {
         '若鶏の唐揚げ,780,公開',
         '焼き鳥,680,公開',
       ),
+      { 2: 'update', 3: 'update' },
     );
     expect(job).toMatchObject({
       status: 'done',
@@ -556,5 +567,88 @@ describe('料理の取り込み', () => {
       ['特製よせ鍋', 980, false],
       ['焼き鳥', 680, true],
     ]);
+  });
+
+  const pricesOf = async (store: TestStore) =>
+    (await readCatalog(store)).items.map((item) => [
+      item.name,
+      item.lunchPriceAmount,
+      item.priceAmount,
+      item.servingSlots,
+    ]);
+  const HEAD = '見出し,料理名,提供の時間帯,価格';
+
+  it('昼と夜に分けた表は、昼と夜の価格を持つ 1 件にまとめる。取り消すと、料理・昼の価格・見出しを元に戻す (番号 220・230)', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    const sectionId = await addSection(store, '一品');
+    await newDish(store, { name: '冷奴', sectionId, servingSlots: ['dinner'] });
+    const { id, summary, checks, job } = await load(
+      store,
+      csv(
+        HEAD,
+        '定食,唐揚げ,昼,800',
+        '一品,唐揚げ,夜,900',
+        '定食,刺身,昼,',
+        '一品,刺身,夜,1200',
+        '定食,冷奴,昼,300',
+      ),
+    );
+    expect(summary).toMatchObject({ create: 3, updated: 1, intoRow: 1 });
+    expect(checks).toEqual([
+      [3, 'section_differs', false],
+      [5, 'same_name', false],
+      [6, 'section_differs', false],
+    ]);
+    expect(job).toMatchObject({ status: 'done', failures: [] });
+    const both = ['lunch', 'dinner'];
+    expect(await pricesOf(store)).toEqual([
+      ['冷奴', 300, 680, both],
+      ['唐揚げ', 800, 900, both],
+      ['刺身', null, 1200, ['dinner']],
+      ['刺身', null, null, ['lunch']],
+    ]);
+    await revert(store, id);
+    expect(await pricesOf(store)).toEqual([['冷奴', null, 680, ['dinner']]]);
+  });
+
+  it('登録済みの料理と価格だけが違う行は、店舗が選ぶまで登録せず、ほかの行は登録する (番号 227・228・229・295・296)', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    await newDishes(store, [
+      { name: '唐揚げ', priceAmount: 800 },
+      { name: '刺身', priceAmount: 1200, lunchPriceAmount: 900 },
+    ]);
+    const text = csv(HEAD, ',唐揚げ,昼,700', ',刺身,夜,時価', ',枝豆,夜,350');
+    const asked = await load(store, text);
+    expect(asked.checks).toEqual([
+      [2, 'price_differs', true],
+      [3, 'one_slot_without_price', true],
+    ]);
+    expect(asked.summary).toMatchObject({ create: 1, isReady: true });
+    expect(asked.job).toMatchObject({ status: 'done', failures: [] });
+    const [sashimi, edamame] = [
+      ['刺身', 900, 1200, []],
+      ['枝豆', null, 350, ['dinner']],
+    ];
+    expect(await pricesOf(store)).toEqual([
+      ['唐揚げ', null, 800, []],
+      sashimi,
+      edamame,
+    ]);
+    // 確認の画面で選んだ後の取り込み。昼の価格だけを変え、夜の価格は変えない
+    const chosen = await load(store, text, { 2: 'lunch' });
+    expect(chosen.summary).toMatchObject({ create: 0, updated: 1 });
+    expect(await pricesOf(store)).toEqual([
+      ['唐揚げ', 700, 800, []],
+      sashimi,
+      edamame,
+    ]);
+    // 取り込みの後に店舗が夜の価格を変えた料理は、取り消しても、昼と夜の価格の両方を残す
+    const [karaage] = (await readCatalog(store)).items;
+    await changeDish(store, karaage.id, { priceAmount: 850 });
+    const { plan } = await revert(store, chosen.id);
+    expect(plan).toMatchObject({ restore: 0, keepEdited: 1 });
+    expect((await pricesOf(store))[0]).toEqual(['唐揚げ', 700, 850, []]);
   });
 });
