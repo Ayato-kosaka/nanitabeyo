@@ -7,7 +7,7 @@ import { openStore } from "../support/store";
 import { NETWORK_NOISE } from "../support/test";
 import { calendarOf, openSetup } from "../support/storeSetup";
 import { type Kit, SHOP, showSampleHost } from "./open";
-import { openSampleDishes, sampleCoupons, sampleLedger } from "./sample";
+import { GUEST, openSampleDishes, sampleCoupons, sampleLedger } from "./sample";
 import type { Device } from "./screens";
 import type { Scene } from "./scene";
 import { SETUP_FLOWS } from "./setup-flows";
@@ -107,41 +107,9 @@ export const FLOWS: readonly Flow[] = [
 	SETUP_FLOWS.floorSetup,
 	SETUP_FLOWS.dishNew,
 	{
-		id: "flow-menu-stock",
-		title: "料理の売り切れ",
-		text: "売り切れの料理を 1 回の操作で変更する。「本日売り切れ」は、次の営業日に自動で解除される。",
-		chapter: "store",
-		device: "pc",
-		poster: 1,
-		publicAs: "店舗ページ",
-		open: async ({ page }) => {
-			const item = "寄せ鍋";
-			await openStore(page, { ledger: sampleLedger() });
-			await openSampleDishes(page);
-			await page.goto(`${SHOP}/menus`);
-			await button(page, `${item}を編集する`).first().waitFor();
-			const soldOut = button(page, `${item}を本日売り切れにする`);
-			return async (scene) => {
-				await scene.start();
-				scene.say("売り切れになった料理の「売り切れにする」を選択します");
-				scene.hold(0.8);
-				await scene.zoom(button(page, `${item}を編集する`).first(), soldOut);
-				scene.hold(1);
-				await scene.tap(soldOut, { wait: page.getByTestId("toast") });
-				scene.say("「本日売り切れ」は、次の営業日に自動で解除されます");
-				scene.hold(2.4);
-				await scene.still("変更した内容は、すぐに料理の一覧へ反映する。");
-				await scene.zoom();
-				scene.say("誤って変更した場合は、「元に戻す」を選択します");
-				await scene.tap(button(page.getByTestId("toast"), "元に戻す"), { wait: soldOut });
-				scene.hold(1.4);
-			};
-		},
-	},
-	{
 		id: "flow-closed-day",
 		title: "休業日の登録",
-		text: "カレンダーで休業日を登録する。予約がある日の場合は、連絡が必要な予約を登録の前に表示する。",
+		text: "カレンダーで休業日を登録する。予約がある日の場合は、連絡が必要な予約を保存の前に表示する。",
 		chapter: "store",
 		device: "pc",
 		poster: 2,
@@ -205,15 +173,15 @@ export const FLOWS: readonly Flow[] = [
 				scene.say("お客様に表示する理由を入力して、保存します");
 				await scene.type(sheet.getByLabel(/^お客様に表示する理由/), "設備点検のため");
 				await scene.tap(button(sheet, "保存する"), { wait: page.getByText(/^清水 由美子/) });
-				scene.say("予約がある場合は、連絡が必要なお客様を先に表示します");
+				scene.say("連絡が必要なお客様を、保存の前に表示します");
 				scene.hold(2.2);
 				await scene.still("登録の前に、影響する予約を確認できる。", page.getByRole("dialog").last());
 				await scene.tap(button(page, "28組の予約を残して保存する"), { wait: page.getByText(/^保存しました。/) });
-				scene.say("保存した後は、一覧から予約を開いて、変更とキャンセルができます");
+				scene.say("保存の後は、一覧から各予約の内容を開けます");
 				scene.hold(2.2);
 				await scene.zoom();
 				await scene.tap(button(page.getByRole("dialog"), "閉じる").last(), { wait: day });
-				scene.say("休業日は、店舗ページとネット予約の受付に反映されます");
+				scene.say("休業日は、店舗ページとネット予約に反映されます");
 				scene.hold(2.2);
 				await scene.still("登録した休業日は、カレンダーに表示する。", day.first());
 			};
@@ -332,7 +300,7 @@ export const FLOWS: readonly Flow[] = [
 	{
 		id: "flow-visit",
 		title: "来店から退店まで",
-		text: "お客様の来店から退店までの記録を、予約台帳の 1 つの画面で行う。",
+		text: "1 組のお客様の着席・会計・退店の記録を、予約台帳の 1 つの画面で行う。",
 		chapter: "store",
 		device: "pc",
 		poster: 2,
@@ -340,7 +308,7 @@ export const FLOWS: readonly Flow[] = [
 		open: async ({ page }) => {
 			const store = await openAt(page, "/ledger", page.locator("[data-card]"));
 			const ledger = new Ledger(page, store.root);
-			const name = "Emily Carter";
+			const { name } = GUEST;
 			const card = ledger.card(name);
 			const action = (label: string) => button(ledger.panel, label);
 			const statusOf = (status: string) => page.locator(`[data-card][data-status=${status}]`, { hasText: name });
@@ -348,78 +316,97 @@ export const FLOWS: readonly Flow[] = [
 				await scene.start();
 				scene.say("お客様の来店時に、台帳で予約を選択します");
 				await scene.tap(card, { wait: action("着席する") });
-				await scene.zoom(ledger.panel);
-				scene.hold(1.8);
+				await scene.zoom(card, ledger.panel.getByTestId("panel-status"));
+				scene.hold(1.6);
 				await scene.still("予約を選択すると、アレルギーを含む内容と、次の操作を表示する。", ledger.panel);
+				const status = ledger.panel.getByTestId("panel-status");
 				scene.say("「着席する」を選択すると、着席中になります");
 				await scene.tap(action("着席する"), { wait: statusOf("seated") });
-				scene.hold(1.4);
+				await scene.zoom(card, status);
+				scene.hold(1.6);
 				await scene.still("着席中のお客様の、滞在時間と退店の予定を確認できる。", ledger.panel);
-				await scene.zoom();
-				scene.say("台帳では、着席中の予約を色で区別して表示します");
-				await scene.zoom(card);
-				scene.hold(1.8);
-				await scene.zoom();
-				scene.say("お会計の後は、着席中の予約を選択して「退店する」を選択します");
-				const leaving = "木村 恵子";
-				await scene.tap(ledger.card(leaving), { wait: ledger.panel.getByText(`${leaving} 様`) });
-				scene.hold(1);
-				await scene.tap(action("退店する"), {
-					wait: page.locator("[data-card][data-status=left]", { hasText: leaving }),
-				});
+				scene.say("お会計の後に、「会計済みにする」を選択します");
+				await scene.tap(action("会計済みにする"), { wait: statusOf("paid") });
+				scene.say("台帳の表示が「会計済み」に変わります");
+				await scene.zoom(card, status);
+				scene.hold(1.6);
+				await scene.still("会計の記録も、台帳の色とステータスに反映される。", card);
+				scene.say("お客様の退店後に、「退店する」を選択します");
+				await scene.tap(action("退店する"), { wait: statusOf("left") });
 				scene.say("退店を記録すると、卓が空席に戻ります");
-				await scene.zoom(ledger.card(leaving), ledger.lane("T1").locator("[data-lane-label]"));
+				await scene.zoom(card, status);
 				scene.hold(2);
-				await scene.still("退店の記録は、台帳の色とステータスに反映される。", ledger.card(leaving));
+				await scene.still("退店の記録は、台帳の色とステータスに反映される。", card);
 			};
 		},
 	},
 	{
 		id: "flow-offline",
-		title: "オフラインでの登録",
-		text: "通信が切れている間も、来店の記録と予約の登録を続ける。接続が戻ると、操作の順に送信する。",
+		title: "接続が切れたときの登録",
+		text: "接続が切れている間も、来店の記録と予約の登録を続ける。接続の回復後に、操作の順に送信し、空席を確認して予約を確定する。",
 		chapter: "store",
 		device: "pc",
 		poster: 2,
 		publicAs: "オフラインでの登録",
 		open: async ({ page, allow }) => {
 			allow(NETWORK_NOISE);
-			const store = await openAt(page, "/ledger", page.locator("[data-card]"));
+			// 入力の途中のネット予約（仮予約）は、この場面で登録する仮予約と区別できないため、含めない
+			const all = sampleLedger();
+			const without = <T>(rows: Readonly<Record<string, T>>) =>
+				Object.fromEntries(Object.entries(rows).filter(([id]) => all.reservations[id]?.status !== "hold"));
+			const store = await openAt(page, "/ledger", page.locator("[data-card]"), {
+				ledger: { ...all, reservations: without(all.reservations), seats: without(all.seats) },
+			});
 			const ledger = new Ledger(page, store.root);
-			const name = "Emily Carter";
+			const guest = "二階堂 早苗";
 			const strip = page.getByTestId("strip-offline");
 			const form = page.getByRole("dialog", { name: "予約の登録" });
+			const answer = form.getByText("仮予約で登録できます");
+			// 接続が切れた表示は、瞬断と区別するため 5 秒後に出る。録画には、表示された後から含める
+			store.isCut = true;
+			await page.context().setOffline(true);
+			await strip.waitFor();
 			return async (scene) => {
 				await scene.start();
-				store.isCut = true;
-				await page.context().setOffline(true);
-				scene.say("通信が切れている間に、来店を記録します");
-				await scene.tap(ledger.card(name), { wait: button(ledger.panel, "着席する") });
-				await scene.tap(button(ledger.panel, "着席する"), { wait: strip });
-				scene.hold(1.6);
-				await scene.still("通信が切れると、画面の上部に状態と未送信の件数を表示する。", strip);
-				scene.say("電話で受けた予約も、通信が切れたまま登録できます");
+				scene.say("接続が切れると、画面の上部に表示されます");
+				await scene.zoom(strip.getByText("インターネットに接続されていません。"));
+				scene.hold(1.4);
+				await scene.zoom();
+				scene.say("接続が切れている間も、来店を記録できます");
+				await scene.tap(ledger.card(GUEST.name), { wait: button(ledger.panel, "着席する") });
+				await scene.tap(button(ledger.panel, "着席する"), { wait: page.getByTestId("pending-count") });
+				scene.hold(1);
+				await scene.still("接続が切れると、画面の上部に状態と未送信の件数を表示する。", strip);
+				scene.say("残席が多い時刻の予約は、仮予約で登録できます");
 				await scene.tap(button(page, "予約を登録する"), {
 					wait: form.locator("[data-testid=seat-result][data-placed=true]"),
+					after: 0.1,
 				});
-				await scene.type(form.getByLabel("お名前"), "二階堂 早苗");
-				await scene.type(form.getByLabel("電話番号"), "090-0000-4821");
-				scene.say("残席が少ない場合は、折り返しの連絡を前提に受け付けます");
-				await scene.still("残席が少ない場合は、重複を防ぐため、折り返しの連絡を前提に受け付ける。", form);
-				await scene.tap(button(form, "折り返し連絡として登録する").last(), { wait: ledger.card("二階堂 早苗") });
-				scene.say("接続が戻るまでは、仮予約として台帳に表示します");
-				await scene.zoom(ledger.card("二階堂 早苗"));
-				scene.hold(2.4);
+				await scene.tap(form.getByRole("button", { name: /^21:30/ }), { wait: answer });
+				scene.say("席を用意できない場合だけ、店舗がお客様へ電話します");
+				await scene.zoom(answer);
+				scene.hold(2.6);
+				await scene.still("お客様への回答の例を表示する。", form);
 				await scene.zoom();
-				scene.say("接続が戻ると、未送信の操作を自動で送信します");
+				scene.say("お名前と電話番号を入力して、登録します");
+				await scene.type(form.getByLabel("お名前"), guest);
+				await scene.type(form.getByLabel("電話番号"), "090-0000-4821");
+				await scene.tap(button(form, "仮予約で登録する").last(), { wait: ledger.card(guest) });
+				scene.say("接続の回復までは、「仮予約」と表示されます");
+				await scene.zoom(ledger.card(guest));
+				scene.hold(1.8);
+				await scene.zoom();
+				scene.say("接続の回復後に、未送信の操作は自動で送信されます");
 				store.isCut = false;
 				await page.context().setOffline(false);
 				await scene.see(ledger.toast(/送信しました/));
-				scene.hold(1.4);
-				await scene.still("接続が戻ると、未送信の操作をまとめて送信する。", ledger.toast(/送信しました/));
-				scene.say("システムが空席を確認し、仮予約を予約として確定します");
-				await scene.zoom(ledger.card(name), ledger.card("二階堂 早苗"));
-				scene.hold(3);
+				await scene.zoom(ledger.toast(/送信しました/));
+				scene.hold(1.6);
+				await scene.still("接続の回復後に、未送信の操作をまとめて送信する。", ledger.toast(/送信しました/));
+				await scene.zoom();
+				scene.say("空席があれば、予約は自動で確定します");
+				await scene.zoom(ledger.card(guest));
+				scene.hold(2.4);
 			};
 		},
 	},
@@ -437,7 +424,7 @@ export const FLOWS: readonly Flow[] = [
 			const form = page.getByRole("dialog", { name: "ネット予約の受付停止" });
 			return async (scene) => {
 				await scene.start();
-				scene.say("時間帯ごとの空席と、ネット予約の受付の状態を確認します");
+				scene.say("時間帯ごとの空席と、受付の状態を確認します");
 				await scene.reveal(slots, 0.2);
 				scene.hold(1.6);
 				scene.say("停止する時間帯を指定します");
@@ -449,14 +436,49 @@ export const FLOWS: readonly Flow[] = [
 				await scene.still("時間帯と席種を指定して、ネット予約の受付を停止する。", form);
 				await scene.tap(button(form, "受付を停止する"), { wait: page.getByTestId("web-stop") });
 				await scene.zoom();
-				scene.say("指定した時間帯は、空席の表でも停止中になります");
+				scene.say("指定した時間帯は「受付停止中」と表示されます");
 				await scene.reveal(slots, 0.2);
-				scene.hold(1.8);
+				const stopped = slots.getByRole("row").filter({ hasText: "受付停止中" });
+				await scene.zoom(stopped.first().getByRole("rowheader"), stopped.last().getByRole("cell").nth(1));
+				scene.hold(2);
 				await scene.still("停止した時間帯は、空席の表に「受付停止中」と表示する。", slots);
+				await scene.zoom();
 				scene.say("「停止を解除する」を選択すると、受付を再開します");
 				await scene.tap(button(page.getByTestId("web-stop"), /解除する$/), {
 					wait: page.getByText("停止する時間帯は設定されていません"),
 				});
+				scene.hold(1.4);
+			};
+		},
+	},
+	{
+		id: "flow-menu-stock",
+		title: "料理の売り切れ",
+		text: "売り切れの料理を 1 回の操作で変更する。「本日売り切れ」は、次の営業日に自動で解除される。",
+		chapter: "store",
+		device: "pc",
+		poster: 1,
+		publicAs: "店舗ページ",
+		open: async ({ page }) => {
+			const item = "寄せ鍋";
+			await openStore(page, { ledger: sampleLedger() });
+			await openSampleDishes(page);
+			await page.goto(`${SHOP}/menus`);
+			await button(page, `${item}を編集する`).first().waitFor();
+			const soldOut = button(page, `${item}を本日売り切れにする`);
+			return async (scene) => {
+				await scene.start();
+				scene.say("料理の一覧で「売り切れにする」を選択します");
+				scene.hold(0.8);
+				await scene.zoom(button(page, `${item}を編集する`).first(), soldOut);
+				scene.hold(1);
+				await scene.tap(soldOut, { wait: page.getByTestId("toast") });
+				scene.say("「本日売り切れ」は、次の営業日に自動で解除されます");
+				scene.hold(2.4);
+				await scene.still("変更した内容は、すぐに料理の一覧へ反映する。");
+				await scene.zoom();
+				scene.say("「元に戻す」を選択すると、変更を取り消せます");
+				await scene.tap(button(page.getByTestId("toast"), "元に戻す"), { wait: soldOut });
 				scene.hold(1.4);
 			};
 		},
@@ -482,7 +504,7 @@ export const FLOWS: readonly Flow[] = [
 			await row.filter({ visible: true }).first().waitFor();
 			return async (scene) => {
 				await scene.start();
-				scene.say("お名前・フリガナ・電話番号の下 4 桁で検索します");
+				scene.say("お名前・フリガナ・電話番号の下4桁で検索します");
 				await scene.type(
 					page.getByRole("main").getByRole("searchbox").or(page.getByRole("main").getByRole("textbox")).first(),
 					"清水",
@@ -494,7 +516,9 @@ export const FLOWS: readonly Flow[] = [
 				scene.hold(2.6);
 				await scene.still("アレルギーと接客メモを、画面の上部で確認できる。");
 				scene.say("来店ごとの卓・コース・会計額も確認できます");
-				await scene.reveal(page.getByRole("heading", { name: "来店履歴と予約" }), 0.12);
+				const visits = page.getByRole("heading", { name: "来店履歴と予約" });
+				await scene.reveal(visits, 0.12);
+				await scene.zoom(visits, page.getByText(/会計 [¥￥]/).nth(2));
 				scene.hold(2.6);
 				await scene.still("来店の履歴：日時・人数・卓・ステータスを、来店ごとに確認できる。");
 			};
@@ -516,27 +540,30 @@ export const FLOWS: readonly Flow[] = [
 			await metric("売上").waitFor();
 			return async (scene) => {
 				await scene.start();
-				scene.say("週間レポート：先週の実績と、前週からの増減を確認します");
+				scene.say("週間レポート：直近7日間の実績と増減を確認します");
 				scene.hold(1.8);
 				await scene.still("週間レポート：来店人数・売上・客単価の増減と、今後 7 日間の予約を表示する。");
 				scene.say("指標を選択すると、グラフが切り替わります");
 				await scene.tap(metric("売上"));
 				scene.hold(1.4);
-				scene.say("予約の分析：来店・予約・キャンセルの推移を確認します");
+				scene.say("予約の分析：来店と予約の推移を確認します");
 				await scene.tap(tab(page, "予約の分析"), { wait: metric("予約数") });
 				scene.hold(1);
 				await scene.tap(metric("予約数"));
 				scene.hold(1.4);
 				await scene.still("予約の分析：指標を選択して、前の期間と比較する。");
-				scene.say("期間を、直近 13 週間に変更します");
+				scene.say("期間を、直近13週間に変更します");
 				await scene.tap(button(page, /直近4週間/), { wait: button(page, /直近13週間/) });
 				await scene.tap(button(page, /直近13週間/));
 				scene.hold(1.4);
 				const grid = page.getByRole("heading", { name: "曜日と時間帯" });
-				scene.say("曜日と時間帯ごとに、混雑とお断りの状況を確認します");
+				scene.say("曜日と時間帯ごとの来店人数で、混雑を確認します");
 				await scene.reveal(grid, 0.12);
-				scene.hold(1);
-				await scene.tap(page.getByRole("radio", { name: "お断り", exact: true }).or(button(page, "お断り")));
+				const declined = page.getByRole("radio", { name: "お断り", exact: true }).or(button(page, "お断り"));
+				await scene.zoom(grid, page.getByText("日曜日", { exact: true }).first(), declined);
+				scene.hold(1.6);
+				scene.say("満席でお断りした件数も、同じ表で確認できます");
+				await scene.tap(declined);
 				scene.hold(1.8);
 				await scene.still("曜日と時間帯：色の濃さで、混雑する時間帯とお断りの多い時間帯を確認できる。");
 			};
@@ -561,16 +588,16 @@ export const FLOWS: readonly Flow[] = [
 				scene.say("掲載実績：料理の投稿の表示回数を確認します");
 				scene.hold(1.6);
 				await scene.still("掲載実績：表示・閲覧・問い合わせ・予約の推移と、投稿した日を表示する。");
-				scene.say("指標を選択すると、予約につながった件数を確認できます");
+				scene.say("「予約」を選択すると、予約の推移を表示します");
 				await scene.tap(metric("予約"));
 				scene.hold(1.6);
 				const funnel = page.getByText("表示から来店まで").first();
-				scene.say("表示から来店までの、段階ごとの割合を確認します");
+				scene.say("表示から来店まで、段階ごとの件数を確認します");
 				await scene.zoom(funnel, page.getByText("なに食べよからの予約").first());
 				scene.hold(1.8);
-				await scene.still("投稿の表示から、店舗ページの閲覧・予約・来店までの割合を確認できる。");
+				await scene.still("投稿の表示から、店舗ページの閲覧・予約・来店までの件数を確認できる。");
 				await scene.zoom();
-				scene.say("投稿ごとに、表示回数・保存・予約・来店を比較します");
+				scene.say("投稿ごとの表示回数・予約・来店を比較します");
 				await scene.reveal(page.getByRole("heading", { name: "料理の投稿" }), 0.1);
 				scene.hold(1.8);
 				await scene.still("料理の投稿：予約と来店につながった料理を、写真とともに確認できる。");
@@ -634,7 +661,9 @@ export const FLOWS: readonly Flow[] = [
 				await scene.still("お客様への表示を、公開の前に確認できる。", sheet);
 				await scene.zoom();
 				await scene.tap(button(sheet, "登録して公開する"), { wait: page.getByTestId("toast") });
-				scene.say("公開したクーポンは、一覧で状態と利用数を確認できます");
+				scene.say("一覧で、公開の状態と利用数を確認できます");
+				// 行の要素は一覧の幅いっぱいに広がるため、先頭の行の状態の表示を中心に拡大する
+				await scene.zoom(page.getByRole("main").getByText("公開中", { exact: true }).first());
 				scene.hold(2);
 				await scene.still("一覧で、公開中・開始前・停止中・終了の状態を確認できる。");
 			};
