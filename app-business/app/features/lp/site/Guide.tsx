@@ -2,7 +2,8 @@ import { Fragment } from "react";
 import { CONNECTIONS, CONTACT, FAQ, FAQ_FIRST, FAQ_TITLE, FLOW } from "./copy";
 import { type FunctionGroup, type FunctionItem, FUNCTIONS } from "./functions";
 import { Icon, type IconName } from "./icons";
-import { type BlockProps, Button, linkTo, Pic, Rich, SoonNote, SoonTag, Wave, type Width } from "./ui";
+import { CONNECTION_NAMES } from "./preparing";
+import { type BlockProps, Button, linkTo, Pic, Rich, SoonTag, Wave, type Width } from "./ui";
 
 const countOf = (groups: readonly FunctionGroup[]) => groups.reduce((sum, group) => sum + group.items.length, 0);
 
@@ -69,31 +70,20 @@ export function Functions({ d, price }: BlockProps) {
 				))}
 			</div>
 			<div className="connections">
-				{d === "pc" ? (
-					<>
-						<h3>{CONNECTIONS.title}</h3>
-						<p>
-							<b>{CONNECTIONS.site}</b>
-							<SoonTag of="gourmet-sites" />
-							{CONNECTIONS.pc.site}
-						</p>
-						<p>
-							<b>{CONNECTIONS.pos}</b>
-							<SoonTag of="pos" />
-							{CONNECTIONS.pc.pos}
-						</p>
-					</>
-				) : (
-					<p>
-						<b>{CONNECTIONS.title}</b>
-						{CONNECTIONS.site}
-						<SoonTag of="gourmet-sites" />
-						{CONNECTIONS.sp.site}、{CONNECTIONS.pos}
-						<SoonTag of="pos" />
-						{CONNECTIONS.sp.pos}
-					</p>
-				)}
-				<SoonNote of={["gourmet-sites", "pos"]} />
+				<h3>{CONNECTIONS.title}</h3>
+				<ul>
+					{CONNECTIONS.items.map(({ id, body }) => (
+						<li key={id}>
+							<p>
+								<b>{CONNECTION_NAMES[id]}</b>
+								<SoonTag of={id} />
+							</p>
+							<p>
+								<Rich text={body} />
+							</p>
+						</li>
+					))}
+				</ul>
 			</div>
 		</div>
 	);

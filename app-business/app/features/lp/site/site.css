@@ -568,7 +568,7 @@ html:has(.lp) {
 	background: var(--lp-yellow);
 	color: var(--lp-line);
 }
-/* 提供の準備中の機能に付ける札と注記（preparing.ts） */
+/* 提供の準備中の機能に付ける札（preparing.ts） */
 .lp .tag.is-soon {
 	font-size: 12px;
 	padding: 4px 9px;
@@ -586,31 +586,42 @@ html:has(.lp) {
 	width: max-content;
 	margin: 5px 0 0;
 }
-.lp-sp .connections .is-soon {
-	margin: 0 2px;
-}
-.lp .soon-note {
+.lp .benefit .soon-note {
 	max-width: 100%;
-	word-break: auto-phrase;
-	text-wrap: pretty;
-}
-.lp .card .soon-note {
-	width: auto;
-}
-.lp .note + .soon-note,
-.lp .connections .soon-note {
-	margin-top: 2px;
-}
-.lp .benefit .soon-note,
-.lp-sp .solve .soon-note {
 	color: var(--lp-ink);
 	font-weight: 700;
 	text-align: center;
+	word-break: auto-phrase;
 	text-wrap: balance;
 	margin-top: 6px;
 }
-.lp-sp .solve .soon-note {
+/* 料金表の下の注記。項目の名前と文を並べる */
+.lp .price-notes {
+	display: grid;
+	gap: 8px;
+	max-width: 1140px;
+	margin: 20px auto 0;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.7;
+	word-break: auto-phrase;
+}
+.lp .price-notes div {
+	display: grid;
+	grid-template-columns: 120px 1fr;
+	gap: 0 16px;
+}
+.lp .price-notes dt {
+	font-weight: 900;
+}
+.lp-sp .price-notes {
 	margin-top: 12px;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.6;
+}
+.lp-sp .price-notes div {
+	grid-template-columns: 1fr;
 }
 /* 仮の金額の「円」の後に付ける文字 */
 .lp .provisional {
@@ -620,11 +631,8 @@ html:has(.lp) {
 	white-space: nowrap;
 }
 .lp-pc .price th .amount {
+	font-size: 40px;
 	white-space: nowrap;
-}
-.lp-pc .price th .provisional {
-	font-size: 12px;
-	letter-spacing: -0.08em;
 }
 :where(.lp) .card h3 {
 	display: flex;
@@ -1230,6 +1238,7 @@ html:has(.lp) {
 	color: var(--lp-press);
 }
 :where(.lp) .offline-steps p {
+	word-break: auto-phrase;
 	font-weight: 900;
 	line-height: 1.5;
 	font-size: 19px;
@@ -1461,9 +1470,15 @@ html:has(.lp) {
 	padding: 40px 38px 30px;
 	position: relative;
 }
-:where(.lp) .ribbon {
+/* 「特典1」と、提供準備中の札 */
+:where(.lp) .benefit-label {
 	position: absolute;
 	top: -19px;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+:where(.lp) .ribbon {
 	background: var(--lp-yellow);
 	color: var(--lp-line);
 	font-weight: 900;
@@ -2196,10 +2211,16 @@ html:has(.lp) {
 .lp-sp .benefit article {
 	border-radius: 18px;
 }
-.lp-sp .ribbon {
+.lp-sp .benefit-label {
 	top: -15px;
+}
+.lp-sp .ribbon {
 	font-size: 15px;
-	padding: 2px 18px;
+	padding: 2px 10px;
+}
+.lp-sp .benefit-label .is-soon {
+	margin: 0 2px;
+	padding: 4px 7px;
 }
 .lp-sp .benefit-amount {
 	white-space: nowrap;
@@ -2450,9 +2471,21 @@ html:has(.lp) {
 :where(.lp) .faq details p {
 	text-wrap: pretty;
 }
-@media (max-width: 379px) {
+@media (max-width: 359px) {
 	.lp-sp header .logo span {
 		display: none;
+	}
+}
+@media (max-width: 379px) {
+	.lp-sp header .logo {
+		gap: 4px;
+	}
+	.lp-sp header .logo b {
+		font-size: 14.5px;
+	}
+	.lp-sp header .logo span {
+		font-size: 11px;
+		padding: 0 5px;
 	}
 	.lp-sp .pain p {
 		font-size: 14px;
@@ -2635,8 +2668,6 @@ html:has(.lp) {
 	transform: rotate(225deg) translate(-3px, -3px);
 }
 :where(.lp) .connections {
-	grid-template-columns: 1fr auto;
-	gap: 10px 36px;
 	max-width: 1184px;
 	margin: 22px auto 0;
 	font-size: 14px;
@@ -2828,17 +2859,9 @@ html:has(.lp) {
 	min-height: 44px;
 }
 .lp-sp .connections {
-	grid-template-columns: 1fr;
-	gap: 4px;
 	font-weight: 500;
 	line-height: 1.6;
-	margin-top: 10px;
-}
-.lp-sp .connections b {
-	margin-right: 8px;
-}
-.lp-sp .price .note {
-	letter-spacing: -0.035em;
+	margin-top: 12px;
 }
 :where(.lp) .pos-lead {
 	margin-top: 10px;
@@ -3248,8 +3271,9 @@ html:has(.lp) {
 	border-left: 1px solid #efe6dd;
 	border-radius: 0;
 }
-.lp-sp .benefit-cards .ribbon {
+.lp-sp .benefit-cards .benefit-label {
 	left: 50%;
+	width: max-content;
 	transform: translateX(-50%);
 }
 .lp-sp .benefit-cards h3 {
@@ -3289,6 +3313,8 @@ html:has(.lp) {
 	letter-spacing: 0;
 }
 :where(.lp) .benefit-cards .term {
+	word-break: auto-phrase;
+	text-wrap: balance;
 	font-weight: 700;
 	font-size: 14px;
 	line-height: 1.5;
@@ -3551,8 +3577,10 @@ html:has(.lp) {
 	font-size: 16px;
 	line-height: 1.5;
 }
-:where(.lp) .connections p {
-	margin-top: 4px;
+:where(.lp) .connections ul {
+	display: grid;
+	gap: 6px;
+	margin-top: 6px;
 }
 .lp-pc .panels {
 	max-width: 1140px;
@@ -3560,14 +3588,6 @@ html:has(.lp) {
 .lp-pc .connections {
 	max-width: 1140px;
 	padding-left: 412px;
-}
-.lp-pc .connections b {
-	display: inline-block;
-	width: 158px;
-	margin-right: 12px;
-}
-.lp-sp .connections p {
-	margin-top: 0;
 }
 .lp-pc .functions,
 .lp-pc .sim,
@@ -3739,7 +3759,8 @@ html:has(.lp) {
 	background: var(--lp-sand);
 	color: var(--lp-ink);
 	font-family: var(--lp-font);
-	padding: 64px 16px 72px;
+	/* 節の上下の余白と、見出しから枠までの余白は、料金シミュレーションの節と同じ */
+	padding: 20px 16px 18px;
 }
 .join-head {
 	display: grid;
@@ -3774,7 +3795,7 @@ html:has(.lp) {
 }
 .join-head + div {
 	max-width: 760px;
-	margin: 24px auto 0;
+	margin: 16px auto 0;
 	background: #fff;
 	border-radius: 22px;
 	padding: 24px 18px;
@@ -3803,6 +3824,16 @@ html:has(.lp) {
 	border-radius: 99px;
 	font-weight: 900;
 }
+/* 見出しと人物の絵の間隔を空ける */
+@media (max-width: 379px) {
+	.join-head img {
+		width: 72px;
+		height: 103px;
+	}
+	.join-head h2 {
+		font-size: 25px;
+	}
+}
 @media (min-width: 640px) {
 	.join-head h2 {
 		max-width: none;
@@ -3810,10 +3841,11 @@ html:has(.lp) {
 }
 @media (min-width: 1024px) {
 	.join {
-		padding: 76px 56px 96px;
+		padding: 76px 56px 80px;
 	}
 	.join-head {
 		grid-template-columns: auto auto;
+		grid-template-rows: 1fr auto;
 		justify-content: center;
 		column-gap: 34px;
 	}
@@ -3827,11 +3859,10 @@ html:has(.lp) {
 		font-size: 42px;
 	}
 	.join-head p {
-		align-self: start;
-		margin: 10px 0 24px;
+		margin: 10px 0 0;
 	}
 	.join-head + div {
-		margin-top: 30px;
+		margin-top: 36px;
 		padding: 44px 56px;
 	}
 	.join .select::after {

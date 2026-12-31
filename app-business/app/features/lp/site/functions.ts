@@ -35,7 +35,7 @@ export const FUNCTIONS: readonly {
 					main("clock", "店舗情報・/営業時間"),
 					main("calendar-off", "祝日・/臨時休業"),
 					more("image", "店内・外観/の写真"),
-					main("megaphone", "お知らせ・/クーポン"),
+					main("megaphone", "お知らせ"),
 				],
 			},
 			{
@@ -118,6 +118,8 @@ export const FUNCTIONS: readonly {
 					more("sofa", "席種の選択"),
 					more("calendar-clock", "受付期間・/締切の設定"),
 					more("circle-pause", "ネット予約の/受付停止"),
+					// お客様に表示されるのは、ネット予約を受け付ける店舗のクーポンだけ
+					more("ticket", "クーポンの/登録・表示"),
 					main("list-ordered", "キャンセル/待ちの受付"),
 					more("mail", "お客様への/予約の通知"),
 				],

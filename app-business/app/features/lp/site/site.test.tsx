@@ -53,6 +53,7 @@ it("サイトコントローラーありの料金が仮の値の間だけ、金�
 			// 列・行の 2 つの金額を、パソコンとスマートフォンの両方に表示する
 			table: [...root.querySelectorAll("#price .provisional")].map((mark) => mark.parentElement!.textContent),
 			faq: root.querySelector('[data-lp-id="without-pos"] p')!.textContent!.includes("（仮）"),
+			note: root.querySelector(".price-notes")!.textContent!.includes("（仮）の金額は確定前です。"),
 			sim: sim!.dataset.provisional,
 		};
 	};
@@ -60,24 +61,35 @@ it("サイトコントローラーありの料金が仮の値の間だけ、金�
 	expect(marks(PRICE)).toEqual({
 		table: [...site.map((amount) => `月額${amount}円（仮）`), ...site.map((amount) => `${amount}円（仮）`)],
 		faq: true,
+		note: true,
 		sim: "（仮）",
 	});
-	expect(marks(FIXED)).toEqual({ table: [], faq: false, sim: "" });
+	expect(marks(FIXED)).toEqual({ table: [], faq: false, note: false, sim: "" });
 });
 
 afterEach(() => vi.doUnmock("./preparing"));
-it("提供の準備中の機能には札と注記を付け、一覧から外すと消える", async () => {
+const PARTS = ["solve", "functions", "price", "benefit", "sim", "faq"];
+it("提供の準備中の機能には札を付け、連携の注記は料金の節にまとめる。一覧から外すと消える", async () => {
 	const read = (root: Element) => ({
-		tags: ["solve", "functions", "price", "sim"].filter((id) => root.querySelector(`#${id} .is-soon`)),
-		notes: ["solve", "functions", "price", "benefit", "sim"].filter((id) => root.querySelector(`#${id} .soon-note`)),
-		faq: /提供の準備中/.test(root.querySelector("#faq")!.textContent!),
+		tags: PARTS.filter((id) => root.querySelector(`#${id} .is-soon`)),
+		notes: PARTS.filter((id) => /提供の準備中/.test(root.querySelector(`#${id}`)!.textContent!)),
 	});
 	const root = render(PRICE);
+	// シミュレーションの文は、準備中の連携を選択した場合だけ表示する
+	expect(root.querySelectorAll('#sim [data-sim-out="soon"][hidden]')).toHaveLength(WIDTHS.length);
 	expect(read(root)).toEqual({
-		tags: ["solve", "functions", "price", "sim"],
-		notes: ["solve", "functions", "price", "benefit", "sim"],
-		faq: true,
+		tags: ["solve", "functions", "price", "benefit", "sim"],
+		notes: ["price", "benefit", "sim", "faq"],
 	});
+	for (const d of WIDTHS) {
+		const names = [...root.querySelectorAll(`.lp-${d} .price-notes dt`)].map((name) => name.textContent);
+		expect(names).toEqual(["掲載の条件", "契約・解約", "準備中の機能"]);
+		expect(root.querySelector(`.lp-${d} .connections h3`)!.textContent).toBe("連携サービス");
+		const benefit = root.querySelector(`#benefit .lp-${d}`)!.textContent;
+		expect(benefit).toContain(`特典の開始前にご契約の店舗は、特典の開始月から${PRICE.supportMonths}か月間`);
+		expect(benefit).toContain("特典の開始日から、予約台帳の契約期間中");
+		expect(benefit).toContain("当社が負担する2つの特典は、提供の準備中です。");
+	}
 	// 動作していない機能に、利用できることを示すアイコンを付けない
 	const row = [...root.querySelectorAll("#price tr")].find((each) => /自動連携$/.test(each.firstChild!.textContent!))!;
 	expect(row.lastChild!.textContent).toBe("提供準備中");
@@ -85,14 +97,24 @@ it("提供の準備中の機能には札と注記を付け、一覧から外す�
 	vi.resetModules();
 	vi.doMock("./preparing", async (original) => {
 		const actual = await original<typeof import("./preparing")>();
-		const list = { isPreparing: () => false, connectionNotes: () => [], benefitNote: () => null };
+		const list = { isPreparing: () => false, connectionNote: () => "", benefitNote: () => null };
 		return { ...actual, PREPARING: [], ...list };
 	});
 	const { Site: Released } = await import("./Site");
 	const released = document.createElement("div");
 	released.innerHTML = renderToStaticMarkup(<Released price={PRICE} />);
-	expect(read(released)).toEqual({ tags: [], notes: [], faq: false });
-	expect(released.textContent).not.toContain("準備中");
+	expect(read(released)).toEqual({ tags: [], notes: [] });
+	expect(released.textContent).not.toMatch(/準備中|特典の開始/);
+	expect(released.querySelector(".connections h3")!.textContent).toBe("連携できるサービス");
+	// シミュレーションは、どの条件でも利用開始日の文だけになる
+	expect(released.querySelector('#sim :is([data-soon], [data-sim-out="soon"])')).toBeNull();
+});
+
+it("クーポンは、お客様に表示される条件に合わせ、予約台帳の機能として数える", () => {
+	const names = (id: string) =>
+		FUNCTIONS.find((each) => each.id === id)!.groups.flatMap((group) => group.items.map((item) => item.name));
+	expect(names("listing").join()).not.toContain("クーポン");
+	expect(names("ledger").join()).toContain("クーポン");
 });
 
 it("予約台帳の画面と同じ用語を使う", () => {

@@ -62,6 +62,7 @@ test("開発環境では、リンクで渡した料金を表示し、URL に残�
 	await expect(section(page, "benefit")).toContainText("555");
 	await expect(section(page, "benefit")).toContainText("残りの90%を当社の運営費に");
 	await expect(section(page, "price")).toContainText("契約は11か月単位で、解約金はありません。");
+	await expect(section(page, "price")).toContainText("（仮）の金額は確定前です。");
 	expect(await page.locator("body").innerText()).not.toMatch(/\{\w+\}/);
 	await inspect(page, info.project.name, "priced");
 	// 同じタブで開き直しても表示する
@@ -82,7 +83,6 @@ test("料金シミュレーションの条件が、見積もりの依頼に引�
 	await expect(sim).toContainText("4,400円（仮） × 2店舗");
 	await expect(sim).toContainText("9,680円（仮）");
 	await expect(sim).toContainText("対応するPOS・グルメサイトかどうかを");
-	await expect(sim).toContainText("翌月13日から利用でき、料金も同じ日に発生します。");
 	await sim.getByRole("link", { name: "この条件で見積もりを依頼する" }).click();
 	await expect(page).toHaveURL(/#join$/);
 	const type = page.getByRole("combobox", { name: "ご用件" });
@@ -95,6 +95,28 @@ test("料金シミュレーションの条件が、見積もりの依頼に引�
 	expect(createLeadInput.parse((await request).postDataJSON()).message).toBe(
 		`ご用件: 見積もりの依頼\n見積もりの条件: ${conditions}`,
 	);
+});
+
+test("準備中の連携を選択した場合は、利用開始日の代わりに、準備中であることを表示する", async ({ page }) => {
+	await page.goto(PRICED_HOME);
+	const sim = section(page, "sim");
+	const choose = (group: string, name: string) =>
+		sim.getByRole("group", { name: group }).getByRole("button", { name, exact: true }).click();
+	const start = sim.getByText("お申し込みの翌月13日から利用でき、料金も同じ日に発生します。").locator("visible=true");
+	const soon = sim.getByText(/は、提供の準備中です。/).locator("visible=true");
+	const after = "は、提供の準備中です。利用開始日と料金の発生日は、対応の確認後にご案内します。";
+	for (const [pos, site, names] of [
+		["する", "なし", "POS連携"],
+		["しない", "あり", "サイトコントローラー"],
+		["する", "あり", "POS連携とサイトコントローラー"],
+		["しない", "なし", null],
+	] as const) {
+		await choose("POSとの連携", pos);
+		await choose("サイトコントローラー", site);
+		await expect(start).toHaveCount(names ? 0 : 1);
+		if (names) await expect(soon).toHaveText(`${names}${after}`);
+		else await expect(soon).toHaveCount(0);
+	}
 });
 
 test("ボタンごとに、用件を選択した状態でフォームを開く", async ({ page }) => {
@@ -189,9 +211,6 @@ test("スマートフォン: メニュー・項目の切り替え・質問・下
 	await faq.getByRole("button", { name: /件をすべて表示する/ }).click();
 	expect(await faq.locator("details:visible").count()).toBeGreaterThan(5);
 
-	// 通信を切るボタンは、スマートフォンのデモに無い
-	await expect(section(page, "demo").locator(".lp-sp")).not.toContainText("通信");
-
 	const tab = page.getByRole("button", { name: "サイト連携" });
 	await tab.click();
 	await expect(tab).toHaveAttribute("aria-pressed", "true");
@@ -207,6 +226,23 @@ test("スマートフォン: メニュー・項目の切り替え・質問・下
 	await section(page, "contact").scrollIntoViewIfNeeded();
 	await send(page).scrollIntoViewIfNeeded();
 	await expect(bar).toBeHidden();
+});
+
+test("予約台帳のデモで、通信が切れた場合の動作を確認し、元に戻せる", async ({ page }) => {
+	await page.goto("/");
+	// 幅により、手順または本文に書く
+	await expect(
+		section(page, "demo")
+			.getByText(/通信が切れた場合の動作/)
+			.locator("visible=true"),
+	).toHaveCount(1);
+	await page.goto("/app/demo/ledger");
+	const offline = page.getByTestId("strip-offline");
+	await page.getByRole("button", { name: "オフラインの動作を確認する" }).click();
+	await expect(offline).toContainText("インターネットに接続されていません");
+	await expectTidy(page);
+	await page.getByRole("button", { name: "オンラインに戻す" }).click();
+	await expect(offline).toHaveCount(0);
 });
 
 test("見本の台帳で、予約を登録すると配席が変わり、元に戻せる @smoke", async ({ page }, info) => {

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { PriceText } from "../pricing";
-import { BENEFIT, FLOW, POS, PRICE, SIM } from "./copy";
-import { benefitNote, type FeatureId, isPreparing } from "./preparing";
-import { Button, Pic, Rich, SoonNote, SoonTag, TextLink, Wave, type Width } from "./ui";
+import { BENEFIT, FLOW, POS, PRICE, PROVISIONAL_NOTE, SIM } from "./copy";
+import { benefitNote, CONNECTION_NAMES, type ConnectionId, type FeatureId, isPreparing } from "./preparing";
+import { Button, Pic, Rich, SoonTag, TextLink, Wave, type Width } from "./ui";
 
 /** この節は、料金の設定がある場合だけ表示する */
 type Priced = { d: Width; price: PriceText };
@@ -33,14 +33,16 @@ const PosGuide = ({ d }: { d: Width }) =>
 			<div>
 				<h3>{POS.title}</h3>
 				<p>
-					<Rich text={POS.body.pc} />
+					<Rich text={POS.body} />
 				</p>
 			</div>
 			<Button to="pos">{POS.action}</Button>
 		</div>
 	) : (
 		<div className="pos-lead">
-			<p>{POS.body.sp}</p>
+			<p>
+				<Rich text={POS.body} />
+			</p>
 			<Button to="pos">{POS.action}</Button>
 		</div>
 	);
@@ -180,10 +182,17 @@ export function Price({ d, price }: Priced) {
 			</div>
 			{d === "sp" && lead}
 			{d === "pc" ? <PriceTable price={price} /> : <PriceCards price={price} />}
-			<p className="note">
-				<Rich text={PRICE.note[d]} price={price} />
-			</p>
-			<SoonNote of={["gourmet-sites", "pos"]} />
+			<dl className="price-notes">
+				{PRICE.notes.map(([name, body], index) => (
+					<div key={name}>
+						<dt>{name}</dt>
+						<dd>
+							<Rich text={body} price={price} />
+							{index === PRICE.notes.length - 1 && price.provisional && PROVISIONAL_NOTE}
+						</dd>
+					</div>
+				))}
+			</dl>
 			<PosGuide d={d} />
 		</div>
 	);
@@ -200,11 +209,18 @@ const BenefitAmount = ({ amount, unit, price }: { amount: string; unit: string; 
 	</p>
 );
 
+const Label = ({ of: { id, label } }: { of: { id: FeatureId; label: string } }) => (
+	<div className="benefit-label">
+		<p className="ribbon">{label}</p>
+		<SoonTag of={id} />
+	</div>
+);
+
 export function Benefit({ d, price }: Priced) {
 	const benefits = [
 		{ ...BENEFIT.support, rows: BENEFIT.supportRows },
 		{ ...BENEFIT.coupon, rows: BENEFIT.couponRows },
-	];
+	].map((benefit) => ({ ...benefit, period: isPreparing(benefit.id) ? benefit.soonTerm : benefit.term }));
 	const note = benefitNote();
 	return (
 		<div className="sec benefit">
@@ -222,12 +238,12 @@ export function Benefit({ d, price }: Priced) {
 					<Pic name="cook" className="person-right" />
 					{benefits.map((benefit) => (
 						<article key={benefit.label}>
-							<p className="ribbon">{benefit.label}</p>
+							<Label of={benefit} />
 							<h3>{benefit.title}</h3>
 							<BenefitAmount {...benefit} price={price} />
 							<p className="about">{benefit.about}</p>
 							<dl>
-								{([[BENEFIT.termLabel, benefit.term.pc], ...benefit.rows] as const).map(([name, body]) => (
+								{([[BENEFIT.termLabel, benefit.period], ...benefit.rows] as const).map(([name, body]) => (
 									<div key={name}>
 										<dt>
 											<Rich text={name} />
@@ -246,12 +262,14 @@ export function Benefit({ d, price }: Priced) {
 					<div className="benefit-cards">
 						{benefits.map((benefit) => (
 							<article key={benefit.label}>
-								<p className="ribbon">{benefit.label}</p>
+								<Label of={benefit} />
 								<h3>{benefit.title}</h3>
 								<BenefitAmount {...benefit} price={price} />
-								<p className="term">
-									<Rich text={benefit.term.sp} price={price} />
-								</p>
+								{benefit.period.split("|").map((text) => (
+									<p key={text} className="term">
+										<Rich text={text} price={price} />
+									</p>
+								))}
 							</article>
 						))}
 					</div>
@@ -272,14 +290,19 @@ export function Benefit({ d, price }: Priced) {
 	);
 }
 
-type ChoiceProps = { name: string; label: string; choices: readonly string[]; feature: FeatureId };
+type ChoiceProps = { name: string; label: string; choices: readonly string[]; feature: ConnectionId };
 const Choice = ({ name, label, choices, feature }: ChoiceProps) => (
 	<div className="sim-row">
 		<b>
 			{label}
 			<SoonTag of={feature} />
 		</b>
-		<div className="switch" role="group" aria-label={label} data-sim={name}>
+		<div
+			className="switch"
+			role="group"
+			aria-label={label}
+			data-sim={name}
+			data-soon={isPreparing(feature) ? CONNECTION_NAMES[feature] : undefined}>
 			{choices.map((choice, index) => (
 				<button key={choice} type="button" className={index === 0 ? "is-on" : undefined} aria-pressed={index === 0}>
 					{choice}
@@ -335,13 +358,18 @@ export function Simulation({ d, price }: Priced) {
 					</p>
 					<p className="sim-check" data-sim-out="check" hidden />
 					<Button to="apply">{FLOW.apply}</Button>
-					<p className="sim-start">
+					<p className="sim-start" data-sim-out="start">
 						<Rich text={FLOW.ledger.start.priced} price={price} />
 					</p>
+					{(isPreparing("pos") || isPreparing("gourmet-sites")) && (
+						<p className="sim-start" data-sim-out="soon" hidden>
+							<span />
+							{SIM.soon}
+						</p>
+					)}
 					<TextLink to="estimate">{SIM.estimate}</TextLink>
 				</div>
 			</div>
-			<SoonNote of={["pos", "gourmet-sites"]} />
 		</div>
 	);
 }

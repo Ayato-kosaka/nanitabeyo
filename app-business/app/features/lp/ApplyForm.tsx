@@ -169,7 +169,11 @@ export function ApplyForm() {
 							className="mt-0.5 size-6 shrink-0 accent-ink"
 						/>
 						<span>
-							個人情報の取扱いに同意します。 <Requirement isRequired />
+							個人情報の取扱いに
+							{/* 狭い画面で「必須」だけが次の行に残らないよう、まとめて改行する */}
+							<span className="whitespace-nowrap">
+								同意します。 <Requirement isRequired />
+							</span>
 						</span>
 					</label>
 					<p id="lead-hasConsented-error" hidden className="mt-1 text-note font-bold text-danger" />

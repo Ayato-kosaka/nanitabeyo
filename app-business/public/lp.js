@@ -101,6 +101,12 @@ function startSimulation(element) {
 		const checked = [pos && "POS", site && "グルメサイト"].filter(Boolean);
 		out("check").hidden = checked.length === 0;
 		out("check").textContent = `対応する${checked.join("・")}かどうかを、お申し込み後に当社が確認します。`;
+		// 準備中の連携を選択した場合は、利用開始日の代わりに、準備中であることを表示する
+		const preparing = [pos, site].flatMap((isChosen, at) => (isChosen && groups[at].dataset.soon) || []);
+		out("start").hidden = preparing.length > 0;
+		if (!out("soon")) return;
+		out("soon").hidden = preparing.length === 0;
+		out("soon").firstElementChild.textContent = preparing.join("と");
 	};
 	for (const button of element.querySelectorAll("[data-step]"))
 		button.addEventListener("click", () => {
