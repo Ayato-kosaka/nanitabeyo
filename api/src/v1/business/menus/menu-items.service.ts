@@ -29,6 +29,7 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import { restoreAuthorChoices } from '../../dish-media/menu-item-links';
 import { restoreAddedPosts } from '../../dish-media/store-media-writes';
 import { findOrCreateDishes } from '../../dishes/find-or-create-dishes';
 import {
@@ -230,6 +231,7 @@ export class MenuItemsService {
       set.isDeleted === false && rows.get(id)?.is_deleted ? id : [],
     );
     await restoreAddedPosts(tx, store.storeId, restored);
+    await restoreAuthorChoices(tx, store.storeId, restored);
     const categoryIds = changes.flatMap(({ set }) => set.dishCategoryId ?? []);
     const dishIds: DishIds =
       categoryIds.length > 0

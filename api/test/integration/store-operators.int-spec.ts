@@ -770,10 +770,10 @@ describe('投稿者が選択した料理', () => {
     expect(await shown(before)).toEqual([['Q1', '旧鶏', 'guest', 'c-moved']]);
   });
 
-  it('削除した料理を選択していた投稿には、店舗が別の料理を付けられる', async () => {
+  it('削除した料理を選択していた投稿には、店舗が別の料理を付けられる。削除を取り消すと、投稿者の選択を優先する', async () => {
     const shop = await openShop();
-    const chosen = await newDish(shop.store, { name: '鶏' });
     const other = await newDish(shop.store, { name: '別の鶏' });
+    const chosen = await newDish(shop.store, { name: '鶏' });
     const post = await authored(shop, 'c-deleted');
     await post.select(chosen.id);
     expect(await candidatesOf(shop, other.id)).toEqual([]);
@@ -781,6 +781,9 @@ describe('投稿者が選択した料理', () => {
     expect(await candidatesOf(shop, other.id)).toEqual([post.id]);
     expect(await attach(shop, other.id, post.id)).toEqual([204, null]);
     expect(await shown(shop)).toEqual([['Q1', '別の鶏', 'guest', 'c-deleted']]);
+    // 削除を取り消すと、投稿者の選択を優先する
+    await restoreDish(shop, chosen.id);
+    expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', 'c-deleted']]);
   });
 
   it('下書きの投稿を登録するとき、前の運営者の料理だけを選択していれば料理に付け、自店の料理を選択していれば理由とともに下書きに残す', async () => {

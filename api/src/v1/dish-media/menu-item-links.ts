@@ -149,6 +149,23 @@ export async function linkByAuthor(
   return null;
 }
 
+/**
+ * 削除を取り消す料理を投稿者が選択している投稿から、削除の間に店舗が行った関連付けを取り除く。
+ * 削除を取り消すと、投稿者の選択をもう一度優先するため
+ */
+export async function restoreAuthorChoices(
+  tx: Tx,
+  storeId: string,
+  itemIds: readonly string[],
+): Promise<void> {
+  if (itemIds.length === 0) return;
+  await tx.$executeRaw`
+    DELETE FROM restaurant_menu_item_media link USING restaurant_menu_items item, restaurant_menu_item_media author
+    WHERE author.menu_item_id = ANY(${[...itemIds]}::uuid[]) AND author.kind = 'author_post'
+      AND link.dish_media_id = author.dish_media_id AND link.kind = 'store_post'
+      AND item.id = link.menu_item_id AND item.owner_store_id = ${storeId}::uuid`;
+}
+
 export type StoreLinkResult =
   | { problem: LinkProblem; itemIds: string[] }
   | { linked: string[]; unlinked: string[] };
