@@ -65,6 +65,16 @@ export const LISTED_MENU_ITEM_OF_DM = Prisma.sql`
       AND ${IS_ITEM_OF_DM}
     WHERE rmim.dish_media_id = dm.id`;
 
+/**
+ * 店舗の素材 `dm` に対応する、公開中の料理。店舗ページの公開・掲載期間・提供する時間帯・売り切れは見ない
+ * （解約中の店舗と、一時的に停止している店舗を含める場合に使う）。`SELECT 1` の後に続ける
+ */
+export const PUBLISHED_MENU_ITEM_OF_DM = Prisma.sql`
+    FROM restaurant_menu_item_media rmim
+    JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
+      AND rmi.owner_store_id = dm.owner_store_id AND rmi.dish_id = dm.dish_id AND rmi.is_published
+    WHERE rmim.dish_media_id = dm.id`;
+
 /** LISTED_MENU_ITEM_OF_DM のうち、昼と夜のどちらかで注文できる料理 */
 export const ORDERABLE_MENU_ITEM_OF_DM = Prisma.sql`${LISTED_MENU_ITEM_OF_DM}
       AND ${IS_ORDERABLE_RMI}`;
@@ -144,9 +154,7 @@ export async function countPublishedMenuPhotos(
   const [row] = await db.$queryRaw<{ count: number }[]>`
     SELECT count(DISTINCT dm.media_path)::int AS count
     FROM dish_media dm
-    JOIN restaurant_menu_item_media rmim ON rmim.dish_media_id = dm.id AND rmim.kind = 'photo'
-    JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
-      AND rmi.owner_store_id = dm.owner_store_id AND rmi.dish_id = dm.dish_id AND rmi.is_published
-    WHERE dm.owner_store_id = ${storeId}::uuid AND dm.deleted_at IS NULL`;
+    WHERE dm.owner_store_id = ${storeId}::uuid AND dm.deleted_at IS NULL
+      AND EXISTS (SELECT 1 ${PUBLISHED_MENU_ITEM_OF_DM} AND rmim.kind = 'photo')`;
   return row.count;
 }

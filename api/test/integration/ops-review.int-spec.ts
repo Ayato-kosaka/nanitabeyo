@@ -226,7 +226,7 @@ describe('掲載内容の審査', () => {
       },
     });
 
-  it('公開中のものだけを新しい順に返し、下書き・終了したお知らせ・閉店した店舗を含めない', async () => {
+  it('公開中のものだけを新しい順に返し、下書きと終了したお知らせを含めない。解約中の店舗のものは、停止できるように残す', async () => {
     const { store, restaurantId } = await linkedStore();
     const operator = await createOperator('support');
     const photo = await addPhoto(store, restaurantId);
@@ -247,16 +247,22 @@ describe('掲載内容の審査', () => {
     await news('終了したお知らせ', Date.now() - DAY_MS);
     const current = await news('掲載中のお知らせ', Date.now() + DAY_MS);
 
-    expect(await published(operator, store.storeId)).toMatchObject([
+    const listed = [
       { kind: 'news', id: current.id, title: '掲載中のお知らせ' },
       { kind: 'photo', id: photo.id, storeName: '審査の店' },
-    ]);
+    ];
+    expect(await published(operator, store.storeId)).toMatchObject(listed);
     expect(
       await published(operator, store.storeId, '&kind=photo'),
     ).toHaveLength(1);
     await api.db.stores.update({
       where: { id: store.storeId },
       data: { status: 'closed', closed_at: new Date() },
+    });
+    expect(await published(operator, store.storeId)).toMatchObject(listed);
+    await api.db.stores.update({
+      where: { id: store.storeId },
+      data: { verification_status: 'unverified' },
     });
     expect(await published(operator, store.storeId)).toEqual([]);
   });

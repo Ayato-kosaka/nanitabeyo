@@ -1,4 +1,5 @@
 import type { VideoDraftReason } from '@shared/contracts/storeVideos';
+import { Prisma } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
 import {
   IS_PRIOR_AUTHOR_LINK,
@@ -10,9 +11,11 @@ import {
 import {
   findStoppedPosts,
   lockPosts,
+  type PostKey,
   releaseAddedPosts,
   removeUnusedMedia,
   showPostAgain,
+  stopPost,
 } from '../../dish-media/store-media-writes';
 import { findOrCreateDishes } from '../../dishes/find-or-create-dishes';
 import {
@@ -107,21 +110,61 @@ export async function hidePostsOfDeletedItems(
   ]);
 }
 
-/** 投稿 1 件の鍵を取る。SNS の投稿でなければ何もしない */
-async function lockPostOf(tx: Tx, dishMediaId: string): Promise<string | null> {
+/** 投稿 1 件の鍵を取り、どの投稿かを返す。SNS の投稿でなければ何もしない */
+async function lockPostOf(
+  tx: Tx,
+  dishMediaId: string,
+): Promise<(PostKey & { restaurantId: string }) | null> {
   const post = await tx.dish_media_external_embeddings.findUnique({
     where: { dish_media_id: dishMediaId },
     select: {
+      provider: true,
       external_content_id: true,
       dish_media: { select: { dishes: { select: { restaurant_id: true } } } },
     },
   });
   if (!post) return null;
-  await lockPosts(tx, post.dish_media.dishes.restaurant_id, [
-    post.external_content_id,
-  ]);
-  return post.external_content_id;
+  const { provider, external_content_id: externalContentId } = post;
+  const restaurantId = post.dish_media.dishes.restaurant_id;
+  await lockPosts(tx, restaurantId, [externalContentId]);
+  return { provider, externalContentId, restaurantId };
 }
+
+/**
+ * 運営による、店舗の投稿の掲載の停止。停止した投稿の店舗の ID を返す。店舗の投稿でない場合と、既に停止している場合は null。
+ *
+ * 【設計】
+ * - 店舗の投稿は、店舗が追加して表示しているものと、解約中の運営者の下書きにあるものとする。解約の間は、お客様が使っている
+ *   投稿だけがお客様の投稿として表示され、ほかは表示されない。どちらも、再開すると店舗の投稿に戻るため、停止の対象とする。
+ * - 店舗は、投稿の鍵を取った後に調べる。解約・再開・交代の処理も同じ鍵を取り、完了すると、表示と下書きが入れ替わるため。
+ */
+export async function stopPostOfStore(
+  tx: Tx,
+  dishMediaId: string,
+  by: { personId: string; reason: string },
+): Promise<string | null> {
+  const post = await lockPostOf(tx, dishMediaId);
+  if (!post) return null;
+  const { provider, externalContentId, restaurantId } = post;
+  const [store] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT dm.added_by_store_id AS id FROM dish_media dm
+    JOIN dishes dish ON dish.id = dm.dish_id
+    JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
+    WHERE dish.restaurant_id = ${restaurantId}::uuid AND dmee.provider = ${provider}
+      AND dmee.external_content_id = ${externalContentId}
+      AND dm.deleted_at IS NULL AND dm.added_by_store_id IS NOT NULL
+    UNION
+    SELECT store.id FROM business.stores store ${DRAFT_POSTS_OF_CLOSED_OPERATORS}
+      AND store.restaurant_id = ${restaurantId}::uuid AND post ->> 'provider' = ${provider}
+      AND post ->> 'id' = ${externalContentId}`;
+  if (!store) return null;
+  return (await stopPost(tx, restaurantId, post, by)) ? store.id : null;
+}
+
+/** 解約中の運営者の `store` と、その下書きの投稿 `post`（jsonb）。`business.stores store` の後に続ける */
+export const DRAFT_POSTS_OF_CLOSED_OPERATORS = Prisma.sql`
+    CROSS JOIN jsonb_array_elements(COALESCE(store.draft_links -> 'posts', '[]'::jsonb)) post
+    WHERE store.verification_status = 'verified' AND store.status = 'closed'`;
 
 /** 表示中の投稿を、店舗が料理に付ける */
 export async function attachPost(
@@ -144,15 +187,15 @@ export async function detachPost(
   itemId: string,
   dishMediaId: string,
 ): Promise<string[]> {
-  const externalContentId = await lockPostOf(tx, dishMediaId);
+  const post = await lockPostOf(tx, dishMediaId);
   const unlinked = await unlinkByStore(tx, store.storeId, dishMediaId, {
     only: itemId,
   });
   if (unlinked.length > 0)
     await removeUnusedMedia(tx, store.storeId, [dishMediaId]);
   // 前の運営者が外した投稿を、再び認証されたときに登録しない
-  if (externalContentId)
-    await dropDraftPost(tx, store.storeId, externalContentId, itemId);
+  if (post)
+    await dropDraftPost(tx, store.storeId, post.externalContentId, itemId);
   return unlinked;
 }
 

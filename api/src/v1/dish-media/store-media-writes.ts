@@ -70,7 +70,8 @@ export async function isStoppedPost(
     )} AS is_stopped`;
   return is_stopped;
 }
-const isStoppedPostSql = (
+/** 運営が掲載を停止した SNS の投稿か（SQL の条件） */
+export const isStoppedPostSql = (
   restaurantId: Prisma.Sql,
   provider: Prisma.Sql,
   externalContentId: Prisma.Sql,
@@ -156,28 +157,56 @@ export async function stopStoreMedia(
         AND (media_path = ANY(${paths}::text[]) OR thumbnail_path = ANY(${paths}::text[]))`;
   } else if (media.provider && media.external_content_id) {
     await lockPosts(tx, media.restaurant_id, [media.external_content_id]);
-    await tx.$executeRaw`
-      INSERT INTO restaurant_media_stops (restaurant_id, provider, external_content_id, reason, stopped_by)
-      VALUES (${media.restaurant_id}::uuid, ${media.provider}, ${media.external_content_id},
-        ${reason}, ${personId}::uuid) ON CONFLICT DO NOTHING`;
-    same = Prisma.sql`
-      SELECT dmee.dish_media_id AS id FROM dish_media_external_embeddings dmee
-      JOIN dishes d ON d.id = dmee.dish_id
-      WHERE d.restaurant_id = ${media.restaurant_id}::uuid AND dmee.provider = ${media.provider}
-        AND dmee.external_content_id = ${media.external_content_id}`;
+    const post = {
+      provider: media.provider,
+      externalContentId: media.external_content_id,
+    };
+    return (await stopPost(tx, media.restaurant_id, post, by))
+      ? { storeId: media.added_by_store_id }
+      : null;
   } else {
     // 利用者が撮影した写真・動画。登録し直す経路が無いため、行を非表示にするだけでよい
     same = Prisma.sql`SELECT ${id}::uuid AS id`;
   }
+  return (await hideStopped(tx, same)) > 0
+    ? { storeId: media.owner_store_id ?? media.added_by_store_id }
+    : null;
+}
+
+/**
+ * SNS の投稿の、運営による掲載の停止。その店舗マスターの、同じ投稿の行をすべて停止する。投稿の鍵を取った後に呼ぶ。
+ * 表示していない投稿（解約中の店舗の下書き）も停止できる。記録があるため、再開しても登録しない。既に停止していれば false を返す
+ */
+export async function stopPost(
+  tx: Tx,
+  restaurantId: string,
+  { provider, externalContentId }: PostKey,
+  by: { personId?: string; reason?: string },
+): Promise<boolean> {
+  const recorded = await tx.$executeRaw`
+    INSERT INTO restaurant_media_stops (restaurant_id, provider, external_content_id, reason, stopped_by)
+    VALUES (${restaurantId}::uuid, ${provider}, ${externalContentId},
+      ${by.reason ?? null}, ${by.personId ?? null}::uuid) ON CONFLICT DO NOTHING`;
+  const hidden = await hideStopped(
+    tx,
+    Prisma.sql`
+      SELECT dmee.dish_media_id AS id FROM dish_media_external_embeddings dmee
+      JOIN dishes d ON d.id = dmee.dish_id
+      WHERE d.restaurant_id = ${restaurantId}::uuid AND dmee.provider = ${provider}
+        AND dmee.external_content_id = ${externalContentId}`,
+  );
+  return recorded + hidden > 0;
+}
+
+/** 停止した行を非表示にし、料理との対応を外す。非表示にした行の数を返す */
+async function hideStopped(tx: Tx, same: Prisma.Sql): Promise<number> {
   // 停止の時刻と同じ now() を入れる。停止を解除するときに、停止と同時に非表示にした行を見分けるため
   const count = await tx.$executeRaw`
     UPDATE dish_media SET deleted_at = now(), updated_at = now(), lock_no = lock_no + 1
     WHERE id IN (${same}) AND deleted_at IS NULL`;
   await tx.$executeRaw`
     DELETE FROM restaurant_menu_item_media WHERE dish_media_id IN (${same})`;
-  return count > 0
-    ? { storeId: media.owner_store_id ?? media.added_by_store_id }
-    : null;
+  return count;
 }
 
 /**

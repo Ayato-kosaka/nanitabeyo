@@ -183,7 +183,7 @@ export type AlertParams = {
 	subject?: string | null;
 	/** 運営が書いた文（お知らせの本文・掲載を停止した理由） */
 	body?: string | null;
-	/** 掲載を停止したもの */
+	/** 掲載を停止したもの、または停止を解除したもの */
 	contentKind?: "menu_photo" | "post" | "photo" | "news" | "reply";
 	/** 成立する日時（ISO） */
 	until?: string | null;
@@ -221,6 +221,10 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	"content.unpublished": (p) => ({
 		title: `${p.contentKind ? CONTENT_NAMES[p.contentKind] : "内容"}の掲載を停止しました`,
 		body: `${p.storeName ?? "店舗"}で公開中の内容を確認し、なに食べよ運営が掲載を停止しました。理由: ${p.body ?? "お問い合わせください"}\n内容を変更すると、再度公開できます。`,
+	}),
+	"content.stop_lifted": (p) => ({
+		title: `${p.contentKind ? CONTENT_NAMES[p.contentKind] : "内容"}の掲載の停止を解除しました`,
+		body: `なに食べよ運営が、${p.storeName ?? "店舗"}の掲載の停止を解除しました。再び掲載できます。`,
 	}),
 	"campaign.approved": (p) => ({
 		title: "投稿の募集が承認されました",
