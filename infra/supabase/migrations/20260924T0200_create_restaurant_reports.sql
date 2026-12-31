@@ -48,14 +48,15 @@ CREATE TABLE IF NOT EXISTS restaurant_reports (
   reporter_user_id uuid NOT NULL,
 
   -- 何が違うのか（選択式）。
-  -- ⚠️ **この 3 つは «店舗画面に出ていて、ユーザーが間違いに気づけるもの» である**
+  -- ⚠️ **初めの 3 つは «店舗画面に出ていて、ユーザーが間違いに気づけるもの» である**
   --    （2026-09-23。画面を撮って確定: docs/evidence/1933/01-detail-with-data.png）。
   --    住所・位置は画面に 1 文字も出ていないので入れない。出すようになったら足す。
   -- ⚠️ 値の集合は shared 側の定数と **同じ集合**でなければならない。
   --    片方だけ増やすと API は 201 を返すのに INSERT が落ちる（content_reports で踏んだ形）
+  -- menu（メニュー）と course（コース）は、20261231T0400 で加えた項目
   field            text NOT NULL
     CONSTRAINT restaurant_reports_field_check
-    CHECK (field IN ('name', 'closed', 'opening_hours')),
+    CHECK (field IN ('name', 'closed', 'opening_hours', 'menu', 'course')),
 
   -- ユーザーが入力した «正しい値»。
   -- ⚠️ **入力欄は空で始めること（画面側の仕様）。** 画面に出ている値（Google 由来のことがある）を
@@ -85,7 +86,8 @@ CREATE TABLE IF NOT EXISTS restaurant_reports (
   lock_no          integer NOT NULL DEFAULT 0,
 
   -- 同じユーザーが同じ店の同じ項目を二重に報告できないこと（#1933 受け入れ条件 10）。
-  -- ⚠️ 部分索引（pending のみ一意）にしないこと。却下された報告を延々と出し直せる余地を残すため。
+  -- 20261231T0400 が、この制約を部分索引（pending のみ一意）へ置き換える。対応の後に変わった内容を、同じ人が
+  -- 報告できるようにするため。却下した報告の送り直しを断る条件は、DB ではなく API に置く。
   --    API 側はこの制約に当たったとき 409 ではなく **既存の報告 ID を返す**（冪等）ので、
   --    ユーザーには「受け付けました」としか見えない（content_reports と同じ作法）
   CONSTRAINT uq_restaurant_reports_reporter_target
@@ -125,7 +127,7 @@ COMMENT ON COLUMN restaurant_reports.restaurant_id IS
 COMMENT ON COLUMN restaurant_reports.reporter_user_id IS
   '報告者の auth uid。匿名ユーザーに users 行が無いため外部キー制約は張らない';
 COMMENT ON COLUMN restaurant_reports.field IS
-  '何が違うか。name（店名）/ closed（閉店した）/ opening_hours（営業時間）。店舗画面に出ていてユーザーが気づける項目だけを入れる（2026-09-23 確定）';
+  '何が違うか。name（店名）/ closed（閉店した）/ opening_hours（営業時間）/ menu（メニュー）/ course（コース）。店舗画面に出ていてユーザーが気づける項目だけを入れる';
 COMMENT ON COLUMN restaurant_reports.proposed_value IS
   'ユーザーが入力した正しい値。closed は値を伴わないので NULL。⚠️ 外部（GitHub Issue 等）へ転記しないこと';
 COMMENT ON COLUMN restaurant_reports.status IS
@@ -161,13 +163,15 @@ ALTER TABLE restaurant_reports ENABLE ROW LEVEL SECURITY;
 --    丸ごとスキップされ、インライン制約の変更は一切反映されない。
 --    scripts/apply-migration.sh は from_file 以降を毎回全部流すため、
 --    「テーブルが既にある環境」は普通に起こりうる。値域の実体はここで張り直す。
+--    field の値は 20261231T0400 とそろえてある（README の規則 6 の例外）。ずれると、「メニュー」「コース」の
+--    報告がある DB で停止する。
 -- ==================================================================
 
 ALTER TABLE restaurant_reports
   DROP CONSTRAINT IF EXISTS restaurant_reports_field_check;
 ALTER TABLE restaurant_reports
   ADD CONSTRAINT restaurant_reports_field_check
-  CHECK (field IN ('name', 'closed', 'opening_hours')) NOT VALID;
+  CHECK (field IN ('name', 'closed', 'opening_hours', 'menu', 'course')) NOT VALID;
 ALTER TABLE restaurant_reports VALIDATE CONSTRAINT restaurant_reports_field_check;
 
 ALTER TABLE restaurant_reports

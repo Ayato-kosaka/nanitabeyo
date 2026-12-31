@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS dish_media_external_embeddings (
   CONSTRAINT dmee_dish_media_dish_fk
     FOREIGN KEY (dish_media_id, dish_id)
     REFERENCES dish_media (id, dish_id)
-    ON DELETE CASCADE,
+    ON UPDATE CASCADE ON DELETE CASCADE,
 
   -- ⚠️ これらの CHECK / UNIQUE は CREATE TABLE IF NOT EXISTS のインライン制約なので、
   --    既にテーブルがある環境には**反映されない**。ファイル末尾の
@@ -259,6 +259,7 @@ ALTER TABLE dish_media_external_embeddings
   DROP COLUMN IF EXISTS published_at;
 
 -- --- 複合 FK ------------------------------------------------------
+-- 定義は 20261231T0000 とそろえてある（README の規則 6 の例外）。ずれると、流し直したときに ON UPDATE CASCADE が失われる
 -- 旧版が張っていた単一列 FK は複合 FK に包含されるので落とす
 ALTER TABLE dish_media_external_embeddings
   DROP CONSTRAINT IF EXISTS dish_media_external_embeddings_dish_media_id_fkey;
@@ -269,7 +270,7 @@ ALTER TABLE dish_media_external_embeddings
   ADD CONSTRAINT dmee_dish_media_dish_fk
   FOREIGN KEY (dish_media_id, dish_id)
   REFERENCES dish_media (id, dish_id)
-  ON DELETE CASCADE
+  ON UPDATE CASCADE ON DELETE CASCADE
   NOT VALID;
 ALTER TABLE dish_media_external_embeddings
   VALIDATE CONSTRAINT dmee_dish_media_dish_fk;
