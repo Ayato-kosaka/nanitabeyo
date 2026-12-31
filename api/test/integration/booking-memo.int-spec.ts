@@ -1,3 +1,4 @@
+import { isUUID } from 'class-validator';
 import type {
   BookingMemoSupport,
   MemoTranscription,
@@ -50,8 +51,13 @@ describe('電話のメモの録音を文字に変換する', () => {
       where: { store_id: target.storeId, target_type: 'booking_memo' },
     });
     expect(rows).toHaveLength(1);
-    const kept = JSON.stringify(rows, (_key, value: unknown) =>
-      typeof value === 'bigint' ? String(value) : value,
+    // ID と日時は、操作の内容ではない。電話番号と同じ数字の並びを、偶然含むことがあるため除く
+    const isIdOrDate = (value: unknown) =>
+      typeof value === 'bigint' ||
+      value instanceof Date ||
+      (typeof value === 'string' && isUUID(value));
+    const kept = JSON.stringify(
+      Object.entries(rows[0]).filter(([, value]) => !isIdOrDate(value)),
     );
     expect(kept).toContain('booking_memo.transcribed');
     expect(kept).not.toMatch(/鈴木|090|大人/);

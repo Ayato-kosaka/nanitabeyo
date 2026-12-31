@@ -1194,7 +1194,10 @@ describe('成果と精算', () => {
       { type: 'rewards', kind: 'reward_confirmed' },
       { type: 'rewards', kind: 'payout_paid' },
     ]);
-    expect(JSON.stringify(sent)).not.toMatch(/700|203/);
+    // 宛先の ID は、金額と同じ数字の並びを、偶然含むことがあるため除く
+    expect(JSON.stringify(sent.map(([, message]) => message))).not.toMatch(
+      /700|203/,
+    );
     const inbox = ok(
       await creator.call<QueryNotificationsResponse>(
         'get',
