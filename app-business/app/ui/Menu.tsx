@@ -45,7 +45,7 @@ export function Menu({
 					side={side}
 					sideOffset={6}
 					collisionPadding={12}
-					className="z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-60 overflow-y-auto rounded-l border border-line bg-surface py-1.5 shadow-e2">
+					className="z-50 max-h-(--radix-dropdown-menu-content-available-height) max-w-(--radix-dropdown-menu-content-available-width) min-w-60 overflow-y-auto rounded-l border border-line bg-surface py-1.5 shadow-e2">
 					{groups.map((group, index) => (
 						<DropdownMenu.Group
 							key={group.heading ?? index}
