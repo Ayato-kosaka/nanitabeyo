@@ -189,6 +189,15 @@ fields() { grep -vE '^\s*location\s|^\s*//' "$1" | tr -s ' ' | sed -E 's/(.*) @i
 # db-migrate.yml が取り直すまで 1 つ前のままなので、相手にすると migration だけの PR（migrations/README.md の規則 1）が必ず落ちる
 check "業務スキーマがある DB から取り直せる" ok "is valid" pull "$READY" "$SCHEMA_FILE"
 cp "$WORK/pulled.prisma" "$WORK/full.prisma"
+# API が findUnique などで名前を書いている、複数の列の一意制約。部分索引へ替えると Prisma から見えなくなり、型の取り直しの後に
+# API がビルドできなくなる（#2375）。db-migrate.yml が検算するのは shared のビルドだけなので、ここで止める
+used_uniques() {
+  awk '/^model /{model = $2} match($0, /@@(unique|id)\(\[[^]]*\]/) {
+    key = substr($0, RSTART, RLENGTH); sub(/.*\[/, "", key); sub(/\]/, "", key); gsub(/\([^)]*\)/, "", key); gsub(/, */, "_", key); print model, key
+  }' "$1" | while read -r model key; do ! grep -rqwF -- "$key" api/src || echo "$model $key"; done | sort
+}
+check "API が使う一意制約を 1 つ以上読み取れる" ok "" test -n "$(used_uniques "$SCHEMA_FILE")"
+check "API が使う一意制約が、migration の後も残る" ok "" diff <(used_uniques "$SCHEMA_FILE") <(used_uniques "$WORK/full.prisma")
 run_sql "$READY_DB" 'DROP SCHEMA ads, booking, business, payments, voice CASCADE'
 check "取り直して、残して、検証まで通る" ok "コミット済みの定義から残しました" pull "$READY" "$WORK/full.prisma"
 check "　（model も欄も 1 つも減らない）" ok "" diff <(fields "$WORK/full.prisma") <(fields "$WORK/pulled.prisma")
