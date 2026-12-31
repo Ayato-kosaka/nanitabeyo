@@ -17,6 +17,8 @@ import {
 import { LedgerWriter } from '../../../core/ledger';
 import { hasBusinessStores } from '../../restaurants/managed-store';
 import { personOf } from '../media/photos.service';
+import { lockActiveStore, lockOperator } from '../stores/store-lock';
+import { claimReports } from './claim-reports';
 
 const REPORT = {
   id: true,
@@ -81,16 +83,16 @@ export class StoreReportsService {
   }
 
   async list(store: StoreContext): Promise<StoreReportList> {
-    // 本人確認の前に届いた分と、届いたときに渡せなかった分。まだ公開の場所に出ていないものだけを受け取る
-    if (store.isVerified && store.restaurantId)
-      await this.transaction.db.restaurant_reports.updateMany({
-        where: {
-          restaurant_id: store.restaurantId,
-          store_id: null,
-          status: 'pending',
-          github_issue_number: null,
-        },
-        data: { store_id: store.storeId },
+    // 本人確認の前に届いた分、届いたときに渡せなかった分、運営者の交代と同時に届いた分を受け取る
+    if (store.isVerified)
+      await this.transaction.run(async (tx) => {
+        const { isOperator, restaurantId } = await lockActiveStore(
+          tx,
+          store.storeId,
+          { allowsClosed: true },
+        );
+        if (isOperator && restaurantId)
+          await claimReports(tx, restaurantId, store.storeId);
       });
     const rows = await this.transaction.db.restaurant_reports.findMany({
       where: { store_id: store.storeId },
@@ -111,6 +113,7 @@ export class StoreReportsService {
     answer: ReportAnswer,
   ): Promise<StoreReport> {
     const { row, seq } = await this.transaction.run(async (tx) => {
+      await lockOperator(tx, store.storeId, store.restaurantId);
       const seq = await this.ledger.changeInboxItem(
         tx,
         store.storeId,

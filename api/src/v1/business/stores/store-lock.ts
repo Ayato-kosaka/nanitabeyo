@@ -10,6 +10,19 @@ export type LockedStore = {
   isOperator: boolean;
 };
 
+type LockOptions = {
+  /** 閉店中の店舗も受け付ける（営業の再開の申請と、その承認だけ） */
+  allowsClosed?: boolean;
+};
+
+/** 2 つ以上の店舗の鍵を取る。互いに待ち合わないように、ID の順に取る */
+export async function lockStores(
+  tx: Tx,
+  storeIds: readonly string[],
+): Promise<void> {
+  for (const id of [...new Set(storeIds)].sort()) await lockStoreMedia(tx, id);
+}
+
 /**
  * #2377 店舗の鍵を取り、解約済みでないことを確かめる。料理・写真・投稿・店舗の SNS を変更する処理は、最初にこれを呼ぶ。
  *
@@ -21,6 +34,7 @@ export type LockedStore = {
 export async function lockActiveStore(
   tx: Tx,
   storeId: string,
+  { allowsClosed = false }: LockOptions = {},
 ): Promise<LockedStore> {
   await lockStoreMedia(tx, storeId);
   const store = await tx.stores.findUnique({
@@ -28,7 +42,8 @@ export async function lockActiveStore(
     select: { restaurant_id: true, status: true, verification_status: true },
   });
   if (!store) throw notFound('NOT_FOUND');
-  if (store.status === 'closed') throw conflict('STORE_CLOSED');
+  if (store.status === 'closed' && !allowsClosed)
+    throw conflict('STORE_CLOSED');
   return {
     storeId,
     restaurantId: store.restaurant_id,
@@ -44,10 +59,11 @@ export async function lockActiveStore(
 export async function lockOperator(
   tx: Tx,
   storeId: string,
-  restaurantId: string,
-): Promise<LockedStore> {
-  const store = await lockActiveStore(tx, storeId);
-  if (!store.isOperator || store.restaurantId !== restaurantId)
+  restaurantId: string | null,
+  options?: LockOptions,
+): Promise<LockedStore & { restaurantId: string }> {
+  const store = await lockActiveStore(tx, storeId, options);
+  if (!store.isOperator || !restaurantId || store.restaurantId !== restaurantId)
     throw conflict('STORE_NOT_VERIFIED');
-  return store;
+  return { ...store, restaurantId };
 }

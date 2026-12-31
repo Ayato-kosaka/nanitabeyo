@@ -23,7 +23,9 @@ import {
   type StoreContext,
   type Tx,
 } from '../../../core/business';
+import { mergeDraftLinks, removeDraftLinks } from './draft-links';
 import { profileUserId } from './store-actor';
+import { lockActiveStore, lockOperator } from './store-lock';
 import {
   LOCKED_COLUMNS,
   type LockedField,
@@ -135,6 +137,7 @@ export class PageService {
       });
     }
     await this.transaction.run(async (tx) => {
+      await lockActiveStore(tx, store.storeId);
       const row = await this.publisher.readStore(tx, store.storeId);
       await tx.stores.update({
         where: { id: store.storeId },
@@ -161,13 +164,14 @@ export class PageService {
   /** 店が自分のページを出す・しばらく隠す */
   async setPublished(store: StoreContext, isPublished: boolean): Promise<void> {
     await this.transaction.run(async (tx) => {
-      const row = await this.publisher.readStore(tx, store.storeId);
-      if (!row.restaurantId || !row.isVerified) {
-        throw conflict('STORE_NOT_VERIFIED');
-      }
+      const { restaurantId } = await lockOperator(
+        tx,
+        store.storeId,
+        store.restaurantId,
+      );
       const { count } = await tx.restaurant_profiles.updateMany({
         where: {
-          restaurant_id: row.restaurantId,
+          restaurant_id: restaurantId,
           owner_store_id: store.storeId,
         },
         data: { is_published: isPublished, updated_at: new Date() },
@@ -207,13 +211,14 @@ export class PageService {
     input: z.output<typeof linkVisibilityInput>,
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
-      const row = await this.publisher.readStore(tx, store.storeId);
-      if (!row.restaurantId || !row.isVerified) {
-        throw conflict('STORE_NOT_VERIFIED');
-      }
+      const { restaurantId } = await lockOperator(
+        tx,
+        store.storeId,
+        store.restaurantId,
+      );
       const { count } = await tx.restaurant_links.updateMany({
         where: {
-          restaurant_id: row.restaurantId,
+          restaurant_id: restaurantId,
           kind: input.kind,
           value: input.value,
         },
@@ -238,10 +243,11 @@ export class PageService {
     input: ChangeInput,
   ): Promise<ChangeRequest> {
     return this.transaction.run(async (tx) => {
+      // 営業の再開の申請は、閉店中の店舗から届く
+      await lockOperator(tx, store.storeId, store.restaurantId, {
+        allowsClosed: input.kind === 'reopening',
+      });
       const row = await this.publisher.readStore(tx, store.storeId);
-      if (!row.restaurantId || !row.isVerified) {
-        throw conflict('STORE_NOT_VERIFIED');
-      }
       const pending = await tx.store_change_requests.count({
         where: { store_id: store.storeId, kind: input.kind, status: 'pending' },
       });
@@ -302,7 +308,6 @@ export class PageService {
     const store = await this.publisher.readStore(tx, storeId);
     const draft = store.draftLinks.profile as unknown as PageBasic | undefined;
     if (!store.restaurantId || !draft) return;
-    const { phone, website } = store.draftLinks;
     await tx.restaurant_profiles.upsert({
       where: profileKey(store.restaurantId, storeId),
       create: {
@@ -315,11 +320,7 @@ export class PageService {
       update: {},
       select: { restaurant_id: true },
     });
-    await tx.stores.update({
-      where: { id: storeId },
-      data: { draft_links: { phone, website } },
-      select: { id: true },
-    });
+    await removeDraftLinks(tx, storeId, ['profile']);
   }
 
   /** 書類の提出を待っている期限。本人確認の画面は普段開かないので、店舗ページにも表示する */
@@ -377,18 +378,12 @@ export class PageService {
       if ((draft?.lockNo ?? 0) !== input.lockNo) {
         throw conflict('EDITED_BY_OTHERS');
       }
-      const { phone: _phone, website: _website, ...profile } = input;
-      await this.publisher.writeLinks(
-        tx,
-        {
-          ...store,
-          draftLinks: {
-            ...store.draftLinks,
-            profile: { ...profile, lockNo: input.lockNo + 1 },
-          },
-        },
-        { phone: input.phone, website: input.website },
-      );
+      const { phone, website, ...profile } = input;
+      await mergeDraftLinks(tx, store.id, {
+        phone,
+        website,
+        profile: { ...profile, lockNo: input.lockNo + 1 },
+      });
       return;
     }
     const key = {

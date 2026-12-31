@@ -33,6 +33,7 @@ import { LedgerWriter } from '../../../core/ledger';
 import { StorePublisher, type StoreRow } from './store-publisher';
 import { impactColumns, TAKEN, toImpact } from './reservation-impact';
 import { profileUserId } from './store-actor';
+import { lockActiveStore } from './store-lock';
 import {
   calendarToday,
   fromDateColumn,
@@ -169,6 +170,7 @@ export class HoursService {
     }
     const { storeId } = store;
     const seq = await this.transaction.run(async (tx) => {
+      await lockActiveStore(tx, storeId);
       const changed = await this.ledger.noteStructureChange(
         tx,
         storeId,

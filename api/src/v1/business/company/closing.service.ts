@@ -19,6 +19,8 @@ import {
 } from '../../../core/business';
 import { ERASED_NAME } from '../guests/guest-eraser.service';
 import { lockPeople } from '../identity/people-access';
+import { mergeDraftLinks } from '../stores/draft-links';
+import { lockStores } from '../stores/store-lock';
 import { type DraftHours, StorePublisher } from '../stores/store-publisher';
 
 const DAY_MS = 86_400_000;
@@ -96,6 +98,7 @@ export class ClosingService {
         if (nameKey(organization.name) !== nameKey(input.confirmName)) {
           throw unprocessable('ORGANIZATION_NAME_MISMATCH');
         }
+        await this.lockAllStores(tx, organizationId);
         // 先に受付を止める。止める前に数えると、数えた直後のネット予約が残る
         const stores = await tx.stores.findMany({
           where: { organization_id: organizationId, status: { not: 'closed' } },
@@ -147,7 +150,25 @@ export class ClosingService {
     );
   }
 
-  /** 店舗が入れた営業時間と連絡先は下書きに保存してから取り下げる。再開したときに、入れ直さなくてよいように */
+  /**
+   * 会社の全店舗の鍵を、最初にまとめて取る。1 店舗ずつ取ると、前の店舗の投稿の鍵を持ったまま次の店舗を待つことになり、
+   * 店舗の操作と互いに待ち合う。店舗の状態（閉店・運営者）は、この後に読む
+   */
+  private async lockAllStores(tx: Tx, organizationId: string): Promise<void> {
+    const stores = await tx.stores.findMany({
+      where: { organization_id: organizationId },
+      select: { id: true },
+    });
+    await lockStores(
+      tx,
+      stores.map((store) => store.id),
+    );
+  }
+
+  /**
+   * 店舗が入れた営業時間・連絡先・SNS・投稿は、下書きに保存してから取り下げる。再開したときに、入れ直さなくてよいように。
+   * SNS と投稿は、withdrawAll が下書きに移す
+   */
   private async closeStore(tx: Tx, storeId: string, now: Date): Promise<void> {
     const store = await this.publisher.readStore(tx, storeId);
     const settings = await tx.store_settings.updateMany({
@@ -182,12 +203,10 @@ export class ClosingService {
           : null;
       await tx.stores.update({
         where: { id: storeId },
-        data: {
-          draft_opening_hours: hours ?? Prisma.DbNull,
-          draft_links: contact,
-        },
+        data: { draft_opening_hours: hours ?? Prisma.DbNull },
         select: { id: true },
       });
+      await mergeDraftLinks(tx, storeId, contact);
       await this.publisher.withdrawAll(tx, store);
     }
     await tx.stores.update({
@@ -271,6 +290,7 @@ export class ClosingService {
             },
             data: { cancel_at: null, updated_at: new Date() },
           });
+          await this.lockAllStores(tx, organizationId);
           // 前から閉店していた店舗は、閉店のまま
           const stores = await tx.stores.findMany({
             where: {
@@ -286,6 +306,7 @@ export class ClosingService {
             },
           });
           for (const store of stores) {
+            // 先に営業中へ戻す。閉店中の店舗では、publishAll は何もしない
             await tx.stores.update({
               where: { id: store.id },
               data: {

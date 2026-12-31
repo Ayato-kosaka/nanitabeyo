@@ -30,6 +30,7 @@ import {
 import { LedgerWriter } from '../../../core/ledger';
 import { impactColumns, TAKEN, toImpact } from './reservation-impact';
 import { profileUserId } from './store-actor';
+import { lockActiveStore } from './store-lock';
 import { StorePublisher } from './store-publisher';
 import { calendarToday, fromDateColumn, toDateColumn } from './store-values';
 
@@ -130,6 +131,7 @@ export class CalendarService {
       throw unprocessable('DATE_IN_PAST');
     }
     const { ids, seq } = await this.transaction.run(async (tx) => {
+      await lockActiveStore(tx, storeId);
       const seq = await this.ledger.noteStructureChange(
         tx,
         storeId,
@@ -190,6 +192,7 @@ export class CalendarService {
   async remove(store: StoreContext, ids: readonly string[]): Promise<void> {
     const { storeId } = store;
     const seq = await this.transaction.run(async (tx) => {
+      await lockActiveStore(tx, storeId);
       const changed = await this.ledger.noteStructureChange(
         tx,
         storeId,
@@ -216,6 +219,7 @@ export class CalendarService {
   async saveHolidayRule(store: StoreContext, rule: HolidayRule): Promise<void> {
     const { storeId } = store;
     const seq = await this.transaction.run(async (tx) => {
+      await lockActiveStore(tx, storeId);
       const changed = await this.ledger.noteStructureChange(
         tx,
         storeId,

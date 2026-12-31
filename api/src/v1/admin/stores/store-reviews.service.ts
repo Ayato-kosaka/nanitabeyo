@@ -27,6 +27,7 @@ import {
   toChangeRequest,
 } from '../../business/stores/page.service';
 import { profileUserId } from '../../business/stores/store-actor';
+import { lockOperator, lockStores } from '../../business/stores/store-lock';
 import { StorePublisher } from '../../business/stores/store-publisher';
 
 type ListInput = z.output<typeof reviewListInput>;
@@ -248,6 +249,13 @@ export class StoreReviewsService {
   ): Promise<void> {
     const userId = profileUserId(actor);
     await this.transaction.run(async (tx) => {
+      const request = await tx.store_change_requests.findUnique({
+        where: { id },
+        select: { store_id: true },
+      });
+      if (!request) throw conflict('VERIFICATION_NOT_PENDING');
+      // 運営者の交代の処理も、申請の行を変える。同じ順（店舗の鍵 → 行）で取る
+      await lockStores(tx, [request.store_id]);
       const { count } = await tx.store_change_requests.updateMany({
         where: { id, status: 'pending' },
         data: {
@@ -289,7 +297,7 @@ export class StoreReviewsService {
   private async applyChange(
     tx: Tx,
     row: RequestRow,
-    restaurantId: string | null,
+    linkedTo: string | null,
     actor: ActorContext,
     input: Approval,
   ): Promise<void> {
@@ -320,7 +328,11 @@ export class StoreReviewsService {
       });
       return;
     }
-    if (!restaurantId) throw conflict('STORE_NOT_LINKED');
+    // 申請の後に運営者が替わっていれば拒否する。承認すると、前の運営者の内容で店名や閉店が変わるため。
+    // 営業の再開の申請は閉店中に届くため、閉店中の店舗も受け付ける
+    const { restaurantId } = await lockOperator(tx, row.store_id, linkedTo, {
+      allowsClosed: true,
+    });
     switch (row.kind) {
       case 'name':
         await tx.restaurants.update({
@@ -513,12 +525,10 @@ export class StoreReviewsService {
         });
       }
       if (isMoved) {
-        await this.ownership.move(
-          tx,
-          row.current_store_id,
-          row.claimant_store_id,
-          { actor, userId },
-        );
+        await this.ownership.move(tx, row.claimant_store_id, {
+          actor,
+          userId,
+        });
       } else {
         await this.markRejected(tx, row.claimant_store_id);
       }

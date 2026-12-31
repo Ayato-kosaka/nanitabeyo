@@ -6,6 +6,10 @@ import {
   conflict,
   type Tx,
 } from '../../../core/business';
+import { handOverAddedPosts } from '../../dish-media/store-media-writes';
+import { claimReports } from '../content/claim-reports';
+import { lockRelatedPosts } from '../content/store-posts';
+import { lockStores } from './store-lock';
 import { StorePublisher } from './store-publisher';
 
 /** 先に認められている側が返事をする期限。過ぎても自動では移さず、運営が決める */
@@ -29,25 +33,18 @@ export class OwnershipService {
     storeId: string,
     input: { method: string; actor: ActorContext; userId: string },
   ): Promise<'verified' | 'disputed'> {
-    const store = await this.publisher.readStore(tx, storeId);
-    const { restaurantId } = store;
-    if (!restaurantId || store.isDemo) throw conflict('STORE_NOT_LINKED');
-    if (store.isVerified) return 'verified';
-    await this.lockRestaurant(tx, restaurantId);
-    const current = await tx.stores.findFirst({
-      where: {
-        restaurant_id: restaurantId,
-        verification_status: 'verified',
-        id: { not: storeId },
-      },
-      select: { id: true, status: true },
-    });
+    const { restaurantId, isDemo } = await this.publisher.readStore(
+      tx,
+      storeId,
+    );
+    if (!restaurantId || isDemo) throw conflict('STORE_NOT_LINKED');
+    const current = await this.lockOwnership(tx, restaurantId, storeId);
+    if (current?.id === storeId) return 'verified';
     if (current && current.status !== 'closed') {
       await this.openDispute(tx, restaurantId, current.id, storeId);
       return 'disputed';
     }
-    if (current) await this.revoke(tx, current.id);
-    await this.verify(tx, storeId, input);
+    await this.transfer(tx, restaurantId, current?.id ?? null, storeId, input);
     return 'verified';
   }
 
@@ -65,20 +62,72 @@ export class OwnershipService {
   /** 運営が名乗り出た側を認めた。前の持ち主の値を下げてから、新しい持ち主の値を出す */
   async move(
     tx: Tx,
-    fromStoreId: string,
-    toStoreId: string,
+    storeId: string,
     input: { actor: ActorContext; userId: string },
   ): Promise<void> {
-    const store = await this.publisher.readStore(tx, toStoreId);
-    if (!store.restaurantId) throw conflict('STORE_NOT_LINKED');
-    await this.lockRestaurant(tx, store.restaurantId);
-    await this.revoke(tx, fromStoreId);
-    await this.verify(tx, toStoreId, { ...input, method: 'dispute' });
+    const { restaurantId } = await this.publisher.readStore(tx, storeId);
+    if (!restaurantId) throw conflict('STORE_NOT_LINKED');
+    const current = await this.lockOwnership(tx, restaurantId, storeId);
+    if (current?.id === storeId) return;
+    await this.transfer(tx, restaurantId, current?.id ?? null, storeId, {
+      ...input,
+      method: 'dispute',
+    });
   }
 
-  /** 同じ店を 2 つの事業者が同時に確かめても、片方だけが認められるように順番に並べる */
-  private async lockRestaurant(tx: Tx, restaurantId: string): Promise<void> {
+  /**
+   * 店舗マスターの運営者を決める処理を 1 件ずつ順に行い、現在の運営者を返す。
+   *
+   * 【設計】所有の鍵の後に、現在の運営者と新しい店舗の鍵を、ID の順に取る。店舗の状態は、鍵を取った後に読む。
+   * 鍵を待つ間に、解約・再開・SNS や投稿の登録が完了する場合があるため
+   */
+  private async lockOwnership(
+    tx: Tx,
+    restaurantId: string,
+    storeId: string,
+  ): Promise<{ id: string; status: string } | null> {
+    // 同じ店を 2 つの事業者が同時に確かめても、片方だけが認められるように順番に並べる
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('store-ownership:' || ${restaurantId}, 0))`;
+    const findOperator = () =>
+      tx.stores.findFirst({
+        where: { restaurant_id: restaurantId, verification_status: 'verified' },
+        select: { id: true, status: true },
+      });
+    const operator = await findOperator();
+    await lockStores(tx, [storeId, ...(operator ? [operator.id] : [])]);
+    return findOperator();
+  }
+
+  /**
+   * 店舗マスターの運営者が決まる、または替わる、ただ 1 つの場所。lockOwnership の後に呼ぶ。
+   *
+   * 【設計】
+   * - 2 つの店舗の投稿の鍵を、最初にまとめて取る。前の店舗の投稿を外した後に、新しい店舗の投稿の鍵を取ると、投稿の ID の
+   *   順にならず、利用者の取り込みと互いに待ち合う。
+   * - 前の運営者の未処理の申請（店名・閉店など）は取り消す。承認すると、前の運営者の内容が反映されるため。
+   */
+  private async transfer(
+    tx: Tx,
+    restaurantId: string,
+    fromStoreId: string | null,
+    toStoreId: string,
+    input: { method: string; actor: ActorContext; userId: string },
+  ): Promise<void> {
+    await lockRelatedPosts(tx, restaurantId, {
+      storeIds: [toStoreId, ...(fromStoreId ? [fromStoreId] : [])],
+    });
+    if (fromStoreId) await this.revoke(tx, fromStoreId);
+    await handOverAddedPosts(tx, restaurantId, toStoreId);
+    await tx.store_change_requests.updateMany({
+      where: {
+        status: 'pending',
+        store_id: { not: toStoreId },
+        stores: { restaurant_id: restaurantId },
+      },
+      data: { status: 'withdrawn', updated_at: new Date() },
+    });
+    await claimReports(tx, restaurantId, toStoreId);
+    await this.verify(tx, toStoreId, input);
   }
 
   private async verify(
