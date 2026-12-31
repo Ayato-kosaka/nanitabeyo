@@ -36,11 +36,8 @@ CREATE TABLE IF NOT EXISTS restaurant_media_stops (
     OR (owner_store_id IS NULL AND media_path IS NULL AND provider IS NOT NULL AND external_content_id IS NOT NULL)
   )
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_restaurant_media_stops_file
-  ON restaurant_media_stops (owner_store_id, media_path) WHERE owner_store_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_restaurant_media_stops_post
-  ON restaurant_media_stops (restaurant_id, provider, external_content_id) WHERE provider IS NOT NULL;
 
+-- 途中で停止しても、クライアントに開いた表を残さないため、索引より先に権限を絞る
 ALTER TABLE restaurant_media_stops ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON restaurant_media_stops FROM PUBLIC;
 DO $$
@@ -67,6 +64,11 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, DELETE ON restaurant_media_stops TO %s', api);
   END LOOP;
 END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_restaurant_media_stops_file
+  ON restaurant_media_stops (owner_store_id, media_path) WHERE owner_store_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_restaurant_media_stops_post
+  ON restaurant_media_stops (restaurant_id, provider, external_content_id) WHERE provider IS NOT NULL;
 
 COMMENT ON TABLE restaurant_media_stops IS '運営が停止した写真・動画（店舗とファイルの場所）と SNS の投稿（店舗マスターと投稿の ID）。行がある間は、登録・表示に戻す・複製を拒否する';
 

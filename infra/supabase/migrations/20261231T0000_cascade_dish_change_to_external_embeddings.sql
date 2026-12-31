@@ -7,8 +7,7 @@
 --   料理カテゴリーの整理は、SNS の投稿がある料理でここに当たり、途中で停止する。
 --
 -- 【流し方】利用の少ない時間に流す。外部キーの張り直しは、dish_media と埋め込みの表の、両方の読み書きを一時的に止める。
---   SNS の投稿の登録と重なると、どちらかが deadlock（40P01）で失敗することがある。
---   長い取引があると、2 秒待った後に lock timeout（55P03）で停止する。失敗した場合は、このファイルをもう一度流す。
+--   長い取引があると、2 秒待った後に lock timeout（55P03）で停止する。その場合は、このファイルをもう一度流す。
 --
 -- 【既存データへの影響】なし。行は変わらない。
 --
@@ -30,6 +29,8 @@ BEGIN
     WHERE conrelid = 'dish_media_external_embeddings'::regclass
       AND conname = 'dmee_dish_media_dish_fk' AND confupdtype = 'c'
   ) THEN
+    -- API は dish_media → 埋め込みの表の順でロックを取る。ALTER TABLE は逆の順で取るため、先に同じ順で取り、deadlock を防ぐ
+    LOCK TABLE dish_media, dish_media_external_embeddings IN ACCESS EXCLUSIVE MODE;
     ALTER TABLE dish_media_external_embeddings DROP CONSTRAINT IF EXISTS dmee_dish_media_dish_fk;
     ALTER TABLE dish_media_external_embeddings
       ADD CONSTRAINT dmee_dish_media_dish_fk
