@@ -547,8 +547,7 @@
 			"message": "संदेश",
 			"searchForReview": "समीक्षा के लिए रेस्तरां खोजें",
 			"searchByMood": "आज के मूड से खोजें",
-			"sendFeedback": "फीडबैक भेजें",
-			"edit": "बदलें"
+			"sendFeedback": "फीडबैक भेजें"
 		},
 		"stats": {
 			"following": "अनुसरण",
@@ -1785,7 +1784,6 @@
 		"reward": "इनाम",
 		"exampleFormula": "{{name}} का इनाम: {{formula}} = {{amount}}",
 		"confirmedValue": "पक्का {{amount}}",
-		"runningCount": "गिनती जारी: {{n}}",
 		"detailTitle": "इनाम का विवरण",
 		"supportsTitle": "रेस्टोरेंट को समर्थन",
 		"paysOnMinimum": "कुल {{amount}} होने पर अगले महीने की {{day}} तारीख"

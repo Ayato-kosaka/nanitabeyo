@@ -30,9 +30,7 @@ function Rows({ userId, onOpenSupports, onOpenRewards }: Props) {
 		: undefined;
 	const reward = summary?.confirmedMinor
 		? i18n.t("Rewards.confirmedValue", { amount: format.money(summary.confirmedMinor, summary.currency) })
-		: summary?.runningPostCount
-			? i18n.t("Rewards.runningCount", { n: summary.runningPostCount })
-			: undefined;
+		: undefined;
 	return (
 		<Section rows divider>
 			<SettingsMenuItem

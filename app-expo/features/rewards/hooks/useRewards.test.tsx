@@ -153,7 +153,7 @@ describe("1 店舗の報酬", () => {
 describe("マイページに添える状態", () => {
 	const useSummary = ({ userId, isFocused = true }: { userId: string | null; isFocused?: boolean }) =>
 		useRewardSummary(userId, isFocused);
-	const summary = { currency: "JPY", supportingStoreCount: 3, confirmedMinor: 1234, runningPostCount: 5 };
+	const summary = { currency: "JPY", supportingStoreCount: 3, confirmedMinor: 1234 };
 
 	it("ログインしていないとき・公開していないときは、問い合わせない", async () => {
 		expect((await renderHook(useSummary, { userId: null })).seen.current).toBeNull();

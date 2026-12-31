@@ -547,8 +547,7 @@
 			"message": "Message",
 			"searchForReview": "Trouver un restaurant à noter",
 			"searchByMood": "Chercher selon l'humeur du jour",
-			"sendFeedback": "Envoyer Commentaires",
-			"edit": "Modifier"
+			"sendFeedback": "Envoyer Commentaires"
 		},
 		"stats": {
 			"following": "Abonnements",
@@ -1785,7 +1784,6 @@
 		"reward": "Récompense",
 		"exampleFormula": "Récompense de {{name}} : {{formula}} = {{amount}}",
 		"confirmedValue": "Confirmé {{amount}}",
-		"runningCount": "En cours : {{n}}",
 		"detailTitle": "Détail de la récompense",
 		"supportsTitle": "Soutien aux restaurants",
 		"paysOnMinimum": "Le {{day}} du mois qui suit un total de {{amount}}"

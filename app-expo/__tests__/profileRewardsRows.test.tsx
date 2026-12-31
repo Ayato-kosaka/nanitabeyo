@@ -69,7 +69,6 @@ const summary = (extra: Partial<RewardSummary> = {}): RewardSummary => ({
 	currency: "JPY",
 	supportingStoreCount: 3,
 	confirmedMinor: 1234,
-	runningPostCount: 5,
 	...extra,
 });
 
@@ -109,6 +108,7 @@ it("行を、決められた順に出す", async () => {
 		.findAll((node) => /^(profile|settings)-/.test(node.props.testID ?? "") && !!node.props.label)
 		.map((node) => node.props.testID);
 	expect(ids).toEqual([
+		"profile-edit-button",
 		"profile-bookings",
 		"profile-liked",
 		"profile-saved-dish-categories",
@@ -135,13 +135,7 @@ it("公開していない間は 2 行を出さず、問い合わせもしない"
 
 it.each([
 	["確定した報酬がある", summary(), "店舗を応援する 応援中 3店舗", "投稿の報酬 確定 1,234円"],
-	["集計中だけ", summary({ confirmedMinor: 0 }), "店舗を応援する 応援中 3店舗", "投稿の報酬 集計中 5件"],
-	[
-		"応援も報酬も無い",
-		summary({ supportingStoreCount: 0, confirmedMinor: 0, runningPostCount: 0 }),
-		"店舗を応援する",
-		"投稿の報酬",
-	],
+	["応援も確定した報酬も無い", summary({ supportingStoreCount: 0, confirmedMinor: 0 }), "店舗を応援する", "投稿の報酬"],
 	["取得できない", null, "店舗を応援する", "投稿の報酬"],
 ])("状態を添える: %s", async (_name, answer, support, reward) => {
 	const root = await render(answer);
@@ -184,9 +178,9 @@ describe("予約履歴", () => {
 	});
 });
 
-it("プロフィールは、名前と編集を 1 行で出す", async () => {
+it("見出しは、幅いっぱいの «プロフィールを編集» のまま変えない", async () => {
 	const root = await render(null);
-	expect(labelOf(root, "profile-edit-button")).toBe("見本 プロフィールを編集");
+	expect(labelOf(root, "profile-edit-button")).toBe("プロフィールを編集");
 	await act(async () => row(root, "profile-edit-button")!.props.onPress());
 	expect(mockPush).toHaveBeenCalledWith({
 		pathname: "/[locale]/(tabs)/profile/edit",

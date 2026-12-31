@@ -547,8 +547,7 @@
 			"message": "消息",
 			"searchForReview": "寻找店铺撰写评论",
 			"searchByMood": "根据今天的心情寻找",
-			"sendFeedback": "发送反馈",
-			"edit": "编辑"
+			"sendFeedback": "发送反馈"
 		},
 		"stats": {
 			"following": "关注中",
@@ -1785,7 +1784,6 @@
 		"reward": "报酬",
 		"exampleFormula": "{{name}}的报酬：{{formula}} = {{amount}}",
 		"confirmedValue": "已确定 {{amount}}",
-		"runningCount": "统计中 {{n}}条",
 		"detailTitle": "报酬明细",
 		"supportsTitle": "对投稿店铺的支持",
 		"paysOnMinimum": "合计达到{{amount}}的次月{{day}}日"

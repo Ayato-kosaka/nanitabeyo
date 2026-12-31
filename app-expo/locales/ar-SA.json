@@ -547,8 +547,7 @@
 			"message": "رسالة",
 			"searchForReview": "ابحث عن مطعم لتقييمه",
 			"searchByMood": "ابحث حسب مزاجك اليوم",
-			"sendFeedback": "إرسال ملاحظات",
-			"edit": "تعديل"
+			"sendFeedback": "إرسال ملاحظات"
 		},
 		"stats": {
 			"following": "يتابع",
@@ -1785,7 +1784,6 @@
 		"reward": "المكافأة",
 		"exampleFormula": "مكافأة {{name}}: {{formula}} = {{amount}}",
 		"confirmedValue": "مؤكدة {{amount}}",
-		"runningCount": "قيد الاحتساب: {{n}}",
 		"detailTitle": "تفاصيل المكافأة",
 		"supportsTitle": "دعم المطاعم التي نشرت عنها",
 		"paysOnMinimum": "اليوم {{day}} من الشهر التالي لبلوغ المجموع {{amount}}"

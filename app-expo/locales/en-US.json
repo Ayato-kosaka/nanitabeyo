@@ -547,8 +547,7 @@
 			"message": "Message",
 			"searchForReview": "Find a restaurant to review",
 			"searchByMood": "Search by today's mood",
-			"sendFeedback": "Send Feedback",
-			"edit": "Edit"
+			"sendFeedback": "Send Feedback"
 		},
 		"stats": {
 			"following": "Following",
@@ -1785,7 +1784,6 @@
 		"reward": "Reward",
 		"exampleFormula": "Reward for {{name}}: {{formula}} = {{amount}}",
 		"confirmedValue": "Confirmed {{amount}}",
-		"runningCount": "Counting: {{n}}",
 		"detailTitle": "Reward details",
 		"supportsTitle": "Support for restaurants you posted",
 		"paysOnMinimum": "Day {{day}} of the month after your total reaches {{amount}}"

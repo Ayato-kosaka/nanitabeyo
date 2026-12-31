@@ -547,8 +547,7 @@
 			"message": "メッセージ",
 			"searchForReview": "お店を探してレビュー",
 			"searchByMood": "今日の気分で探す",
-			"sendFeedback": "ご意見・不具合",
-			"edit": "編集"
+			"sendFeedback": "ご意見・不具合"
 		},
 		"stats": {
 			"following": "フォロー中",
@@ -1785,7 +1784,6 @@
 		"reward": "報酬",
 		"exampleFormula": "{{name}}の報酬: {{formula}} = {{amount}}",
 		"confirmedValue": "確定 {{amount}}",
-		"runningCount": "集計中 {{n}}件",
 		"detailTitle": "投稿の報酬の内訳",
 		"supportsTitle": "投稿した店舗への応援",
 		"paysOnMinimum": "合計{{amount}}に達した月の翌月{{day}}日"

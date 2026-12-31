@@ -64,8 +64,6 @@ export type RewardSummary = {
 	supportingStoreCount: number;
 	/** 確定した報酬のうち、まだ振り込んでいない額 */
 	confirmedMinor: number;
-	/** 集計中の投稿の件数 */
-	runningPostCount: number;
 };
 
 /** running: 集計中（額は見込み）、confirmed: 確定、paid: 振込済み */
