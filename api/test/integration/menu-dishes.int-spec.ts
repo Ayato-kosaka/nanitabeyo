@@ -690,7 +690,7 @@ describe('昼と夜の価格と売り切れ', () => {
 });
 
 describe('ほかの店舗への複製と、表の出力', () => {
-  it('ほかの店舗へ複製した品目は、複製先の店舗の料理に付く。昼の価格とサイズを引き継ぎ、非公開で入る (番号 147)', async () => {
+  it('ほかの店舗へ複製した品目は、複製先の店舗の料理に付く。昼の価格とサイズ、コースの説明文を引き継ぎ、非公開で入る (番号 147)', async () => {
     const shop = await openShop();
     const { store } = shop;
     const sizes = [
@@ -708,6 +708,18 @@ describe('ほかの店舗への複製と、表の出力', () => {
       dishCategoryId: null,
       isPublished: false,
     });
+    const course = await store.manager.call('post', store.path('/courses'), {
+      id: randomUUID(),
+      name: '鳥づくしコース',
+      description: '唐揚げ、サラダ',
+      priceAmount: 4000,
+    });
+    expect(course.status).toBe(201);
+    // コースの写真は、料理を指定せずに保存する
+    await api.db.courses.updateMany({
+      where: { store_id: store.storeId },
+      data: { image_paths: ['test/course.jpg'] },
+    });
     const toStoreId = randomUUID();
     const restaurantId = await createTestRestaurant(api, '複製先の店舗');
     await api.db.stores.create({
@@ -722,7 +734,11 @@ describe('ほかの店舗への複製と、表の出力', () => {
       },
     });
     await passSecondFactor(api, store.owner);
-    const input = { fromStoreId: store.storeId, toStoreId, parts: ['menus'] };
+    const input = {
+      fromStoreId: store.storeId,
+      toStoreId,
+      parts: ['courses', 'menus'],
+    };
     const path = `/v1/business/organizations/${store.organizationId}/store-copies`;
     const { data } = await store.owner.call<{ revision: string }>(
       'post',
@@ -755,6 +771,18 @@ describe('ほかの店舗への複製と、表の出力', () => {
         ],
       },
       { name: '未設定', dish_id: null },
+    ]);
+    // 写真は、店舗ごとに登録する（複製元の店舗が削除すると、表示できなくなるため）
+    expect(
+      await api.db.courses.findMany({ where: { store_id: toStoreId } }),
+    ).toMatchObject([
+      {
+        name: '鳥づくしコース',
+        description: '唐揚げ、サラダ',
+        price_amount: 4000n,
+        image_paths: [],
+        is_active: false,
+      },
     ]);
   });
 
