@@ -11,7 +11,11 @@ import { createTestUser } from './support/auth';
 import { openShop as openShopOf, type Shop, visitorOf } from './support/menu';
 import { alterAsOwner } from './support/owner';
 import { inOrder } from './support/race';
-import { passSecondFactor, type TestStore } from './support/store';
+import {
+  createTestStore,
+  passSecondFactor,
+  type TestStore,
+} from './support/store';
 
 const DAY_MS = 86_400_000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
@@ -259,6 +263,69 @@ describe('店舗の回答', () => {
     await accepted(shop, id, '店舗が入力した店名');
     await decideOnly(shop, true);
     expect((await masterOf(shop)).name).toBe('店舗が入力した店名');
+    expect(await statusOf(id)).toEqual(['actioned']);
+  });
+
+  it('店名の無い報告に、店舗が違う店名を入力した場合も、1 件ずつ申請になる。入力した店名は失われない (番号 310・312)', async () => {
+    const shop = await openShop();
+    const [first, same, second] = [
+      await reported(shop, 'name'),
+      await reported(shop, 'name'),
+      await reported(shop, 'name'),
+    ];
+    await accepted(shop, first, '新店名 A');
+    await accepted(shop, same, '新店名 A');
+    await accepted(shop, second, '新店名 B');
+    expect(await requestsOf(shop)).toMatchObject([
+      { after: { name: '新店名 A' } },
+    ]);
+    await decideOnly(shop, true);
+    expect(await statusOf(first, same, second)).toEqual([
+      'actioned',
+      'actioned',
+      'pending',
+    ]);
+    expect(await requestsOf(shop)).toMatchObject([
+      { after: { name: '新店名 B' } },
+    ]);
+    // 送信し直しは成功とし、違う店名では上書きしない
+    await accepted(shop, second, '新店名 B');
+    expect((await answer(shop, second, 'accepted', '新店名 C')).code).toBe(
+      'EDITED_BY_OTHERS',
+    );
+    await decideOnly(shop, true);
+    expect((await masterOf(shop)).name).toBe('新店名 B');
+    expect(await statusOf(second)).toEqual(['actioned']);
+    // お客様の入力とは区別する
+    expect((await rowOf(second)).proposed_value).toBeNull();
+  });
+
+  it('運営者が替わると、前の運営者が入力した店名も消し、新しい運営者が入力した店名で申請する (番号 312・392)', async () => {
+    const before = await openShop();
+    const id = await reported(before, 'name');
+    await accepted(before, id, '前の運営者の店名');
+    const next = await createTestStore(api);
+    await api.db.stores.update({
+      where: { id: before.store.storeId },
+      data: { verification_status: 'unverified' },
+    });
+    await api.db.stores.update({
+      where: { id: next.storeId },
+      data: {
+        restaurant_id: before.restaurantId,
+        verification_status: 'verified',
+        verified_at: new Date(),
+      },
+    });
+    const shop = { ...before, store: next };
+    expect((await answer(shop, id, 'accepted')).code).toBe(
+      'REPORT_NAME_REQUIRED',
+    );
+    await accepted(shop, id, '新しい店名');
+    expect(await requestsOf(shop)).toMatchObject([
+      { after: { name: '新しい店名' } },
+    ]);
+    await decideOnly(shop, true);
     expect(await statusOf(id)).toEqual(['actioned']);
   });
 

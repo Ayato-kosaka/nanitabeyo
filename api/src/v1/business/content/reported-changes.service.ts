@@ -10,6 +10,21 @@ const CHANGE_OF_FIELD: Partial<
 export const changeKindOf = (field: string) =>
   CHANGE_OF_FIELD[field as RestaurantReportField];
 
+/**
+ * 報告の正しい店名。お客様が書いていない報告では、認めた店舗が入力した店名（対応の記録に保存する）。
+ * proposed_value は、お客様が入力した値だけを持つ。店舗の店名を入れると、運営者が替わった後に、お客様の入力と区別できない
+ */
+type NamedReport = {
+  proposed_value: string | null;
+  resolution_note: string | null;
+};
+export const correctNameOf = (report: NamedReport) =>
+  report.proposed_value ?? report.resolution_note;
+export const nameEnteredByStore = (
+  { proposed_value }: Pick<NamedReport, 'proposed_value'>,
+  name: string | null,
+) => (proposed_value === null ? { resolution_note: name } : {});
+
 type Asker = { storeId: string; organizationId: string; personId: string };
 
 /**
@@ -17,7 +32,7 @@ type Asker = { storeId: string; organizationId: string; personId: string };
  *
  * 【設計】
  * - 報告は、同じ項目の申請を運営が承認または却下した時点で完了する。別の項目の申請では完了しない。
- * - 店名は、申請の店名と、報告の店名が同じ場合だけ完了とする。違う店名の報告が残っていれば、次の申請を作る。
+ * - 店名は、申請の店名と、報告の店名（correctNameOf）が同じ場合だけ完了とする。違う店名の報告が残っていれば、次の申請を作る。
  * - 未処理の申請は、店舗と項目ごとに 1 件。すでにある場合は作らず、その申請の処理の後に、残った報告から作る。
  */
 @Injectable()
@@ -86,7 +101,10 @@ export class ReportedChangesService {
         ...(kind === 'name'
           ? {
               field: 'name',
-              OR: [{ proposed_value: null }, { proposed_value: name }],
+              OR: [
+                { proposed_value: name },
+                { proposed_value: null, resolution_note: name },
+              ],
             }
           : { field: 'closed' }),
         ...(kind === 'closure' && isApproved
@@ -108,10 +126,17 @@ export class ReportedChangesService {
           field: 'name',
           status: 'pending',
           store_answer: 'accepted',
-          proposed_value: { not: null },
+          OR: [
+            { proposed_value: { not: null } },
+            { resolution_note: { not: null } },
+          ],
         },
         orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-        select: { proposed_value: true, store_answered_by: true },
+        select: {
+          proposed_value: true,
+          resolution_note: true,
+          store_answered_by: true,
+        },
       });
       if (next)
         await this.request(
@@ -119,7 +144,7 @@ export class ReportedChangesService {
           { ...asker, personId: next.store_answered_by ?? asker.personId },
           restaurantId,
           'name',
-          next.proposed_value,
+          correctNameOf(next),
         );
     }
     let seq: number | null = null;

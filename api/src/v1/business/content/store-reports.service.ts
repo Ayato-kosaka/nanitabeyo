@@ -29,6 +29,8 @@ import { lockActiveStore, lockOperator } from '../stores/store-lock';
 import { claimReports } from './claim-reports';
 import {
   changeKindOf,
+  correctNameOf,
+  nameEnteredByStore,
   ReportedChangesService,
 } from './reported-changes.service';
 
@@ -36,6 +38,7 @@ const REPORT = {
   id: true,
   field: true,
   proposed_value: true,
+  resolution_note: true,
   store_answer: true,
   store_answered_at: true,
   created_at: true,
@@ -139,11 +142,15 @@ export class StoreReportsService {
         select: REPORT,
       });
       if (!report) throw notFound('NOT_FOUND');
-      // 同じ回答の送信し直し
-      if (report.store_answer === answer) return { row: report, seq: null };
       const isFixed = answer === 'accepted';
       const kind = isFixed ? changeKindOf(report.field) : undefined;
       const newName = report.proposed_value ?? name ?? null;
+      // 同じ回答の送信し直し。違う店名を入力した場合は、下の更新が 0 件になり、断る
+      if (
+        report.store_answer === answer &&
+        (kind !== 'name' || !newName || newName === correctNameOf(report))
+      )
+        return { row: report, seq: null };
       if (kind === 'name' && !newName)
         throw unprocessable('REPORT_NAME_REQUIRED');
       const now = new Date();
@@ -155,6 +162,7 @@ export class StoreReportsService {
           store_answered_at: now,
           updated_at: now,
           lock_no: { increment: 1 },
+          ...(kind === 'name' && nameEnteredByStore(report, newName)),
           ...(!kind && {
             status: isFixed ? 'actioned' : 'rejected',
             resolved_at: now,
