@@ -80,13 +80,20 @@ it("提供の準備中の機能には札を付け、連携の注記は料金の�
 	expect(root.querySelectorAll('#price .lp-sp [data-sim-out="soon"][hidden]')).toHaveLength(1);
 	expect(read(root)).toEqual({
 		tags: ["solve", "functions", "price", "benefit", "sim"],
-		notes: ["price", "benefit", "sim", "faq"],
+		notes: ["solve", "price", "benefit", "sim", "faq"],
 	});
 	const notes = {
 		pc: ["掲載の条件", "契約・解約", "準備中の機能"],
-		// 掲載の条件は、ご利用の流れの「メニューの登録」に書く
-		sp: ["契約・解約", "利用の開始", "準備中の機能"],
+		// 掲載・契約・利用開始の条件は、料金の枠の中に項目と値で書く
+		sp: ["準備中の機能"],
 	};
+	const terms = [...root.querySelectorAll("#price .lp-sp .plans article")].map((plan) =>
+		[...plan.querySelectorAll(".terms dt")].map((name) => name.textContent),
+	);
+	expect(terms).toEqual([
+		["ネット予約", "掲載の条件"],
+		["初期費用", "契約", "解約金", "利用と料金の開始"],
+	]);
 	expect(root.querySelector("#flow .lp-sp")!.textContent).toContain("縦長の料理写真5枚以上を登録します。");
 	for (const d of WIDTHS) {
 		const names = [...root.querySelectorAll(`.lp-${d} .price-notes dt`)].map((name) => name.textContent);

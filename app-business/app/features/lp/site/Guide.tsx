@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { CONNECTIONS, CONTACT, FAQ, FAQ_FIRST, FAQ_TITLE, FLOW, PRICE } from "./copy";
+import { CONNECTIONS, CONTACT, FAQ, FAQ_FIRST, FAQ_TITLE, FLOW } from "./copy";
 import { type FunctionGroup, type FunctionItem, FUNCTIONS } from "./functions";
 import { Icon, type IconName } from "./icons";
 import { CONNECTION_NAMES } from "./preparing";
@@ -24,10 +24,10 @@ function FunctionName({ name, d }: { name: string; d: Width }) {
 }
 const FunctionList = ({ items, d, className }: { items: readonly FunctionItem[]; d: Width; className?: string }) => (
 	<ul className={className}>
-		{items.map(({ icon, name }) => (
+		{items.map(({ icon, name, nameSp = name }) => (
 			<li key={name}>
 				<Icon name={icon} />
-				<FunctionName name={name} d={d} />
+				<FunctionName name={d === "pc" ? name : nameSp} d={d} />
 			</li>
 		))}
 	</ul>
@@ -46,11 +46,9 @@ export function Functions({ d, price }: BlockProps) {
 						<b>{CONNECTION_NAMES[id]}</b>
 						<SoonTag of={id} />
 					</p>
-					{d === "pc" && (
-						<p>
-							<Rich text={body} />
-						</p>
-					)}
+					<p>
+						<Rich text={body} />
+					</p>
 				</li>
 			))}
 		</ul>
@@ -68,9 +66,7 @@ export function Functions({ d, price }: BlockProps) {
 									<em>{countOf(groups)}</em>機能
 								</>
 							)}
-							{(price || !isMonthly) && (
-								<span>{d === "sp" && isMonthly ? `${PRICE.perMonth}${price!.base}円` : fee}</span>
-							)}
+							{(price || !isMonthly) && <span>{fee}</span>}
 						</p>
 						<FunctionList
 							d={d}
@@ -280,13 +276,10 @@ export function Contact({ d, price }: BlockProps) {
 					</li>
 				))}
 			</ul>
-			{/* スマートフォンでは、デモの操作は、説明文・デモの節・下部に固定するボタンにある */}
-			{d === "pc" && (
-				<a className="demo-link" {...linkTo("full-demo")}>
-					{CONTACT.demo}
-					<i />
-				</a>
-			)}
+			<a className="demo-link" {...linkTo("full-demo")}>
+				{CONTACT.demo}
+				<i />
+			</a>
 		</div>
 	);
 }

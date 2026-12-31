@@ -1,6 +1,5 @@
 import { APP, CONTACT, DEMO, HERO, OFFLINE, PAIN, SOLVE } from "./copy";
 import { Icon } from "./icons";
-import type { ImageName } from "./images";
 import { isPreparing } from "./preparing";
 import { type BlockProps, Button, Fold, Phone, Pic, Rich, SoonTag, Tablet, TextLink, Wave, type Width } from "./ui";
 
@@ -90,20 +89,19 @@ export function Hero({ d, price }: BlockProps) {
 	);
 }
 
-/** 悩みを 2 件ずつ、1 つの図にまとめる。吹き出しは、話している人物の横に置く。2 件目は、左右を入れ替える */
-const Voices = () =>
-	[0, 2].map((from) => (
-		<ul key={from} className="voices">
-			{PAIN.items.slice(from, from + 2).map(({ image, text }) => (
-				<li key={image}>
-					<Pic name={image} />
-					<p>
-						<Rich text={text} />
-					</p>
-				</li>
-			))}
-		</ul>
-	));
+/** 悩みを、1 つの枠にまとめる。吹き出しは、話している人物の横に置く。1 件ごとに、左右を入れ替える */
+const Voices = () => (
+	<ul className="voices">
+		{PAIN.items.map(({ image, text }) => (
+			<li key={image}>
+				<Pic name={image} />
+				<p>
+					<Rich text={text} />
+				</p>
+			</li>
+		))}
+	</ul>
+);
 
 export function Pain({ d, price }: BlockProps) {
 	const title = (
@@ -118,11 +116,11 @@ export function Pain({ d, price }: BlockProps) {
 					<h2>
 						<Rich text={price ? HERO.leadPriced : HERO.leadUnpriced} price={price} />
 					</h2>
-					<div className="screen">
+					<div className="device">
 						<Pic name="ledgerRows" />
 					</div>
 					<div className="pair" id="before-bar">
-						<Button to="full-demo">{DEMO.action}</Button>
+						<Button to="ask">{CONTACT.ask[1]}</Button>
 						<Button to="doc">{CONTACT.doc[1]}</Button>
 					</div>
 				</div>
@@ -150,11 +148,11 @@ export function Pain({ d, price }: BlockProps) {
 	);
 }
 
-/** スマートフォンでは、予約台帳の一部だけを大きく表示する */
-const Sync = ({ ledger }: { ledger: ImageName }) => (
+/** スマートフォンでは、台帳の画面を置かず、つながりだけを大きな文字で示す */
+const Sync = ({ d }: { d: Width }) => (
 	<div className="sync">
 		<div className="sites">
-			{SOLVE.sites.map((site) => (
+			{SOLVE.sites[d].map((site) => (
 				<span key={site}>{site}</span>
 			))}
 		</div>
@@ -164,7 +162,7 @@ const Sync = ({ ledger }: { ledger: ImageName }) => (
 			<i className="is-back" />
 		</div>
 		<div className="sync-ledger">
-			<Pic name={ledger} isDecorative />
+			{d === "pc" ? <Pic name="ledgerSmall" isDecorative /> : <Icon name="chart-gantt" />}
 			<b>{SOLVE.ledger}</b>
 		</div>
 	</div>
@@ -192,6 +190,7 @@ const SolveTags = ({ item, isFree }: { item: (typeof SOLVE.items)[number]; isFre
 
 /** 画面の一部を拡大し、枠の端で切る。画面の文字を、説明を読む時の大きさで読める */
 function SolveSp() {
+	const soon = SOLVE.items.filter(({ feature }) => feature && isPreparing(feature)).map(({ short }) => short);
 	const shots = [
 		<div key="listing" className="cut is-listing">
 			<Pic name="listing" />
@@ -199,11 +198,10 @@ function SolveSp() {
 		<div key="booking" className="cut is-booking">
 			<Pic name="guestPart" />
 		</div>,
-		<div key="ledger" className="cut is-rows">
-			<Pic name="ledgerPart" />
+		<div key="ledger" className="cut is-list">
+			<Pic name="ledgerList" />
 		</div>,
 		<div key="seating" className="moved">
-			<b>{SOLVE.seatingAfter}</b>
 			{SOLVE.seatingMarks.map((mark, index) => (
 				<p key={mark}>
 					<small>{mark}</small>
@@ -211,7 +209,7 @@ function SolveSp() {
 				</p>
 			))}
 		</div>,
-		<Sync key="sync" ledger="ledgerPart" />,
+		<Sync key="sync" d="sp" />,
 	];
 	return (
 		<div className="sec answers">
@@ -219,6 +217,12 @@ function SolveSp() {
 			<h2>
 				<Rich text={SOLVE.title} />
 			</h2>
+			{soon.length > 0 && (
+				<p className="note">
+					{soon.join("と")}
+					{SOLVE.soon}
+				</p>
+			)}
 			<div className="tabs" id="solve-tabs">
 				{SOLVE.items.map((item, index) => (
 					<button key={item.short} type="button" className={index === 0 ? "is-on" : undefined}>
@@ -256,7 +260,7 @@ export function Solve({ d }: { d: Width }) {
 		{ name: "fig-booking", shot: <Phone name="guestPage" />, person: "telOk" },
 		{ name: "fig-ledger", shot: <Tablet name="ledger" />, person: "copyOk" },
 		{ name: "fig-wide", shot: <Seating />, person: null },
-		{ name: "fig-wide fig-sync", shot: <Sync ledger="ledgerSmall" />, person: "cook" },
+		{ name: "fig-wide fig-sync", shot: <Sync d="pc" />, person: "cook" },
 	] as const;
 	return (
 		<div className="sec solve">
@@ -343,7 +347,6 @@ export function Offline({ d }: { d: Width }) {
 	return (
 		<div className="sec offline">
 			<Wave at="top" color="coral" />
-			<p className="tag">{OFFLINE.tag}</p>
 			{title}
 			{body}
 			<div className="panes">
@@ -351,18 +354,16 @@ export function Offline({ d }: { d: Width }) {
 					<div key={step.title} className={index === 0 ? "pane" : "pane is-on"}>
 						<b>
 							<Icon name={icons[index]!} />
-							{step.title}
+							{step.sp}
 						</b>
-						{index === 0 && (
+						{index === 0 ? (
 							<div className="shot">
 								<p>
 									<Pic name="offlineBar" />
 								</p>
 								<Pic name="offlineRows" />
 							</div>
-						)}
-						<p className="body">{step.sp}</p>
-						{index > 0 && (
+						) : (
 							<>
 								<dl>
 									{OFFLINE.results.map(([when, result]) => (
@@ -392,7 +393,7 @@ export function About({ d }: { d: Width }) {
 		<p className="step-name">
 			<b>{index + 1}</b>
 			<span>
-				<Rich text={d === "sp" && index === 0 ? step.replace("|", "") : step} />
+				<Rich text={step} />
 			</span>
 		</p>
 	);
@@ -403,14 +404,12 @@ export function About({ d }: { d: Width }) {
 				{title}
 				<p className="body">{APP.lead}</p>
 				<ol>
-					{APP.steps.map((step, index) => (
+					{APP.steps.sp.map((step, index) => (
 						<li key={step}>
 							{name(step, index)}
-							{index > 0 && (
-								<div className="screen">
-									<Pic name={index === 1 ? "chooseDish" : "chooseStore"} />
-								</div>
-							)}
+							<div className="screen">
+								<Pic name={(["chooseTime", "chooseDish", "chooseStore"] as const)[index]!} />
+							</div>
 						</li>
 					))}
 				</ol>
@@ -428,7 +427,7 @@ export function About({ d }: { d: Width }) {
 				</div>
 			</div>
 			<ol>
-				{APP.steps.map((step, index) => (
+				{APP.steps.pc.map((step, index) => (
 					<li key={step}>
 						{name(step, index)}
 						<Phone name={(["search", "dish", "map"] as const)[index]!} />
@@ -454,8 +453,9 @@ export function Demo({ d }: { d: Width }) {
 					<p>
 						<Rich text={DEMO.result} />
 					</p>
+					<Pic name="bookingForm" />
 					<div className="seated">
-						<Pic name="seatedRows" />
+						<Pic name="bookingResult" />
 					</div>
 				</div>
 				<p className="body">{DEMO.body.sp}</p>

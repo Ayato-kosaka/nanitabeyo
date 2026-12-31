@@ -8,6 +8,8 @@ export type FunctionItem = {
 	icon: IconName;
 	/** / は、パソコンの表示で改行する位置。スマートフォンでは、改行してもよい位置 */
 	name: string;
+	/** スマートフォンで、改行してもよい位置が name と異なる場合だけ指定する */
+	nameSp?: string;
 	/** パソコンの表示で、最初に見せる代表の機能 */
 	isMain?: boolean;
 };
@@ -105,7 +107,7 @@ export const FUNCTIONS: readonly {
 			{
 				name: "ネット予約",
 				items: [
-					main("smartphone", "ネット/予約ページ"),
+					{ ...main("smartphone", "ネット/予約ページ"), nameSp: "ネット予約/ページ" },
 					main("soup", "アプリ予約"),
 					main("book-open", "コース予約"),
 					more("sofa", "席種の選択"),
