@@ -10,6 +10,7 @@ import {
   type StoreContext,
   type Tx,
 } from '../../../core/business';
+import { IS_PRIOR_AUTHOR_LINK } from '../../dish-media/menu-item-links';
 import { personOf } from '../media/photos.service';
 import { lockActiveStore } from '../stores/store-lock';
 import { assertLinked, recordLinks } from './post-links';
@@ -62,8 +63,8 @@ export class ItemPostsService {
         FROM dish_media media
         WHERE ${ofSameKind}
           AND COALESCE(media.added_by_store_id, ${store.storeId}::uuid) = ${store.storeId}::uuid
-          AND NOT EXISTS (SELECT 1 FROM restaurant_menu_item_media link
-            WHERE link.dish_media_id = media.id AND (link.menu_item_id = ${itemId}::uuid OR link.kind = 'author_post'))
+          AND NOT EXISTS (SELECT 1 FROM restaurant_menu_item_media author
+            WHERE author.dish_media_id = media.id AND (author.menu_item_id = ${itemId}::uuid OR ${IS_PRIOR_AUTHOR_LINK}))
           ${afterCursor(cursor, Prisma.sql`media.created_at`, Prisma.sql`media.id`)}
         ORDER BY at DESC, media.id DESC LIMIT ${limit + 1}`,
     ]);

@@ -5,7 +5,8 @@
 // 【設計】
 // - 関連付けは、投稿者か店舗が料理を選択した場合だけ行う。名称や種類の一致では行わない。
 // - 投稿と同じ `dishes` の行（店舗 × 料理の種類）を指す料理だけを選択できる。誤った料理名を投稿に付けないため。
-// - 投稿者の選択を優先する。投稿者が選択した投稿の関連付けを、店舗は変更できない。
+// - 投稿者の選択を優先する。投稿者が選択した投稿の関連付けを、店舗は変更できない。優先するのは、現在の運営者の、削除して
+//   いない料理を選択している間だけ（IS_PRIOR_AUTHOR_LINK）。前の運営者の料理や、削除した料理の選択は、表示に使わないため。
 // - ほかの店舗が追加した投稿には、店舗は料理を付けられない（店舗マスター 1 件に、前の運営者と現在の運営者がいる場合がある）。
 // - 関連付けを変更する処理は、先に投稿の行をロックする。投稿者と店舗が同時に操作しても、両方の行を残さない。
 //   店舗の操作は、その前に店舗の鍵と投稿の鍵を取る（store-media-writes.ts）。投稿者の選択は、店舗の操作を待たない。
@@ -78,12 +79,22 @@ export async function findLinkedItemIds(
   return new Map(rows.map((row) => [row.id, row.item_ids]));
 }
 
+/**
+ * `author`（restaurant_menu_item_media）は、店舗の関連付けより優先する、投稿者の選択か。
+ * 店舗の操作だけが使う。現在の運営者を調べるため、店舗向けのスキーマを読む
+ */
+export const IS_PRIOR_AUTHOR_LINK = Prisma.sql`(
+  author.kind = 'author_post' AND EXISTS (
+    SELECT 1 FROM restaurant_menu_items chosen
+    JOIN business.stores operator ON operator.id = chosen.owner_store_id
+      AND operator.restaurant_id = chosen.restaurant_id AND operator.verification_status = 'verified'
+    WHERE chosen.id = author.menu_item_id AND chosen.deleted_at IS NULL))`;
+
 type Post = {
   id: string;
   restaurant_id: string;
   dish_id: string;
   added_by_store_id: string | null;
-  author_item_id: string | null;
 };
 /** 投稿の行をロックして読む。店舗の素材と、削除した投稿は対象にしない */
 async function lockPost(tx: Tx, dishMediaId: string): Promise<Post | null> {
@@ -94,9 +105,8 @@ async function lockPost(tx: Tx, dishMediaId: string): Promise<Post | null> {
   if (locked.length === 0) return null;
   // 待っている間に確定した変更を読むため、ロックの後に別の文で読む
   const [post] = await tx.$queryRaw<Post[]>`
-    SELECT dm.id, d.restaurant_id, dm.dish_id, dm.added_by_store_id, author.menu_item_id AS author_item_id
+    SELECT dm.id, d.restaurant_id, dm.dish_id, dm.added_by_store_id
     FROM dish_media dm JOIN dishes d ON d.id = dm.dish_id
-    LEFT JOIN restaurant_menu_item_media author ON author.dish_media_id = dm.id AND author.kind = 'author_post'
     WHERE dm.id = ${dishMediaId}::uuid`;
   return post;
 }
@@ -124,11 +134,15 @@ export async function linkByAuthor(
       AND ${IS_LISTED_RMI}`;
   if (!item) return 'not_found';
   if (item.dish_id !== post.dish_id) return 'category_mismatch';
-  if (post.author_item_id === menuItemId) return null;
+  const same = await tx.$queryRaw<unknown[]>`
+    SELECT 1 FROM restaurant_menu_item_media
+    WHERE dish_media_id = ${dishMediaId}::uuid AND menu_item_id = ${menuItemId}::uuid AND kind = 'author_post'`;
   // 店舗による関連付けも取り除く。投稿者が選択した料理だけに関連付ける
   await tx.$executeRaw`
     DELETE FROM restaurant_menu_item_media
-    WHERE dish_media_id = ${dishMediaId}::uuid AND kind IN ('author_post', 'store_post')`;
+    WHERE dish_media_id = ${dishMediaId}::uuid AND kind IN ('author_post', 'store_post')
+      AND NOT (kind = 'author_post' AND menu_item_id = ${menuItemId}::uuid)`;
+  if (same.length > 0) return null;
   await tx.$executeRaw`
     INSERT INTO restaurant_menu_item_media (menu_item_id, dish_media_id, kind, linked_by)
     VALUES (${menuItemId}::uuid, ${dishMediaId}::uuid, 'author_post', ${userId}::uuid)`;
@@ -152,8 +166,11 @@ export async function linkByStore(
   const post = await lockPost(tx, dishMediaId);
   if (!post || (post.added_by_store_id ?? store.storeId) !== store.storeId)
     return { problem: 'not_found', itemIds: [] };
-  const added = itemIds.filter((id) => id !== post.author_item_id);
-  if (added.length > 0 && post.author_item_id)
+  const [author] = await tx.$queryRaw<{ item_id: string }[]>`
+    SELECT author.menu_item_id AS item_id FROM restaurant_menu_item_media author
+    WHERE author.dish_media_id = ${dishMediaId}::uuid AND ${IS_PRIOR_AUTHOR_LINK}`;
+  const added = itemIds.filter((id) => id !== author?.item_id);
+  if (added.length > 0 && author)
     return { problem: 'by_author', itemIds: added };
   const items = await tx.$queryRaw<{ id: string; dish_id: string | null }[]>`
     SELECT id, dish_id FROM restaurant_menu_items

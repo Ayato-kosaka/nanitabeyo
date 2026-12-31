@@ -7,7 +7,7 @@
  *   登録は拒否せず、店舗の下書きに保存する。認証・再開のときに登録する。登録できない投稿は下書きに残し、理由を返す。
  * - 店舗が外した投稿は、お客様が使っていれば（食べたいに保存、口コミ）お客様の投稿として残り、ほかは表示されなくなる。
  * - #2246 料理と関連付けられるのは、料理の種類が同じ投稿だけ（CATEGORY_MISMATCH）。投稿者が料理を選択した投稿は、
- *   投稿者の選択を優先する（LINKED_BY_AUTHOR）。
+ *   投稿者の選択を優先する（LINKED_BY_AUTHOR）。前の運営者の料理と、削除した料理の選択は、優先しない。
  */
 import { z } from "zod";
 import { idSchema, pageInput, textSchema, type Page } from "./common";
@@ -43,9 +43,10 @@ export type GuestPost = {
 /**
  * 下書きの投稿を登録していない理由。
  * pending: 認証が完了すると登録する／item_deleted: 選択した料理を削除した／
- * no_category: 料理の種類が空欄、または廃止された／stopped: 運営が掲載を停止した
+ * no_category: 料理の種類が空欄、または廃止された／stopped: 運営が掲載を停止した／
+ * by_author: 投稿者が、この店舗の別の料理を選択している
  */
-export const VIDEO_DRAFT_REASONS = ["pending", "item_deleted", "no_category", "stopped"] as const;
+export const VIDEO_DRAFT_REASONS = ["pending", "item_deleted", "no_category", "stopped", "by_author"] as const;
 export type VideoDraftReason = (typeof VIDEO_DRAFT_REASONS)[number];
 /** 店舗が追加した投稿 */
 export type StoreVideo = Omit<GuestPost, "dishCategoryId" | "addedMs"> & {

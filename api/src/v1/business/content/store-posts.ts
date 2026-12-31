@@ -1,6 +1,9 @@
+import type { VideoDraftReason } from '@shared/contracts/storeVideos';
 import type { Tx } from '../../../core/business';
 import {
+  IS_PRIOR_AUTHOR_LINK,
   linkByStore,
+  type LinkProblem,
   type StoreLinkResult,
   unlinkByStore,
 } from '../../dish-media/menu-item-links';
@@ -26,7 +29,8 @@ import type { LockedStore } from '../stores/store-lock';
  * 【設計】
  * - SNS の投稿の行（dish_media）は、店舗マスターで共有する。登録できるのは現在の運営者だけで、運営者ではない店舗の
  *   投稿は、その店舗の下書きに置く。下書きは、認証・再開のほか、料理の削除の取り消しと、種類の変更のときに登録を試みる。
- * - 登録できない投稿（料理が削除済み・種類が空欄か廃止、運営が停止）は、処理を止めずに下書きに残す。
+ * - 登録できない投稿（料理が削除済み・種類が空欄か廃止、運営が停止、投稿者が自店の別の料理を選択）は、処理を止めずに
+ *   下書きに残す。
  * - どの関数も、店舗の鍵（lockActiveStore）を取った後に、同じトランザクションの中で呼ぶ。
  */
 
@@ -320,12 +324,15 @@ export async function publishDraftPosts(
   const left: DraftPost[] = [];
   for (const { post, itemId, categoryId, problem } of drafts) {
     if ('category' in post && chosen.has(keyOf(post, post.category))) continue;
-    if (isOperator && restaurantId && categoryId && !problem)
-      await registerPost(tx, { storeId, restaurantId, personId }, post, {
+    const canRegister = isOperator && restaurantId && categoryId && !problem;
+    const registered =
+      canRegister &&
+      (await registerPost(tx, { storeId, restaurantId, personId }, post, {
         categoryId,
         itemId,
-      });
-    else left.push(post);
+      }));
+    // 照合の後に投稿者が別の料理を選択すると、料理に付けられない。店舗の選択を失わないように、下書きに残す
+    if (!registered || registered.linkProblem) left.push(post);
   }
   if (left.length < posts.length) await saveDraftPosts(tx, storeId, left);
 }
@@ -351,7 +358,7 @@ export type ResolvedDraft = {
   /** 投稿を登録する料理の種類。料理を選択した投稿は、その料理の今の種類とする */
   categoryId: string | null;
   /** 登録できない理由。無ければ null */
-  problem: 'item_deleted' | 'no_category' | 'stopped' | null;
+  problem: Exclude<VideoDraftReason, 'pending'> | null;
 };
 /** 下書きの投稿を登録する料理の種類と、登録できない理由を調べる。登録の処理と、店舗の一覧の表示で使う */
 export async function resolveDrafts(
@@ -384,6 +391,7 @@ export async function resolveDrafts(
         })),
       )
     : [];
+  const heldByAuthor = await findPostsOfAuthors(tx, posts);
   const ofItem = new Map(
     items.map((item) => [item.id, item.dishes?.category_id ?? null]),
   );
@@ -406,9 +414,33 @@ export async function resolveDrafts(
         ? ('item_deleted' as const)
         : categoryId === null
           ? ('no_category' as const)
-          : null;
+          : heldByAuthor.has(draftKey(post))
+            ? ('by_author' as const)
+            : null;
     return { post, itemId, categoryId, problem };
   });
+}
+
+/** 投稿者が、同じ店舗の別の料理を選択している下書き（draftKey）。店舗の選択では付け替えられない */
+async function findPostsOfAuthors(
+  tx: Tx,
+  posts: readonly DraftPost[],
+): Promise<ReadonlySet<string>> {
+  const chosen = posts.flatMap((post) => ('item' in post ? post : []));
+  if (chosen.length === 0) return new Set();
+  const rows = await tx.$queryRaw<
+    { provider: string; id: string; item: string }[]
+  >`
+    SELECT draft.provider, draft.id, draft.item
+    FROM unnest(${chosen.map((post) => post.provider)}::text[], ${chosen.map((post) => post.id)}::text[],
+      ${chosen.map((post) => post.item)}::uuid[]) AS draft(provider, id, item)
+    JOIN restaurant_menu_items item ON item.id = draft.item
+    JOIN dish_media_external_embeddings dmee ON dmee.provider = draft.provider
+      AND dmee.external_content_id = draft.id AND dmee.dish_id = item.dish_id
+    JOIN restaurant_menu_item_media author ON author.dish_media_id = dmee.dish_media_id
+      AND author.menu_item_id <> item.id AND ${IS_PRIOR_AUTHOR_LINK}
+    JOIN restaurant_menu_items other ON other.id = author.menu_item_id AND other.owner_store_id = item.owner_store_id`;
+  return new Set(rows.map((row) => draftKey({ ...row, url: '' })));
 }
 
 type Registrant = { storeId: string; restaurantId: string; personId: string };
@@ -427,6 +459,8 @@ export async function registerPost(
   dishMediaId: string;
   /** この店舗が追加した投稿として、新しく表示したか。すでに表示中の投稿では false */
   isAdded: boolean;
+  /** 選択した料理に付けられなかった理由 */
+  linkProblem: LinkProblem | null;
 }> {
   const dishes = await findOrCreateDishes(tx, restaurantId, [categoryId]);
   const dishId = dishes.get(categoryId) as string;
@@ -467,7 +501,12 @@ export async function registerPost(
       select: { dish_media_id: true },
     });
   }
-  if (itemId)
-    await linkByStore(tx, { storeId, personId }, dishMediaId, [itemId]);
-  return { dishMediaId, isAdded };
+  const linked =
+    itemId &&
+    (await linkByStore(tx, { storeId, personId }, dishMediaId, [itemId]));
+  return {
+    dishMediaId,
+    isAdded,
+    linkProblem: linked && 'problem' in linked ? linked.problem : null,
+  };
 }

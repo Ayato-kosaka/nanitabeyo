@@ -4,6 +4,7 @@ import type {
   OpsContentStop,
   OpsStoreReport,
 } from '@shared/contracts/ops';
+import type { ItemPosts } from '@shared/contracts/menus';
 import type { ChangeRequest } from '@shared/contracts/stores';
 import type { StoreVideo, VideoList } from '@shared/contracts/storeVideos';
 import type { StoreReport, StoreReportList } from '@shared/contracts/voices';
@@ -22,6 +23,7 @@ import { type Caller, startTestApi, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
 import {
   changeDish,
+  createPost,
   createReader,
   createTestCategories,
   holdResizes,
@@ -82,6 +84,11 @@ async function joinShop({ restaurantId }: Shop): Promise<Shop> {
   });
   return { store, restaurantId };
 }
+const twoShops = async (): Promise<[Shop, Shop]> => {
+  const current = await openShop();
+  return [current, await joinShop(current)];
+};
+
 /** 認証を完了し、店舗マスターの運営者にする。前の運営者がいれば交代する */
 const makeOperator = ({ store }: Shop) => {
   const actor: ActorContext = {
@@ -671,15 +678,123 @@ describe('運営者の交代', () => {
     expect((await videosOf(after)).videos).toEqual([]);
   });
 
-  const twoShops = async (): Promise<[Shop, Shop]> => {
-    const current = await openShop();
-    return [current, await joinShop(current)];
-  };
   const closedAt = async ({ restaurantId }: Shop) => {
     const [row] = await api.db.$queryRaw<{ closed_at: Date | null }[]>`
       SELECT closed_at FROM restaurants WHERE id = ${restaurantId}::uuid`;
     return row.closed_at;
   };
+});
+
+describe('投稿者が選択した料理', () => {
+  /** 利用者が投稿し、自分で料理を選択できる投稿 */
+  async function authored({ restaurantId }: Shop, name: string) {
+    const author = await createReader(api);
+    const id = await createPost(api, restaurantId, { userId: author.userId });
+    const { dish_id } = await api.db.dish_media.update({
+      where: { id },
+      data: { render_type: 'external_embed', media_path: null },
+    });
+    await api.db.dish_media_external_embeddings.create({
+      data: {
+        dish_media_id: id,
+        dish_id,
+        provider: 'tiktok',
+        external_content_id: externalId(name),
+        canonical_url: urlOf(name),
+      },
+    });
+    return {
+      id,
+      select: async (itemId: string) => {
+        const path = `/v1/dish-media/${id}/menu-item`;
+        const input = { menuItemId: itemId };
+        expect((await author.call('put', path, input)).status).toBe(200);
+      },
+    };
+  }
+  const candidatesOf = async ({ store }: Shop, itemId: string) =>
+    (
+      await store.manager.call<ItemPosts>(
+        'get',
+        store.path(`/menu-items/${itemId}/posts`),
+      )
+    ).data.candidates.items.map(({ id }) => id);
+  const attach = async ({ store }: Shop, itemId: string, postId: string) => {
+    const path = store.path(`/menu-items/${itemId}/posts/${postId}`);
+    const { status, code } = await store.manager.call('put', path);
+    return [status, code];
+  };
+
+  it('前の運営者の料理を選択していた投稿には、新しい運営者が料理を付けられる。交代で戻ると、投稿者の選択を優先する', async () => {
+    const [before, after] = await twoShops();
+    const old = await newDish(before.store, { name: '旧鶏' });
+    const post = await authored(before, 'c-moved');
+    await post.select(old.id);
+    const theirs = await newDish(after.store, { name: '新鶏' });
+    // 運営者の料理を選択している間は、ほかの店舗の候補にも出さない
+    expect(await candidatesOf(after, theirs.id)).toEqual([]);
+    expect(await attach(after, theirs.id, post.id)).toEqual([
+      409,
+      'LINKED_BY_AUTHOR',
+    ]);
+
+    await makeOperator(after);
+    expect(await candidatesOf(after, theirs.id)).toEqual([post.id]);
+    expect(await attach(after, theirs.id, post.id)).toEqual([204, null]);
+    expect(await shown(after)).toEqual([['Q1', '新鶏', 'guest', 'c-moved']]);
+    expect(await candidatesOf(after, theirs.id)).toEqual([]);
+
+    await makeOperator(before);
+    const other = await newDish(before.store, { name: '別の鶏' });
+    expect(await candidatesOf(before, other.id)).toEqual([]);
+    expect(await attach(before, other.id, post.id)).toEqual([
+      409,
+      'LINKED_BY_AUTHOR',
+    ]);
+    expect(await shown(before)).toEqual([['Q1', '旧鶏', 'guest', 'c-moved']]);
+  });
+
+  it('削除した料理を選択していた投稿には、店舗が別の料理を付けられる', async () => {
+    const shop = await openShop();
+    const chosen = await newDish(shop.store, { name: '鶏' });
+    const other = await newDish(shop.store, { name: '別の鶏' });
+    const post = await authored(shop, 'c-deleted');
+    await post.select(chosen.id);
+    expect(await candidatesOf(shop, other.id)).toEqual([]);
+    await removeDish(shop, chosen.id);
+    expect(await candidatesOf(shop, other.id)).toEqual([post.id]);
+    expect(await attach(shop, other.id, post.id)).toEqual([204, null]);
+    expect(await shown(shop)).toEqual([['Q1', '別の鶏', 'guest', 'c-deleted']]);
+  });
+
+  it('下書きの投稿を登録するとき、前の運営者の料理だけを選択していれば料理に付け、自店の料理を選択していれば理由とともに下書きに残す', async () => {
+    const [before, after] = await twoShops();
+    const old = await newDish(before.store, { name: '旧鶏' });
+    const dish = await newDish(after.store, {
+      name: '新鶏',
+      isPublished: false,
+    });
+    for (const name of ['c-first', 'c-second'])
+      await addPost(after, name, dish.id);
+    const first = await authored(after, 'c-first');
+    await first.select(old.id);
+    expect(await draftsOf(after)).toEqual([
+      ['c-second', 'pending'],
+      ['c-first', 'pending'],
+    ]);
+    await change(after, dish.id, { dishCategoryId: null });
+    await makeOperator(after);
+    // 種類が空欄の間に、投稿者が自店の別の料理を選択する
+    const other = await newDish(after.store, { name: '別の鶏' });
+    const second = await authored(after, 'c-second');
+    await second.select(other.id);
+    await change(after, dish.id, { dishCategoryId: 'Q1', isPublished: true });
+    expect(await shown(after)).toEqual([
+      ['Q1', '別の鶏', 'guest', 'c-second'],
+      ['Q1', '新鶏', 'guest', 'c-first'],
+    ]);
+    expect(await draftsOf(after)).toEqual([['c-second', 'by_author']]);
+  });
 });
 
 describe('解約と、猶予期間の中の再開', () => {
