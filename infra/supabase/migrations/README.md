@@ -203,8 +203,8 @@ gh api repos/{owner}/{repo}/actions/workflows/db-migrate.yml/runs
 >   順番は [release-restaurant-detail.md](../../../docs/runbooks/release-restaurant-detail.md)
 > - `dev`: `20260924T0200` まで適用済み（[2026-09-25 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/36087074412)）。
 >   開発用の新しいプロジェクトも同じところまで適用済み（[手順](../../../docs/runbooks/split-development-database.md)）
-> - `20261231T0000`〜`T0500` は、`public` と開発用の新しいプロジェクトの両方に適用済み（2026-12-31。
->   実行の一覧は [#2375](https://github.com/Ayato-kosaka/nanitabeyo/issues/2375)）
+> - `20261231T0000`〜`T0600` は、`public` と開発用の新しいプロジェクトの両方に適用済み（2026-12-31。
+>   実行の一覧は [#2375](https://github.com/Ayato-kosaka/nanitabeyo/issues/2375)、`T0600` は [#2387](https://github.com/Ayato-kosaka/nanitabeyo/issues/2387)）
 > - run のログは 90 日で消える。ログが無いときは、その run の commit にある最後のファイルを見る
 > - `20261224T*` は、`public` には当たっていない（だから規則 5 のとおり直接直してよい）。開発用の新しいプロジェクトには、2026-12-24 に適用した
 > - 店の機能を本番へ出すときの順番は
