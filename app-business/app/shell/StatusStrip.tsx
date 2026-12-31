@@ -127,19 +127,20 @@ export function DemoStrip() {
 	}, [nav]);
 	return (
 		<div className="no-print flex min-h-10 flex-wrap items-center gap-x-1 border-b border-warn-line bg-warn-tint px-4 text-note text-warn">
-			<p className="min-w-0 flex-1 py-1.5 font-semibold">{nav("demoBar")}</p>
+			{/* #2238 紹介サイトで案内する「通信が切れた場合の動作」を、スマートフォンでも確認できるように、文を 1 行目、操作を 2 行目に置く */}
+			<p className="min-w-0 flex-1 py-1.5 font-semibold max-md:basis-full max-md:pb-0">{nav("demoBar")}</p>
 			<button
 				type="button"
 				data-testid="demo-cut"
 				aria-pressed={isCut}
-				className={cx(stripButton, "max-md:hidden")}
+				className={cx(stripButton, "max-md:-ml-2.5")}
 				onClick={() => setDemoCut(!isCut)}>
 				{isCut ? t("demoConnect") : t("demoCut")}
 			</button>
 			<button type="button" className={cx(stripButton, "max-md:hidden")} onClick={() => void reset()}>
 				{nav("demoReset")}
 			</button>
-			<Link to="/login?mode=signup" className={stripButton}>
+			<Link to="/login?mode=signup" className={cx(stripButton, "max-md:ml-auto")}>
 				{nav("demoLeave")}
 			</Link>
 		</div>
