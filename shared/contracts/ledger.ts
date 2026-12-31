@@ -12,6 +12,7 @@ import { MAX_ALLERGY_LENGTH, ON_CONFLICT, type LedgerCommand } from "../domain/l
 import type { LedgerReason, LedgerWarning } from "../domain/ledger/reasons";
 import { RESERVATION_ACTIONS } from "../domain/reservationStatus";
 import { addDays, isServiceDate } from "../domain/serviceDate";
+import { hasUnstorableText } from "../domain/storableText";
 
 const id = z.string().uuid();
 const ms = z.number().int().min(0).max(4_102_444_800_000);
@@ -244,7 +245,11 @@ export const mutationsInput = z.object({
 				.passthrough()
 				.transform((raw): Mutation | UnreadableMutation => {
 					const parsed = mutationSchema.safeParse(raw);
-					if (parsed.success) return parsed.data;
+					if (parsed.success) {
+						// 保存できない文字は DB の書き込みで失敗し、束ごと 500 になる。1 件だけを返す
+						if (!hasUnstorableText(parsed.data)) return parsed.data;
+						return { mutationId: raw.mutationId, unreadable: "invalid_input", paths: ["unstorable_text"] };
+					}
 					const isNewer = typeof raw.v === "number" && raw.v > MUTATION_VERSION;
 					return {
 						mutationId: raw.mutationId,

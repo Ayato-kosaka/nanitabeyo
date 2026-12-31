@@ -5,6 +5,7 @@ import { LoggerModule } from './core/logger/logger.module';
 import { RequestIdModule } from './core/request-id/request-id.module';
 import { RemoteConfigModule } from './core/remote-config/remote-config.module';
 import { MaintenanceGuard } from './core/guards/maintenance.guard';
+import { StorableTextGuard } from './core/guards/storable-text.guard';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { V1Module } from './v1/v1.module';
@@ -45,6 +46,7 @@ import { McpModule } from './mcp/mcp.module';
       provide: APP_GUARD,
       useClass: MaintenanceGuard,
     },
+    { provide: APP_GUARD, useClass: StorableTextGuard },
     {
       provide: APP_INTERCEPTOR,
       useClass: ResponseWrapInterceptor,

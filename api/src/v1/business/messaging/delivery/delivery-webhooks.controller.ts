@@ -12,6 +12,7 @@ import {
   notFound,
   unauthenticated,
 } from '../../../../core/business';
+import { AcceptsUnstorableText } from '../../../../core/guards/storable-text.guard';
 import { DeliveryConfig } from './delivery-config';
 import type { DeliveryReport } from './delivery-report';
 import { DeliveryResultsService } from './delivery-results.service';
@@ -26,6 +27,9 @@ type Received = { received: true };
  * こちらの処理の失敗（DB の停止など）だけを 5xx にして再送を受ける。
  */
 @Controller('v1/webhooks/messages')
+@AcceptsUnstorableText(
+  '署名で差出人を確かめた知らせ。断ると、相手が同じ知らせを送り続ける',
+)
 export class DeliveryWebhooksController {
   constructor(
     private readonly config: DeliveryConfig,

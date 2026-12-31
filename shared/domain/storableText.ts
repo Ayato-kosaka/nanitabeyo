@@ -3,3 +3,19 @@ const NOT_STORABLE = /[\0\p{Surrogate}]/u;
 
 /** DB に保存できる文字だけの文か。保存できない文字は、DB まで届くと 500 になるため、入力の検査で断る */
 export const isStorableText = (text: string): boolean => !NOT_STORABLE.test(text);
+
+/** 値の中に、保存できない文字を含む文字列があるか。項目の名前も見る。深い入れ子で積み上がらないよう、再帰にしない */
+export const hasUnstorableText = (value: unknown): boolean => {
+	const rest: unknown[] = [value];
+	while (rest.length > 0) {
+		const next = rest.pop();
+		if (typeof next === "string") {
+			if (!isStorableText(next)) return true;
+		} else if (Array.isArray(next)) {
+			for (const item of next) rest.push(item);
+		} else if (next !== null && typeof next === "object" && !ArrayBuffer.isView(next)) {
+			for (const [key, item] of Object.entries(next)) rest.push(key, item);
+		}
+	}
+	return false;
+};

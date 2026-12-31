@@ -16,6 +16,7 @@ import {
 } from '@nestjs/common';
 import { TranscoderWebhookDto } from './transcoder-webhook.dto';
 import { TranscoderWebhookService } from './transcoder-webhook.service';
+import { AcceptsUnstorableText } from '../../core/guards/storable-text.guard';
 import { OIDCGuard } from '../oidc.guard';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { TranscoderJobPayload } from './transcoder-webhook.interface';
@@ -25,6 +26,9 @@ import { TranscoderJobPayload } from './transcoder-webhook.interface';
  * Pub/Sub Push からの OIDC 認証済みリクエストのみ処理
  */
 @Controller('internal/transcoder')
+@AcceptsUnstorableText(
+  '動画の変換の結果の知らせ。断ると、相手が同じ知らせを送り続ける',
+)
 @UseGuards(OIDCGuard)
 export class TranscoderWebhookController {
   constructor(
