@@ -43,6 +43,7 @@ const PRICES = {
 	creatorShare: 10,
 	contractMonths: 11,
 	startDay: 13,
+	siteControllerProvisional: true,
 };
 const PRICED_HOME = `/#pricing=${Buffer.from(JSON.stringify(PRICES)).toString("base64url")}`;
 const section = (page: Page, id: string) => page.locator(`section#${id}`);
@@ -51,14 +52,16 @@ test("料金の設定が無い場合は、料金の節も金額も入口も出�
 	await page.goto("/");
 	for (const id of ["price", "benefit", "sim"]) await expect(section(page, id)).toHaveCount(0);
 	await expect(page.getByRole("link", { name: "料金", exact: true })).toHaveCount(0);
-	expect(await page.locator("body").innerText()).not.toMatch(/[¥￥]|(?<![\d,])[1-9][\d,]*円|\{\w+\}/);
+	expect(await page.locator("body").innerText()).not.toMatch(/[¥￥]|(?<![\d,])[1-9][\d,]*円|月額|\{\w+\}/);
 });
 
 test("開発環境では、リンクで渡した料金を表示し、URL に残さない @smoke", async ({ page }, info) => {
 	await page.goto(PRICED_HOME);
 	await expect(page).toHaveURL(/\/$/);
-	await expect(section(page, "price")).toContainText("22,200円");
+	await expect(section(page, "price")).toContainText("22,200円（仮）");
 	await expect(section(page, "benefit")).toContainText("555");
+	await expect(section(page, "benefit")).toContainText("残りの90%を当社の運営費に");
+	await expect(section(page, "price")).toContainText("契約は11か月単位で、解約金はありません。");
 	expect(await page.locator("body").innerText()).not.toMatch(/\{\w+\}/);
 	await inspect(page, info.project.name, "priced");
 	// 同じタブで開き直しても表示する
@@ -75,9 +78,11 @@ test("料金シミュレーションの条件が、見積もりの依頼に引�
 	await sim.getByRole("button", { name: "増やす" }).click();
 	await sim.getByRole("group", { name: "POSとの連携" }).getByRole("button", { name: "する" }).click();
 	await sim.getByRole("group", { name: "サイトコントローラー" }).getByRole("button", { name: "あり" }).click();
-	await expect(total).toHaveText("8,800円");
-	await expect(sim).toContainText("9,680円");
+	await expect(total).toHaveText("8,800円（仮）");
+	await expect(sim).toContainText("4,400円（仮） × 2店舗");
+	await expect(sim).toContainText("9,680円（仮）");
 	await expect(sim).toContainText("対応するPOS・グルメサイトかどうかを");
+	await expect(sim).toContainText("翌月13日から利用でき、料金も同じ日に発生します。");
 	await sim.getByRole("link", { name: "この条件で見積もりを依頼する" }).click();
 	await expect(page).toHaveURL(/#join$/);
 	const type = page.getByRole("combobox", { name: "ご用件" });
@@ -184,6 +189,9 @@ test("スマートフォン: メニュー・項目の切り替え・質問・下
 	await faq.getByRole("button", { name: /件をすべて表示する/ }).click();
 	expect(await faq.locator("details:visible").count()).toBeGreaterThan(5);
 
+	// 通信を切るボタンは、スマートフォンのデモに無い
+	await expect(section(page, "demo").locator(".lp-sp")).not.toContainText("通信");
+
 	const tab = page.getByRole("button", { name: "サイト連携" });
 	await tab.click();
 	await expect(tab).toHaveAttribute("aria-pressed", "true");
@@ -232,7 +240,7 @@ async function fill(page: Page) {
 	await field(page, "店舗名").fill("炉ばた 見本");
 	await field(page, "お名前").fill("見本 太郎");
 	await field(page, "メールアドレス").fill("taro@example.com");
-	await page.getByRole("checkbox", { name: "個人情報の取扱いに同意します。" }).check();
+	await page.getByRole("checkbox", { name: "個人情報の取扱いに同意します。 必須" }).check();
 }
 const answer = (status: number, body: object) => (route: Route) => route.fulfill({ status, json: body });
 const accepted = answer(202, { success: true, data: { accepted: true } });

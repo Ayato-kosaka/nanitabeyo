@@ -14,6 +14,12 @@ import { LEAD_TYPES } from "./site/ui";
 const inputClass =
 	"mt-2 block w-full rounded-m border border-line-input bg-surface px-3 text-input aria-invalid:border-2 aria-invalid:border-danger";
 
+const Requirement = ({ isRequired = false }) => (
+	<span className={cx("text-note", isRequired ? "font-bold text-danger" : "font-normal text-ink-3")}>
+		{isRequired ? "必須" : "任意"}
+	</span>
+);
+
 function LeadField({
 	name,
 	label,
@@ -32,9 +38,7 @@ function LeadField({
 		<div>
 			<label htmlFor={id} className="flex items-center gap-2 font-bold">
 				{label}
-				<span className={cx("text-note", isRequired ? "text-danger" : "font-normal text-ink-3")}>
-					{isRequired ? "必須" : "任意"}
-				</span>
+				<Requirement isRequired={isRequired} />
 			</label>
 			{hint && (
 				<p id={`${id}-hint`} className="text-note text-ink-3">
@@ -69,13 +73,15 @@ export function ApplyForm() {
 					<label htmlFor="lead-type" className="font-bold">
 						ご用件
 					</label>
-					<select id="lead-type" className={cx(inputClass, "h-12")}>
-						{Object.entries(LEAD_TYPES).map(([value, label]) => (
-							<option key={value} value={value}>
-								{label}
-							</option>
-						))}
-					</select>
+					<div className="select">
+						<select id="lead-type" className={cx(inputClass, "h-12 appearance-none pr-12")}>
+							{Object.entries(LEAD_TYPES).map(([value, label]) => (
+								<option key={value} value={value}>
+									{label}
+								</option>
+							))}
+						</select>
+					</div>
 					<p hidden className="mt-2 font-bold">
 						見積もりの条件: <span id="lead-conditions" />
 					</p>
@@ -162,7 +168,9 @@ export function ApplyForm() {
 							data-required="個人情報の取扱いに同意する場合は、チェックを入れてください。"
 							className="mt-0.5 size-6 shrink-0 accent-ink"
 						/>
-						<span>個人情報の取扱いに同意します。</span>
+						<span>
+							個人情報の取扱いに同意します。 <Requirement isRequired />
+						</span>
 					</label>
 					<p id="lead-hasConsented-error" hidden className="mt-1 text-note font-bold text-danger" />
 					<p className="mt-1 text-note text-ink-3">

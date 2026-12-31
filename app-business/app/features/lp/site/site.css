@@ -3,7 +3,7 @@
  *
  * 【設計】幅ごとに構成が異なるため、.lp-pc（幅 1024px 以上）と .lp-sp（それより狭い画面）の一方だけを表示する。
  * 色と大きさは、このサイトだけで使う。管理画面の色（tokens.css）とは分ける（.claude/rules/site.md）。
- * :where(.lp) で範囲を限り、詳細度を上げない。申込みフォームと、規約・見本の台帳のページには影響させない。
+ * :where(.lp) で範囲を限り、詳細度を上げない。申込みフォームは .join にまとめ、規約・見本の台帳のページには影響させない。
  */
 @font-face {
 	font-family: "LP Noto Sans JP";
@@ -567,6 +567,64 @@ html:has(.lp) {
 :where(.lp) .tag.is-free {
 	background: var(--lp-yellow);
 	color: var(--lp-line);
+}
+/* 提供の準備中の機能に付ける札と注記（preparing.ts） */
+.lp .tag.is-soon {
+	font-size: 12px;
+	padding: 4px 9px;
+	margin: 0 6px;
+	background: #fff;
+	box-shadow: inset 0 0 0 1.5px var(--lp-line);
+	color: var(--lp-line);
+	letter-spacing: 0;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+.lp .row-head .is-soon,
+.lp-sp .sim-row .is-soon {
+	display: block;
+	width: max-content;
+	margin: 5px 0 0;
+}
+.lp-sp .connections .is-soon {
+	margin: 0 2px;
+}
+.lp .soon-note {
+	max-width: 100%;
+	word-break: auto-phrase;
+	text-wrap: pretty;
+}
+.lp .card .soon-note {
+	width: auto;
+}
+.lp .note + .soon-note,
+.lp .connections .soon-note {
+	margin-top: 2px;
+}
+.lp .benefit .soon-note,
+.lp-sp .solve .soon-note {
+	color: var(--lp-ink);
+	font-weight: 700;
+	text-align: center;
+	text-wrap: balance;
+	margin-top: 6px;
+}
+.lp-sp .solve .soon-note {
+	margin-top: 12px;
+}
+/* 仮の金額の「円」の後に付ける文字 */
+.lp .provisional {
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 0;
+	white-space: nowrap;
+}
+.lp-pc .price th .amount {
+	white-space: nowrap;
+}
+.lp-pc .price th .provisional {
+	font-size: 12px;
+	letter-spacing: -0.08em;
 }
 :where(.lp) .card h3 {
 	display: flex;
@@ -2607,8 +2665,17 @@ html:has(.lp) {
 :where(.lp) .benefit dd {
 	word-break: auto-phrase;
 }
-:where(.lp) .sim-result .btn + .text-link {
-	margin-top: 16px;
+:where(.lp) .sim-start {
+	font-weight: 700;
+	font-size: 15px;
+	line-height: 1.5;
+	color: var(--lp-ink2);
+	margin-top: 12px;
+	text-wrap: balance;
+	word-break: auto-phrase;
+}
+:where(.lp) .sim-start + .text-link {
+	margin-top: 14px;
 	font-size: 15px;
 }
 :where(.lp) .flow-head {
@@ -2783,7 +2850,11 @@ html:has(.lp) {
 .lp-sp .benefit .lead.is-center {
 	padding: 0 16px;
 }
-.lp-sp .sim-result .btn + .text-link {
+.lp-sp .sim-start {
+	font-size: 14px;
+	margin-top: 8px;
+}
+.lp-sp .sim-start + .text-link {
 	margin-top: 0;
 }
 .lp-sp .flow-head {
@@ -3013,12 +3084,6 @@ html:has(.lp) {
 }
 .lp-sp .solve .carousel {
 	margin-top: 12px;
-}
-.lp-sp .seating .mark-1 {
-	right: 3px;
-}
-.lp-sp .seating .mark-2 {
-	right: 3px;
 }
 .lp-sp .offline .words {
 	text-align: center;
@@ -3435,16 +3500,16 @@ html:has(.lp) {
 	border-radius: 4px;
 }
 .lp-sp .seating i.mark-1 {
-	left: 40%;
-	top: 12.3%;
-	width: 59.9%;
+	left: 55.6%;
+	top: 31.2%;
+	width: 32.6%;
 	height: 16%;
 }
 .lp-sp .seating i.mark-2 {
-	left: 40%;
-	top: 66%;
-	width: 47.8%;
-	height: 15.4%;
+	left: 47.8%;
+	top: 83.4%;
+	width: 32.4%;
+	height: 15.8%;
 }
 .lp-sp .seating .marks {
 	display: flex;
@@ -3573,6 +3638,8 @@ html:has(.lp) {
 .lp-pc header nav a {
 	display: flex;
 	align-items: center;
+	justify-content: center;
+	min-width: 32px;
 	min-height: 56px;
 }
 .lp :is(.logo, .btn, .text-link, .demo-link, .counter button, .switch button, .close-button),
@@ -3661,45 +3728,115 @@ html:has(.lp) {
 		display: none !important;
 	}
 }
-/* お問い合わせ・お申し込みのフォーム */
+/* お申し込み・お問い合わせのフォーム。部品の色の名前（tokens.css）を、この節の中だけ、サイトの色に置き換える */
 .join {
+	--ink: var(--lp-ink);
+	--ink-3: var(--lp-ink2);
+	--line-strong: #c9c0b3;
+	--line-input: #8c8275;
+	--danger: var(--lp-press);
+	--danger-tint: var(--lp-soft);
 	background: var(--lp-sand);
 	color: var(--lp-ink);
 	font-family: var(--lp-font);
 	padding: 64px 16px 72px;
 }
-.join > h2 {
+.join-head {
+	display: grid;
+	align-items: end;
+}
+/* 料金表プランと同じく、狭い画面では中央の見出しの右に、広い画面では左に置く */
+.join-head img {
+	grid-area: 1 / 1;
+	justify-self: end;
+	width: 84px;
+	height: 120px;
+	object-fit: contain;
+	object-position: bottom;
+}
+.join-head h2 {
+	grid-area: 1 / 1;
+	justify-self: center;
+	max-width: 7em;
+	text-align: center;
 	font-weight: 900;
 	font-size: 27px;
 	line-height: 1.35;
-	text-align: center;
 }
-.join > p {
+.join-head span {
+	white-space: nowrap;
+}
+.join-head p {
+	margin-top: 14px;
 	font-weight: 700;
-	margin-top: 10px;
 	text-align: center;
 	text-wrap: balance;
 }
-.join > div {
+.join-head + div {
 	max-width: 760px;
-	margin: 28px auto 0;
+	margin: 24px auto 0;
 	background: #fff;
 	border-radius: 22px;
 	padding: 24px 18px;
 }
-@media (min-width: 1024px) {
-	.join {
-		padding: 88px 56px 96px;
-	}
-	.join > h2 {
-		font-size: 42px;
-	}
-	.join > div {
-		margin-top: 36px;
-		padding: 44px 56px;
-	}
+/* 入力した文字は、配信する書体に含まれない場合があるため、端末の書体に統一する */
+.join :is(input, textarea) {
+	font-family: var(--font);
+}
+/* よくあるご質問と同じ矢印。線の右端から欄の右端までを 16px とする */
+.join .select {
+	position: relative;
+}
+.join .select::after {
+	content: "";
+	position: absolute;
+	right: 18px;
+	bottom: 21px;
+	width: 9px;
+	height: 9px;
+	border: solid var(--lp-brand);
+	border-width: 0 3px 3px 0;
+	transform: rotate(45deg);
+	pointer-events: none;
 }
 .join button[type="submit"] {
 	border-radius: 99px;
 	font-weight: 900;
+}
+@media (min-width: 640px) {
+	.join-head h2 {
+		max-width: none;
+	}
+}
+@media (min-width: 1024px) {
+	.join {
+		padding: 76px 56px 96px;
+	}
+	.join-head {
+		grid-template-columns: auto auto;
+		justify-content: center;
+		column-gap: 34px;
+	}
+	.join-head img {
+		grid-row: 1 / 3;
+		width: 150px;
+		height: 180px;
+	}
+	.join-head h2 {
+		grid-area: 1 / 2;
+		font-size: 42px;
+	}
+	.join-head p {
+		align-self: start;
+		margin: 10px 0 24px;
+	}
+	.join-head + div {
+		margin-top: 30px;
+		padding: 44px 56px;
+	}
+	.join .select::after {
+		bottom: 20px;
+		width: 11px;
+		height: 11px;
+	}
 }

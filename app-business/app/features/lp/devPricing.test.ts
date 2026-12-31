@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { PRICING_KEYS } from "./pricing";
+import { AMOUNT_KEYS } from "./pricing";
 
 const flags = vi.hoisted(() => ({ isDevToolsEnabled: true, sitePricing: null }));
 vi.mock("../../lib/env", async (original) => {
@@ -17,7 +17,10 @@ vi.mock("../../lib/env", async (original) => {
 const { devPricingHtml } = await import("./devPricing.server");
 
 /** 実際の料金ではない、試験用の値 */
-const EXAMPLE = Object.fromEntries(PRICING_KEYS.map((key, index) => [key, 12_345 + index]));
+const EXAMPLE = {
+	...Object.fromEntries(AMOUNT_KEYS.map((key, index) => [key, 12_345 + index])),
+	siteControllerProvisional: true,
+};
 const linkOf = (value: unknown) =>
 	`#pricing=${btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
 
@@ -38,6 +41,7 @@ it("リンクの料金を表示し、URL から消す。同じタブでは、次
 	expect(open(linkOf(EXAMPLE)).querySelector("#price")).not.toBeNull();
 	expect(document.getElementById("lp-site")!.textContent).toContain("月額12,345円");
 	expect(document.getElementById("lp-site")!.innerHTML).not.toMatch(/\{\w+\}/);
+	expect(document.querySelector("#price .plan-2 .provisional")!.textContent).toBe("（仮）");
 	expect(location.hash).toBe("");
 	expect(open("").querySelector("#sim")).not.toBeNull();
 });
@@ -46,6 +50,7 @@ it.each([
 	["無い", ""],
 	["壊れている", "#pricing=abc"],
 	["項目が足りない", linkOf({ base: 1 })],
+	["仮の値かどうかの指定が無い", linkOf({ ...EXAMPLE, siteControllerProvisional: undefined })],
 	["数値ではない", linkOf({ ...EXAMPLE, base: "<img>" })],
 ])("料金が%s場合は、料金の無い表示のままにする", (_, hash) => {
 	expect(open(hash).textContent).toBe("料金なし");

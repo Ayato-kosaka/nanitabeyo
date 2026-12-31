@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { CONNECTIONS, CONTACT, FAQ, FAQ_FIRST, FAQ_TITLE, FLOW } from "./copy";
 import { type FunctionGroup, type FunctionItem, FUNCTIONS } from "./functions";
 import { Icon, type IconName } from "./icons";
-import { type BlockProps, Button, linkTo, Pic, Rich, Wave, type Width } from "./ui";
+import { type BlockProps, Button, linkTo, Pic, Rich, SoonNote, SoonTag, Wave, type Width } from "./ui";
 
 const countOf = (groups: readonly FunctionGroup[]) => groups.reduce((sum, group) => sum + group.items.length, 0);
 
@@ -37,11 +37,12 @@ export function Functions({ d, price }: BlockProps) {
 		<div className="sec functions">
 			<h2>機能一覧</h2>
 			<div className="panels">
-				{FUNCTIONS.map(({ id, name, fee, groups }) => (
+				{FUNCTIONS.map(({ id, name, fee, isMonthly, groups }) => (
 					<div key={id} className={`panel is-${id}`}>
 						<p className="panel-title">
 							<b>{name}</b>
-							<em>{countOf(groups)}</em>機能<span>{fee}</span>
+							<em>{countOf(groups)}</em>機能
+							{(price || !isMonthly) && <span>{fee}</span>}
 						</p>
 						<FunctionList
 							d={d}
@@ -73,19 +74,26 @@ export function Functions({ d, price }: BlockProps) {
 						<h3>{CONNECTIONS.title}</h3>
 						<p>
 							<b>{CONNECTIONS.site}</b>
+							<SoonTag of="gourmet-sites" />
 							{CONNECTIONS.pc.site}
 						</p>
 						<p>
 							<b>{CONNECTIONS.pos}</b>
-							<Rich text={price ? CONNECTIONS.pc.posPriced : CONNECTIONS.pc.pos} price={price} />
+							<SoonTag of="pos" />
+							{CONNECTIONS.pc.pos}
 						</p>
 					</>
 				) : (
 					<p>
 						<b>{CONNECTIONS.title}</b>
-						{CONNECTIONS.sp}
+						{CONNECTIONS.site}
+						<SoonTag of="gourmet-sites" />
+						{CONNECTIONS.sp.site}、{CONNECTIONS.pos}
+						<SoonTag of="pos" />
+						{CONNECTIONS.sp.pos}
 					</p>
 				)}
+				<SoonNote of={["gourmet-sites", "pos"]} />
 			</div>
 		</div>
 	);

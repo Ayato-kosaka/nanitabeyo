@@ -93,9 +93,11 @@ function startSimulation(element) {
 		const [pos, site] = groups.map(pressed);
 		const stores = Number(count.textContent);
 		const each = prices[pos * 2 + site];
+		const mark = site ? element.dataset.provisional : "";
+		for (const place of element.querySelectorAll("[data-sim-mark]")) place.textContent = mark;
 		out("total").textContent = toText(each * stores);
 		out("tax").textContent = toText(Math.round(each * stores * 1.1));
-		out("formula").textContent = `${toText(each)}円 × ${stores}店舗`;
+		out("formula").textContent = `${toText(each)}円${mark} × ${stores}店舗`;
 		const checked = [pos && "POS", site && "グルメサイト"].filter(Boolean);
 		out("check").hidden = checked.length === 0;
 		out("check").textContent = `対応する${checked.join("・")}かどうかを、お申し込み後に当社が確認します。`;

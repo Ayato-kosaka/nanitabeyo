@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 import type { PriceText } from "../pricing";
-import { BENEFIT, POS, PRICE, SIM } from "./copy";
-import { Button, Pic, Rich, TextLink, Wave, type Width } from "./ui";
+import { BENEFIT, FLOW, POS, PRICE, SIM } from "./copy";
+import { benefitNote, type FeatureId, isPreparing } from "./preparing";
+import { Button, Pic, Rich, SoonNote, SoonTag, TextLink, Wave, type Width } from "./ui";
 
 /** この節は、料金の設定がある場合だけ表示する */
 type Priced = { d: Width; price: PriceText };
 
-const Amount = ({ value, isMonthly }: { value: string; isMonthly?: boolean }) => (
+/** mark は、金額が仮の値の間に付ける文字 */
+const Amount = ({ value, isMonthly, mark }: { value: string; isMonthly?: boolean; mark?: string }) => (
 	<div className="amount">
 		{isMonthly !== undefined && <span>{isMonthly && PRICE.perMonth}</span>}
 		{value}
 		<u>円</u>
+		{mark && <small className="provisional">{mark}</small>}
 	</div>
 );
 const Mark = ({ value }: { value: string | boolean }): ReactNode => {
@@ -42,6 +45,9 @@ const PosGuide = ({ d }: { d: Width }) =>
 		</div>
 	);
 
+/** 料金表の列のうち、サイトコントローラーありの列 */
+const SITE_PLAN = 2;
+
 function PriceTable({ price }: { price: PriceText }) {
 	const plans = PRICE.plans.pc;
 	const without = ["0", price.base, price.baseWithSite];
@@ -58,17 +64,29 @@ function PriceTable({ price }: { price: PriceText }) {
 							<p>
 								<Rich text={plan} />
 							</p>
-							<Amount value={without[index]!} isMonthly={index > 0} />
+							{index === SITE_PLAN && <SoonTag of="gourmet-sites" />}
+							<Amount
+								value={without[index]!}
+								isMonthly={index > 0}
+								mark={index === SITE_PLAN ? price.provisional : undefined}
+							/>
 						</th>
 					))}
 				</tr>
 			</thead>
 			<tbody>
 				<tr className="pos-row">
-					<td className="row-head">{PRICE.withPos}</td>
+					<td className="row-head">
+						{PRICE.withPos}
+						<SoonTag of="pos" />
+					</td>
 					{withPos.map((value, index) => (
 						<td key={index} className={`plan-${index}`}>
-							{value ? <Amount value={value} isMonthly /> : <Mark value={false} />}
+							{value ? (
+								<Amount value={value} isMonthly mark={index === SITE_PLAN ? price.provisional : undefined} />
+							) : (
+								<Mark value={false} />
+							)}
 						</td>
 					))}
 				</tr>
@@ -77,7 +95,11 @@ function PriceTable({ price }: { price: PriceText }) {
 						<td className="row-head">{name}</td>
 						{values.map((value, index) => (
 							<td key={index} className={`plan-${index}`}>
-								<Mark value={value} />
+								{name === PRICE.siteRow && value && isPreparing("gourmet-sites") ? (
+									<SoonTag of="gourmet-sites" />
+								) : (
+									<Mark value={value} />
+								)}
 							</td>
 						))}
 					</tr>
@@ -106,9 +128,10 @@ function PriceCards({ price }: { price: PriceText }) {
 				<table>
 					<thead>
 						<tr>
-							{head.map((name) => (
+							{head.map((name, index) => (
 								<th key={name} scope="col">
 									{name}
+									{index === 2 && <SoonTag of="pos" />}
 								</th>
 							))}
 						</tr>
@@ -118,10 +141,11 @@ function PriceCards({ price }: { price: PriceText }) {
 							<tr key={name} className={`plan-${index + 1}`}>
 								<th scope="row">
 									<Rich text={name} />
+									{index + 1 === SITE_PLAN && <SoonTag of="gourmet-sites" />}
 								</th>
 								{amounts.map((amount, at) => (
 									<td key={at}>
-										<Amount value={amount} />
+										<Amount value={amount} mark={index + 1 === SITE_PLAN ? price.provisional : undefined} />
 									</td>
 								))}
 							</tr>
@@ -156,7 +180,10 @@ export function Price({ d, price }: Priced) {
 			</div>
 			{d === "sp" && lead}
 			{d === "pc" ? <PriceTable price={price} /> : <PriceCards price={price} />}
-			<p className="note">{PRICE.note[d]}</p>
+			<p className="note">
+				<Rich text={PRICE.note[d]} price={price} />
+			</p>
+			<SoonNote of={["gourmet-sites", "pos"]} />
 			<PosGuide d={d} />
 		</div>
 	);
@@ -178,6 +205,7 @@ export function Benefit({ d, price }: Priced) {
 		{ ...BENEFIT.support, rows: BENEFIT.supportRows },
 		{ ...BENEFIT.coupon, rows: BENEFIT.couponRows },
 	];
+	const note = benefitNote();
 	return (
 		<div className="sec benefit">
 			<Wave at="top" color="peach" />
@@ -187,6 +215,7 @@ export function Benefit({ d, price }: Priced) {
 			<p className="lead is-center">
 				<Rich text={BENEFIT.lead} />
 			</p>
+			{note && <p className="note soon-note">{note}</p>}
 			{d === "pc" ? (
 				<div className="benefits">
 					<Pic name="guest" className="person-left" />
@@ -243,9 +272,13 @@ export function Benefit({ d, price }: Priced) {
 	);
 }
 
-const Choice = ({ name, label, choices }: { name: string; label: string; choices: readonly string[] }) => (
+type ChoiceProps = { name: string; label: string; choices: readonly string[]; feature: FeatureId };
+const Choice = ({ name, label, choices, feature }: ChoiceProps) => (
 	<div className="sim-row">
-		<b>{label}</b>
+		<b>
+			{label}
+			<SoonTag of={feature} />
+		</b>
 		<div className="switch" role="group" aria-label={label} data-sim={name}>
 			{choices.map((choice, index) => (
 				<button key={choice} type="button" className={index === 0 ? "is-on" : undefined} aria-pressed={index === 0}>
@@ -259,7 +292,10 @@ const Choice = ({ name, label, choices }: { name: string; label: string; choices
 /** 計算は public/lp.js。数値は data-price の順（連携なし、サイトコントローラーあり、POS 連携あり、両方あり） */
 export function Simulation({ d, price }: Priced) {
 	return (
-		<div className="sec sim" data-price={[price.base, price.baseWithSite, price.pos, price.posWithSite].join(" ")}>
+		<div
+			className="sec sim"
+			data-price={[price.base, price.baseWithSite, price.pos, price.posWithSite].join(" ")}
+			data-provisional={price.provisional}>
 			<h2>
 				<Rich text={SIM.title} />
 			</h2>
@@ -281,25 +317,31 @@ export function Simulation({ d, price }: Priced) {
 							</button>
 						</div>
 					</div>
-					<Choice name="pos" {...SIM.pos} />
-					<Choice name="site" {...SIM.site} />
+					<Choice name="pos" feature="pos" {...SIM.pos} />
+					<Choice name="site" feature="gourmet-sites" {...SIM.site} />
 				</div>
 				<div className="sim-result">
 					<p className="label">{SIM.result}</p>
 					<p className="sim-amount" role="status">
-						<b data-sim-out="total">{price.base}</b>円
+						<b data-sim-out="total">{price.base}</b>円<small className="provisional" data-sim-mark="" />
 					</p>
 					<p className="tax">
-						{SIM.taxIncluded} <span data-sim-out="tax">{price.baseTaxIncluded}</span>円　／　{SIM.noInitialFee}
+						{SIM.taxIncluded} <span data-sim-out="tax">{price.baseTaxIncluded}</span>円<span data-sim-mark="" />
+						{"　／　"}
+						{SIM.noInitialFee}
 					</p>
 					<p className="formula" data-sim-out="formula">
 						{price.base}円 × 1{SIM.unit}
 					</p>
 					<p className="sim-check" data-sim-out="check" hidden />
-					<Button to="apply">予約台帳を申し込む</Button>
+					<Button to="apply">{FLOW.apply}</Button>
+					<p className="sim-start">
+						<Rich text={FLOW.ledger.start.priced} price={price} />
+					</p>
 					<TextLink to="estimate">{SIM.estimate}</TextLink>
 				</div>
 			</div>
+			<SoonNote of={["pos", "gourmet-sites"]} />
 		</div>
 	);
 }

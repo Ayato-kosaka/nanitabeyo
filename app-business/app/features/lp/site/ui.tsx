@@ -2,12 +2,23 @@ import type { ReactNode } from "react";
 import { APPLY_HASH, FULL_DEMO_PATH } from "../config";
 import { fillPrice, type PriceText } from "../pricing";
 import { IMAGES, type ImageName } from "./images";
+import { connectionNotes, type FeatureId, isPreparing, PREPARING_TAG } from "./preparing";
 
 /** pc は幅 1024px 以上、sp はそれより狭い画面。もう一方は display: none になり、読み上げの対象からも外れる */
 export type Width = "pc" | "sp";
 export const WIDTHS = ["pc", "sp"] as const;
 /** price は、料金の設定が無い場合に null */
 export type BlockProps = { d: Width; price: PriceText | null };
+
+/** 提供の準備中の機能に付ける札と注記。準備中でなければ、何も表示しない */
+export const SoonTag = ({ of }: { of: FeatureId }) =>
+	isPreparing(of) && <span className="tag is-soon">{PREPARING_TAG}</span>;
+export const SoonNote = ({ of }: { of: Parameters<typeof connectionNotes> }) =>
+	connectionNotes(...of).map((text) => (
+		<p key={text} className="note soon-note">
+			{text}
+		</p>
+	));
 
 /** 改行（|）・強調（*…*）・途中で改行しない範囲（~…~）を含む文 */
 export function Rich({ text, price }: { text: string; price?: PriceText | null }): ReactNode {

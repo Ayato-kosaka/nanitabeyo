@@ -1,6 +1,6 @@
 import { APP, DEMO, HERO, OFFLINE, PAIN, SOLVE } from "./copy";
 import { Icon } from "./icons";
-import { type BlockProps, Button, Phone, Pic, Rich, Tablet, TextLink, Wave, type Width } from "./ui";
+import { type BlockProps, Button, Phone, Pic, Rich, SoonNote, SoonTag, Tablet, TextLink, Wave, type Width } from "./ui";
 
 export function Hero({ d, price }: BlockProps) {
 	return (
@@ -180,6 +180,7 @@ export function Solve({ d }: { d: Width }) {
 							</div>
 							<div className="card">
 								<p className={index === 0 ? "tag is-free" : "tag"}>{item.tag}</p>
+								{item.feature && <SoonTag of={item.feature} />}
 								<h3>
 									<b>0{index + 1}</b>
 									<span>
@@ -189,11 +190,13 @@ export function Solve({ d }: { d: Width }) {
 								<p className="body">
 									<Rich text={item.body} />
 								</p>
+								{isPc && item.feature && <SoonNote of={[item.feature]} />}
 							</div>
 						</article>
 					);
 				})}
 			</div>
+			{!isPc && <SoonNote of={["gourmet-sites"]} />}
 		</div>
 	);
 }

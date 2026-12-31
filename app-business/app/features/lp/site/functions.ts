@@ -15,7 +15,14 @@ export type FunctionGroup = { name: string; icon: IconName; items: readonly Func
 const main = (icon: IconName, name: string): FunctionItem => ({ icon, name, isMain: true });
 const more = (icon: IconName, name: string): FunctionItem => ({ icon, name });
 
-export const FUNCTIONS: readonly { id: string; name: string; fee: string; groups: readonly FunctionGroup[] }[] = [
+export const FUNCTIONS: readonly {
+	id: string;
+	name: string;
+	fee: string;
+	/** 月額の機能。料金の設定が無い間は、fee を表示しない */
+	isMonthly?: boolean;
+	groups: readonly FunctionGroup[];
+}[] = [
 	{
 		id: "listing",
 		name: "店舗ページの掲載",
@@ -71,6 +78,7 @@ export const FUNCTIONS: readonly { id: string; name: string; fee: string; groups
 		id: "ledger",
 		name: "予約台帳",
 		fee: "月額制",
+		isMonthly: true,
 		groups: [
 			{
 				name: "予約の登録",
@@ -83,7 +91,7 @@ export const FUNCTIONS: readonly { id: string; name: string; fee: string; groups
 					main("clock-plus", "満席時の別の/時刻の案内"),
 					more("users", "団体予約|（卓の連結）"),
 					main("copy-x", "予約の/重複防止"),
-					main("wifi-off", "通信切断時の/仮受付"),
+					main("wifi-off", "通信切断時の/仮予約"),
 				],
 			},
 			{
@@ -92,12 +100,12 @@ export const FUNCTIONS: readonly { id: string; name: string; fee: string; groups
 				items: [
 					main("chart-gantt", "タイムライン"),
 					more("list", "リスト"),
-					main("layout-grid", "フロア図"),
+					main("layout-grid", "フロア"),
 					more("calendar-days", "カレンダー"),
-					more("door-open", "来店・/退店の記録"),
+					more("door-open", "着席・/退店の記録"),
 					more("footprints", "ウォークイン"),
 					more("hourglass", "順番待ち"),
-					more("printer", "予約一覧印刷"),
+					more("printer", "予約一覧の/印刷"),
 				],
 			},
 			{
@@ -109,7 +117,7 @@ export const FUNCTIONS: readonly { id: string; name: string; fee: string; groups
 					main("book-open", "コース予約"),
 					more("sofa", "席種の選択"),
 					more("calendar-clock", "受付期間・/締切の設定"),
-					more("circle-pause", "ネット受付の/一時停止"),
+					more("circle-pause", "ネット予約の/受付停止"),
 					main("list-ordered", "キャンセル/待ちの受付"),
 					more("mail", "お客様への/予約の通知"),
 				],
@@ -122,7 +130,7 @@ export const FUNCTIONS: readonly { id: string; name: string; fee: string; groups
 					main("history", "来店履歴"),
 					main("heart", "アレルギー・/好みの記録"),
 					more("merge", "重複した/顧客の統合"),
-					more("inbox", "未対応の/予約一覧"),
+					more("inbox", "受付管理|（要対応の予約）"),
 					more("user-check", "担当者の/割り当て"),
 					more("message-square", "スタッフ間の/連絡事項"),
 					more("pencil-line", "ご要望の記録"),
@@ -136,7 +144,7 @@ export const FUNCTIONS: readonly { id: string; name: string; fee: string; groups
 					main("chart-column", "予約・/来店の分析"),
 					more("chart-pie", "予約経路の/内訳の集計"),
 					more("download", "CSVの/ダウンロード"),
-					more("pencil-ruler", "フロア図編集"),
+					more("pencil-ruler", "卓とフロア/の設定"),
 					more("timer-reset", "滞在時間設定"),
 					more("arrow-up-narrow-wide", "優先する/卓の設定"),
 					more("file-clock", "操作履歴"),
