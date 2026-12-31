@@ -2639,6 +2639,10 @@ html:has(.lp) {
 .lp-sp .voices li:nth-child(odd) img {
 	width: calc(var(--u) * 56);
 }
+/* 幅の広い人物は、吹き出しの 1 行（11 文字）が折り返さない大きさまでにする */
+.lp-sp .voices li:last-child img {
+	max-width: calc(100% - 226px);
+}
 .lp-sp .voices p {
 	position: relative;
 	flex: 1;
@@ -3789,10 +3793,6 @@ html:has(.lp) {
 	.lp-sp :is(.about, .trial-screen) .screen {
 		border-width: 5px;
 	}
-	/* 吹き出しの 2 行目が折り返さない幅を取る */
-	.lp-sp .voices li:last-child img {
-		margin-right: -10px;
-	}
 	.lp-sp .feature.is-ledger {
 		grid-template-columns: minmax(0, 1fr) 207px;
 	}
@@ -3840,6 +3840,9 @@ html:has(.lp) {
 	.lp-sp .voices p {
 		padding-inline: 12px;
 		font-size: 15px;
+	}
+	.lp-sp .voices li:last-child img {
+		max-width: calc(100% - 200px);
 	}
 	.lp-sp .more-fees summary h3 {
 		font-size: 13px;
