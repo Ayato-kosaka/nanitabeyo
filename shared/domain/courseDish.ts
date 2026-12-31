@@ -208,6 +208,7 @@ const withoutOtherDishes = (text: string, own: readonly string[], others: readon
 			const end = part.indexOf(word) + word.length;
 			return (
 				end > word.length &&
+				!SERVING_WORDS.test(word) &&
 				EXCLUDED_DIRECTLY.test(part.slice(end)) &&
 				!own.some((dish) => part.slice(0, end).includes(dish))
 			);
