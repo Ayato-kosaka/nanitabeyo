@@ -43,6 +43,10 @@
 			"reason_text": { "name": "理由の詳細", "note": "自由記述。個人情報を含む場合あり" },
 			"status": { "name": "処理状態", "note": "未対応・確認中・対応済み・対応不要" },
 			"resolved_at": { "name": "処理日時" },
+			"resolved_by": {
+				"name": "対応した担当者 ID",
+				"note": "運営の担当者。記録していない対応では空。通報者には非表示"
+			},
 			"resolution_note": { "name": "対応の記録", "note": "通報者には非表示" },
 			"created_version": { "name": "アプリの版", "note": "通報時の版" },
 			"created_at": { "name": "作成日時" },
@@ -844,6 +848,10 @@
 			"proposed_value": { "name": "正しい値", "note": "報告者の入力。閉店の場合は空" },
 			"status": { "name": "処理状態", "note": "未処理・反映済み・反映しない" },
 			"resolved_at": { "name": "処理日時" },
+			"resolved_by": {
+				"name": "対応した担当者 ID",
+				"note": "運営の担当者。店舗の回答で完了した報告と、記録していない対応では空。報告者には非表示"
+			},
 			"resolution_note": { "name": "対応の記録", "note": "報告者には非表示" },
 			"github_issue_number": { "name": "チケット番号" },
 			"created_version": { "name": "アプリの版", "note": "報告時の版" },
@@ -852,6 +860,10 @@
 			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" },
 			"store_id": { "name": "回答依頼先の店舗 ID", "note": "認証済みの店舗がない場合は空" },
 			"store_answer": { "name": "店舗の回答", "note": "認めて修正・誤りではない。空は未回答" },
+			"store_answer_value": {
+				"name": "店舗が入力した値",
+				"note": "店名の誤り報告に店舗が入力した店名。入力が無い場合は空"
+			},
 			"store_answered_by": { "name": "回答者 ID", "note": "利用者または従業員の ID" },
 			"store_answered_at": { "name": "回答日時" }
 		}
