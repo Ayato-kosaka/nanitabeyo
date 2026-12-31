@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "a aimé votre avis"
 			},
+			"dish_review_comments": {
+				"comment": "a commenté votre avis",
+				"store_reply": "a répondu à votre avis",
+				"reply": "a répondu à votre commentaire"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "a voté dans votre groupe"
 			}
@@ -984,6 +989,10 @@
 				"title": "J'aime",
 				"description": "Quand quelqu'un aime votre publication ou votre avis"
 			},
+			"comments": {
+				"title": "Commentaires et réponses",
+				"description": "Quand quelqu'un commente votre avis ou vous répond"
+			},
 			"saves": {
 				"title": "Enregistrements",
 				"description": "Quand quelqu'un enregistre votre publication"
@@ -1418,6 +1427,7 @@
 		"action": "Signaler",
 		"title": "Signaler cette publication",
 		"reviewTitle": "Signaler cet avis",
+		"commentTitle": "Signaler ce commentaire",
 		"description": "Choisissez un motif de signalement. Notre équipe l'examinera et l'auteur n'en sera pas informé.",
 		"reasons": {
 			"spam": "Spam ou publicité",
@@ -1450,7 +1460,8 @@
 			"reason": "Motif : {{reason}}",
 			"reasonSelected": "Motif : {{reason}} (sélectionné)",
 			"submit": "Envoyer le signalement de la publication de {{name}}",
-			"submitReview": "Envoyer le signalement de l'avis de {{name}}"
+			"submitReview": "Envoyer le signalement de l'avis de {{name}}",
+			"submitComment": "Envoyer le signalement du commentaire de {{name}}"
 		},
 		"history": {
 			"navigationLabel": "Vos signalements",
@@ -1461,7 +1472,8 @@
 			"error": "Impossible de charger vos signalements",
 			"target": {
 				"dish_media": "Publication",
-				"dish_reviews": "Avis"
+				"dish_reviews": "Avis",
+				"dish_review_comments": "Commentaire"
 			}
 		}
 	},

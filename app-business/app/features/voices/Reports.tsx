@@ -23,7 +23,7 @@ export function Reports() {
 	if (reports.error && !reports.data)
 		return <ErrorState error={reports.error} onRetry={() => void reports.refetch()} />;
 	if (!reports.data) return <SkeletonRows />;
-	const waiting = reports.data.reports.filter((report) => report.answer === null);
+	const waiting = reports.data.reports.filter((report) => report.answer === null && report.status === "pending");
 	const answered = reports.data.reports.filter((report) => report.answer !== null);
 	return (
 		<div className="flex flex-col gap-4">

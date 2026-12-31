@@ -237,7 +237,8 @@ export default function NotificationsScreen() {
 				);
 			}
 			const iconBgColor = getIconBackgroundColor(item.notification.action_type);
-			const actorNames = formatActorNames(item.actors);
+			// #2377 店舗からの返信には相手の利用者がいないため、店舗の名前を表示する
+			const actorNames = item.reviewComment?.storeName ?? formatActorNames(item.actors);
 			const message = getNotificationMessage(item);
 			// #1557 【バグ】匿名 actor だと actors は空配列になり、`[0].avatarUrls` の直参照が
 			// TypeError で画面全体を落としていた。actor 不在はゲストとして扱う

@@ -39,6 +39,9 @@ export function NotificationSettingsSection() {
 		enabled: true,
 	});
 
+	// #2377 API が返したカテゴリだけを表示する。公開前の機能のカテゴリは返らない
+	const categories = NOTIFICATION_CATEGORIES.filter((category) => preferences?.[category] !== undefined);
+
 	const handleOpenOsSettings = useCallback(() => {
 		lightImpact();
 		openOsSettings();
@@ -110,7 +113,7 @@ export function NotificationSettingsSection() {
 			)}
 
 			{preferences &&
-				NOTIFICATION_CATEGORIES.map((category, index) => (
+				categories.map((category, index) => (
 					<SettingsToggleItem
 						key={category}
 						label={i18n.t(`Settings.notifications.${category}.title`)}
@@ -120,7 +123,7 @@ export function NotificationSettingsSection() {
 						// 保存中の行だけ止める。他の行まで止めると、通信が遅いときに
 						// 「画面全体が固まった」ように見える
 						disabled={pendingCategory === category}
-						isLast={index === NOTIFICATION_CATEGORIES.length - 1}
+						isLast={index === categories.length - 1}
 						testID={`settings-notifications-${category}`}
 					/>
 				))}

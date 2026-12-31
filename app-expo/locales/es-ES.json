@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "le gustó tu reseña"
 			},
+			"dish_review_comments": {
+				"comment": "comentó tu reseña",
+				"store_reply": "respondió a tu reseña",
+				"reply": "respondió a tu comentario"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "votó en tu grupo"
 			}
@@ -984,6 +989,10 @@
 				"title": "Me gusta",
 				"description": "Cuando alguien indica que le gusta tu publicación o reseña"
 			},
+			"comments": {
+				"title": "Comentarios y respuestas",
+				"description": "Cuando alguien comenta tu reseña o te responde"
+			},
 			"saves": {
 				"title": "Guardados",
 				"description": "Cuando alguien guarda tu publicación"
@@ -1418,6 +1427,7 @@
 		"action": "Denunciar",
 		"title": "Denunciar esta publicación",
 		"reviewTitle": "Denunciar esta reseña",
+		"commentTitle": "Denunciar este comentario",
 		"description": "Elige un motivo. Nuestro equipo lo revisará y no se avisará a quien lo publicó.",
 		"reasons": {
 			"spam": "Spam o publicidad",
@@ -1450,7 +1460,8 @@
 			"reason": "Motivo: {{reason}}",
 			"reasonSelected": "Motivo: {{reason}} (seleccionado)",
 			"submit": "Enviar la denuncia de la publicación de {{name}}",
-			"submitReview": "Enviar la denuncia de la reseña de {{name}}"
+			"submitReview": "Enviar la denuncia de la reseña de {{name}}",
+			"submitComment": "Enviar la denuncia del comentario de {{name}}"
 		},
 		"history": {
 			"navigationLabel": "Tus informes",
@@ -1461,7 +1472,8 @@
 			"error": "No se han podido cargar tus informes",
 			"target": {
 				"dish_media": "Publicación",
-				"dish_reviews": "Reseña"
+				"dish_reviews": "Reseña",
+				"dish_review_comments": "Comentario"
 			}
 		}
 	},

@@ -136,7 +136,7 @@ const voices = (count: number): VoicePage => ({
 		url: index % 4 === 3 ? "https://example.com/post" : null,
 		createdMs: NOW_MS - index * DAY_MS,
 		reply:
-			index % 3 === 0
+			index % 3 === 0 && index % 4 !== 3
 				? { body: "ご来店ありがとうございました。", isPublished: true, updatedMs: NOW_MS - DAY_MS, lockNo: 0 }
 				: null,
 		isFlagged: index === 2,
@@ -151,6 +151,7 @@ const reports = (count: number): StoreReportList => ({
 		currentValue: index % 4 === 1 ? "見本酒場" : null,
 		answer: index % 4 === 3 ? "accepted" : null,
 		answeredMs: index % 4 === 3 ? NOW_MS - DAY_MS : null,
+		status: index % 4 === 3 ? "actioned" : "pending",
 		createdMs: NOW_MS - 2 * DAY_MS,
 		answerByMs: NOW_MS + (index === 2 ? -1 : 5) * DAY_MS,
 	})),

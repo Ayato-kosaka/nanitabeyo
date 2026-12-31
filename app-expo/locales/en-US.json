@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "liked your review"
 			},
+			"dish_review_comments": {
+				"comment": "commented on your review",
+				"store_reply": "replied to your review",
+				"reply": "replied to your comment"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "voted in your group vote"
 			}
@@ -984,6 +989,10 @@
 				"title": "Likes",
 				"description": "When someone likes your post or review"
 			},
+			"comments": {
+				"title": "Comments and replies",
+				"description": "When someone comments on your review or replies to you"
+			},
 			"saves": {
 				"title": "Saves",
 				"description": "When someone saves your post"
@@ -1418,6 +1427,7 @@
 		"action": "Report",
 		"title": "Report this post",
 		"reviewTitle": "Report this review",
+		"commentTitle": "Report this comment",
 		"description": "Choose a reason for reporting. Our team will review it, and the person who posted is not notified.",
 		"reasons": {
 			"spam": "Spam or advertising",
@@ -1450,7 +1460,8 @@
 			"reason": "Reason: {{reason}}",
 			"reasonSelected": "Reason: {{reason}}, selected",
 			"submit": "Submit the report for the post from {{name}}",
-			"submitReview": "Submit the report for the review from {{name}}"
+			"submitReview": "Submit the report for the review from {{name}}",
+			"submitComment": "Submit the report for the comment from {{name}}"
 		},
 		"history": {
 			"navigationLabel": "Your reports",
@@ -1461,7 +1472,8 @@
 			"error": "Couldn't load your reports",
 			"target": {
 				"dish_media": "Post",
-				"dish_reviews": "Review"
+				"dish_reviews": "Review",
+				"dish_review_comments": "Comment"
 			}
 		}
 	},

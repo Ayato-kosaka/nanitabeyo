@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "があなたのレビューにいいねしました"
 			},
+			"dish_review_comments": {
+				"comment": "があなたのレビューにコメントしました",
+				"store_reply": "があなたのレビューに返信しました",
+				"reply": "があなたのコメントに返信しました"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "があなたのグループ投票に投票しました"
 			}
@@ -984,6 +989,10 @@
 				"title": "いいね",
 				"description": "自分の投稿やレビューにいいねがついたとき"
 			},
+			"comments": {
+				"title": "コメントと返信",
+				"description": "自分のレビューやコメントに、コメントや返信がついたとき"
+			},
 			"saves": {
 				"title": "保存",
 				"description": "自分の投稿が保存されたとき"
@@ -1418,6 +1427,7 @@
 		"action": "報告",
 		"title": "この投稿を報告する",
 		"reviewTitle": "このレビューを報告する",
+		"commentTitle": "このコメントを報告する",
 		"description": "報告の理由を選んでください。運営が内容を確認します。相手に通知されることはありません。",
 		"reasons": {
 			"spam": "スパム・宣伝",
@@ -1450,7 +1460,8 @@
 			"reason": "理由: {{reason}}",
 			"reasonSelected": "理由: {{reason}}（選択中）",
 			"submit": "{{name}}の投稿の報告を送信",
-			"submitReview": "{{name}}さんのレビューの報告を送信"
+			"submitReview": "{{name}}さんのレビューの報告を送信",
+			"submitComment": "{{name}}さんのコメントの報告を送信"
 		},
 		"history": {
 			"navigationLabel": "あなたの報告履歴",
@@ -1461,7 +1472,8 @@
 			"error": "報告履歴を取得できませんでした",
 			"target": {
 				"dish_media": "投稿",
-				"dish_reviews": "レビュー"
+				"dish_reviews": "レビュー",
+				"dish_review_comments": "コメント"
 			}
 		}
 	},

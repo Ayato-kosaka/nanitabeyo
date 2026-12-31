@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "أعجب بمراجعتك"
 			},
+			"dish_review_comments": {
+				"comment": "علّق على مراجعتك",
+				"store_reply": "رد على مراجعتك",
+				"reply": "رد على تعليقك"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "صوّت في مجموعتك"
 			}
@@ -984,6 +989,10 @@
 				"title": "الإعجابات",
 				"description": "عندما يعجب أحدهم بمنشورك أو تقييمك"
 			},
+			"comments": {
+				"title": "التعليقات والردود",
+				"description": "عندما يعلّق أحدهم على مراجعتك أو يرد عليك"
+			},
 			"saves": {
 				"title": "الحفظ",
 				"description": "عندما يحفظ أحدهم منشورك"
@@ -1418,6 +1427,7 @@
 		"action": "إبلاغ",
 		"title": "الإبلاغ عن هذا المنشور",
 		"reviewTitle": "الإبلاغ عن هذه المراجعة",
+		"commentTitle": "الإبلاغ عن هذا التعليق",
 		"description": "اختر سبب الإبلاغ. سيراجع الفريق المحتوى، ولن يتم إخطار صاحب المنشور.",
 		"reasons": {
 			"spam": "رسائل مزعجة أو إعلانات",
@@ -1450,7 +1460,8 @@
 			"reason": "السبب: {{reason}}",
 			"reasonSelected": "السبب: {{reason}} (محدد)",
 			"submit": "إرسال بلاغ عن منشور {{name}}",
-			"submitReview": "إرسال بلاغ عن مراجعة {{name}}"
+			"submitReview": "إرسال بلاغ عن مراجعة {{name}}",
+			"submitComment": "إرسال بلاغ عن تعليق {{name}}"
 		},
 		"history": {
 			"navigationLabel": "بلاغاتك",
@@ -1461,7 +1472,8 @@
 			"error": "تعذر تحميل بلاغاتك",
 			"target": {
 				"dish_media": "منشور",
-				"dish_reviews": "مراجعة"
+				"dish_reviews": "مراجعة",
+				"dish_review_comments": "تعليق"
 			}
 		}
 	},

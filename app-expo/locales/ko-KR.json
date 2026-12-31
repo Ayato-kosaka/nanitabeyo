@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "님이 회원님의 리뷰를 좋아합니다"
 			},
+			"dish_review_comments": {
+				"comment": "님이 회원님의 리뷰에 댓글을 남겼습니다",
+				"store_reply": "님이 회원님의 리뷰에 답글을 남겼습니다",
+				"reply": "님이 회원님의 댓글에 답글을 남겼습니다"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "님이 회원님의 그룹에 투표했습니다"
 			}
@@ -984,6 +989,10 @@
 				"title": "좋아요",
 				"description": "내 게시물이나 리뷰에 좋아요가 눌렸을 때"
 			},
+			"comments": {
+				"title": "댓글과 답글",
+				"description": "내 리뷰나 댓글에 댓글 또는 답글이 달렸을 때"
+			},
 			"saves": {
 				"title": "저장",
 				"description": "내 게시물이 저장되었을 때"
@@ -1418,6 +1427,7 @@
 		"action": "신고",
 		"title": "이 게시물 신고하기",
 		"reviewTitle": "이 리뷰 신고하기",
+		"commentTitle": "이 댓글 신고하기",
 		"description": "신고 사유를 선택해 주세요. 운영팀이 확인하며, 작성자에게는 알리지 않습니다.",
 		"reasons": {
 			"spam": "스팸 또는 광고",
@@ -1450,7 +1460,8 @@
 			"reason": "사유: {{reason}}",
 			"reasonSelected": "사유: {{reason}}(선택됨)",
 			"submit": "{{name}} 게시물 신고 보내기",
-			"submitReview": "{{name}} 리뷰 신고 보내기"
+			"submitReview": "{{name}} 리뷰 신고 보내기",
+			"submitComment": "{{name}} 댓글 신고 보내기"
 		},
 		"history": {
 			"navigationLabel": "내 신고 내역",
@@ -1461,7 +1472,8 @@
 			"error": "신고 내역을 불러오지 못했습니다",
 			"target": {
 				"dish_media": "게시물",
-				"dish_reviews": "리뷰"
+				"dish_reviews": "리뷰",
+				"dish_review_comments": "댓글"
 			}
 		}
 	},

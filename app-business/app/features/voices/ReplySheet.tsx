@@ -19,7 +19,7 @@ export function ReplySheet({ voice, onClose }: { voice: Voice; onClose: () => vo
 	const [isOutdated, setIsOutdated] = useState(false);
 	const path = `/voices/${voice.kind}/${voice.id}/reply`;
 	const publish = async () => {
-		const result = await send("PUT", path, { body: body.trim(), ...(voice.reply && { lockNo: voice.reply.lockNo }) }, [
+		const result = await send("PUT", path, { body, ...(voice.reply && { lockNo: voice.reply.lockNo }) }, [
 			"EDITED_BY_OTHERS",
 		]);
 		if (result.ok) {
@@ -79,7 +79,7 @@ export function ReplySheet({ voice, onClose }: { voice: Voice; onClose: () => vo
 						<h3 className="text-body font-bold">{t("replyPreview")}</h3>
 						<div className="rounded-m bg-surface-2 px-3.5 py-3">
 							<p className="text-note font-semibold text-ink-2">{t("storeName", { name: store.name })}</p>
-							<p className="text-body [overflow-wrap:anywhere] whitespace-pre-line">{body.trim()}</p>
+							<p className="text-body [overflow-wrap:anywhere] whitespace-pre-line">{body}</p>
 						</div>
 						<p className="text-note text-ink-3">{t("replyNote")}</p>
 					</section>

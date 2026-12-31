@@ -28,7 +28,7 @@ export function Stars({ rating }: { rating: number }) {
 	);
 }
 
-/** 口コミ・投稿の 1 件と、店舗の返信 */
+/** 口コミ・投稿の 1 件と、店舗の返信。写真・動画の投稿には返信できない */
 export function VoiceRow({ voice, canPublish }: { voice: Voice; canPublish: boolean }) {
 	const t = useT(voiceMessages);
 	const day = useDay();
@@ -85,7 +85,7 @@ export function VoiceRow({ voice, canPublish }: { voice: Voice; canPublish: bool
 			)}
 			{canReply && (
 				<div className="flex flex-wrap items-center gap-2">
-					{canPublish && (
+					{canPublish && voice.kind === "review" && (
 						<Button
 							aria-label={`${voice.authorName ?? t("noName")} ${t(reply ? "editReply" : "reply")}`}
 							onClick={() => setOpen("reply")}>

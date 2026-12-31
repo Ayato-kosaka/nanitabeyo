@@ -23,6 +23,7 @@ export const contentMessages = defineMessages({
 	more: "続きを表示する",
 	review: "口コミ",
 	post: "投稿",
+	comment: "コメント",
 	fromStore: "店舗からの依頼",
 	fromUser: "利用者からの通報",
 	reviewing: "責任者の確認待ち",

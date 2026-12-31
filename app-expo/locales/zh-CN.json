@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "点赞了您的评论"
 			},
+			"dish_review_comments": {
+				"comment": "评论了您的评价",
+				"store_reply": "回复了您的评价",
+				"reply": "回复了您的评论"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "在您的小组中投票了"
 			}
@@ -984,6 +989,10 @@
 				"title": "点赞",
 				"description": "有人点赞你的帖子或评论时"
 			},
+			"comments": {
+				"title": "评论与回复",
+				"description": "有人评论您的评价或回复您时"
+			},
 			"saves": {
 				"title": "收藏",
 				"description": "有人收藏你的帖子时"
@@ -1418,6 +1427,7 @@
 		"action": "举报",
 		"title": "举报这条投稿",
 		"reviewTitle": "举报这条评价",
+		"commentTitle": "举报这条评论",
 		"description": "请选择举报理由。我们会进行核实，不会通知发布者。",
 		"reasons": {
 			"spam": "垃圾信息或广告",
@@ -1450,7 +1460,8 @@
 			"reason": "理由：{{reason}}",
 			"reasonSelected": "理由：{{reason}}（已选择）",
 			"submit": "提交对{{name}}投稿的举报",
-			"submitReview": "提交对{{name}}评价的举报"
+			"submitReview": "提交对{{name}}评价的举报",
+			"submitComment": "提交对{{name}}评论的举报"
 		},
 		"history": {
 			"navigationLabel": "我的举报记录",
@@ -1461,7 +1472,8 @@
 			"error": "无法加载举报记录",
 			"target": {
 				"dish_media": "帖子",
-				"dish_reviews": "评价"
+				"dish_reviews": "评价",
+				"dish_review_comments": "评论"
 			}
 		}
 	},
