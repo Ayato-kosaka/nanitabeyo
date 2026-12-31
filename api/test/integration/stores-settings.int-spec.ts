@@ -67,6 +67,36 @@ const slot = (open: number, close: number) => ({
 });
 
 describe('基本の情報', () => {
+  it('保存できない文字（U+0000、途中で切れた絵文字）は 400 とし、保存済みの値を変えない', async () => {
+    const store = await createVerifiedStore();
+    const { call } = store.manager;
+    const readBasic = async () =>
+      (await call<StorePage>('get', store.path('/page'))).data.basic;
+    const basic = await readBasic();
+    for (const text of ['炭火\u0000の店', '炭火の店\ud83d', '\ude00炭火の店']) {
+      for (const set of [{ headline: text }, { description: text }]) {
+        const reply = await call('put', store.path('/page'), {
+          ...basic,
+          ...set,
+        });
+        expect([reply.status, reply.code]).toEqual([400, 'VALIDATION_ERROR']);
+        // 入力した文は、返事に含めない
+        expect(JSON.stringify(reply.body)).not.toContain('炭火');
+      }
+      const section = await call('post', store.path('/menu-sections'), {
+        id: randomUUID(),
+        name: text,
+      });
+      expect([section.status, section.code]).toEqual([400, 'VALIDATION_ERROR']);
+    }
+    expect(await readBasic()).toEqual(basic);
+    const { data } = await call<StorePage>('put', store.path('/page'), {
+      ...basic,
+      headline: '炭火の店 🍗',
+    });
+    expect(data.basic.headline).toBe('炭火の店 🍗');
+  });
+
   it('店が直した電話が客に出る。見ただけで保存しても、取り込みの値は «店の値» にならない', async () => {
     const store = await createVerifiedStore();
     const { call } = store.manager;

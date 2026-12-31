@@ -5,6 +5,7 @@
  * 端末の時刻帯で解釈しない。ID は画面が決めて送る（切れていた端末の送り直しで 2 件できない）。
  */
 import { z } from "zod";
+import { isStorableText } from "../domain/storableText";
 import type { ErrorBody } from "./errors";
 import { guestEmailSchema, serviceDateSchema } from "./ledger";
 
@@ -16,14 +17,15 @@ export const dateSchema = serviceDateSchema;
 
 export { guestEmailSchema };
 
-/** 前後の空白を除いた、空でない文字 */
-export const textSchema = (max: number) => z.string().trim().min(1).max(max);
+/** 前後の空白を除いた、空でない文字。DB に保存できない文字は断る */
+export const textSchema = (max: number) => z.string().trim().min(1).max(max).refine(isStorableText, "not_storable");
 /** 空欄は null にそろえる。"" と null の 2 通りを DB に残さない */
 export const optionalTextSchema = (max: number) =>
 	z
 		.string()
 		.trim()
 		.max(max)
+		.refine(isStorableText, "not_storable")
 		.nullish()
 		.transform((value) => value || null);
 

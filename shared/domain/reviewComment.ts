@@ -6,19 +6,18 @@
  * - 本文は、プッシュ通知に入れない。端末のロック画面に表示され、配信の会社も通るため。
  */
 import type { NoticeLanguage } from "./guestNotice";
+import { isStorableText } from "./storableText";
 
 export const COMMENT_MAX = 1000;
 
 /** 空白以外の文字。DB の CHECK 制約の空白（半角・全角の空白、改行、U+00A0、U+200B）を、すべて含む */
 const NOT_BLANK = /[^\s\u200B]/;
-/** DB に保存できない文字: U+0000 と、対になっていないサロゲート（途中で切れた絵文字） */
-const NOT_STORABLE = /[\0\p{Surrogate}]/u;
 
 /** 登録できる本文か。先頭の字下げと改行は、本文の一部として保存する。文字数は DB と同じ数え方（絵文字は 1 文字）とする */
 export const isCommentBody = (value: unknown): value is string =>
 	typeof value === "string" &&
 	NOT_BLANK.test(value) &&
-	!NOT_STORABLE.test(value) &&
+	isStorableText(value) &&
 	Array.from(value).length <= COMMENT_MAX;
 
 /** `notifications.target_table`。target_id は、通知の元になったコメント */
