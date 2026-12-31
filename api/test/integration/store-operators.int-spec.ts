@@ -416,7 +416,7 @@ describe('運営者ではない店舗の下書き', () => {
 });
 
 describe('運営者の交代', () => {
-  it('前の運営者の投稿・SNS は表示しない。前の運営者の操作は、新しい運営者の表示を変えない (番号 216・382・383・385・386・396・431)', async () => {
+  it('前の運営者の投稿・SNS は表示しない。前の運営者の操作は、新しい運営者の表示を変えない (番号 216・382・383・385・386・396・402・431)', async () => {
     const [before, after] = await twoShops();
     const old = await newDish(before.store, { name: '旧鶏' });
     const same = await addPost(before, 'same', old.id);
@@ -628,7 +628,7 @@ describe('運営者の交代', () => {
     expect(await shown(a)).toEqual(both);
   });
 
-  it('種類を変えて戻した後に料理から外した投稿は、交代を繰り返しても出ない (番号 464)', async () => {
+  it('種類を変えて戻した後に料理から外した投稿は、料理の削除と取り消し、交代を繰り返しても出ない (番号 464・465)', async () => {
     const [a, b] = await twoShops();
     const dish = await newDish(a.store, { name: '鶏' });
     await addPost(a, 't-post', dish.id);
@@ -639,9 +639,25 @@ describe('運営者の交代', () => {
     const [{ id }] = (await videosOf(a)).videos;
     expect((await detach(a, dish.id, id)).status).toBe(204);
     await change(a, dish.id, { dishCategoryId: 'Q1' });
+    // 料理を削除し、取り消しても、外した投稿は戻らない
+    await removeDish(a, dish.id);
+    await restoreDish(a, dish.id);
+    expect(await shown(a)).toEqual([]);
     await makeOperator(b);
     await makeOperator(a);
     expect(await shown(a)).toEqual([]);
+  });
+
+  it('種類を空欄にした料理を、交代の間に削除した場合、投稿は、戻った後も表示せず、下書きに残る (番号 460)', async () => {
+    const [a, b] = await twoShops();
+    const dish = await newDish(a.store, { name: '鶏' });
+    await addPost(a, 'e-post', dish.id);
+    await change(a, dish.id, { isPublished: false, dishCategoryId: null });
+    await makeOperator(b);
+    await removeDish(a, dish.id);
+    await makeOperator(a);
+    expect(await shown(a)).toEqual([]);
+    expect(await draftsOf(a)).toEqual([['e-post', 'item_deleted']]);
   });
 
   it('当社が対応中の報告（チケットの番号がある）は、交代しても引き継がない (番号 436)', async () => {
