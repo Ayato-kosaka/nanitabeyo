@@ -51,7 +51,7 @@ it("サイトコントローラーありの料金が仮の値の間だけ、金�
 		const [sim] = root.querySelectorAll<HTMLElement>("[data-provisional]");
 		return {
 			// 列・行の 2 つの金額を、パソコンとスマートフォンの両方に表示する
-			table: [...root.querySelectorAll("#price .provisional")].map((mark) => mark.parentElement!.textContent),
+			table: [...root.querySelectorAll("#price .amount > .provisional")].map((mark) => mark.parentElement!.textContent),
 			faq: root.querySelector('[data-lp-id="without-pos"] p')!.textContent!.includes("（仮）"),
 			note: root.querySelector(".price-notes")!.textContent!.includes("（仮）の金額は確定前です。"),
 			sim: sim!.dataset.provisional,
@@ -75,20 +75,28 @@ it("提供の準備中の機能には札を付け、連携の注記は料金の�
 		notes: PARTS.filter((id) => /提供の準備中/.test(root.querySelector(`#${id}`)!.textContent!)),
 	});
 	const root = render(PRICE);
-	// シミュレーションの文は、準備中の連携を選択した場合だけ表示する
-	expect(root.querySelectorAll('#sim [data-sim-out="soon"][hidden]')).toHaveLength(WIDTHS.length);
+	// シミュレーションの文は、準備中の連携を選択した場合だけ表示する。スマートフォンの計算の欄は、料金の節の中にある
+	expect(root.querySelectorAll('#sim .lp-pc [data-sim-out="soon"][hidden]')).toHaveLength(1);
+	expect(root.querySelectorAll('#price .lp-sp [data-sim-out="soon"][hidden]')).toHaveLength(1);
 	expect(read(root)).toEqual({
 		tags: ["solve", "functions", "price", "benefit", "sim"],
 		notes: ["price", "benefit", "sim", "faq"],
 	});
+	const notes = {
+		pc: ["掲載の条件", "契約・解約", "準備中の機能"],
+		// 掲載の条件は、ご利用の流れの「メニューの登録」に書く
+		sp: ["契約・解約", "利用の開始", "準備中の機能"],
+	};
+	expect(root.querySelector("#flow .lp-sp")!.textContent).toContain("縦長の料理写真5枚以上を登録します。");
 	for (const d of WIDTHS) {
 		const names = [...root.querySelectorAll(`.lp-${d} .price-notes dt`)].map((name) => name.textContent);
-		expect(names).toEqual(["掲載の条件", "契約・解約", "準備中の機能"]);
+		expect(names).toEqual(notes[d]);
 		expect(root.querySelector(`.lp-${d} .connections h3`)!.textContent).toBe("連携サービス");
 		const benefit = root.querySelector(`#benefit .lp-${d}`)!.textContent;
 		expect(benefit).toContain(`特典の開始前にご契約の店舗は、特典の開始月から${PRICE.supportMonths}か月間`);
 		expect(benefit).toContain("特典の開始日から、予約台帳の契約期間中");
-		expect(benefit).toContain("当社が負担する2つの特典は、提供の準備中です。");
+		expect(benefit).toContain("開始日は、決まり次第ご案内します。");
+		expect(root.querySelectorAll(`#benefit .lp-${d} .is-soon`)).toHaveLength(2);
 	}
 	// 動作していない機能に、利用できることを示すアイコンを付けない
 	const row = [...root.querySelectorAll("#price tr")].find((each) => /自動連携$/.test(each.firstChild!.textContent!))!;
@@ -107,7 +115,7 @@ it("提供の準備中の機能には札を付け、連携の注記は料金の�
 	expect(released.textContent).not.toMatch(/準備中|特典の開始/);
 	expect(released.querySelector(".connections h3")!.textContent).toBe("連携できるサービス");
 	// シミュレーションは、どの条件でも利用開始日の文だけになる
-	expect(released.querySelector('#sim :is([data-soon], [data-sim-out="soon"])')).toBeNull();
+	expect(released.querySelector('[data-price] :is([data-soon], [data-sim-out="soon"])')).toBeNull();
 });
 
 it("クーポンは、お客様に表示される条件に合わせ、予約台帳の機能として数える", () => {
