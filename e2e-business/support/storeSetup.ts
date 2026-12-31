@@ -114,6 +114,7 @@ const pageOf = (kind: SetupKind): StorePage => {
 		],
 		isPublic: isFull,
 		isPublished: isFull,
+		pausedSlots: [],
 		isVerified: isFull,
 		isDemo: false,
 		disputeRespondBy: null,

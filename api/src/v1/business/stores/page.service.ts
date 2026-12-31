@@ -9,10 +9,12 @@ import type {
   pageBasicInput,
   PageItem,
   PaymentMethod,
+  slotVisibilityInput,
   StorePage,
 } from '@shared/contracts/stores';
+import type { ServingSlot } from '@shared/domain/menu';
 import type { z } from 'zod';
-import type { Prisma } from '../../../../../shared/prisma/client';
+import { Prisma } from '../../../../../shared/prisma/client';
 import {
   type ActorContext,
   AuditService,
@@ -111,6 +113,7 @@ export class PageService {
       })),
       isPublic: row.isVerified && extra.isPublished,
       isPublished: extra.isPublished,
+      pausedSlots: extra.pausedSlots,
       isVerified: row.isVerified,
       isDemo: row.isDemo,
       disputeRespondBy,
@@ -181,6 +184,36 @@ export class PageService {
         organizationId: store.organizationId,
         storeId: store.storeId,
         action: isPublished ? 'store.page_published' : 'store.page_hidden',
+        targetType: 'store',
+        targetId: store.storeId,
+      });
+    });
+  }
+
+  /**
+   * 昼または夜のメニュー全体を停止・再開する。料理の登録は変えない。
+   * もう一方の時間帯を同時に変えた場合に備え、保存済みの値に対して変える
+   */
+  async setSlotPaused(
+    store: StoreContext,
+    { slot, isPaused }: z.output<typeof slotVisibilityInput>,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      const { restaurantId } = await lockOperator(
+        tx,
+        store.storeId,
+        store.restaurantId,
+      );
+      const others = Prisma.sql`array_remove(paused_slots, ${slot})`;
+      const count = await tx.$executeRaw`
+        UPDATE restaurant_profiles
+        SET paused_slots = ${isPaused ? Prisma.sql`array_append(${others}, ${slot})` : others}, updated_at = now()
+        WHERE restaurant_id = ${restaurantId}::uuid AND owner_store_id = ${store.storeId}::uuid`;
+      if (count === 0) throw notFound('NOT_FOUND');
+      await this.audit.record(tx, {
+        organizationId: store.organizationId,
+        storeId: store.storeId,
+        action: `store.${slot}_menu_${isPaused ? 'paused' : 'resumed'}`,
         targetType: 'store',
         targetId: store.storeId,
       });
@@ -471,7 +504,11 @@ export class PageService {
       store.restaurantId
         ? tx.restaurant_profiles.findUnique({
             where: profileKey(store.restaurantId, store.id),
-            select: { is_published: true, updated_at: true },
+            select: {
+              is_published: true,
+              paused_slots: true,
+              updated_at: true,
+            },
           })
         : null,
       tx.dish_media.count({
@@ -489,6 +526,7 @@ export class PageService {
       infoConfirmedAt: row.info_confirmed_at,
       webEnabled: row.store_settings?.web_enabled ?? false,
       isPublished: profile?.is_published ?? false,
+      pausedSlots: (profile?.paused_slots ?? []) as ServingSlot[],
       updatedAt: profile?.updated_at ?? null,
       photos,
       menus,

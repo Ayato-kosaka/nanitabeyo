@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DishCardMedia } from '@shared/contracts/dishes';
 import type { ItemPosts, ItemsResult } from '@shared/contracts/menus';
+import type { StorePage } from '@shared/contracts/stores';
 import type { Tx } from '../../src/core/business';
 import { registerPost } from '../../src/v1/business/content/store-posts';
 import { lockActiveStore } from '../../src/v1/business/stores/store-lock';
@@ -16,6 +17,7 @@ import {
   createPost,
   createReader,
   createTestCategories,
+  dishNames,
   holdResizes,
   idsOf,
   newDish,
@@ -46,7 +48,7 @@ beforeAll(async () => {
   await createTestCategories(api);
   await api.db.$executeRaw`
     INSERT INTO dish_categories (id, label_en, labels, image_url, tags)
-    VALUES ('Q4', 'Udon', '{"ja":"うどん"}', '', '{}')`;
+    VALUES ('Q4', 'Udon', '{"ja":"うどん"}', '', '{}'), ('Q5', 'Soba', '{"ja":"そば"}', '', '{}')`;
 });
 beforeEach(() => {
   resizes.queued.length = 0;
@@ -709,10 +711,143 @@ describe('昼と夜の価格と売り切れ', () => {
     await change(shop, dish.id, { servingSlots: [] });
     expect(await prices(shop)).toEqual([1200, 900]);
     // 店舗が夜のメニューの全体を止めている間は、昼の価格だけを示す
-    await api.db.$executeRaw`
-      UPDATE restaurant_profiles SET paused_slots = '{dinner}'
-      WHERE owner_store_id = ${shop.store.storeId}::uuid`;
+    expect((await pauseSlot(shop, 'dinner')).status).toBe(204);
     expect(await prices(shop)).toEqual([900, null]);
+  });
+
+  /** 昼または夜のメニュー全体の停止と再開 */
+  const pauseSlot = (
+    { store }: Shop,
+    slot: string,
+    isPaused = true,
+    member = store.manager,
+  ) =>
+    member.call('put', store.path('/page/slots/visibility'), {
+      slot,
+      isPaused,
+    });
+  const pausedSlots = async ({ store }: Shop) =>
+    (await store.manager.call<StorePage>('get', store.path('/page'))).data
+      .pausedSlots;
+
+  it('昼だけ・夜だけ・両方のメニューの停止が、店舗詳細・店舗の投稿の一覧・店舗提案に反映される。お客様の投稿は残り、再開すると元に戻る', async () => {
+    const shop = await openShop();
+    /** 写真・投稿の ID と、試験での名前 */
+    const names = new Map<string, string>();
+    for (const [name, dishCategoryId, servingSlots] of [
+      ['終日', 'Q1', []],
+      ['昼だけ', 'Q2', ['lunch']],
+      ['夜だけ', 'Q3', ['dinner']],
+    ] as const) {
+      const dish = { name, dishCategoryId, servingSlots };
+      const { id } = await dishWithPhoto(shop, dish);
+      const [photo] = await api.db.restaurant_menu_item_media.findMany({
+        where: { menu_item_id: id },
+      });
+      names.set(photo.dish_media_id, `${name}の写真`);
+    }
+    const dinner = { name: '夜の投稿', dishCategoryId: 'Q4' };
+    const { id: itemId } = await newDish(shop.store, {
+      ...dinner,
+      servingSlots: ['dinner'],
+    });
+    const target = { itemId, categoryId: 'Q4' };
+    names.set(await addPost(shop, 'slot-dinner', target), '夜の投稿');
+    names.set(await addGuestPost(shop, 'slot-guest', 'Q5'), 'お客様の投稿');
+    // 写真の無い料理は、価格の一覧に出る
+    await newDish(shop.store, { name: '昼の定食', servingSlots: ['lunch'] });
+
+    const named = (entries: Parameters<typeof idsOf>[0]) =>
+      idsOf(entries)
+        .map((id) => names.get(id))
+        .toSorted();
+    /** 店舗詳細の料理名と、写真・投稿。写真・投稿は、3 つの経路で同じものが出ることを確かめる */
+    const read = async () => {
+      const dishes = await readDishes(api, shop.restaurantId);
+      const detail: DishCardMedia['items'][number]['entry'][] = [];
+      const suggested: typeof detail = [];
+      for (const card of dishes.cards) {
+        const { data } = await visitorOf(api)<DishCardMedia>(
+          'get',
+          `/v1/restaurants/${shop.restaurantId}/dishes/${card.id}/media`,
+        );
+        detail.push(...data.items.map(({ entry }) => entry));
+      }
+      for (const category of ['Q1', 'Q2', 'Q3', 'Q4', 'Q5'])
+        suggested.push(
+          ...(await readSuggested(api, shop.restaurantId, category)),
+        );
+      const media = named(suggested);
+      expect(named(detail)).toEqual(media);
+      expect(named(await readRestaurantMedia(api, shop.restaurantId))).toEqual(
+        media,
+      );
+      return {
+        media,
+        dishes: dishNames(dishes).toSorted(),
+      };
+    };
+    const all = await read();
+    const [guest, allDay] = ['お客様の投稿', '終日の写真'];
+    expect(all).toEqual({
+      media: [guest, '夜だけの写真', '夜の投稿', '昼だけの写真', allDay],
+      dishes: ['そば', '夜だけ', '夜の投稿', '昼だけ', '昼の定食', '終日'],
+    });
+
+    expect((await pauseSlot(shop, 'lunch')).status).toBe(204);
+    expect(await pausedSlots(shop)).toEqual(['lunch']);
+    expect(await read()).toEqual({
+      media: [guest, '夜だけの写真', '夜の投稿', allDay],
+      dishes: ['そば', '夜だけ', '夜の投稿', '終日'],
+    });
+    expect((await pauseSlot(shop, 'dinner')).status).toBe(204);
+    expect(await pausedSlots(shop)).toEqual(['lunch', 'dinner']);
+    expect(await read()).toEqual({ media: [guest], dishes: ['そば'] });
+    expect((await pauseSlot(shop, 'lunch', false)).status).toBe(204);
+    expect(await read()).toEqual({
+      media: [guest, '昼だけの写真', allDay],
+      dishes: ['そば', '昼だけ', '昼の定食', '終日'],
+    });
+    expect((await pauseSlot(shop, 'dinner', false)).status).toBe(204);
+    expect(await pausedSlots(shop)).toEqual([]);
+    expect(await read()).toEqual(all);
+  });
+
+  it('昼と夜のメニューの停止は、同時に変えても両方が残り、同じ操作を繰り返しても変わらない。公開の権限が無い担当者と、ほかの店舗は変えられない', async () => {
+    const shop = await openShop();
+    const replies = await inOrder(
+      api,
+      (tx) => lockActiveStore(tx, shop.store.storeId),
+      [
+        () => pauseSlot(shop, 'lunch'),
+        () => pauseSlot(shop, 'dinner'),
+        () => pauseSlot(shop, 'lunch'),
+      ],
+    );
+    expect(replies.map(({ status }) => status)).toEqual([204, 204, 204]);
+    expect((await pausedSlots(shop)).toSorted()).toEqual(['dinner', 'lunch']);
+    const other = await openShop();
+    expect([
+      (await pauseSlot(shop, 'lunch', false, shop.store.staff)).status,
+      (await pauseSlot(shop, 'lunch', false, other.store.owner)).status,
+      (await pauseSlot(shop, 'night')).status,
+    ]).toEqual([403, 404, 400]);
+    expect(await pausedSlots(shop)).toHaveLength(2);
+    expect(await pausedSlots(other)).toEqual([]);
+
+    const unverified = await openShopOf(api, false);
+    const refused = await pauseSlot(unverified, 'lunch');
+    expect([refused.status, refused.code]).toEqual([409, 'STORE_NOT_VERIFIED']);
+    const history = await api.db.audit_logs.findMany({
+      where: { store_id: shop.store.storeId, action: { contains: '_menu_' } },
+      orderBy: { created_at: 'asc' },
+      select: { action: true },
+    });
+    expect(history.map(({ action }) => action)).toEqual([
+      'store.lunch_menu_paused',
+      'store.dinner_menu_paused',
+      'store.lunch_menu_paused',
+    ]);
   });
 
   it('昼と夜の価格を一括で変更する。昼の価格だけを残す変更は拒否する (番号 146・153・222)', async () => {

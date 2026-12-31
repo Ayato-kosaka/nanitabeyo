@@ -26,6 +26,7 @@ import {
   newRestaurantInput,
   pageBasicInput,
   pageVisibilityInput,
+  slotVisibilityInput,
   receptionInput,
   type ReceptionPreview,
   slugInput,
@@ -195,6 +196,16 @@ export class StoreProfileController {
     { isPublished }: Of<typeof pageVisibilityInput>,
   ): Promise<void> {
     return this.page.setPublished(store, isPublished);
+  }
+
+  @Put('page/slots/visibility')
+  @HttpCode(204)
+  @RequireBusinessPermission('store:publish')
+  setSlotPaused(
+    @CurrentStore() store: StoreContext,
+    @ZodBody(slotVisibilityInput) input: Of<typeof slotVisibilityInput>,
+  ): Promise<void> {
+    return this.page.setSlotPaused(store, input);
   }
 
   @Post('page/confirm')

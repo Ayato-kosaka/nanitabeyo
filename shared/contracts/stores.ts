@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import type { HolidayRule } from "../domain/availability";
+import { SERVING_SLOTS, type ServingSlot } from "../domain/menu";
 import {
 	BUSINESS_TYPES,
 	SEAT_LIMITS,
@@ -307,6 +308,8 @@ export type StorePage = {
 	/** 客に見えているか。false は本人確認の前（下書き）・隠しているとき */
 	isPublic: boolean;
 	isPublished: boolean;
+	/** 昼・夜のメニュー全体を停止している時間帯。お客様に表示しない */
+	pausedSlots: readonly ServingSlot[];
 	isVerified: boolean;
 	/** 練習用の店舗。本人確認も公開も無いので、画面で案内しない */
 	isDemo: boolean;
@@ -320,6 +323,8 @@ export type StorePage = {
 	requests: readonly ChangeRequest[];
 };
 export const pageVisibilityInput = z.object({ isPublished: z.boolean() });
+/** `PUT .../page/slots/visibility`。昼または夜のメニュー全体を停止・再開する */
+export const slotVisibilityInput = z.object({ slot: z.enum(SERVING_SLOTS), isPaused: z.boolean() });
 /** `PUT .../page/links/visibility`。取り込んだ値を «うちの店では違う» で隠す・戻す */
 export const linkVisibilityInput = z.object({
 	kind: z.enum(["phone", "website"]),
