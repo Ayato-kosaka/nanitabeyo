@@ -2733,6 +2733,10 @@ html:has(.lp) {
 .lp-sp .answers .frame > img {
 	width: 100%;
 }
+/* 時刻の一覧は、題の文字が画像の上端にあるため、端末の枠との間を空ける */
+.lp-sp .answers .frame > img[src*="guest-part"] {
+	padding-top: 8px;
+}
 .lp-sp .answers .text {
 	padding: 16px 20px 20px;
 }
@@ -3723,7 +3727,7 @@ html:has(.lp) {
 	justify-content: center;
 	gap: 12px;
 	margin: 0;
-	padding: 14px 0 22px;
+	padding: 20px 0 36px;
 	font-size: 16px;
 	color: var(--lp-line);
 }
@@ -3735,11 +3739,11 @@ html:has(.lp) {
 	margin-inline: calc(-1 * var(--sp-side));
 }
 .lp-sp .talk .photo img {
-	height: calc(var(--u) * 322);
+	height: calc(var(--u) * 302);
 	object-position: 50% 0;
 }
 .lp-sp .talk .photo::after {
-	background: linear-gradient(transparent 18%, rgba(24, 10, 5, 0.54) 42%);
+	background: radial-gradient(76% 40% at 50% 56%, rgba(24, 10, 5, 0.6) 40%, rgba(24, 10, 5, 0.12));
 }
 .lp-sp .talk .photo > div {
 	bottom: var(--sp-part);
@@ -3762,9 +3766,9 @@ html:has(.lp) {
 	word-break: auto-phrase;
 	text-wrap: pretty;
 }
-/* 幅 360px の端末。解決の文の幅を広げ、札を 2 つ並べる項目を 1 行に収め、機能の名前と画面の間、デモの画面の左右を空ける */
+/* 幅 360px の端末。解決の文の幅を広げ、札を 2 つ並べる項目を 1 行に収め、機能の名前と画面の間、デモの画面の左右を空ける。アプリの画面の文字は 12px 以上に保つ */
 @media (max-width: 375px) {
-	.lp-sp .trial-screen .screen {
+	.lp-sp :is(.about, .trial-screen) .screen {
 		border-width: 5px;
 	}
 	.lp-sp .feature.is-ledger {

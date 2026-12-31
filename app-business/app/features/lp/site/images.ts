@@ -122,7 +122,7 @@ export const IMAGES = {
 	/** スマートフォンの表示で使う部分 */
 	chooseTime: app("choose-time", 858, 156, "アプリで選択した条件。渋谷駅・夜ごはん・友達と"),
 	chooseDish: app("choose-dish", 516, 720, "アプリで、唐揚げの写真を表示し、料理を選択する画面"),
-	chooseStore: app("choose-store", 516, 720, "アプリの店舗の表示。酒場 灯りの、唐揚げの写真・店舗名・価格帯"),
+	chooseStore: app("choose-store", 496, 692, "アプリの店舗の表示。酒場 灯りの、唐揚げの写真・店舗名・価格帯"),
 	listing: app("listing", 900, 671, "アプリの店舗の表示。焼き鳥 とまり木の、焼き鳥の写真・店舗名・価格帯"),
 	dashimaki: photo("dashimaki", 1000, 1000, "だし巻き卵"),
 	sushi: photo("sushi", 480, 853, "握り寿司"),
