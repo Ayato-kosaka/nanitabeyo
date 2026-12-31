@@ -66,6 +66,7 @@ export const contentMessages = defineMessages({
 });
 export const contentKindNames = defineMessages<OpsContentKind>({
 	menu_photo: "料理の写真",
+	post: "SNS の投稿",
 	photo: "店舗の写真",
 	news: "お知らせ",
 	reply: "口コミへの返信",

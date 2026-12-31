@@ -84,24 +84,18 @@ const videos = (count: number): VideoList => ({
 		thumbnailUrl: index % 5 === 4 ? null : SQUARE,
 		dishName: "焼き鳥",
 		dishCategoryId: "yakitori",
-		isOfficial: index % 3 === 0,
-		isPublished: index % 6 !== 5,
-		isPinned: index === 0,
 		playback: index % 7 === 6 ? "not_playable" : "playable",
 		menuItemIds: index % 4 === 1 ? [] : [idOf(3000 + (index % 3))],
-		addedMs: NOW_MS - index * DAY_MS,
+		draftReason: index % 6 === 5 ? "stopped" : null,
 	})),
 	accounts:
 		count === 0
 			? []
 			: [
 					{
-						id: idOf(9000),
 						platform: "instagram",
 						handle: "izakaya_mihon",
 						url: "https://www.instagram.com/izakaya_mihon/",
-						isConfirmed: false,
-						confirmCode: "NB-0000AAAA",
 					},
 				],
 	menuItems: Array.from({ length: count === 0 ? 0 : 12 }, (_, index) => ({
@@ -219,7 +213,14 @@ export function shopData(kind: string, path: string): unknown {
 		case "/videos":
 			return videos(size(18));
 		case "/videos/guest-posts":
-			return { items: videos(size(12)).videos, nextCursor: null } satisfies GuestPostPage;
+			return {
+				items: videos(size(12)).videos.map((video, index) => ({
+					...video,
+					dishCategoryId: "yakitori",
+					addedMs: NOW_MS - index * DAY_MS,
+				})),
+				nextCursor: null,
+			} satisfies GuestPostPage;
 		case "/news":
 			return news(size(9));
 		case "/voices/summary":

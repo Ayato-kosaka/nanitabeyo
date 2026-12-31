@@ -8,7 +8,7 @@ import { PostPicture } from "../videos/PostTile";
 import { usePostPreview } from "../videos/usePostPreview";
 import { menuMessages } from "./messages";
 
-/** 公式 SNS の投稿を、写真・動画と同じ欄から追加する。料理の保存と同時に登録する */
+/** SNS の投稿を、写真・動画と同じ欄から追加する。料理の保存と同時に登録する */
 export function SnsPostButton({ onAdd }: { onAdd: (post: VideoPreview) => void }) {
 	const t = useT(menuMessages);
 	const text = useT(videoMessages);
@@ -54,7 +54,6 @@ export function SnsPostButton({ onAdd }: { onAdd: (post: VideoPreview) => void }
 							<div className="flex min-w-0 flex-1 flex-col items-start gap-1">
 								<span className="flex flex-wrap gap-1.5">
 									<Badge>{text(`provider_${found.provider}`)}</Badge>
-									{found.isOfficial && <Badge tone="ok">{t("official")}</Badge>}
 								</span>
 								{found.title && <p className="line-clamp-3 text-body [overflow-wrap:anywhere]">{found.title}</p>}
 								{found.authorName && (
@@ -67,7 +66,6 @@ export function SnsPostButton({ onAdd }: { onAdd: (post: VideoPreview) => void }
 								</Button>
 							</div>
 						</div>
-						{!found.isOfficial && <Notice tone="warn">{t("snsNotOfficial")}</Notice>}
 						{found.playback === "not_playable" && <Notice tone="warn">{t("snsNotPlayable")}</Notice>}
 						{!found.isConfirmed && <Notice tone="warn">{text("unconfirmed")}</Notice>}
 					</div>
@@ -105,7 +103,6 @@ export function PendingPosts({ posts, onRemove }: { posts: readonly VideoPreview
 							<span className="truncate text-body">{post.title ?? post.url}</span>
 							<span className="flex items-center gap-1.5 text-note text-ink-3">
 								{text(`provider_${post.provider}`)}
-								{post.isOfficial && <Badge tone="ok">{t("official")}</Badge>}
 							</span>
 						</span>
 						<IconButton label={t("snsRemove")} onClick={() => onRemove(post.url)}>

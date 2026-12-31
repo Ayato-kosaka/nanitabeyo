@@ -372,7 +372,6 @@ export class FakeDishes {
 					authorName: "灯り商店",
 					thumbnailUrl: pictureOf(3),
 					playback: "playable",
-					isOfficial: true,
 					isConfirmed: true,
 					dishCategory: categoryOf("唐揚げ"),
 					suggestedItemIds: [],

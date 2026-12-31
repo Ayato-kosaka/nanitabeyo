@@ -111,8 +111,6 @@ export const menuMessages = defineMessages(
 		snsUse: "この投稿を追加する",
 		snsRemove: "投稿の追加を取り消す",
 		snsOther: "投稿者: {name}",
-		snsNotOfficial:
-			"店舗の公式アカウントの投稿であることを確認できていません。「公式」とは表示せず、お客様の投稿と同じ扱いになります。",
 		snsNotPlayable: "この投稿は、なに食べよの中で再生できません。登録しても、お客様には表示されません。",
 		snsFailed: "料理は保存しましたが、SNSの投稿を追加できませんでした。編集画面から再度追加してください。",
 		// 料理の情報
@@ -406,8 +404,6 @@ export const menuMessages = defineMessages(
 		snsUse: "Add this post",
 		snsRemove: "Don't add this post",
 		snsOther: "By {name}",
-		snsNotOfficial:
-			"We couldn't confirm this is from your store's account. It's shown like a guest's post, not as official.",
 		snsNotPlayable: "This post can't be played in nanitabeyo, so guests won't see it.",
 		snsFailed: "The dish was saved, but the social post wasn't added. Add it again from the edit screen.",
 		info: "Dish details",

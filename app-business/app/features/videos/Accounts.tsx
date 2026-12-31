@@ -4,12 +4,10 @@ import {
 	type SocialAccount,
 	type SocialPlatform,
 } from "@shared/contracts/storeVideos";
-import { Copy, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
-import { isApiError } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import {
-	Badge,
 	Button,
 	ChipGroup,
 	ConfirmDialog,
@@ -26,20 +24,17 @@ import {
 import { videoMessages } from "./messages";
 import type { Videos } from "./useVideos";
 
-const REFUSALS = ["no_code", "other_account", "unsupported", "unreadable"] as const;
-type Refusal = (typeof REFUSALS)[number];
 const nameOf = (account: SocialAccount) => (account.handle.startsWith("UC") ? account.handle : `@${account.handle}`);
 
-/** 店舗の SNS アカウント。確認が済むと、そのアカウントの投稿に «公式» が付く */
+/** 店舗の SNS アカウント。店舗ページにリンクとして表示する */
 export function Accounts({ accounts, videos }: { accounts: readonly SocialAccount[]; videos: Videos }) {
 	const t = useT(videoMessages);
 	const [isAdding, setIsAdding] = useState(false);
-	const [confirmingId, setConfirmingId] = useState<string | null>(null);
 	const [removing, setRemoving] = useState<SocialAccount | null>(null);
-	const confirming = accounts.find((account) => account.id === confirmingId && !account.isConfirmed);
 	const remove = async (account: SocialAccount) => {
 		setRemoving(null);
-		if ((await videos.send("DELETE", `/social-accounts/${account.id}`)).ok)
+		const target = new URLSearchParams({ platform: account.platform, url: account.url });
+		if ((await videos.send("DELETE", `/social-accounts?${target}`)).ok)
 			showToast({ message: t("accountRemoved", { name: nameOf(account) }) });
 	};
 	return (
@@ -55,21 +50,15 @@ export function Accounts({ accounts, videos }: { accounts: readonly SocialAccoun
 					<p className="text-body text-ink-3">{t("accountsBody")}</p>
 					<List>
 						{accounts.map((account) => (
-							<li key={account.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+							<li
+								key={`${account.platform}:${account.url}`}
+								className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
 								<div className="flex min-w-0 flex-1 basis-48 flex-col items-start">
 									<span className="text-body font-semibold [overflow-wrap:anywhere]">{nameOf(account)}</span>
 									<span className="flex flex-wrap items-center gap-2 text-note text-ink-3">
 										{t(`platform_${account.platform}`)}
-										{account.isConfirmed ? (
-											<Badge tone="ok">{t("confirmed")}</Badge>
-										) : (
-											<Badge>{t(account.confirmCode ? "unconfirmedBadge" : "linkOnly")}</Badge>
-										)}
 									</span>
 								</div>
-								{account.confirmCode && (
-									<Button onClick={() => setConfirmingId(account.id)}>{t("accountConfirm")}</Button>
-								)}
 								<Menu
 									label={t("accountMore", { name: nameOf(account) })}
 									align="end"
@@ -105,14 +94,6 @@ export function Accounts({ accounts, videos }: { accounts: readonly SocialAccoun
 				</>
 			)}
 			{isAdding && <AddAccountSheet videos={videos} onClose={() => setIsAdding(false)} />}
-			{confirming && (
-				<ConfirmAccountSheet
-					key={confirming.id}
-					account={confirming}
-					videos={videos}
-					onClose={() => setConfirmingId(null)}
-				/>
-			)}
 			<ConfirmDialog
 				isOpen={removing !== null}
 				onClose={() => setRemoving(null)}
@@ -172,78 +153,6 @@ function AddAccountSheet({ videos, onClose }: { videos: Videos; onClose: () => v
 							setAccount(event.target.value);
 							setError(null);
 						}}
-					/>
-				</Field>
-			</FormStack>
-		</Sheet>
-	);
-}
-
-function ConfirmAccountSheet({
-	account,
-	videos,
-	onClose,
-}: {
-	account: SocialAccount;
-	videos: Videos;
-	onClose: () => void;
-}) {
-	const t = useT(videoMessages);
-	const [url, setUrl] = useState("");
-	const [refusal, setRefusal] = useState<Refusal | null>(null);
-	const confirm = async () => {
-		if (url.trim() === "") return setRefusal("unsupported");
-		setRefusal(null);
-		const result = await videos.send("POST", `/social-accounts/${account.id}/confirm`, { url: url.trim() }, [
-			"SOCIAL_ACCOUNT_NOT_CONFIRMED",
-			"VALIDATION_FAILED",
-		]);
-		if (result.ok) {
-			showToast({ message: t("confirmDone") });
-			return onClose();
-		}
-		if (!isApiError(result.error)) return;
-		if (result.error.code === "VALIDATION_FAILED") return setRefusal("unsupported");
-		const reason = (result.error.details as { reason?: Refusal } | null)?.reason;
-		if (reason && REFUSALS.includes(reason)) setRefusal(reason);
-	};
-	const copy = async () => {
-		await navigator.clipboard.writeText(account.confirmCode ?? "");
-		showToast({ message: t("copied") });
-	};
-	return (
-		<Sheet
-			isOpen
-			onClose={onClose}
-			title={t("confirmTitle")}
-			description={`${t(`platform_${account.platform}`)} ${nameOf(account)}`}
-			footer={
-				<Button variant="primary" isBusy={videos.isBusy} onClick={() => void confirm()}>
-					{t("accountConfirm")}
-				</Button>
-			}>
-			<FormStack>
-				<ol className="flex list-decimal flex-col gap-3 pl-5 text-body">
-					<li>
-						{t("confirmStep1")}
-						<span className="mt-2 flex flex-wrap items-center gap-2">
-							<code className="rounded-s bg-surface-2 px-3 py-2 text-section font-bold">{account.confirmCode}</code>
-							<Button icon={<Copy aria-hidden className="size-4" />} onClick={() => void copy()}>
-								{t("copyCode")}
-							</Button>
-						</span>
-					</li>
-					<li>{t("confirmStep2")}</li>
-					<li>{t("confirmStep3")}</li>
-				</ol>
-				<Field label={t("url")} error={refusal ? t(`refused_${refusal}`, { name: nameOf(account) }) : null}>
-					<Input
-						type="url"
-						inputMode="url"
-						autoComplete="off"
-						placeholder={t("urlPlaceholder")}
-						value={url}
-						onChange={(event) => setUrl(event.target.value)}
 					/>
 				</Field>
 			</FormStack>

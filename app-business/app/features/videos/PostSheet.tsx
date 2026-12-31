@@ -2,13 +2,13 @@ import type { GuestPost, StoreVideo, VideoMenuItem } from "@shared/contracts/sto
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
-import { Button, ConfirmDialog, FormStack, Notice, Sheet, showToast, Switch } from "../../ui";
+import { Button, ConfirmDialog, FormStack, Notice, Sheet, showToast } from "../../ui";
 import { ItemPicker } from "./ItemPicker";
 import { videoMessages } from "./messages";
 import { PostPicture } from "./PostTile";
 import type { Videos } from "./useVideos";
 
-function Head({ post }: { post: GuestPost }) {
+function Head({ post }: { post: Pick<GuestPost, "thumbnailUrl" | "provider" | "dishName" | "url"> }) {
 	const t = useT(videoMessages);
 	return (
 		<div className="flex gap-3">
@@ -45,14 +45,10 @@ export function PostSheet({
 }) {
 	const t = useT(videoMessages);
 	const { send, isBusy } = videos;
-	const [draft, setDraft] = useState({
-		isPublished: video.isPublished,
-		isPinned: video.isPinned,
-		menuItemIds: [...video.menuItemIds],
-	});
+	const [menuItemIds, setMenuItemIds] = useState([...video.menuItemIds]);
 	const [isRemoving, setIsRemoving] = useState(false);
 	const save = async () => {
-		if (!(await send("PATCH", `/videos/${video.id}`, draft)).ok) return;
+		if (!(await send("PATCH", `/videos/${video.id}`, { menuItemIds })).ok) return;
 		showToast({ message: t("saved") });
 		onClose();
 	};
@@ -84,25 +80,7 @@ export function PostSheet({
 						{t("notPlayableBody")}
 					</Notice>
 				)}
-				<div className="divide-y divide-line border-y border-line">
-					<Switch
-						label={t("published")}
-						description={t("publishedBody")}
-						checked={draft.isPublished}
-						onChange={(isPublished) => setDraft({ ...draft, isPublished })}
-					/>
-					<Switch
-						label={t("pin")}
-						description={t("pinBody")}
-						checked={draft.isPinned}
-						onChange={(isPinned) => setDraft({ ...draft, isPinned })}
-					/>
-				</div>
-				<ItemPicker
-					items={items}
-					value={draft.menuItemIds}
-					onChange={(menuItemIds) => setDraft({ ...draft, menuItemIds })}
-				/>
+				<ItemPicker items={items} value={menuItemIds} onChange={setMenuItemIds} />
 			</FormStack>
 			<ConfirmDialog
 				isOpen={isRemoving}
@@ -116,7 +94,7 @@ export function PostSheet({
 	);
 }
 
-/** お客様の投稿を、店舗ページに載せる */
+/** お客様の投稿を、選択した料理に付ける */
 export function GuestPostSheet({
 	post,
 	items,
@@ -131,7 +109,8 @@ export function GuestPostSheet({
 	const t = useT(videoMessages);
 	const [menuItemIds, setMenuItemIds] = useState<string[]>([]);
 	const add = async () => {
-		if (!(await videos.send("POST", "/videos", { dishMediaId: post.id, menuItemIds })).ok) return;
+		for (const itemId of menuItemIds)
+			if (!(await videos.send("PUT", `/menu-items/${itemId}/posts/${post.id}`)).ok) return;
 		showToast({ message: t("added") });
 		onClose();
 	};
@@ -141,7 +120,11 @@ export function GuestPostSheet({
 			onClose={onClose}
 			title={t("guestTitle")}
 			footer={
-				<Button variant="primary" isBusy={videos.isBusy} onClick={() => void add()}>
+				<Button
+					variant="primary"
+					isBusy={videos.isBusy}
+					disabledReason={menuItemIds.length === 0 ? t("menuItems") : null}
+					onClick={() => void add()}>
 					{t("guestShow")}
 				</Button>
 			}>

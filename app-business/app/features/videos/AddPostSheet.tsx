@@ -93,7 +93,6 @@ export function AddPostSheet({
 							<div className="flex min-w-0 flex-1 flex-col items-start gap-1">
 								<span className="flex flex-wrap gap-1.5">
 									<Badge>{t(`provider_${preview.provider}`)}</Badge>
-									{preview.isOfficial && <Badge tone="ok">{t("official")}</Badge>}
 								</span>
 								{preview.title && <p className="line-clamp-3 text-body [overflow-wrap:anywhere]">{preview.title}</p>}
 								{preview.authorName && (
@@ -119,7 +118,6 @@ export function AddPostSheet({
 						)}
 						{preview.isAdded && <Notice>{t("alreadyAdded")}</Notice>}
 						{!preview.isConfirmed && <Notice tone="warn">{t("unconfirmed")}</Notice>}
-						{preview.isOfficial && <p className="text-note text-ink-3">{t("isOfficial")}</p>}
 						{preview.suggestedItemIds.length > 0 && <p className="text-note text-ink-2">{t("suggested")}</p>}
 						<ItemPicker
 							items={items}
