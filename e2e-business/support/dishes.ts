@@ -13,7 +13,14 @@ import type {
 import type { MenuReading } from "@shared/contracts/menuReading";
 import type { MenuVideoUpload, UploadedMenuPhoto } from "@shared/contracts/storeMedia";
 import type { AddVideoInput, GuestPost, VideoPreview } from "@shared/contracts/storeVideos";
-import type { MenuItem, MenuMedia, VideoStatus } from "@shared/domain/menu";
+import {
+	stockColumns,
+	stockOf,
+	type MenuItem,
+	type MenuMedia,
+	type ServingSlot,
+	type VideoStatus,
+} from "@shared/domain/menu";
 import type { Page, Route } from "@playwright/test";
 import { TODAY } from "./test";
 
@@ -260,7 +267,7 @@ export class FakeDishes {
 			this.received.push({ method, path, body });
 		}
 		const [, itemId, , postId] = path.match(/^\/menu-items\/([^/]+)\/posts(\/([^/]+))?$/) ?? [];
-		if (itemId) return this.answerPosts(method, postId, ok);
+		if (itemId) return this.answerPosts(method, itemId, postId, ok);
 		const [, sectionId] = path.match(/^\/menu-sections\/([^/]+)$/) ?? [];
 		if (sectionId) {
 			const isRemoving = method === "DELETE";
@@ -301,9 +308,18 @@ export class FakeDishes {
 				return ok({ items: items.filter(({ id }) => !gone.has(id)) });
 			}
 			case "POST /menu-items/stock": {
-				const { itemIds, state } = body as StockInput;
-				const soldOutSlots = state === "today" ? (["lunch", "dinner"] as const) : [];
-				this.replace((item) => (itemIds.includes(item.id) ? { ...item, stock: state, soldOutSlots } : item));
+				const { itemIds, state, slot = null } = body as StockInput;
+				this.replace((item) => {
+					if (!itemIds.includes(item.id)) return item;
+					const dateOf = (one: ServingSlot) => (item.soldOutSlots.includes(one) ? TODAY : null);
+					const {
+						isAvailable,
+						lunchSoldOutOn = dateOf("lunch"),
+						dinnerSoldOutOn = dateOf("dinner"),
+					} = stockColumns(state, TODAY, slot);
+					const { servingSlots } = item;
+					return { ...item, ...stockOf({ isAvailable, lunchSoldOutOn, dinnerSoldOutOn, servingSlots }, TODAY) };
+				});
 				return ok({ items: this.catalog.items.filter(({ id }) => itemIds.includes(id)) });
 			}
 			case "POST /menu-items/copy": {
@@ -382,7 +398,12 @@ export class FakeDishes {
 		}
 		return fail(404, "NOT_FAKED");
 	}
-	private answerPosts(method: string, postId: string | undefined, ok: (data: unknown) => Promise<void>) {
+	private answerPosts(
+		method: string,
+		itemId: string,
+		postId: string | undefined,
+		ok: (data: unknown) => Promise<void>,
+	) {
 		const { linked, candidates } = this.posts;
 		const post = [...linked, ...candidates].find(({ id }) => id === postId);
 		if (post && method === "PUT") {
@@ -393,9 +414,12 @@ export class FakeDishes {
 		} else if (post) {
 			this.posts = { linked: linked.filter(({ id }) => id !== postId), candidates: [post, ...candidates] };
 		}
+		// お客様の投稿は種類に付いているため、料理の種類を変更すると、変更前の種類に残る
+		const categoryId = this.catalog.items.find(({ id }) => id === itemId)?.dishCategory?.id;
+		const ofSameKind = <T extends GuestPost>(all: T[]) => all.filter((one) => one.dishCategoryId === categoryId);
 		return ok({
-			linked: this.posts.linked,
-			candidates: { items: this.posts.candidates, nextCursor: null },
+			linked: ofSameKind(this.posts.linked),
+			candidates: { items: ofSameKind(this.posts.candidates), nextCursor: null },
 		} satisfies ItemPosts);
 	}
 }

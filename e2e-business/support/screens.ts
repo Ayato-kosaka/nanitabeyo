@@ -71,7 +71,12 @@ export const SCREENS: readonly Screen[] = [
 	{
 		name: "dish-new",
 		path: "/menus/new",
-		see: { many: /詳しく設定する/, error: ERROR, forbidden: /料理を編集する権限がありません|権限/, offline: OFFLINE },
+		see: {
+			many: /必要に応じて設定する項目/,
+			error: ERROR,
+			forbidden: /料理を編集する権限がありません|権限/,
+			offline: OFFLINE,
+		},
 	},
 	{
 		// 一覧の 2 番目の料理は、長い名称
