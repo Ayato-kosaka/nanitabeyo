@@ -674,9 +674,10 @@ export const FLOWS: readonly Flow[] = [
 				scene.hold(2.6);
 				await scene.still("コースと席の種類を選択する。入力の間は、席を確保する。");
 				await scene.tap(button(page, "次へ"), { wait: page.getByLabel(/^お名前/) });
-				scene.say("お名前と連絡先を入力します");
+				scene.say("お名前とメールアドレスを入力します");
 				await scene.type(page.getByLabel(/^お名前/), booked.guestName);
-				await scene.type(page.getByLabel(/^電話番号/), "090-0000-0001");
+				// ログインしないお客様は、予約の確定をメールで受け取る（メールアドレスは必須、電話番号は任意）
+				await scene.type(page.getByLabel(/^メールアドレス/), "guest@example.com");
 				scene.say("店舗からの質問に回答します");
 				await scene.tap(page.getByText("いいえ", { exact: true }));
 				await scene.tap(button(page, "えび"));

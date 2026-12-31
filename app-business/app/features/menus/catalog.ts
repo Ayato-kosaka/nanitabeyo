@@ -29,7 +29,7 @@ export const parseFilters = (raw: string | null): Filter[] =>
 export const matchesFilters = (item: MenuItem, filters: readonly Filter[], serviceDate: string) =>
 	filters.every((filter) => FILTERS[filter](item, serviceDate));
 
-/** 登録の状況。割引の条件と同じ数え方で、公開中の料理だけを数える（動画は写真の枚数に含めない） */
+/** 登録の状況。公開中の料理だけを数える（動画は写真の枚数に含めない） */
 export function countsOf(items: readonly MenuItem[]) {
 	const published = items.filter((item) => item.isPublished);
 	return {
