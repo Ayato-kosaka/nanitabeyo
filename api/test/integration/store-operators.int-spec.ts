@@ -78,7 +78,7 @@ beforeAll(async () => {
 afterAll(() => api.close());
 jest.setTimeout(60_000);
 
-const openShop = () => openShopOf(api);
+const openShop = (isVerified = true) => openShopOf(api, isVerified);
 /** 同じ店舗マスターで、認証の前の店舗 */
 async function joinShop({ restaurantId }: Shop): Promise<Shop> {
   const store = await createTestStore(api);
@@ -1894,6 +1894,61 @@ describe('同時の操作', () => {
 });
 
 describe('運営の報告の一覧', () => {
+  /** 運営の一覧にある、この店舗マスターの報告 */
+  const queueOf = async ({ restaurantId }: Shop) =>
+    (
+      await operator.call<OpsStoreReport[]>(
+        'get',
+        '/v1/admin/store-reports?limit=200',
+      )
+    ).data
+      .filter((row) => row.restaurantId === restaurantId)
+      .map(({ id, reason }) => [id, reason]);
+
+  it.each([
+    ['最初の認証', false],
+    ['解約した運営者からの交代', true],
+  ])(
+    '契約の前に届いた報告は、%sの後も、店舗が一覧を開くまで運営の一覧に残る (番号 372)',
+    async (_, isTakeover) => {
+      const former = await openShop(isTakeover);
+      const shop = isTakeover ? await joinShop(former) : former;
+      const early = await reported(shop, 'closed');
+      await api.db.restaurant_reports.update({
+        where: { id: early },
+        data: { store_id: null },
+      });
+      if (isTakeover) {
+        expect((await closeOrganization(former)).status).toBe(204);
+        const late = await reported(shop, 'menu', '唐揚げは 800 円');
+        await api.db.restaurant_reports.update({
+          where: { id: late },
+          data: { store_id: former.store.storeId },
+        });
+      }
+      await makeOperator(shop);
+      expect(await queueOf(shop)).toEqual([[early, 'no_store']]);
+      expect(await inboxOf(shop, 'open')).toEqual(isTakeover ? ['menu'] : []);
+      const reports = await reportsOf(shop);
+      expect(reports).toHaveLength(isTakeover ? 2 : 1);
+      expect(reports).toContainEqual(
+        expect.objectContaining({ id: early, answer: null }),
+      );
+      expect(await queueOf(shop)).toEqual([]);
+    },
+  );
+
+  it('店舗が、一覧を開かずに報告の 1 件に回答しても、契約の前に届いたほかの報告は運営の一覧に残る (番号 372・427)', async () => {
+    const shop = await openShop(false);
+    const [answered, other] = [
+      await reported(shop, 'menu', '唐揚げは 800 円'),
+      await reported(shop, 'closed'),
+    ];
+    await makeOperator(shop);
+    expect((await answerReport(shop, answered, 'accepted')).status).toBe(200);
+    expect(await queueOf(shop)).toEqual([[other, 'no_store']]);
+  });
+
   it('解約した店舗あての未回答の報告は、回答の期限を待たずに運営の一覧に出す', async () => {
     const shop = await openShop();
     const { data: report } = await visitorOf(api)<{ reportId: string }>(

@@ -111,7 +111,7 @@ export class StoreReportsService {
             { allowsClosed: true },
           );
           return isOperator && restaurantId
-            ? claimReports(tx, this.ledger, restaurantId, store.storeId)
+            ? claimReports(tx, this.ledger, restaurantId, store.storeId, 'all')
             : [];
         }),
       );
@@ -144,6 +144,7 @@ export class StoreReportsService {
         this.ledger,
         restaurantId,
         store.storeId,
+        [reportId],
       );
       const where = { id: reportId, store_id: store.storeId };
       const report = await tx.restaurant_reports.findFirst({

@@ -136,6 +136,7 @@ export class OwnershipService {
       this.ledger,
       restaurantId,
       toStoreId,
+      [],
     );
     if (fromStoreId) await this.revoke(tx, fromStoreId);
     await handOverAddedPosts(tx, restaurantId, toStoreId);
