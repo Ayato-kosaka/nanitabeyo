@@ -9,6 +9,7 @@ import { Expo, ExpoPushMessage, ExpoPushTicket } from 'expo-server-sdk';
 
 import { NotificationsRepository } from './notifications.repository';
 import { AppLoggerService } from '../../core/logger/logger.service';
+import { RemoteConfigService } from '../../core/remote-config/remote-config.service';
 import { QueryNotificationsDto } from '@shared/v1/dto';
 import {
   MarkAllReadResponse,
@@ -41,6 +42,7 @@ import { UsersAssembler } from '../users/users.assembler';
 import { DishMediaRepository } from '../dish-media/dish-media.repository';
 import { convertPrismaToSupabase_DishReviews } from '../../../../shared/converters/convert_dish_reviews';
 import { toNullableId } from '../../core/utils/backend-utils';
+import { COMMENT_NOTICE } from '@shared/domain/reviewComment';
 
 @Injectable()
 export class NotificationsService {
@@ -53,6 +55,7 @@ export class NotificationsService {
     private readonly usersAssembler: UsersAssembler,
     private readonly dishMediaService: DishMediaService,
     private readonly dishMediaRepo: DishMediaRepository,
+    private readonly remoteConfig: RemoteConfigService,
   ) {
     this.expo = new Expo();
   }
@@ -101,6 +104,14 @@ export class NotificationsService {
       ]),
     );
 
+    // #2377 コメントと返信の通知に、レビューと、返信した店舗の名前を添える
+    const commentMap = await this.repo.findCommentTargets(
+      userId,
+      items
+        .filter((item) => item.notifications.target_table === COMMENT_NOTICE)
+        .map((item) => item.notifications.target_id),
+    );
+
     // dish_media ターゲットのエンティティを一括取得
     const uniqueDishMediaIds = Array.from(
       new Set([
@@ -112,6 +123,7 @@ export class NotificationsService {
         ...reviews
           .map((review) => toNullableId(review.created_dish_media_id))
           .filter((id): id is string => id !== null),
+        ...[...commentMap.values()].flatMap(({ mediaId }) => mediaId ?? []),
       ]),
     );
     const { items: dishMediaItems } =
@@ -171,7 +183,9 @@ export class NotificationsService {
                 reviewMap,
                 dishMediaMap,
               )
-            : undefined,
+            : dishMediaMap.get(
+                commentMap.get(item.notifications.target_id)?.mediaId ?? '',
+              ),
       dishCategoryGroupVoteSession:
         item.notifications.target_table === 'dish_category_group_vote_sessions'
           ? (() => {
@@ -184,6 +198,8 @@ export class NotificationsService {
             })()
           : undefined,
       booking: bookingMap.get(item.notifications.target_id),
+      reviewComment: commentMap.get(item.notifications.target_id)
+        ?.reviewComment,
     }));
 
     return {
@@ -367,7 +383,11 @@ export class NotificationsService {
       rows.map((row) => [row.category, row.enabled]),
     );
 
-    const data = NOTIFICATION_CATEGORY_DEFINITIONS.map((definition) => ({
+    // #2377 コメントを公開するまで、設定の画面にも出さない
+    const hasComments = await this.remoteConfig.areReviewCommentsPublic();
+    const data = NOTIFICATION_CATEGORY_DEFINITIONS.filter(
+      ({ category }) => category !== 'comments' || hasComments,
+    ).map((definition) => ({
       category: definition.category,
       enabled:
         savedByCategory.get(definition.category) ?? definition.defaultEnabled,

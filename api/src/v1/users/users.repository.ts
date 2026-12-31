@@ -654,6 +654,44 @@ export class UsersRepository {
     return result.count > 0;
   }
 
+  /** #2377 ブロックした利用者。退会した利用者は含まない */
+  async findBlockedUsers(
+    userId: string,
+    cursor?: string,
+    limit = 42,
+  ): Promise<{ users: PrismaUsers[]; nextCursor: string | null }> {
+    const found = await this.prisma.prisma.reactions.findMany({
+      where: { ...userBlocksOf(userId), ...buildCursorFilter(cursor) },
+      orderBy: buildCursorOrderBy(),
+      take: limit + 1,
+      select: { id: true, target_id: true, created_at: true },
+    });
+    const page = found.slice(0, limit);
+    const last = page.at(-1);
+    const users = await this.prisma.prisma.users.findMany({
+      where: {
+        id: { in: page.map(({ target_id }) => target_id) },
+        deleted_at: null,
+      },
+    });
+    const userOf = new Map(users.map((user) => [user.id, user]));
+    return {
+      users: page.flatMap(({ target_id }) => userOf.get(target_id) ?? []),
+      nextCursor:
+        found.length > limit && last
+          ? formatCompositeCursor(last.created_at, last.id)
+          : null,
+    };
+  }
+
+  /** #2377 利用者のブロックを解除する。ブロックしていなければ false */
+  async unblockUser(userId: string, blockedUserId: string): Promise<boolean> {
+    const { count } = await this.prisma.prisma.reactions.deleteMany({
+      where: { ...userBlocksOf(userId), target_id: blockedUserId },
+    });
+    return count > 0;
+  }
+
   /* ------------------------------------------------------------------ */
   /*                    DELETE /v1/users/me（#1511）                    */
   /* ------------------------------------------------------------------ */
@@ -834,3 +872,10 @@ export class UsersRepository {
     });
   }
 }
+
+/** 利用者のブロック。登録は、料理カテゴリーのブロックと同じく、端末から直接行う（app-expo/lib/reactions.ts） */
+const userBlocksOf = (userId: string) => ({
+  user_id: userId,
+  target_type: 'users',
+  action_type: 'block',
+});

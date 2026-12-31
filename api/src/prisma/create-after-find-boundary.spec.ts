@@ -61,8 +61,8 @@ const EXCLUSIONS: Readonly<Record<string, string>> = {
     'store.lock が事業者 ID で pg_advisory_xact_lock を取ってから確認する',
   'src/v1/business/content/store-posts.ts#dish_media_external_embeddings':
     '店舗マスターと投稿の ID で pg_advisory_xact_lock（lockPosts）を取ってから確認する。利用者の取り込みも同じ鍵を取る',
-  'src/v1/business/content/voices.service.ts#restaurant_replies':
-    '店舗と口コミの組で pg_advisory_xact_lock を取ってから確認する',
+  'src/v1/business/content/voices.service.ts#dish_review_comments':
+    'lockOperator が店舗の鍵（pg_advisory_xact_lock）を取ってから確認する。店舗の返信は、その店舗だけが作る',
   'src/v1/business/identity/invitations.service.ts#invitations':
     'lockPeople が事業者の行をロックする。同じ事業者の招待・受諾は 1 件ずつ進む',
   'src/v1/business/identity/invitations.service.ts#members':

@@ -68,4 +68,11 @@ export class RemoteConfigService {
   async getRemoteConfigValue(key: keyof RemoteConfigValues): Promise<string> {
     return (await this.getRemoteConfigValues([key]))[0];
   }
+
+  /** #2377 レビューへのコメントと、店舗からの返信を公開しているか */
+  async areReviewCommentsPublic(): Promise<boolean> {
+    return (
+      (await this.getRemoteConfigValue('v1_review_comments_enabled')) === 'true'
+    );
+  }
 }

@@ -24,6 +24,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotificationsService } from './notifications.service';
 import { NotificationsRepository } from './notifications.repository';
 import { AppLoggerService } from '../../core/logger/logger.service';
+import { RemoteConfigService } from '../../core/remote-config/remote-config.service';
 import { UsersService } from '../users/users.service';
 import { UsersAssembler } from '../users/users.assembler';
 import { DishMediaService } from '../dish-media/dish-media.service';
@@ -38,6 +39,7 @@ describe('#1510 SET-02 通知カテゴリ別の受信設定', () => {
     findNotificationPreference: jest.Mock;
     upsertNotificationPreference: jest.Mock;
   };
+  let remoteConfig: { areReviewCommentsPublic: jest.Mock };
   let logger: {
     debug: jest.Mock;
     warn: jest.Mock;
@@ -50,6 +52,10 @@ describe('#1510 SET-02 通知カテゴリ別の受信設定', () => {
       findNotificationPreferences: jest.fn().mockResolvedValue([]),
       findNotificationPreference: jest.fn().mockResolvedValue(null),
       upsertNotificationPreference: jest.fn().mockResolvedValue(undefined),
+    };
+
+    remoteConfig = {
+      areReviewCommentsPublic: jest.fn().mockResolvedValue(false),
     };
 
     logger = {
@@ -68,6 +74,7 @@ describe('#1510 SET-02 通知カテゴリ別の受信設定', () => {
         { provide: UsersAssembler, useValue: {} },
         { provide: DishMediaService, useValue: {} },
         { provide: DishMediaRepository, useValue: {} },
+        { provide: RemoteConfigService, useValue: remoteConfig },
       ],
     }).compile();
 
@@ -84,6 +91,23 @@ describe('#1510 SET-02 通知カテゴリ別の受信設定', () => {
         { category: 'group_votes', enabled: true },
         { category: 'bookings', enabled: true },
         { category: 'visit_followups', enabled: true },
+      ]);
+    });
+
+    it('コメントの設定は、コメントを公開した後にだけ返す', async () => {
+      const categories = async () =>
+        (await service.getMyNotificationPreferences(USER_ID)).data.map(
+          ({ category }) => category,
+        );
+      expect(await categories()).not.toContain('comments');
+      remoteConfig.areReviewCommentsPublic.mockResolvedValue(true);
+      expect(await categories()).toEqual([
+        'likes',
+        'comments',
+        'saves',
+        'group_votes',
+        'bookings',
+        'visit_followups',
       ]);
     });
 

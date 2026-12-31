@@ -10,6 +10,10 @@ import { maskSensitiveFields } from '../interceptors/response-wrap.utils';
 const PRIVATE_PATHS = [
   /^\/v1\/(admin|business|partner|booking|webhooks)(\/|$)/,
   /^\/v1\/restaurants\/[^/]+\/(booking|post-campaign)(\/|$)/,
+  // #2377 コメント・返信の本文と、通報・報告の自由記述。第三者の個人情報が書かれる場合がある
+  /^\/v1\/dish-reviews\/[^/]+\/comments(\/|$)/,
+  /^\/v1\/restaurants\/[^/]+\/replies$/,
+  /^\/v1\/(content-reports|restaurant-reports)$/,
   /^\/v1\/(post-campaigns|users\/me\/reward(s|-account))(\/|$)/,
   /^\/internal\/(booking|payments|voice|channels)(\/|$)/,
   /^\/(mcp|oauth)(\/|$)/,

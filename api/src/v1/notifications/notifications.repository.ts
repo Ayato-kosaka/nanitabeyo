@@ -9,9 +9,14 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../shared/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
-import type { NotificationBooking } from '@shared/v1/res';
+import type {
+  NotificationBooking,
+  NotificationReviewComment,
+} from '@shared/v1/res';
 import { toInstant } from '@shared/domain/serviceDate';
 import { PrismaNotifications } from '../../../../shared/converters/convert_notifications';
+import { STORE_NAME, storeNameOf } from '../business/stores/store-name';
+import { findNotifiedComments } from '../review-comments/comment-recipients';
 
 @Injectable()
 export class NotificationsRepository {
@@ -234,6 +239,43 @@ export class NotificationsRepository {
           ] as const,
       ),
     ]);
+  }
+
+  /** #2377 コメントと返信の通知に添える中身。鍵はコメントの ID。読む人に表示していないコメントは含まない */
+  async findCommentTargets(
+    recipientId: string,
+    commentIds: string[],
+  ): Promise<
+    Map<
+      string,
+      { mediaId: string | null; reviewComment: NotificationReviewComment }
+    >
+  > {
+    const db = this.prisma.prisma;
+    const comments = await findNotifiedComments(db, recipientId, commentIds);
+    const storeIds = comments.flatMap(({ ownerStoreId }) => ownerStoreId ?? []);
+    const stores =
+      storeIds.length === 0
+        ? []
+        : await db.stores.findMany({
+            where: { id: { in: storeIds } },
+            select: { id: true, ...STORE_NAME },
+          });
+    const names = new Map(
+      stores.map((store) => [store.id, storeNameOf(store)] as const),
+    );
+    return new Map(
+      comments.map(({ id, reviewId, mediaId, ownerStoreId }) => [
+        id,
+        {
+          mediaId,
+          reviewComment: {
+            dishReviewId: reviewId,
+            storeName: names.get(ownerStoreId ?? '') ?? null,
+          },
+        },
+      ]),
+    );
   }
 
   /**

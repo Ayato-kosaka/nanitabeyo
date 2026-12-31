@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { BusinessCoreModule } from '../../../core/business/business-core.module';
 import { LedgerCoreModule } from '../../../core/ledger';
+import { RemoteConfigModule } from '../../../core/remote-config/remote-config.module';
 import { StorageModule } from '../../../core/storage/storage.module';
 import { ContentReportsModule } from '../../content-reports/content-reports.module';
 import { DishMediaModule } from '../../dish-media/dish-media.module';
 import { DishMediaImportsModule } from '../../dish-media-imports/dish-media-imports.module';
+import { ReviewCommentsModule } from '../../review-comments/review-comments.module';
 import { PostDisclosuresModule } from '../ads/post-disclosures.module';
 import { MenusModule } from '../menus/menus.module';
 import { ItemPostsController } from './item-posts.controller';
@@ -17,6 +19,7 @@ import { StoreDishesController } from './store-dishes.controller';
 import { StoreDishesService } from './store-dishes.service';
 import { StorePagesController } from './store-pages.controller';
 import { StorePagesService } from './store-pages.service';
+import { ReportedChangesService } from './reported-changes.service';
 import { StoreReportsService } from './store-reports.service';
 import { VideosController } from './videos.controller';
 import { VideosService } from './videos.service';
@@ -34,6 +37,8 @@ import { VoicesService } from './voices.service';
     PostDisclosuresModule,
     DishMediaImportsModule,
     ContentReportsModule,
+    RemoteConfigModule,
+    ReviewCommentsModule,
   ],
   controllers: [
     StorePagesController,
@@ -52,8 +57,14 @@ import { VoicesService } from './voices.service';
     SocialAccountsService,
     NewsService,
     VoicesService,
+    ReportedChangesService,
     StoreReportsService,
   ],
-  exports: [StorePagesService, StoreReportsService, VideosService],
+  exports: [
+    ReportedChangesService,
+    StorePagesService,
+    StoreReportsService,
+    VideosService,
+  ],
 })
 export class ContentModule {}
