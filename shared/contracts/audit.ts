@@ -149,6 +149,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"support.view_unshared": "なに食べよ運営への画面の共有を終了しました",
 	"support.viewed": "なに食べよ運営が、共有中の画面を確認しました",
 	"content.unpublished": "なに食べよ運営が、公開中の内容の掲載を停止しました",
+	"content.stop_lifted": "なに食べよ運営が、掲載の停止を解除しました",
 	"import.started": "ファイルからの取り込みを始めました",
 	"import.finished": "ファイルからの取り込みが完了しました",
 	"import.revert_started": "取り込みの取り消しを始めました",

@@ -184,7 +184,7 @@ export type AlertParams = {
 	/** 運営が書いた文（お知らせの本文・掲載を停止した理由） */
 	body?: string | null;
 	/** 掲載を停止したもの */
-	contentKind?: "menu_photo" | "photo" | "news" | "reply";
+	contentKind?: "menu_photo" | "post" | "photo" | "news" | "reply";
 	/** 成立する日時（ISO） */
 	until?: string | null;
 };
@@ -200,6 +200,7 @@ const by = (name: string | null | undefined) => (name ? `${name}さんが` : "")
 const person = (params: AlertParams) => (params.personName ? `${params.personName}さん` : "メンバー");
 const CONTENT_NAMES = {
 	menu_photo: "料理の写真・動画",
+	post: "SNS の投稿",
 	photo: "店舗の写真",
 	news: "お知らせ",
 	reply: "口コミへの返信",
@@ -321,7 +322,7 @@ export function alertText(event: AlertEvent, params: AlertParams): AlertText {
 	}
 }
 
-const CONTENT_PATHS = { menu_photo: "menus", photo: "photos", news: "news", reply: "voices" } as const;
+const CONTENT_PATHS = { menu_photo: "menus", post: "videos", photo: "photos", news: "news", reply: "voices" } as const;
 /** 通知を選択したときに開く画面 */
 export function alertPath(
 	event: AlertEvent,

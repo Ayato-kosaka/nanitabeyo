@@ -185,9 +185,7 @@ export const API_ERROR_STATUS = {
 	RECORDING_TOO_LARGE: 422,
 	/** SNS のアカウント名・URL として読めない */
 	SOCIAL_ACCOUNT_INVALID: 422,
-	/** 投稿に確認用コードが無いか、投稿したアカウントが違う。details.reason に理由 */
-	SOCIAL_ACCOUNT_NOT_CONFIRMED: 422,
-	/** 取り込めない投稿。details.reason に理由 */
+	/** 取り込めない投稿。details.reason に理由（運営が掲載を停止した投稿は stopped） */
 	VIDEO_NOT_SUPPORTED: 422,
 	/** 投稿が削除されているか、非公開になっている */
 	VIDEO_UNAVAILABLE: 422,

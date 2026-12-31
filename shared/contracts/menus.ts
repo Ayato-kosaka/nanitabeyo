@@ -303,12 +303,9 @@ export type PublicNews = {
 	/** 予約ページにも出すか */
 	showsOnBooking: boolean;
 };
-/** 投稿の内容（動画・料理・投稿者）は、`GET /v1/dish-media?ids=` で読む */
+/** 店舗が追加した SNS の投稿。投稿の内容（動画・料理・投稿者）は、`GET /v1/dish-media?ids=` で読む */
 export type PublicVideo = {
 	dishMediaId: string;
-	isPinned: boolean;
-	/** 店舗の公式アカウントの投稿か。お客様の投稿を店舗が選んで並べたものは false */
-	isOfficial: boolean;
 	/** 関連付けた料理（公開中のもの） */
 	menuItemIds: readonly string[];
 };

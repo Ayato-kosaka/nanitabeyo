@@ -38,7 +38,7 @@ test("投稿の URL・別のサービス・似た名前のドメイン・壊れ�
 		assert.equal(parseSocialAccount("instagram", input), null, input);
 });
 
-test("投稿者が登録済みのアカウントと同じかどうかは、大文字と小文字を区別せずに判定する", () => {
+test("URL が登録済みのアカウントと同じかどうかは、大文字と小文字を区別せずに判定する", () => {
 	const account = { platform: "tiktok", handle: "Mihon_Sakaba" } as const;
 	assert.equal(isSameAccount(account, "https://www.tiktok.com/@mihon_sakaba"), true);
 	assert.equal(isSameAccount(account, "https://www.tiktok.com/@mihon_sakaba2"), false);

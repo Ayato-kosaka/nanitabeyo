@@ -66,9 +66,9 @@ export type SharedStoreView = SharedStore & {
 
 // ==== 掲載内容の審査 ====
 
-export const OPS_CONTENT_KINDS = ["menu_photo", "photo", "news", "reply"] as const;
+export const OPS_CONTENT_KINDS = ["menu_photo", "post", "photo", "news", "reply"] as const;
 export type OpsContentKind = (typeof OPS_CONTENT_KINDS)[number];
-/** `GET /v1/admin/contents`。店舗が公開中の料理と店舗の写真・お知らせ・口コミへの返信を、新しい順に返す */
+/** `GET /v1/admin/contents`。店舗が公開中の料理と店舗の写真・追加した SNS の投稿・お知らせ・口コミへの返信を、新しい順に返す */
 export const opsContentInput = pageInput.extend({ kind: z.enum(OPS_CONTENT_KINDS).optional() });
 export type OpsContent = {
 	kind: OpsContentKind;
@@ -78,10 +78,26 @@ export type OpsContent = {
 	title: string | null;
 	body: string | null;
 	imageUrl: string | null;
+	/** SNS の投稿のページ。ほかの種類では null */
+	url: string | null;
 	publishedMs: number;
 };
 /** `POST /v1/admin/contents/:kind/:id/unpublish`。理由は店舗のオーナーへの通知に表示する */
 export const unpublishInput = z.object({ reason: textSchema(300) });
+/**
+ * `GET /v1/admin/content-stops`。掲載を停止中の料理の写真・動画と、SNS の投稿を、停止した日時の新しい順に返す。
+ * `DELETE /v1/admin/content-stops/:id` で解除する。SNS の投稿は表示に戻る。写真・動画は、店舗が料理に登録し直す
+ */
+export type OpsContentStop = {
+	id: string;
+	kind: Extract<OpsContentKind, "menu_photo" | "post">;
+	/** 登録した店舗。SNS の投稿では、店舗マスターの名称 */
+	storeName: string;
+	imageUrl: string | null;
+	url: string | null;
+	reason: string | null;
+	stoppedMs: number;
+};
 
 /** `GET /v1/admin/store-reports`・`GET /v1/admin/content-reports` */
 export const opsQueueInput = z.object({
