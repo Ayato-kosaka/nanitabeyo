@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DishCardMedia } from '@shared/contracts/dishes';
-import type { ItemsResult } from '@shared/contracts/menus';
+import type { ItemPosts, ItemsResult } from '@shared/contracts/menus';
 import type { Tx } from '../../src/core/business';
 import { registerPost } from '../../src/v1/business/content/store-posts';
 import { lockActiveStore } from '../../src/v1/business/stores/store-lock';
@@ -339,6 +339,57 @@ describe('料理の種類を変える', () => {
     ]);
   });
 
+  it.each([
+    ['同じ種類', 'Q2', 'Q2'],
+    ['別の種類', 'Q2', 'Q4'],
+    ['互いの種類', 'Q4', 'Q1'],
+  ])(
+    '写真と投稿を共有する 2 品目を、1 回の操作で%sに変えても、どちらの品目の写真と投稿も残る (番号 106・269・397)',
+    async (_, first, second) => {
+      const shop = await openShop();
+      const dish = await dishWithPhoto(shop, { name: 'A' });
+      await addPost(shop, 'added', { itemId: dish.id });
+      await save(await addPost(shop, 'saved', { itemId: dish.id }));
+      const copied = randomUUID();
+      expect((await copy(shop, dish.id, copied)).status).toBe(201);
+      await change(shop, copied, { name: 'B', isPublished: true });
+      if (second === 'Q1') await change(shop, copied, { dishCategoryId: 'Q4' });
+      const reply = await shop.store.manager.call<ItemsResult>(
+        'patch',
+        shop.store.path('/menu-items'),
+        {
+          items: [
+            { id: dish.id, set: { dishCategoryId: first } },
+            { id: copied, set: { dishCategoryId: second } },
+          ],
+        },
+      );
+      expect([reply.status, reply.data.keptPostCount]).toEqual([
+        200,
+        undefined,
+      ]);
+      await resizes.run();
+      const rowsOf = (category: string, name: string) => [
+        [category, name, 'added', 'added'],
+        [category, name, 'added', 'saved'],
+        [category, name, 'store', dish.photo],
+      ];
+      // 共有する投稿は、複製して移す。どちらの品目も使わなくなった元の行は、保存した利用者のために «投稿» として残る
+      const kept = first === second ? [['Q1', null, 'guest', 'saved']] : [];
+      expect(await shown(shop.restaurantId)).toEqual(
+        [...kept, ...rowsOf(first, 'A'), ...rowsOf(second, 'B')].sort((a, b) =>
+          a.join() < b.join() ? -1 : 1,
+        ),
+      );
+      const posts = await shop.store.manager.call<ItemPosts>(
+        'get',
+        shop.store.path(`/menu-items/${copied}/posts`),
+      );
+      expect(posts.data.linked).toHaveLength(2);
+      expect(posts.data.candidates.items).toEqual([]);
+    },
+  );
+
   it('運営が停止した写真と投稿は、種類の変更・元に戻す操作・複製の後も表示しない (番号 114・115・116・207)', async () => {
     const shop = await openShop();
     const dish = await dishWithPhoto(shop);
@@ -475,6 +526,49 @@ describe('品目の削除と取り消し', () => {
     expect(await shown(shop.restaurantId)).toEqual([
       ['Q1', '鶏', 'added', 'added'],
       ['Q1', '鶏', 'store', dish.photo],
+    ]);
+  });
+
+  it('削除した品目には、削除の取り消しを含まない変更を受け付けない。削除の送信し直しは、削除の日時を変えない (番号 365・378)', async () => {
+    const shop = await openShop();
+    const dish = await dishWithPhoto(shop, { name: '鶏' });
+    await addPost(shop, 'added', { itemId: dish.id });
+    const read = () =>
+      api.db.restaurant_menu_items.findUniqueOrThrow({
+        where: { id: dish.id },
+        include: { dishes: true },
+      });
+    const deletionCount = () =>
+      api.db.audit_logs.count({
+        where: { store_id: shop.store.storeId, action: 'menu_item.deleted' },
+      });
+    await change(shop, dish.id, { isDeleted: true });
+    const deleted = await read();
+    for (const set of [
+      { dishCategoryId: 'Q2' },
+      { isDeleted: true, dishCategoryId: 'Q2' },
+      { isDeleted: true, name: '別の料理' },
+      { isDeleted: true, isPublished: true },
+    ]) {
+      const refused = await changeDish(shop.store, dish.id, set);
+      expect([set, refused.status, refused.code]).toEqual([
+        set,
+        404,
+        'NOT_FOUND',
+      ]);
+    }
+    await change(shop, dish.id, { isDeleted: true });
+    expect(await read()).toEqual(deleted);
+    expect(await deletionCount()).toBe(1);
+    // 取り消しと種類の変更は、1 回で送れる。写真と投稿は、同じ料理に付く
+    await change(shop, dish.id, {
+      isDeleted: false,
+      isPublished: true,
+      dishCategoryId: 'Q2',
+    });
+    expect(await shown(shop.restaurantId)).toEqual([
+      ['Q2', '鶏', 'added', 'added'],
+      ['Q2', '鶏', 'store', dish.photo],
     ]);
   });
 });

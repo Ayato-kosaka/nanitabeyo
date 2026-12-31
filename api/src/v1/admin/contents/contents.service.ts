@@ -36,6 +36,7 @@ import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-media';
 import {
   deleteMediaStop,
   findMediaStop,
+  IS_COVER_OF_STOPPED_VIDEO,
   stopStoreMedia,
 } from '../../dish-media/store-media-writes';
 import { findOperatorReports } from '../../business/content/operator-reports';
@@ -227,7 +228,8 @@ export class ContentsService {
           OR (dmee.provider = stop.provider AND dmee.external_content_id = stop.external_content_id))
         ORDER BY dm.created_at LIMIT 1
       ) media ON true
-      WHERE true ${afterCursor(cursor, Prisma.sql`stop.stopped_at`, Prisma.sql`stop.id`)}
+      WHERE NOT ${IS_COVER_OF_STOPPED_VIDEO}
+        ${afterCursor(cursor, Prisma.sql`stop.stopped_at`, Prisma.sql`stop.id`)}
       ORDER BY date_trunc('milliseconds', stop.stopped_at) DESC, stop.id DESC LIMIT ${limit + 1}`;
     const page = rows.slice(0, limit);
     const last = page.at(-1);

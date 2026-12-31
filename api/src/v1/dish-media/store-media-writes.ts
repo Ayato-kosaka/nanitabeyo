@@ -42,18 +42,18 @@ export async function lockPosts(
 // ---- 運営による停止 ----
 
 /**
- * 運営が掲載を停止した店舗のファイルか。
+ * 渡したファイルのうち、運営が掲載を停止したもの。動画を登録する前に、動画と表紙の両方を渡す。
  * 行の ID ではなくファイルで判定する。ID で判定すると、送信済みのファイルの再送や、別の料理に登録した複製から再び掲載できる
  */
-export async function isStoppedFile(
+export async function findStoppedFiles(
   tx: Tx,
   storeId: string,
-  mediaPath: string,
-): Promise<boolean> {
-  const rows = await tx.$queryRaw<unknown[]>`
-    SELECT 1 FROM restaurant_media_stops
-    WHERE owner_store_id = ${storeId}::uuid AND media_path = ${mediaPath}`;
-  return rows.length > 0;
+  paths: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const rows = await tx.$queryRaw<{ media_path: string }[]>`
+    SELECT media_path FROM restaurant_media_stops
+    WHERE owner_store_id = ${storeId}::uuid AND media_path = ANY(${[...paths]}::text[])`;
+  return new Set(rows.map((row) => row.media_path));
 }
 
 /** 運営が掲載を停止した SNS の投稿か。その店舗マスターの、すべての料理での登録を止める */
@@ -112,6 +112,8 @@ type Stopped = {
  * 【設計】
  * - 同じ写真・投稿を別の料理にも登録していると、行は料理の種類ごとに分かれる。1 行だけを停止すると残りが
  *   表示され続けるため、店舗の写真は同じ店舗の同じファイル、SNS の投稿は同じ店舗マスターの同じ投稿の行をすべて停止する。
+ * - 動画を停止すると、動画と表紙の両方のファイルを記録する。写真と動画の表紙は同じ保存先にあり、互いに使い回せるため、
+ *   停止したファイルを使う行は、写真・動画・表紙のどれとして使っていても、すべて停止する。
  * - 停止は専用の表に記録し、料理との対応は外す。対応を記録に使うと、料理を削除したときに記録が失われ、
  *   動画 1 品 1 本の枠も空かないため。
  */
@@ -140,13 +142,18 @@ export async function stopStoreMedia(
   let same: Prisma.Sql;
   if (media.owner_store_id) {
     await lockStoreMedia(tx, media.owner_store_id);
+    const files = await tx.$queryRaw<{ path: string }[]>`
+      SELECT DISTINCT unnest(ARRAY[media_path, thumbnail_path]) AS path FROM dish_media
+      WHERE owner_store_id = ${media.owner_store_id}::uuid AND media_path = ${media.media_path}
+        AND deleted_at IS NULL`;
+    const paths = files.map((file) => file.path);
     await tx.$executeRaw`
       INSERT INTO restaurant_media_stops (restaurant_id, owner_store_id, media_path, reason, stopped_by)
-      VALUES (${media.restaurant_id}::uuid, ${media.owner_store_id}::uuid, ${media.media_path},
-        ${reason}, ${personId}::uuid) ON CONFLICT DO NOTHING`;
+      SELECT ${media.restaurant_id}::uuid, ${media.owner_store_id}::uuid, path, ${reason}, ${personId}::uuid
+      FROM unnest(${paths}::text[]) AS file(path) ON CONFLICT DO NOTHING`;
     same = Prisma.sql`
-      SELECT id FROM dish_media
-      WHERE owner_store_id = ${media.owner_store_id}::uuid AND media_path = ${media.media_path}`;
+      SELECT id FROM dish_media WHERE owner_store_id = ${media.owner_store_id}::uuid
+        AND (media_path = ANY(${paths}::text[]) OR thumbnail_path = ANY(${paths}::text[]))`;
   } else if (media.provider && media.external_content_id) {
     await lockPosts(tx, media.restaurant_id, [media.external_content_id]);
     await tx.$executeRaw`
@@ -173,6 +180,15 @@ export async function stopStoreMedia(
     : null;
 }
 
+/**
+ * 動画と同時に停止した、表紙の記録か。運営の一覧では、動画の 1 件にまとめて示す。`stop` は restaurant_media_stops
+ */
+export const IS_COVER_OF_STOPPED_VIDEO = Prisma.sql`EXISTS (
+  SELECT 1 FROM restaurant_media_stops video
+  JOIN dish_media dm ON dm.owner_store_id = video.owner_store_id AND dm.media_path = video.media_path
+  WHERE video.owner_store_id = stop.owner_store_id AND video.stopped_at = stop.stopped_at
+    AND video.id <> stop.id AND dm.thumbnail_path = stop.media_path)`;
+
 /** 停止した対象。SNS の投稿の場合だけ、投稿の ID がある */
 export type MediaStop = {
   id: string;
@@ -192,7 +208,8 @@ export async function findMediaStop(
 }
 
 /**
- * 運営による停止の解除。記録を消し、SNS の投稿は、停止と同時に非表示にした行を表示に戻す。店舗の写真・動画は、店舗が
+ * 運営による停止の解除。1 回の停止で作った記録（動画と表紙）をまとめて消す。
+ * SNS の投稿は、停止と同時に非表示にした行を表示に戻す。店舗の写真・動画は、店舗が
  * 料理に登録し直す（停止したときに、料理との対応を外しているため）。
  * 店舗の写真は店舗の鍵、SNS の投稿は投稿の鍵を取った後に呼ぶ。既に解除されていれば false を返す
  */
@@ -204,8 +221,10 @@ export async function deleteMediaStop(
     { provider: string | null; external_content_id: string | null }[]
   >`
     WITH stop AS (
-      DELETE FROM restaurant_media_stops WHERE id = ${stop.id}::uuid
-      RETURNING restaurant_id, provider, external_content_id, stopped_at
+      DELETE FROM restaurant_media_stops stop USING restaurant_media_stops lifted
+      WHERE lifted.id = ${stop.id}::uuid AND (stop.id = lifted.id
+        OR (stop.owner_store_id = lifted.owner_store_id AND stop.stopped_at = lifted.stopped_at))
+      RETURNING stop.restaurant_id, stop.provider, stop.external_content_id, stop.stopped_at
     ), shown AS (
       UPDATE dish_media SET deleted_at = NULL, updated_at = now(), lock_no = dish_media.lock_no + 1
       FROM stop

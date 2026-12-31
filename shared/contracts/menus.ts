@@ -204,7 +204,11 @@ export const createItemsInput = z.object({
 });
 export type CreateItemsInput = z.input<typeof createItemsInput>;
 export type NewMenuItem = CreateItemsInput["items"][number];
-/** isDeleted: true にすると非公開になる。元に戻しても、公開は改めて行う */
+/**
+ * isDeleted: true にすると非公開になる。元に戻しても、公開は改めて行う。
+ * 削除した料理に送れるのは、isDeleted: false を含む変更だけ（ほかの項目も一緒に変更できる）。それ以外は NOT_FOUND。
+ * isDeleted: true だけの送信し直しは、何も変更せずに成功とする
+ */
 const itemChangeSchema = itemFields.partial().extend({ isDeleted: z.boolean().optional() }).superRefine(checkTogether);
 /** `PATCH menu-items`。lockNo を付けた料理がほかの担当者に変更されていた場合は、1 件も変更せず EDITED_BY_OTHERS */
 export const updateItemsInput = z.object({
@@ -233,7 +237,10 @@ export const stockInput = z
 	.object({
 		itemIds: z.array(idSchema).min(1).max(MAX_ITEMS_PER_REQUEST),
 		state: z.enum(STOCK_STATES),
-		/** 変更する時間帯。省略は昼と夜の両方。指定した場合、もう一方の時間帯は変えない */
+		/**
+		 * 変更する時間帯。省略は昼と夜の両方。指定した場合、もう一方の時間帯の «本日売り切れ» は変えない。
+		 * «解除するまで» 売り切れの料理は、時間帯ごとの状態を持たない。時間帯を指定しても、もう一方の時間帯も解除する
+		 */
 		slot: z.enum(SERVING_SLOTS).nullable().optional(),
 	})
 	.refine((input) => !input.slot || input.state !== "until_back", { path: ["slot"], message: "slot_until_back" });

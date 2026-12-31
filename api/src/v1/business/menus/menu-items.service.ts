@@ -184,11 +184,11 @@ export class MenuItemsService {
     tx: Tx,
     store: StoreContext,
     personId: string,
-    changes: readonly Change[],
+    requested: readonly Change[],
     videos: CheckedVideos,
   ): Promise<{ written: Written[]; keptPostCount: number }> {
     const locked = await lockActiveStore(tx, store.storeId);
-    const withPosts = changes.filter(
+    const withPosts = requested.filter(
       ({ set }) =>
         set.isDeleted !== undefined || set.dishCategoryId !== undefined,
     );
@@ -201,9 +201,13 @@ export class MenuItemsService {
     const rows = await lockItems(
       tx,
       store.storeId,
-      changes.map(({ id }) => id),
+      requested.map(({ id }) => id),
     );
-    assertUnchanged(changes, rows);
+    assertUnchanged(requested, rows);
+    // 削除済みの料理の削除（送信し直し）は、変更の無い成功とする
+    const changes = requested.filter(
+      ({ id, set }) => !(set.isDeleted && rows.get(id)?.is_deleted),
+    );
     assertCategorized(
       changes.filter(({ id, set }) => {
         const row = rows.get(id) as LockedItem;
@@ -550,7 +554,13 @@ function assertUnchanged(
   const lunchOnly: string[] = [];
   for (const { id, lockNo, set } of changes) {
     const row = rows.get(id) as LockedItem;
-    if (row.is_deleted && set.isDeleted === undefined)
+    // 削除した料理が受け付けるのは、取り消しを含む変更と、削除の送信し直しだけ。種類だけを変えると、取り消した後に、
+    // 料理と、店舗が追加した投稿が、別の種類に分かれる
+    if (
+      row.is_deleted &&
+      set.isDeleted !== false &&
+      !(set.isDeleted && Object.keys(set).length === 1)
+    )
       throw notFound('NOT_FOUND');
     if (lockNo !== undefined && row.lock_no !== lockNo) stale.push(id);
     const from =

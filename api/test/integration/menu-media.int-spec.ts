@@ -7,7 +7,7 @@ import type {
   MenuMediaInput,
 } from '@shared/contracts/menus';
 import type { Page } from '@shared/contracts/common';
-import type { OpsContent } from '@shared/contracts/ops';
+import type { OpsContent, OpsContentStop } from '@shared/contracts/ops';
 import type { MenuVideoUpload } from '@shared/contracts/storeMedia';
 import { addDays } from '@shared/domain/serviceDate';
 import type {
@@ -380,16 +380,16 @@ describe('提供していない料理の写真は表示しない', () => {
   });
 });
 
-describe('運営の審査', () => {
-  async function createOperator(): Promise<Caller> {
-    const user = createTestUser();
-    await api.db.operators.create({
-      data: { user_id: user.userId, role: 'support' },
-    });
-    await passSecondFactor(api, user);
-    return api.caller({ authorization: `Bearer ${user.token}` });
-  }
+async function createOperator(): Promise<Caller> {
+  const user = createTestUser();
+  await api.db.operators.create({
+    data: { user_id: user.userId, role: 'support' },
+  });
+  await passSecondFactor(api, user);
+  return api.caller({ authorization: `Bearer ${user.token}` });
+}
 
+describe('運営の審査', () => {
   it('料理の写真も審査の一覧に含め、掲載を停止すると一般向けに表示しない。店舗は同じ写真を再び登録できない', async () => {
     const { store, restaurantId, itemId, photoId } = await shopWithPhoto();
     const operator = await createOperator();
@@ -892,5 +892,177 @@ describe('動画の登録', () => {
       { id: item.media[0].id, video: { status: 'processing' } },
     ]);
     expect(transcode).toHaveBeenCalledTimes(2);
+  });
+
+  describe('運営が停止したファイル', () => {
+    /** 送信した表紙と動画を、公開中の料理に登録する。変換は完了したことにする */
+    async function dishWithVideo(shop: Shop, item: object = {}) {
+      const input = await sendVideo(shop.store, mp4Of(10));
+      const dish = await newDish(shop.store, { media: [input], ...item });
+      const [{ id }] = dish.media;
+      await resizes.run();
+      await complete(id);
+      return { itemId: dish.id, id, ...input };
+    }
+    const stop = async (operator: Caller, id: string) => {
+      const { status } = await operator(
+        'post',
+        `/v1/admin/contents/menu_photo/${id}/unpublish`,
+        { reason: '使用の許諾が無い画像のため' },
+      );
+      expect(status).toBe(204);
+    };
+    const stopsOf = async (operator: Caller, { restaurantId }: Shop) => {
+      const { data } = await operator<Page<OpsContentStop>>(
+        'get',
+        '/v1/admin/content-stops',
+      );
+      const mine = await api.db.restaurant_media_stops.findMany({
+        where: { restaurant_id: restaurantId },
+      });
+      return data.items.filter(({ id }) => mine.some((row) => row.id === id));
+    };
+    const lift = async (operator: Caller, { id }: OpsContentStop) => {
+      const { status } = await operator(
+        'delete',
+        `/v1/admin/content-stops/${id}`,
+      );
+      expect(status).toBe(204);
+    };
+    /** 渡した素材を、既存の料理と新しい料理に登録した結果 */
+    const attempts = async (
+      { store }: Shop,
+      itemId: string,
+      media: MenuMediaInput,
+    ) => [
+      (await changeDish(store, itemId, { media: [media] })).status,
+      (await addDishes(store, [{ dishCategoryId: 'Q2', media: [media] }]))
+        .status,
+    ];
+    /** 一般向けの画面に出る、店舗の素材のファイル */
+    async function shownFiles({ restaurantId }: Shop): Promise<string[]> {
+      const { cards } = await readDishes(api, restaurantId);
+      const ids = [
+        ...cards.map((card) => card.cover.dishMediaId),
+        ...idsOf(await inDetail(restaurantId)),
+        ...idsOf(await suggested(restaurantId, 'Q1')),
+        ...idsOf(await suggested(restaurantId, 'Q2')),
+      ];
+      const rows = await api.db.dish_media.findMany({
+        where: { id: { in: ids } },
+      });
+      return [
+        ...new Set(
+          rows.flatMap((row) => [row.media_path ?? '', row.thumbnail_path]),
+        ),
+      ].sort();
+    }
+
+    it('停止した写真は、動画の表紙としても登録できない。表紙に使用中の動画も同時に外れ、別の表紙なら登録し直せる (番号 114・115)', async () => {
+      const shop = await openShop();
+      const { store } = shop;
+      const operator = await createOperator();
+      const video = await dishWithVideo(shop, { dishCategoryId: 'Q2' });
+      const { uploadPath, videoPath } = video;
+      const photo = await newDish(store, { media: [{ uploadPath }] });
+      await resizes.run();
+      expect(await shownFiles(shop)).toEqual([uploadPath, videoPath].sort());
+
+      await stop(operator, photo.media[0].id);
+      expect(await shownFiles(shop)).toEqual([]);
+      expect(await coverOf(shop.restaurantId)).toBeNull();
+      const other = await sendVideo(store, mp4Of(10));
+      for (const media of [
+        { uploadPath },
+        { videoPath: other.videoPath, uploadPath },
+        { videoPath, uploadPath },
+        { id: video.id },
+      ])
+        expect([media, await attempts(shop, photo.id, media)]).toEqual([
+          media,
+          [404, 404],
+        ]);
+
+      // 動画のファイルは停止していない。前の表紙は使わない
+      const next = await cover(store);
+      const { status, data } = await changeDish(store, video.itemId, {
+        media: [{ videoPath, ...next }],
+      });
+      expect(status).toBe(200);
+      await resizes.run();
+      await complete(data.items[0].media[0].id);
+      expect(await shownFiles(shop)).toEqual(
+        [next.uploadPath, videoPath].sort(),
+      );
+
+      const [first, ...others] = await stopsOf(operator, shop);
+      expect(others).toEqual([]);
+      await lift(operator, first);
+      expect(await attempts(shop, photo.id, { uploadPath })).toEqual([
+        200, 201,
+      ]);
+    });
+
+    it('停止した動画の表紙は、写真としても、別の動画の表紙としても登録できない。解除すると、動画と表紙の両方を登録し直せる (番号 114・115)', async () => {
+      const shop = await openShop();
+      const { store } = shop;
+      const operator = await createOperator();
+      const video = await dishWithVideo(shop);
+      const { uploadPath, videoPath } = video;
+      const other = await sendVideo(store, mp4Of(10));
+      const sharing = await newDish(store, {
+        dishCategoryId: 'Q2',
+        media: [{ videoPath: other.videoPath, uploadPath }],
+      });
+      await resizes.run();
+      await complete(sharing.media[0].id);
+
+      await stop(operator, video.id);
+      expect(await shownFiles(shop)).toEqual([]);
+      for (const media of [
+        { uploadPath },
+        { videoPath: other.videoPath, uploadPath },
+        { videoPath, ...(await cover(store)) },
+        { id: sharing.media[0].id },
+      ])
+        expect([media, await attempts(shop, video.itemId, media)]).toEqual([
+          media,
+          [404, 404],
+        ]);
+
+      // 停止の操作 1 回を 1 件で示し、1 回の操作で解除する
+      const [listed, ...others] = await stopsOf(operator, shop);
+      expect(others).toEqual([]);
+      expect(fileOf(listed.imageUrl)).toContain(uploadPath.split('/').at(-1));
+      await lift(operator, listed);
+      expect(await stopsOf(operator, shop)).toEqual([]);
+      for (const media of [{ uploadPath }, { videoPath, uploadPath }])
+        expect([media, await attempts(shop, video.itemId, media)]).toEqual([
+          media,
+          [200, 201],
+        ]);
+    });
+
+    it('写真を先に停止し、同じ写真を表紙に使う動画を後で停止した場合は、解除した対象だけを登録し直せる', async () => {
+      const shop = await openShop();
+      const operator = await createOperator();
+      const video = await dishWithVideo(shop, { dishCategoryId: 'Q2' });
+      const { uploadPath, videoPath } = video;
+      const photo = await newDish(shop.store, { media: [{ uploadPath }] });
+      await stop(operator, photo.media[0].id);
+      const { data } = await changeDish(shop.store, video.itemId, {
+        media: [{ videoPath, ...(await cover(shop.store)) }],
+      });
+      await stop(operator, data.items[0].media[0].id);
+      const [last, first] = await stopsOf(operator, shop);
+      await lift(operator, last);
+      expect(await attempts(shop, photo.id, { uploadPath })).toEqual([
+        404, 404,
+      ]);
+      await lift(operator, first);
+      expect(await attempts(shop, photo.id, { uploadPath })).toEqual([
+        200, 201,
+      ]);
+    });
   });
 });

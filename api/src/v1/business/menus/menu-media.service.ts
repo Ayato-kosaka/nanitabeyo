@@ -37,7 +37,7 @@ import {
 } from '../../dish-media/dish-media-thumbnail';
 import { dishMediaTranscodeOf } from '../../dish-media/dish-media-transcode';
 import {
-  isStoppedFile,
+  findStoppedFiles,
   isStoppedPost,
   removeUnusedMedia,
 } from '../../dish-media/store-media-writes';
@@ -275,6 +275,9 @@ export class MenuMediaService {
       ]);
     const written: Written[] = [];
     let keptPostCount = 0;
+    // 使われなくなったかは、すべての料理を移した後に調べる。料理の列は先に全件を書き換えているため、途中で調べると、
+    // まだ移していない料理の投稿を «どの料理にも付いていない» と数えて、非表示にする
+    const left = new Set<string>();
     for (const { itemId, from, to } of items)
       for (const link of linksOf.get(itemId) ?? []) {
         const { id, dish_id } = link.dish_media;
@@ -291,18 +294,22 @@ export class MenuMediaService {
               ...link,
               dish_media: media,
             })
-          : media.owner_store_id === store.storeId && media.media_path
-            ? (await isStoppedFile(tx, store.storeId, media.media_path))
-              ? null
-              : await this.placeFile(tx, place, media.media_path, media)
+          : media.owner_store_id === store.storeId &&
+              media.media_path &&
+              !(await isStopped(tx, store.storeId, [
+                media.media_path,
+                media.thumbnail_path,
+              ]))
+            ? await this.placeFile(tx, place, media.media_path, media)
             : null;
         if (placed === 'kept') keptPostCount += 1;
         if (!placed || placed === 'kept') continue;
         written.push(placed);
         if (placed.id === id) continue;
         await relink(tx, link, placed.id);
-        await removeUnusedMedia(tx, store.storeId, [id]);
+        left.add(id);
       }
+    await removeUnusedMedia(tx, store.storeId, [...left]);
     return { written, keptPostCount };
   }
 
@@ -437,6 +444,7 @@ export class MenuMediaService {
     const { storeId, dishId } = place;
     let chosen: Media | null = null;
     let path: string | null | undefined;
+    let cover: string | undefined;
     if ('id' in input) {
       // 料理から外した直後に «元に戻す» を押した場合は、削除した行を選ぶ
       chosen = await tx.dish_media.findFirst({
@@ -448,12 +456,15 @@ export class MenuMediaService {
         select: MEDIA_ROW,
       });
       path = chosen?.media_path;
+      cover = chosen?.thumbnail_path;
     } else if (isOwnUpload(storeId, input.uploadPath, 'webp')) {
       path = 'videoPath' in input ? input.videoPath : input.uploadPath;
+      cover = input.uploadPath;
     } else {
       throw unprocessable('IMAGE_UNREADABLE', 'photo does not belong to store');
     }
-    if (!path || (await isStoppedFile(tx, storeId, path)))
+    if (!path || !cover) throw notFound('NOT_FOUND');
+    if (await isStopped(tx, storeId, [path, cover]))
       throw notFound('NOT_FOUND');
     if (chosen?.dish_id === dishId && !chosen.deleted_at)
       return { ...chosen, startsTranscode: false };
@@ -469,7 +480,7 @@ export class MenuMediaService {
     return this.createFile(tx, place, {
       media_type: 'videoPath' in input ? 'video' : 'image',
       media_path: path,
-      thumbnail_path: 'uploadPath' in input ? input.uploadPath : path,
+      thumbnail_path: cover,
       video_duration_ms: durationMs ?? null,
     });
   }
@@ -477,6 +488,7 @@ export class MenuMediaService {
   /**
    * 登録済みのファイルを、この料理の種類の行にする。登録済みの行が無ければ null。
    * - 移す先に同じファイルの行があれば、それを使う（外して非表示にした行は、表示に戻す）。同じ素材を 2 件にしないため
+   * - 運営が停止した表紙の行は使わない。停止していない表紙と一緒に送られた動画は、新しい行にする
    * - 同じ店舗のほかの料理か、口コミが使用中の行は残し、複製する
    * - そのほかは行を移す。いいねと保存を保つため
    */
@@ -487,7 +499,7 @@ export class MenuMediaService {
     /** 移す行。省略すると、同じファイルの行から選ぶ */
     chosen: Media | null,
   ): Promise<Written | null> {
-    const rows = await tx.dish_media.findMany({
+    const found = await tx.dish_media.findMany({
       where: {
         owner_store_id: storeId,
         media_path: path,
@@ -499,6 +511,12 @@ export class MenuMediaService {
       ],
       select: MEDIA_ROW,
     });
+    const stopped = await findStoppedFiles(
+      tx,
+      storeId,
+      found.map((media) => media.thumbnail_path),
+    );
+    const rows = found.filter((media) => !stopped.has(media.thumbnail_path));
     const same = rows.find((media) => media.dish_id === dishId);
     if (same) return this.show(tx, same, {});
     const sources = chosen ? [chosen] : rows;
@@ -712,6 +730,10 @@ async function relink(
       ${link.sort_order}::int, ${link.linked_by}::uuid
     ON CONFLICT (menu_item_id, dish_media_id) DO UPDATE SET sort_order = EXCLUDED.sort_order`;
 }
+
+/** 写真、または動画と表紙のどれかを、運営が停止しているか */
+const isStopped = async (tx: Tx, storeId: string, files: readonly string[]) =>
+  (await findStoppedFiles(tx, storeId, files)).size > 0;
 
 const uploadDirectory = (storeId: string) =>
   `${env.API_NODE_ENV}/store-uploads/${storeId}/`;
