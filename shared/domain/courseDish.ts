@@ -43,11 +43,38 @@ const EXCLUDED_NEXT = [
 	/^(\([^)]*\))?(の代わり|のかわり|に代えて|に替えて)/,
 	/^\(\+[0-9]/,
 ];
+const NOT = "(?:ません|ない|ず)";
+/** 料理を出さないことを表す動詞。丁寧な形（〜ておりません）と、言い切りの形（〜ない・〜ず）を含む */
+const NOT_SERVED = [
+	`[付つ](?:き|か|いて(?:い|おり)?)${NOT}`,
+	`含(?:み|ま|まれ|まれて(?:い|おり)?|んで(?:い|おり)?)${NOT}`,
+	`入(?:り|ら|って(?:い|おり)?)${NOT}`,
+	`(?:提供|用意|お出し|お付け)(?:は|が)?(?:でき|(?:いたし|致し|し)(?:て(?:い|おり)?)?)${NOT}`,
+	"ございません|ありません|(?:の|が|は)ない",
+	"除く|除いた|除き|以外|不可",
+];
+/** コースの料金に含まれないことを表す語。「追加料金なし」は、含まれる意味になるため除く */
+const NO_CHARGE =
+	"(?:は|が|を|も)?(?:な[しく]|無[しく料]|不要|0円|(?:いただ|頂)[きい][^、。]{0,4}ません|かか(?:りません|らない)|発生しません)";
+const CHARGED = `(?:別料金|有料|追加料金)(?!${NO_CHARGE})|別途|別注文|追加でき|オプション`;
+const GONE = "(?:品切れ?|売り?切れ|完売)";
+/** 今は出していないことを表す語。「22時終了」は、時刻の案内のため除かない */
+const SOLD_OUT = [
+	GONE,
+	"終了(?:(?:し|いたし|致し)(?:ました|て(?:い|おり)?ます)|となりました|済)",
+	"(?:提供|販売|取り?扱い?)(?:は|を)?終了(?!時|後)",
+];
 /** 語の後ろにあると、出さない・別料金の意味になる語 */
-const EXCLUDED_AFTER =
-	/(付きません|つきません|付かない|含みません|含まれません|含まれていません|含まない|ございません|ありません|(提供|用意|お出し)(は|が)?(でき|いたし|致し|して(おり|い)|し)(ません|ておりません)|提供しない|(の|が|は)ない|除く|除いた|除き|以外|不可|別料金|別途|追加でき|オプション)/;
+const EXCLUDED_AFTER = new RegExp([...NOT_SERVED, CHARGED, ...SOLD_OUT].join("|"));
 /** 語の前にあると、別料金の意味になる語 */
-const EXCLUDED_BEFORE = /(別料金|別途|追加で|オプション|\+[0-9,]+円)/;
+const EXCLUDED_BEFORE = /(別料金|別途|追加で|オプション|\+[0-9,]+円|(有料|追加料金|別注文)(で|の|にて))/;
+/** なくなった場合の断り書き（「品切れの場合は」「なくなり次第終了」）。普段は出しているため、これより後ろは見ない */
+const IF_SOLD_OUT = new RegExp(
+	`(?:${GONE}[のるた]?(?:場合|際|時|とき|こと)|${GONE}次第|(?:${GONE}に|[な無]く)な(?:り次第|る|った(?:場合|際|時|とき|ら))).*$`,
+);
+
+/** 「かに」で終わるが、料理ではない語（静かに、華やかに、にぎやかに） */
+const ADVERB = /(?:[静豊確僅密細]|(?:[鮮華爽和賑軽穏晴艶雅健速]|にぎ|さわ|あざ|はな|なご|おだ|すこ)や)かに$/;
 
 /** 語の境界か。英字と、かな 2 文字以内の語・漢字 1 文字は、同じ種類の文字の並びの途中では一致させない */
 function isWholeWord(word: string, before: string, after: string): boolean {
@@ -59,7 +86,7 @@ function isWholeWord(word: string, before: string, after: string): boolean {
 		// ひらがなは、前後の助詞だけを許す
 		const isJoinedBefore = HIRAGANA.test(previous) && !/[のとやもり]/.test(previous);
 		const isJoinedAfter = HIRAGANA.test(next) && !/[とやもを]/.test(next);
-		return word.length > 1 && !isJoinedBefore && !isJoinedAfter;
+		return word.length > 1 && !isJoinedBefore && !isJoinedAfter && !ADVERB.test(before + word);
 	}
 	if (/^[一-龠]$/.test(word)) {
 		const isJoinedAfter = /[一-龠々]/.test(next) || (/[ぁ-ゖ]/.test(next) && !/[とやのはをも]/.test(next));
@@ -95,7 +122,8 @@ const endOfDish = (text: string, at: number, word: string, own: readonly string[
 	);
 
 /** 語の後ろのうち、その語にかかる範囲。次のかっこ・「※」より後ろは、ほかの項目についての記載とみなす */
-const scopeAfter = (after: string) => /^(?:\([^)]*\))?[^(※]*/.exec(after.replace(/ /g, ""))![0];
+const scopeAfter = (after: string) =>
+	/^(?:\([^)]*\))?[^(※]*/.exec(after.replace(/ /g, ""))![0].replace(IF_SOLD_OUT, "");
 
 /** 文章に、語が「その料理を出す」意味で書かれているか。own は同じ料理の表記、others は別の料理の表記。すべて plainWords の形で渡す */
 function hasWord(text: string, word: string, own: readonly string[], others: readonly string[]): boolean {
@@ -116,13 +144,34 @@ function hasWord(text: string, word: string, own: readonly string[], others: rea
 /** 店舗の名前は、料理の記載とみなさない（「焼き鳥太郎の海鮮コース」）。ただし、料理名の一部でもある名前（「鳥」）は除かない */
 const removableName = ({ storeName, terms }: DishDictionary): string => {
 	const name = plain(storeName);
-	return name === "" || terms.some(({ surface }) => plain(surface).includes(name)) ? "" : storeName;
+	return terms.some(({ surface }) => plain(surface).includes(name)) ? "" : name;
 };
+/** 店舗の名前（plain の形）を除く。空白と、全角・半角の違いを無視して探し、残りの文章は、店舗が書いたまま返す */
+function withoutName(text: string, name: string): string {
+	if (name === "") return text;
+	// 半角カナの濁点・半濁点は、前の文字と一緒に 1 文字とする
+	const letters = text.match(/[^][\u3099\u309A\uFF9E\uFF9F]?/gu) ?? [];
+	const plainLetters = letters.map(plain);
+	let kept = "";
+	for (let at = 0; at < letters.length; at += 1) {
+		let end = at;
+		let found = "";
+		while (end < letters.length && found.length < name.length) found += plainLetters[end++];
+		// 空白から始めない。名前の前の空白を残すため
+		if (found === name && plainLetters[at] !== "") at = end - 1;
+		else kept += letters[at];
+	}
+	return kept;
+}
 /** 読点・句点・行で区切る。桁の「,」では区切らない。行の「#」より後は、検索用の語のため使わない */
 const segmentsOf = (text: string, storeName: string): string[] =>
-	(storeName === "" ? text : text.split(storeName).join(""))
+	text
 		.split("\n")
-		.flatMap((line) => line.replace(/[#＃].*$/, "").split(/[、。]|[,，](?![0-9０-９]{3})/))
+		.flatMap((line) =>
+			withoutName(line, storeName)
+				.replace(/[#＃].*$/, "")
+				.split(/[、。]|[,，](?![0-9０-９]{3})/),
+		)
 		.map((segment) => segment.trim())
 		.filter((segment) => segment !== "");
 
