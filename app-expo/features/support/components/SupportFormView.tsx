@@ -1,6 +1,6 @@
 import type { SupportForm } from "@shared/contracts/supports";
-import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { StyleSheet, View, type ScrollView } from "react-native";
 import { KeyboardAwareForm } from "@/components/KeyboardAwareForm";
 import { Chip, Input } from "@/features/booking/components/parts";
 import { BottomAction, DishPhoto, FactRows, Txt } from "@/features/rewards/components/parts";
@@ -21,12 +21,15 @@ export function SupportFormView({
 	form,
 	isBusy,
 	hasFailed = false,
+	onChangeAmount,
 	onPay,
 }: {
 	form: SupportForm;
 	isBusy: boolean;
 	/** 支払いのページを開けなかった。知らせは本文を隠すため、ボタンの上に書く */
 	hasFailed?: boolean;
+	/** 額が変わった。失敗の文を消す */
+	onChangeAmount: () => void;
 	onPay: (amountMinor: number) => void;
 }) {
 	const { money, date } = useRewardFormat();
@@ -35,6 +38,17 @@ export function SupportFormView({
 	// 桁区切りを外すのは、最初の入力の後とする。押した時点で外すと選択が解除され、
 	// はじめから入っている額の後ろに数字が付いて、桁の違う額になる
 	const [isEditing, setIsEditing] = useState(false);
+	const changeAmount = (next: string) => {
+		if (next === digits) return;
+		setDigits(next);
+		onChangeAmount();
+	};
+
+	// 失敗の文の分だけ本文が狭くなり、最後の «集計の期間» が途中で切れるため、見える位置まで送る
+	const scrollRef = useRef<ScrollView>(null);
+	useEffect(() => {
+		if (hasFailed) scrollRef.current?.scrollToEnd({ animated: true });
+	}, [hasFailed]);
 
 	const yen = (amountMinor: number) => money(amountMinor, form.currency);
 	const amountMinor = Number(digits);
@@ -57,6 +71,7 @@ export function SupportFormView({
 	return (
 		<KeyboardAwareForm
 			fields={FIELDS}
+			scrollViewRef={scrollRef}
 			bottomNode={
 				<BottomAction
 					label={problem ? i18n.t("Support.pay") : `${i18n.t("Support.pay")}\u2003${charge}`}
@@ -84,7 +99,7 @@ export function SupportFormView({
 									value={isEditing || digits === "" ? digits : grouped}
 									onChangeText={(text) => {
 										setIsEditing(true);
-										setDigits(amountDigits(text));
+										changeAmount(amountDigits(text));
 									}}
 									onFocus={onFocusFactory("amount")}
 									selectTextOnFocus
@@ -109,8 +124,8 @@ export function SupportFormView({
 												label={yen(minor)}
 												isOneLine
 												isSelected={minor === amountMinor}
-												onPress={() => setDigits(String(minor))}
-												style={styles.chip}
+												onPress={() => changeAmount(String(minor))}
+												style={[styles.chip, minor === amountMinor && styles.chipSelected]}
 												testID={`support-suggested-${minor}`}
 											/>
 										))}
@@ -186,6 +201,8 @@ const styles = StyleSheet.create({
 	chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 	chipPair: { minWidth: "auto", flexDirection: "row", gap: 8 },
 	chip: { flex: 1, minWidth: "auto", paddingHorizontal: 4 },
+	// 枠線が 1 太くなった分だけ中を詰め、選んでも枠の幅を変えない
+	chipSelected: { paddingHorizontal: 3 },
 	heading: { marginBottom: 4 },
 	period: { marginTop: 8 },
 });

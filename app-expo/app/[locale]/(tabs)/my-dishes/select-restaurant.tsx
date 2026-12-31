@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
-import { overlayShadow } from "@/constants/Elevation";
 import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { View, Text, StyleSheet, TouchableOpacity, InteractionManager, Platform } from "react-native";
@@ -292,7 +291,11 @@ export default function SelectRestaurantScreen() {
 			nearbyDebounceRef.current = setTimeout(() => {
 				nearbyDebounceRef.current = null;
 				const last = lastFetchedRegionRef.current;
-				if (last && isSameClusterViewport(last, region)) return;
+				/*
+				#2280 縦の範囲は比べない（倍率は横の範囲で分かる）。確認の帯を出すと地図の高さだけが変わる。
+				ここで取り直すと、選んだ店舗が結果から外れて帯が消え、高さが戻ってまた取り直すことがある。
+				*/
+				if (last && isSameClusterViewport(last, { ...region, latitudeDelta: last.latitudeDelta })) return;
 				lastFetchedRegionRef.current = region;
 				void fetchNearbyRestaurants(region);
 			}, PICKER_FETCH_DEBOUNCE_MS);
@@ -902,6 +905,8 @@ export default function SelectRestaurantScreen() {
 		() => (activeRestaurantId === null ? null : (pins.find((pin) => pin.restaurant.id === activeRestaurantId) ?? null)),
 		[activeRestaurantId, pins],
 	);
+	const showsPickConfirm = isPickMode && selectedPin !== null;
+	const [headerHeight, setHeaderHeight] = useState(0);
 	/*
 	引きでは «点»、寄りで «写真 + 店名»。ラベルは引くと重なって読めなくなるうえ、
 	ビットマップだけが増える。大手の地図アプリと同じ切り替え（基準は mapPins.ts）。
@@ -997,7 +1002,8 @@ export default function SelectRestaurantScreen() {
 				// #1629 Detox から «地図が出たか» を待つための口。実機の録画で
 				// 「このエリアで再検索」の所要時間を測るのに要る（e2e-mobile の perf spec）
 				testID="select-restaurant-map"
-				style={styles.map}
+				// #2280 帯の分だけ下を縮めるときは、見出しに隠れている上も縮める。地図の中心が画面上で動かず、押したピンがずれにくい
+				style={showsPickConfirm ? { ...styles.map, marginTop: headerHeight } : styles.map}
 				initialRegion={initialRegion}
 				onMapReady={() => setMapReady(true)}
 				onRegionChangeComplete={handleRegionChangeComplete}
@@ -1019,13 +1025,15 @@ export default function SelectRestaurantScreen() {
 				pointerEvents="box-none" // 余白部分は Map をタッチ可能にする
 			>
 				{/* #644 【設計】画面タイトル with 戻るボタン */}
-				<ScreenHeader
-					title={i18n.t(isPickMode ? "SelectRestaurant.pickTitle" : "SelectRestaurant.title")}
-					onPressBack={() => {
-						lightImpact();
-						router.back();
-					}}
-				/>
+				<View onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
+					<ScreenHeader
+						title={i18n.t(isPickMode ? "SelectRestaurant.pickTitle" : "SelectRestaurant.title")}
+						onPressBack={() => {
+							lightImpact();
+							router.back();
+						}}
+					/>
+				</View>
 
 				{/* #1375 実機確認: 検索窓は 1 本だけにする。
 				    以前は #1398 PR6 の店名検索（自前 restaurants テーブル）と、この
@@ -1078,35 +1086,35 @@ export default function SelectRestaurantScreen() {
 			</View>
 
 			{/*
-			#1629【オーナー指示】確認カードは **画面の下**へ置く。
+			#1629【オーナー指示】選んだ店の確認は **画面の下**へ置く。
 
 			> 「このお店にする」ボタンは下部にして欲しい。
 
 			最初は検索窓の下（上部）に出していたが、地図で店を探しているときの指は下にある。
 			⚠️ **シートのぶん持ち上げない。** `SavedRestaurantsSheet` は `!isPickMode` のときしか
-			   描かれないので、pick モードのこのカードと同時に画面へ出ることはない
-			   （自己レビューで «176pt 浮かせても被る相手が居ない» と分かった）。
-			   安全域のぶんだけ上げて、指の届くところへ置く。
-			⚠️ `pointerEvents="box-none"` にしないと、カードの左右の余白が地図のタップを食う。
+			   描かれないので、pick モードのこの帯と同時に画面へ出ることはない。
+			#2280 影と角丸の浮いたカードにせず、画面の下端に固定した帯にする（docs/design-guidelines.md §3）。
+			   安全域のぶんは、帯の中の余白で空ける。地図の下端には提供元の著作権の表示とロゴがあるため、
+			   地図に重ねず、帯の高さだけ地図を縮める。
 			*/}
-			{isPickMode && selectedPin && (
-				<View style={[styles.pickConfirmLayer, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
-					<View style={styles.pickConfirmCard} testID="select-restaurant-pick-confirm">
-						<View style={styles.pickConfirmText}>
-							<Text style={styles.pickConfirmName} numberOfLines={1} ellipsizeMode="tail">
-								{selectedPin.restaurant.name}
-							</Text>
-							<RewardSplitLine reward={rewards.get(selectedPin.restaurant.id)} />
-						</View>
-						<TouchableOpacity
-							testID="select-restaurant-pick-confirm-button"
-							style={styles.pickConfirmButton}
-							onPress={() => handlePinPress(selectedPin as RestaurantPin)}
-							accessibilityRole="button"
-							accessibilityLabel={i18n.t("SelectRestaurant.pickConfirm")}>
-							<Text style={styles.pickConfirmLabel}>{i18n.t("SelectRestaurant.pickConfirm")}</Text>
-						</TouchableOpacity>
+			{showsPickConfirm && (
+				<View
+					style={[styles.pickConfirmBar, { paddingBottom: insets.bottom + 12 }]}
+					testID="select-restaurant-pick-confirm">
+					<View style={styles.pickConfirmText}>
+						<Text style={styles.pickConfirmName} numberOfLines={1} ellipsizeMode="tail">
+							{selectedPin.restaurant.name}
+						</Text>
+						<RewardSplitLine reward={rewards.get(selectedPin.restaurant.id)} />
 					</View>
+					<TouchableOpacity
+						testID="select-restaurant-pick-confirm-button"
+						style={styles.pickConfirmButton}
+						onPress={() => handlePinPress(selectedPin as RestaurantPin)}
+						accessibilityRole="button"
+						accessibilityLabel={i18n.t("SelectRestaurant.pickConfirm")}>
+						<Text style={styles.pickConfirmLabel}>{i18n.t("SelectRestaurant.pickConfirm")}</Text>
+					</TouchableOpacity>
 				</View>
 			)}
 
@@ -1165,24 +1173,16 @@ const createStyles = (c: Palette) =>
 			marginTop: 8,
 			alignItems: "center",
 		},
-		// #1629 確認カードを浮かせる層。地図の上・シートの上に置く
-		pickConfirmLayer: {
-			position: "absolute",
-			left: 0,
-			right: 0,
-		},
-		// #1629 1 回目のタップで出る確認カード。検索まわりと同じ幅・角丸に揃える
-		pickConfirmCard: {
-			marginHorizontal: 16,
+		// #1629 1 回目のタップで出る確認の帯。地図の下に並べ、地図に接する側にだけ罫線を引く
+		pickConfirmBar: {
 			flexDirection: "row",
 			alignItems: "center",
 			gap: 12,
-			paddingLeft: 16,
-			paddingRight: 8,
-			paddingVertical: 8,
-			borderRadius: 16,
+			paddingHorizontal: 16,
+			paddingTop: 12,
 			backgroundColor: c.surface,
-			...overlayShadow,
+			borderTopWidth: 1,
+			borderTopColor: c.borderMuted,
 		},
 		pickConfirmText: { flex: 1 },
 		pickConfirmName: {

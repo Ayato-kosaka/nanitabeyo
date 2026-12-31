@@ -9,6 +9,7 @@
 */
 import type { MyPostRewards, PostReward, PostRewardDetail, PostedStoreSupports } from "@shared/contracts/rewards";
 import React, { act } from "react";
+import { AppState, type AppStateStatus } from "react-native";
 import TestRenderer, { type ReactTestInstance } from "react-test-renderer";
 import { useMyDishesFilterStore } from "@/features/myDishes/stores/useMyDishesFilterStore";
 import i18n from "@/lib/i18n";
@@ -388,6 +389,39 @@ describe("振込", () => {
 		expect(mockOpenPayment).toHaveBeenCalledWith(url);
 		expect(textOf(root, "payout-account")).toContain("口座番号 ••••0123");
 		expect(has(root, "payout-account-register")).toBe(false);
+	});
+
+	it("登録のページを別のタブで開く場合も、画面が再び見えたら結果を取り直し、登録の完了を 1 回だけ知らせる", async () => {
+		let onChange: (state: AppStateStatus) => void = () => {};
+		const remove = jest.fn();
+		jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+			onChange = listener;
+			return { remove } as unknown as ReturnType<typeof AppState.addEventListener>;
+		});
+		const unregistered = { account: null, payoutTerms: TERMS };
+		respond({ [ACCOUNT]: unregistered, [`${ACCOUNT}/registrations`]: { url: "https://example.com/register" } });
+		const root = await render(<PayoutAccountScreen />);
+		// ブラウザでは、別のタブを開いた時点で返る
+		await press(root, "payout-account-register");
+		expect(textOf(root, "payout-account")).toContain("振込先はまだ登録されていません");
+		expect(mockShowSnackbar).not.toHaveBeenCalled();
+
+		respond({ [ACCOUNT]: { account: { bankName: "見本銀行", last4: "0123" }, payoutTerms: TERMS } });
+		await act(async () => onChange("background"));
+		expect(textOf(root, "payout-account")).toContain("振込先はまだ登録されていません");
+		await act(async () => onChange("active"));
+		expect(textOf(root, "payout-account")).toContain("口座番号 ••••0123");
+		await act(async () => onChange("active"));
+		expect(mockShowSnackbar.mock.calls).toEqual([["振込先を登録しました"]]);
+
+		await act(async () => trees.splice(0).forEach((tree) => tree.unmount()));
+		expect(remove).toHaveBeenCalled();
+	});
+
+	it("はじめから登録済みの場合は、登録の完了を知らせない", async () => {
+		respond({ [ACCOUNT]: { account: { bankName: "見本銀行", last4: "0123" }, payoutTerms: TERMS } });
+		await render(<PayoutAccountScreen />);
+		expect(mockShowSnackbar).not.toHaveBeenCalled();
 	});
 
 	it("登録のページを用意できないときは、画面を変えずに知らせる", async () => {

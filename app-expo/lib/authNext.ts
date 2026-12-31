@@ -212,8 +212,9 @@ export const countStepsBackToNext = (
 	next: string,
 	locale: string,
 ): number | null => {
-	const opened = history.routes.slice(0, history.index + 1);
-	const origin = opened.findLastIndex(({ name }) => !name.startsWith("auth/"));
-	if (origin < 0 || `/${[locale, ...toSegments(opened[origin])].join("/")}` !== next) return null;
+	// 古いブラウザには Array.prototype.findLastIndex が無い
+	let origin = history.index;
+	while (origin >= 0 && history.routes[origin].name.startsWith("auth/")) origin--;
+	if (origin < 0 || `/${[locale, ...toSegments(history.routes[origin])].join("/")}` !== next) return null;
 	return history.index - origin;
 };

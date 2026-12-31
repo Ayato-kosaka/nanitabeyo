@@ -1772,6 +1772,7 @@
 		"accountLead": "Aún no hay una cuenta registrada",
 		"accountNote": "Registras tu cuenta en la página de la empresa de pagos.",
 		"startRegistration": "Abrir la página de registro",
+		"accountRegistered": "Cuenta bancaria registrada",
 		"pointsTitle": "Reglas de los puntos",
 		"howLead": "El {{percent}} % del apoyo se reparte entre quienes publican, según los puntos de {{days}} días.",
 		"withLedger": "Usa nuestro libro de reservas",
@@ -1831,7 +1832,9 @@
 		"nowDays": "{{n}} días después",
 		"beforeDays": "{{n}} días antes",
 		"distributed": "Se repartieron {{amount}} en total entre {{n}} personas que publicaron",
+		"distributedOn": "Fecha del reparto",
 		"refunded": "No hubo publicaciones válidas, por lo que se reembolsaron {{amount}} por completo",
+		"refundedOn": "Fecha del reembolso",
 		"refundedNoCount": "Nadie abrió el mapa, reservó ni visitó desde las publicaciones, por lo que se reembolsaron {{amount}} por completo"
 	}
 }

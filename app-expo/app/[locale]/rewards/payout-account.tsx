@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { openPayment } from "@/features/booking/lib/openPayment";
 import { PayoutAccountView } from "@/features/rewards/components/PayoutAccountView";
@@ -26,13 +27,29 @@ function Account({ userId }: { userId: string }) {
 	const { showSnackbar } = useSnackbar();
 	const loaded = useFocusedLoad(`payout-account:${userId}`, (signal) => api.payoutAccount(signal));
 	const [isStarting, setIsStarting] = useState(false);
+
+	// 登録のページは、ブラウザでは別のタブ、Android では別の画面で開き、閉じるまで待てない。戻ってきた時点で取り直す
+	const { data, reload } = loaded;
+	useEffect(() => {
+		const subscription = AppState.addEventListener("change", (state) => state === "active" && reload());
+		return () => subscription.remove();
+	}, [reload]);
+
+	// 未登録から登録済みに変わったときだけ知らせる
+	const wasUnregistered = useRef(false);
+	useEffect(() => {
+		if (!data) return;
+		if (wasUnregistered.current && data.account) showSnackbar(i18n.t("Rewards.accountRegistered"));
+		wasUnregistered.current = !data.account;
+	}, [data, showSnackbar]);
+
 	const register = async () => {
 		setIsStarting(true);
 		try {
 			const { url } = await api.startPayoutRegistration();
 			await openPayment(url);
-			// 登録のページを閉じたら、登録の結果を取り直す
-			loaded.reload();
+			// iOS では、登録のページを閉じた時点で返る
+			reload();
 		} catch (error) {
 			showSnackbar(rewardsProblem(error), { above: "bottomAction" });
 		} finally {

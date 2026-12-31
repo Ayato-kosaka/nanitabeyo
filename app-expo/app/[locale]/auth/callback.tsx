@@ -95,12 +95,13 @@ export default function AuthCallbackScreen() {
 	 * next 経路は Android 実機での確認が必須（#1370 の PR 本文参照）。
 	 */
 	const goAfterCallback = useCallback(() => {
+		const history = navigation.getState() as { index: number; routes: HistoryRoute[] } | undefined;
+		// #2280 処理を待つ間に、利用者が別の画面へ移っている。その画面を置き換えない
+		if (history && history.routes[history.index].name !== "auth/callback") return;
 		if (nextPath) {
-			const history = navigation.getState() as { index: number; routes: HistoryRoute[] } | undefined;
 			const steps = history ? countStepsBackToNext(history, nextPath, locale) : null;
-			if (steps !== null) {
-				// 0 は、処理を待つ間に、利用者がすでに元の画面へ戻っている
-				if (steps > 0) router.dismiss(steps);
+			if (steps) {
+				router.dismiss(steps);
 				return;
 			}
 			// resolveNextPath が「先頭 / の内部パス」まで絞り込んだ後の値なので、typed routes の

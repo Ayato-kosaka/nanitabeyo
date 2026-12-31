@@ -78,7 +78,7 @@ export function SupportResultView({ result, onOpenStore }: { result: SupportResu
 				text: i18n.t(hasPosts ? "Support.refundedNoCount" : "Support.refunded", {
 					amount: format.money(refund.totalMinor, result.currency),
 				}),
-				on: refund.on,
+				on: `${i18n.t("Support.refundedOn")}\u2003${format.date(refund.on)}`,
 			}
 		: distribution
 			? {
@@ -86,7 +86,7 @@ export function SupportResultView({ result, onOpenStore }: { result: SupportResu
 						n: distribution.people,
 						amount: format.money(distribution.totalMinor, result.currency),
 					}),
-					on: distribution.on,
+					on: `${i18n.t("Support.distributedOn")}\u2003${format.date(distribution.on)}`,
 				}
 			: null;
 
@@ -111,7 +111,7 @@ export function SupportResultView({ result, onOpenStore }: { result: SupportResu
 						<Txt style={styles.outcome} accessibilityRole="header" testID="support-outcome">
 							{outcome.text}
 						</Txt>
-						<Txt tone="note">{format.date(outcome.on)}</Txt>
+						<Txt tone="note">{outcome.on}</Txt>
 					</>
 				) : (
 					<Txt tone="large" testID="support-left">

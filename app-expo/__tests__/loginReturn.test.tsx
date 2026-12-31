@@ -10,6 +10,7 @@ import React, { act, useEffect } from "react";
 import { Linking } from "react-native";
 import TestRenderer from "react-test-renderer";
 import AuthCallbackScreen from "../app/[locale]/auth/callback";
+import LoginScreen from "../app/[locale]/auth/login";
 import ReviewScreen from "../app/[locale]/restaurant/[restaurantId]/review";
 import ReviewFromMediaScreen from "../app/[locale]/restaurant/[restaurantId]/review-from-media/[dishMediaId]";
 import { useLoginGate } from "@/hooks/useLoginGate";
@@ -85,14 +86,18 @@ jest.mock("@/features/profile/hooks/useProfile", () => ({ useProfile: () => ({ c
 jest.mock("@/hooks/useAndroidHardwareBack", () => ({ useAndroidHardwareBack: jest.fn() }));
 jest.mock("@/components/ScreenHeader", () => ({ ScreenHeader: "ScreenHeader" }));
 jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: "LoadingIndicator" }));
+jest.mock("@/features/auth/components/LoginForm", () => ({ LoginForm: "LoginForm" }));
 
 let path = "";
-/** 画面が作られた回数。画面の名前ごとに数える */
+/** 残っている画面の枚数。画面の名前ごとに数える */
 const mounted: Record<string, number> = {};
+/** 作られた累計の回数。置き換えで作り直されると増える（枚数は 1 のままで、入力だけが失われる） */
+const created: Record<string, number> = {};
 const screen = (name: string) =>
 	function MockScreen() {
 		useEffect(() => {
 			mounted[name] = (mounted[name] ?? 0) + 1;
+			created[name] = (created[name] ?? 0) + 1;
 			return () => {
 				mounted[name] -= 1;
 			};
@@ -108,6 +113,7 @@ const Support = screen("応援");
 function SupportScreen() {
 	return useLoginGate(() => router.back()) ? <Support /> : null;
 }
+const Login = screen("ログイン");
 const routes: Record<string, React.ComponentType> = {
 	"[locale]/_layout": Layout,
 	"[locale]/(tabs)/_layout": () => <Tabs />,
@@ -121,7 +127,7 @@ const routes: Record<string, React.ComponentType> = {
 	"[locale]/support/[restaurantId]": SupportScreen,
 	"[locale]/onboarding/index": screen("使い方"),
 	"[locale]/onboarding/location": screen("位置情報"),
-	"[locale]/auth/login": screen("ログイン"),
+	"[locale]/auth/login": Login,
 	"[locale]/auth/callback": AuthCallbackScreen,
 };
 const context = Object.assign((id: string) => ({ default: routes[id.slice(2, -4)] }), {
@@ -150,6 +156,12 @@ const finishLogin = (next: string) =>
 			params: { locale: "ja-JP", intent: "signin", next, code: "code" },
 		} as never),
 	);
+/** 既存の画面から «ログイン» を押して、終わるまで */
+const login = async (next: string, opener: () => void) => {
+	await go(opener);
+	await go(() => router.push({ pathname: "/[locale]/auth/login", params: { locale: "ja-JP", next } } as never));
+	await finishLogin(next);
+};
 const count = (Screen: React.ComponentType) => tree.root.findAllByType(Screen).length;
 
 beforeEach(() => {
@@ -157,7 +169,8 @@ beforeEach(() => {
 	mockIsSignInCancelled = false;
 	mockSignInDelay = Promise.resolve();
 	mockSelectMedia.mockReset();
-	Object.keys(mounted).forEach((name) => delete mounted[name]);
+	for (const counts of [mounted, created]) Object.keys(counts).forEach((name) => delete counts[name]);
+	routes["[locale]/auth/login"] = Login;
 	jest.spyOn(Linking, "getInitialURL").mockResolvedValue(null);
 });
 afterEach(() => act(async () => tree.unmount()));
@@ -230,26 +243,58 @@ it("端末のリンクで callback がログイン画面の上に開いた場合
 	expect(mockSelectMedia).toHaveBeenCalledTimes(1);
 });
 
-it("ログインの処理を待つ間に元の画面へ戻っていれば、開き直さない", async () => {
+/** 追加の画面からログインし、処理が終わる前に、戻る操作で追加の画面へ戻る。返り値で処理を終える */
+const leaveWhileSigningIn = async (next: string) => {
 	let finish = () => {};
 	mockSignInDelay = new Promise((resolve) => (finish = resolve));
 	await open(STORE);
-	await go(() => router.push("/ja-JP/add-record" as never));
-	await finishLogin("/ja-JP/add-record");
-	await go(() => router.dismissTo("/ja-JP/add-record" as never));
-	await go(() => finish());
+	await login(next, () => router.push("/ja-JP/add-record" as never));
+	await go(() => router.back());
 	expect(path).toBe("/ja-JP/add-record");
-	expect(mounted["追加"]).toBe(1);
+	return () => go(() => finish());
+};
+
+it("ログインの処理を待つ間に元の画面へ戻っていれば、開き直さない", async () => {
+	const finish = await leaveWhileSigningIn("/ja-JP/add-record");
+	await finish();
+	expect(path).toBe("/ja-JP/add-record");
+	expect(created["追加"]).toBe(1);
 	await go(() => router.back());
 	expect(path).toBe(STORE);
 });
 
-/** 既存の画面から «ログイン» を押して、終わるまで */
-const login = async (next: string, opener: () => void) => {
-	await go(opener);
-	await go(() => router.push({ pathname: "/[locale]/auth/login", params: { locale: "ja-JP", next } } as never));
-	await finishLogin(next);
-};
+it.each([
+	["行き先が履歴にある", "/ja-JP/add-record"],
+	["行き先が履歴に無い", "/ja-JP/restaurant/store-2"],
+	["行き先が無い", ""],
+])("ログインの処理を待つ間に別の画面へ移っていれば、その画面を置き換えない（%s）", async (_name, next) => {
+	const finish = await leaveWhileSigningIn(next);
+	await go(() => router.push("/ja-JP/onboarding" as never));
+	await finish();
+	expect(path).toBe("/ja-JP/onboarding");
+	expect([created["使い方"], created["追加"]]).toEqual([1, 1]);
+	await go(() => router.back());
+	expect(path).toBe("/ja-JP/add-record");
+});
+
+it.each([
+	["店舗の記録", `${STORE}/review`, ReviewScreen, 1],
+	["応援", "/ja-JP/support/store-1", SupportScreen, 0],
+])(
+	"ログイン画面を開いている間にログインが成立した場合も、元の画面へ戻る（%s）",
+	async (_name, target, Screen, picks) => {
+		routes["[locale]/auth/login"] = LoginScreen;
+		await open(STORE);
+		await go(() => router.push(target as never));
+		expect(path).toBe("/ja-JP/auth/login");
+		await go(() => mockAuth.signIn());
+		expect(path).toBe(target);
+		expect(count(Screen)).toBe(1);
+		expect(mockSelectMedia).toHaveBeenCalledTimes(picks);
+		await go(() => router.back());
+		expect(path).toBe(STORE);
+	},
+);
 
 it.each([
 	["応援・報酬の画面", "/ja-JP/support/store-1", "/ja-JP/support/store-1", "応援"],

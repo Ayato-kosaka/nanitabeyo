@@ -26,7 +26,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router, useLocalSearchParams, usePathname } from "expo-router";
+import { router, useLocalSearchParams, useNavigation, usePathname } from "expo-router";
 import type { ExternalPathString } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 
@@ -34,7 +34,13 @@ import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { useAuth } from "@/contexts/AuthProvider";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 import { isGuestUser } from "@/lib/authGuest";
-import { resolveNextPath, resolvePostLoginTarget, shouldAutoLeaveLoginScreen } from "@/lib/authNext";
+import {
+	countStepsBackToNext,
+	resolveNextPath,
+	resolvePostLoginTarget,
+	shouldAutoLeaveLoginScreen,
+	type HistoryRoute,
+} from "@/lib/authNext";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
@@ -48,6 +54,7 @@ export default function LoginScreen() {
 	const { locale } = useLocale();
 	const { user, isAuthResolved } = useAuth();
 	const { colors } = useAppTheme();
+	const navigation = useNavigation();
 	const styles = useThemedStyles(createStyles);
 	// `next` は外部（URL / ディープリンク）から来る値。行き先として採用してよいかは
 	// lib/authNext.ts で検証する。ここでは生のまま受け取るだけにする
@@ -96,8 +103,15 @@ export default function LoginScreen() {
 			error_level: "log",
 			payload: { href },
 		});
+		// #2280 行き先がログイン画面を開いた画面なら、履歴に残っているその画面へ戻す。開き直すと 2 枚重なる
+		const history = navigation.getState() as { index: number; routes: HistoryRoute[] } | undefined;
+		const steps = history && nextPath ? countStepsBackToNext(history, nextPath, locale) : null;
+		if (steps) {
+			router.dismiss(steps);
+			return;
+		}
 		router.replace(href as ExternalPathString);
-	}, [isAuthResolved, user, pathname, nextPath, locale, logFrontendEvent]);
+	}, [isAuthResolved, user, pathname, nextPath, locale, logFrontendEvent, navigation]);
 
 	/**
 	 * #1486 §4【設計】「ログインせずに次へ進む」を出してよいか。

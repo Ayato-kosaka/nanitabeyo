@@ -1,5 +1,6 @@
 import type { SupportForm } from "@shared/contracts/supports";
 import React, { act } from "react";
+import { ScrollView, StyleSheet } from "react-native";
 import TestRenderer from "react-test-renderer";
 import { Palettes } from "@/constants/Palette";
 import i18n from "@/lib/i18n";
@@ -36,10 +37,15 @@ const form: SupportForm = {
 
 let tree: TestRenderer.ReactTestRenderer;
 const onPay = jest.fn();
+const onChangeAmount = jest.fn();
+const view = (hasFailed = false) => (
+	<SupportFormView form={form} isBusy={false} hasFailed={hasFailed} onChangeAmount={onChangeAmount} onPay={onPay} />
+);
 beforeEach(() => {
 	onPay.mockClear();
+	onChangeAmount.mockClear();
 	act(() => {
-		tree = TestRenderer.create(<SupportFormView form={form} isBusy={false} onPay={onPay} />);
+		tree = TestRenderer.create(view());
 	});
 });
 afterEach(() => act(() => tree.unmount()));
@@ -115,7 +121,7 @@ it("補助の選択を押すと、その額が入る", () => {
 
 it("支払いのページを開けなかったときは、ボタンの上に理由を表示する。額の誤りがあれば、そちらを先に示す", () => {
 	expect(has("support-pay-failed")).toBe(false);
-	act(() => tree.update(<SupportFormView form={form} isBusy={false} hasFailed onPay={onPay} />));
+	act(() => tree.update(view(true)));
 	expect(node("support-pay-failed", "children").props.children).toBe(
 		"支払いのページを開けませんでした。もう一度お試しください。",
 	);
@@ -123,6 +129,37 @@ it("支払いのページを開けなかったときは、ボタンの上に理�
 	type("1199");
 	expect(has("support-pay-failed")).toBe(false);
 	expect(has("support-amount-problem")).toBe(true);
+});
+
+it("額を変えたときだけ、変更を知らせる（支払いの失敗の文を消すため）", () => {
+	act(() => node("support-suggested-1200", "onPress").props.onPress());
+	type("1200");
+	expect(onChangeAmount).not.toHaveBeenCalled();
+	act(() => node("support-suggested-6000", "onPress").props.onPress());
+	expect(onChangeAmount).toHaveBeenCalledTimes(1);
+	type("1300");
+	expect(onChangeAmount).toHaveBeenCalledTimes(2);
+});
+
+it("失敗の文が出たら、その分だけ狭くなった本文を、最後の «集計の期間» が見える位置まで送る", () => {
+	const scrollToEnd = jest.spyOn(tree.root.findByType(ScrollView).instance, "scrollToEnd").mockImplementation(() => {});
+	act(() => tree.update(view()));
+	expect(scrollToEnd).not.toHaveBeenCalled();
+	act(() => tree.update(view(true)));
+	expect(scrollToEnd).toHaveBeenCalledTimes(1);
+});
+
+it("補助の選択の枠は、選択中の枠線が太い分だけ中を詰め、幅を変えない", () => {
+	const widthOf = (minor: number) => {
+		const { style } = node(`support-suggested-${minor}`, "accessibilityState").props;
+		const { borderWidth, paddingHorizontal } = StyleSheet.flatten(
+			typeof style === "function" ? style({ pressed: false }) : style,
+		);
+		return borderWidth + paddingHorizontal;
+	};
+	expect(widthOf(1200)).toBe(widthOf(2400));
+	act(() => node("support-suggested-6000", "onPress").props.onPress());
+	expect([widthOf(1200), widthOf(6000)]).toEqual([widthOf(2400), widthOf(2400)]);
 });
 
 it.each([

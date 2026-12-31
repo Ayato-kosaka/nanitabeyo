@@ -515,7 +515,7 @@ export default function SnsImportScreen() {
 			取り込み側だけ抜けていた。
 			*/
 			bumpMyDishesRevision();
-			showSnackbar(i18n.t("SnsImport.save.done"));
+			showSnackbar(i18n.t("SnsImport.save.done"), { above: "addButton" });
 			// 取り込んだものが並ぶ場所へ送る。戻るで取り込み画面へ戻らないよう replace する
 			router.replace(`/${locale}/my-dishes`);
 		} catch {

@@ -26,10 +26,13 @@ jest.mock("@/contexts/AuthProvider", () => ({
 
 let mockNext: string | undefined;
 let mockCanGoBack = false;
+/** 履歴に残っている画面。行き先と同じ画面がある場合の動きは、本物の履歴で loginReturn.test.tsx が固定する */
+let mockRoutes: { name: string }[] = [{ name: "auth/login" }];
 // #1736 いま表示されているルート。自動離脱は «ログイン画面に居るとき» だけ動く
 let mockPathname = "/ja-JP/auth/login";
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
+const mockDismiss = jest.fn();
 // ⚠️ `replace: mockReplace` と直接束縛しないこと。import 文は const 宣言より前へ巻き上げられるため、
 // このファクトリが走る時点では mockReplace がまだ未初期化で `is not a function` になる。
 // 呼び出し時に解決する形にして、宣言順に依存しないようにする
@@ -37,8 +40,10 @@ jest.mock("expo-router", () => ({
 	router: {
 		replace: (href: string) => mockReplace(href),
 		back: () => mockBack(),
+		dismiss: (count: number) => mockDismiss(count),
 		canGoBack: () => mockCanGoBack,
 	},
+	useNavigation: () => ({ getState: () => ({ index: mockRoutes.length - 1, routes: mockRoutes }) }),
 	useLocalSearchParams: () => ({ next: mockNext }),
 	usePathname: () => mockPathname,
 }));
@@ -117,6 +122,8 @@ beforeEach(() => {
 	mockPathname = "/ja-JP/auth/login";
 	mockReplace.mockClear();
 	mockBack.mockClear();
+	mockDismiss.mockClear();
+	mockRoutes = [{ name: "auth/login" }];
 	loginFormProps = null;
 });
 
@@ -148,6 +155,19 @@ describe("#1359 ログイン画面の auth ゲート", () => {
 
 		expect(mockReplace).toHaveBeenCalledTimes(1);
 		expect(mockReplace).toHaveBeenCalledWith("/ja-JP/review");
+	});
+
+	// 新しく開くと、同じ画面が 2 枚重なる
+	it("next が履歴に残っている元の画面なら、開き直さずにその画面へ戻る", async () => {
+		mockIsAuthResolved = true;
+		mockUser = { id: "user-1", is_anonymous: false };
+		mockNext = "/ja-JP/review";
+		mockRoutes = [{ name: "review" }, { name: "auth/login" }];
+
+		await render();
+
+		expect(mockDismiss.mock.calls).toEqual([[1]]);
+		expect(mockReplace).not.toHaveBeenCalled();
 	});
 
 	it("next が外部 URL なら採用せずマイページへ倒す", async () => {

@@ -83,7 +83,7 @@ describe("応援の結果", () => {
 	it("分配済みは、人数と報酬の合計と日付を出す", () => {
 		show({ status: "distributed", distribution: { people: 7, totalMinor: 1234, on: "2027-01-24" } });
 		expect(texts()).toContain("投稿した7人へ、合計 1,234円を分配しました");
-		expect(texts()).toContain("1月24日(日)");
+		expect(texts()).toContain("分配日\u20031月24日(日)|集計の期間\u2003");
 		expect(texts()).not.toContain("残り");
 	});
 
@@ -98,7 +98,7 @@ describe("応援の結果", () => {
 
 	it("投稿が無く全額を返金したときは、返金した額と日付を出し、投稿と数は出さない", () => {
 		show({ status: "refunded", newPostCount: 0, posts: [], refund: { totalMinor: 4321, on: "2027-01-24" } });
-		expect(texts()).toContain("対象の投稿がなかったため、\n4,321円を全額返金しました");
+		expect(texts()).toContain("対象の投稿がなかったため、\n4,321円を全額返金しました|返金日\u20031月24日(日)|");
 		expect(has("support-counts")).toBe(false);
 		expect(has("support-posts")).toBe(false);
 	});

@@ -68,7 +68,10 @@ jest.mock("@/hooks/useScreenTrace", () => ({ useScreenTrace: () => {} }));
 // 実 supabase クライアントを触らせないため、ここで差し替える
 const mockCallBackend = jest.fn();
 jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: mockCallBackend }) }));
-jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+const mockShowSnackbar = jest.fn();
+jest.mock("@/contexts/SnackbarProvider", () => ({
+	useSnackbar: () => ({ showSnackbar: (...input: unknown[]) => mockShowSnackbar(...input) }),
+}));
 jest.mock("@/contexts/AuthProvider", () => ({ useAuth: () => ({ user: { is_anonymous: false } }) }));
 // #1375 実機確認の回帰: 現在地が取れる前提で «エリアを付けて resolve を叩く» ことを見る
 jest.mock("@/hooks/useCurrentLocationPosition", () => ({
@@ -707,6 +710,8 @@ describe("#1375 取り込みの直後は my-dishes のキャッシュを捨て�
 
 		// 取り込み本体が呼ばれていること（前提の確認。ここが false ならテストの組み方が悪い）
 		expect(mockCallBackend).toHaveBeenCalledWith("v1/dish-media/imports", expect.anything());
+		// 移った先の «＋» に、知らせを重ねない
+		expect(mockShowSnackbar).toHaveBeenLastCalledWith("SnsImport.save.done", { above: "addButton" });
 		// 本題: 版が上がっていること
 		expect(useMyDishesRevisionStore.getState().revision).toBe(before + 1);
 	});

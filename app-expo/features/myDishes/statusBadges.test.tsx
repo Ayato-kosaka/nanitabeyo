@@ -122,11 +122,16 @@ describe("#1375 / #1834 食べたい=オレンジ / 食べた=緑 の内訳表�
 		expect(labels(mixed)).toContain("Rewards.legend");
 		expect(countOf(mixed, "my-dishes-map-tile-reward")).toBe(1);
 
-		// 報酬の額が ＋ に隠れる位置で止まらないよう、報酬があるときだけ、一覧を ＋（幅 56・右の余白 16）の手前で終える
-		const listRight = (tree: TestRenderer.ReactTestRenderer) =>
-			StyleSheet.flatten(tree.root.findByType(FlatList).props.style)?.marginRight;
-		expect(listRight(plain)).toBeUndefined();
-		expect(listRight(mixed)).toBeGreaterThanOrEqual(56 + 16);
+		// 報酬の文は、各行 1 行に収め、入り切らない分は末尾を省略する
+		const lines = mixed.root.findByProps({ testID: "my-dishes-map-tile-reward" }).findAllByType(Text);
+		expect(lines.map((line) => line.props.numberOfLines)).toEqual(lines.map(() => 1));
+
+		// 写真の一覧は、報酬の有無によらず画面の右端まで続ける。右の空きは、最後のタイルの後ろにだけ置く
+		const list = (tree: TestRenderer.ReactTestRenderer) => tree.root.findByType(FlatList).props;
+		expect(StyleSheet.flatten(list(mixed).style)?.marginRight).toBeUndefined();
+		expect(StyleSheet.flatten(list(mixed).contentContainerStyle)).toEqual(
+			StyleSheet.flatten(list(plain).contentContainerStyle),
+		);
 	});
 
 	it("地図の帯タイルは pin.counts をそのまま出し、0 件の側は描かない", () => {

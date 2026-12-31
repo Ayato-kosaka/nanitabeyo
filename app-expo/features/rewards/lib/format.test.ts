@@ -73,6 +73,19 @@ describe("報酬の書き方", () => {
 		},
 	);
 
+	it.each(["ja-JP", "en-US", "ko-KR", "zh-CN", "es-ES", "fr-FR", "hi-IN", "ar-SA"])(
+		"地図の下のタイルは、%s でも «合計» と «額・残りの日数» の 2 行にし、額を先に書く",
+		(locale) => {
+			i18n.locale = locale;
+			const format = rewardFormat(locale);
+			const [words, rest, ...more] = format.tile(reward(288));
+			expect(words).toBe(format.pin(reward(288)).split("\n")[0]);
+			expect(rest!.startsWith(format.amount(reward(288)))).toBe(true);
+			expect(rest!.endsWith(format.left(reward(288)))).toBe(true);
+			expect(more).toEqual([]);
+		},
+	);
+
 	it("英語は単数と複数を書き分ける", () => {
 		i18n.locale = "en-US";
 		const format = rewardFormat("en-US");

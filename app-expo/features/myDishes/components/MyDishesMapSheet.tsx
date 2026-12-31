@@ -101,11 +101,14 @@ const PinTile = memo(function PinTile({ pin, onPress }: { pin: MyDishMapPin; onP
 			<Text style={styles.tileLabel} numberOfLines={2}>
 				{pin.restaurant.name}
 			</Text>
-			{/* タイルの幅では 1 行に収まらないため、合計と残りの日数で行を分ける */}
+			{/* 入り切らない分は、残りの日数の末尾から省略する */}
 			{pin.reward && (
 				<View testID="my-dishes-map-tile-reward">
-					<Text style={styles.tileReward}>{rewardFormat.total(pin.reward)}</Text>
-					<Text style={styles.tileReward}>{rewardFormat.left(pin.reward)}</Text>
+					{rewardFormat.tile(pin.reward).map((line) => (
+						<Text key={line} style={styles.tileReward} numberOfLines={1}>
+							{line}
+						</Text>
+					))}
 				</View>
 			)}
 		</Pressable>
@@ -172,8 +175,7 @@ export function MyDishesMapSheet({
 				renderItem={renderItem}
 				horizontal
 				showsHorizontalScrollIndicator={false}
-				style={showsReward && styles.listBesideAdd}
-				contentContainerStyle={[styles.listContent, showsReward && styles.listContentBesideAdd]}
+				contentContainerStyle={styles.listContent}
 				// ピンは最大 300 件来る。画面に見えるのは数枚なので、マウントを絞らないと
 				// Map と合わせて同じサムネイルを二重に一括取得してしまう（独立レビュー指摘）
 				initialNumToRender={5}
@@ -244,13 +246,6 @@ const createStyles = (c: Palette) =>
 			// #1375（5 巡目・デザインレビュー #8）右下の FAB（＋、56pt + 右余白 16）が
 			// 最後のタイルと店名を隠していた。タイルが FAB の下へ入らないよう右を空ける
 			paddingRight: 88,
-		},
-		// #2280 途中で止めたタイルの報酬の額が ＋ に隠れないよう、一覧ごと ＋ の手前で終える
-		listBesideAdd: {
-			marginRight: 80,
-		},
-		listContentBesideAdd: {
-			paddingRight: 8,
 		},
 		tile: {
 			width: TILE_WIDTH,

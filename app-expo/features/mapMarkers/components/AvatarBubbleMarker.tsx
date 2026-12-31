@@ -50,7 +50,7 @@ const IMAGE_SIZE_OFFSET = BORDER_WIDTH * 2;
  */
 const LABEL_MAX_WIDTH = 84;
 /** #2280 ピンの下の文字のために空ける高さ。文字は 3 行まで */
-const LABEL_AREA_HEIGHT = 49;
+const LABEL_AREA_HEIGHT = 50;
 
 type Props = RNMarkerProps & {
 	uri?: string;

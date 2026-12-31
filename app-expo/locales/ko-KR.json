@@ -1772,6 +1772,7 @@
 		"accountLead": "아직 입금 계좌가 등록되지 않았습니다",
 		"accountNote": "결제 회사의 페이지에서 계좌를 등록합니다.",
 		"startRegistration": "등록 페이지 열기",
+		"accountRegistered": "입금 계좌를 등록했습니다",
 		"pointsTitle": "점수 규칙",
 		"howLead": "응원 금액의 {{percent}}%를 {{days}}일간의 점수에 따라 게시한 사람끼리 나눕니다.",
 		"withLedger": "예약 장부를 사용하는 가게",
@@ -1831,7 +1832,9 @@
 		"nowDays": "응원 후 {{n}}일",
 		"beforeDays": "응원 전 {{n}}일",
 		"distributed": "게시한 {{n}}명에게 합계 {{amount}}을 분배했습니다",
+		"distributedOn": "분배일",
 		"refunded": "대상 게시물이 없어 {{amount}}을 전액 환불했습니다",
+		"refundedOn": "환불일",
 		"refundedNoCount": "게시물에서 지도를 연 사람 등이 0명이어서 {{amount}}을 전액 환불했습니다"
 	}
 }

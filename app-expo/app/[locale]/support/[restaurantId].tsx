@@ -73,6 +73,7 @@ function SupportForm({ restaurantId }: { restaurantId: string }) {
 					form={form}
 					isBusy={isBusy}
 					hasFailed={hasFailed}
+					onChangeAmount={() => setHasFailed(false)}
 					onPay={(amount) => void pay(amount, form.currency)}
 				/>
 			)}

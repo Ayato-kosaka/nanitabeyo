@@ -13,7 +13,7 @@
 不要になったわけではない。加えてフォーカスした入力欄まで運ぶスクロール（scrollToField）は
 KeyboardAvoidingView では代替できない、このコンポーネント固有の役割である。
 */
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useImperativeHandle, useRef } from "react";
 import { Keyboard } from "react-native";
 import { StyleSheet, ScrollView, View, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,10 +22,13 @@ import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 export function KeyboardAwareForm<K extends readonly string[]>({
 	fields,
 	bottomNode,
+	scrollViewRef,
 	children,
 }: {
 	fields: K;
 	bottomNode?: React.ReactNode;
+	/** 利用する側から本文を送るときに渡す */
+	scrollViewRef?: React.Ref<ScrollView>;
 	children: (helpers: {
 		recordY: (key: K[number]) => (e: any) => void;
 		onFocusFactory: (key: K[number]) => () => void;
@@ -68,6 +71,7 @@ export function KeyboardAwareForm<K extends readonly string[]>({
 	const keyboardInset = useKeyboardInset();
 
 	const scrollRef = useRef<ScrollView>(null);
+	useImperativeHandle(scrollViewRef, () => scrollRef.current!, []);
 
 	// ScrollView 直下の Y 座標を onLayout で保存
 	const fieldYRef = useRef<Record<FieldKey, number>>(

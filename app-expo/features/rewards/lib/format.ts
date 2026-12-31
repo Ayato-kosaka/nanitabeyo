@@ -35,8 +35,8 @@ export type RewardFormat = {
 	amount: (reward: RewardOffer) => string;
 	/** «報酬の合計» と «1,234円» の 2 行。料理の写真の下に出すため、料理の値段とも、1 件の投稿で受け取る額とも読まれない書き方にする */
 	pin: (reward: RewardOffer) => string;
-	/** 報酬の合計 1,234円。幅の狭い、地図のシートのタイルだけで使う */
-	total: (reward: RewardOffer) => string;
+	/** «報酬の合計» と «1,234円・残り12日» の行。幅の狭い、地図のシートのタイルだけで使う */
+	tile: (reward: RewardOffer) => string[];
 	/** 合計 1,234円を投稿した人で分配。1 件の投稿で全額を受け取れると読まれない書き方 */
 	split: (reward: RewardOffer) => string;
 	/** 応援 1,234円 */
@@ -76,7 +76,7 @@ export function rewardFormat(locale: string): RewardFormat {
 	const money = (amountMinor: number, currency: string) =>
 		currency === "JPY" ? i18n.t("Rewards.yen", { amount: yen(amountMinor) }) : booking.money(amountMinor, currency);
 	const amount = ({ totalMinor, currency }: RewardOffer) => money(totalMinor, currency);
-	const total = (reward: RewardOffer) => i18n.t("Rewards.total", { amount: amount(reward) });
+	const pin = (reward: RewardOffer) => i18n.t("Rewards.pin", { amount: amount(reward) });
 	const split = (reward: RewardOffer) => i18n.t("Rewards.split", { amount: amount(reward) });
 	const left = (reward: Ending) => {
 		const n = rewardDaysLeft(reward);
@@ -87,12 +87,12 @@ export function rewardFormat(locale: string): RewardFormat {
 	return {
 		money,
 		amount,
-		pin: (reward) => i18n.t("Rewards.pin", { amount: amount(reward) }),
-		total,
+		pin,
+		tile: (reward) => join(pin(reward), left(reward)).split("\n"),
 		split,
 		support: (amountMinor, currency) => i18n.t("Rewards.supportAmount", { amount: money(amountMinor, currency) }),
 		left,
-		headline: (reward) => join(total(reward), left(reward)),
+		headline: (reward) => join(i18n.t("Rewards.total", { amount: amount(reward) }), left(reward)),
 		rewardSplit: (reward) => i18n.t("Rewards.rewardSplit", { amount: amount(reward) }),
 		summary: (reward) => join(split(reward), left(reward)),
 		join,

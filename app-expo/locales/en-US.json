@@ -1772,6 +1772,7 @@
 		"accountLead": "No payout account registered yet",
 		"accountNote": "You register your account on the payment company's page.",
 		"startRegistration": "Open the registration page",
+		"accountRegistered": "Payout account registered",
 		"pointsTitle": "How points work",
 		"howLead": "{{percent}}% of the support is shared among people who post, based on points over {{days}} days.",
 		"withLedger": "Uses our reservation book",
@@ -1831,7 +1832,9 @@
 		"nowDays": "{{n}} days after",
 		"beforeDays": "{{n}} days before",
 		"distributed": "{{amount}} in total was shared among {{n}} people who posted",
+		"distributedOn": "Shared on",
 		"refunded": "There were no eligible posts, so {{amount}} was refunded in full",
+		"refundedOn": "Refunded on",
 		"refundedNoCount": "No one opened the map, made a reservation or visited from the posts, so {{amount}} was refunded in full"
 	}
 }

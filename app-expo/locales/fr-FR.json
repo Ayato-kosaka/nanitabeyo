@@ -1772,6 +1772,7 @@
 		"accountLead": "Aucun compte bancaire enregistré",
 		"accountNote": "Vous enregistrez votre compte sur la page de la société de paiement.",
 		"startRegistration": "Ouvrir la page d'enregistrement",
+		"accountRegistered": "Compte bancaire enregistré",
 		"pointsTitle": "Règle des points",
 		"howLead": "{{percent}} % du soutien est réparti entre les auteurs, selon les points obtenus en {{days}} jours.",
 		"withLedger": "Avec notre cahier de réservations",
@@ -1831,7 +1832,9 @@
 		"nowDays": "{{n}} jours après",
 		"beforeDays": "{{n}} jours avant",
 		"distributed": "{{amount}} au total ont été répartis entre {{n}} auteurs",
+		"distributedOn": "Date de répartition",
 		"refunded": "Aucune publication éligible : {{amount}} ont été remboursés intégralement",
+		"refundedOn": "Date de remboursement",
 		"refundedNoCount": "Personne n’a ouvert la carte, réservé ni visité depuis les publications : {{amount}} ont été remboursés intégralement"
 	}
 }

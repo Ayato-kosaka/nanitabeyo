@@ -34,6 +34,7 @@ push より先にストアへ入れておけば遷移先は API を引かずに�
 `app/` 配下に置いたテストは expo-router がルートとして拾ってしまうため、ここに置いている。
 */
 import React, { act } from "react";
+import { StyleSheet } from "react-native";
 import TestRenderer from "react-test-renderer";
 
 /** push と upsert の «呼び出し順» を 1 本の列で観測する（この 2 つの順序が検証対象） */
@@ -433,7 +434,7 @@ describe("#1375 «お店を探す»（pick モード）のピン", () => {
 	 * ⚠️ #1629 で取得は **デバウンス**されるようになった。表示域を渡すだけでは飛ばないので、
 	 * ここで待ち時間ぶん進める（この待ちを消すと «取得しない» ように見えて赤くなる）。
 	 */
-	const settleRegion = async (tree: TestRenderer.ReactTestRenderer) => {
+	const settleRegion = async (tree: TestRenderer.ReactTestRenderer, change: Record<string, number> = {}) => {
 		const map = tree.root.find((node) => node.props?.testID === "map-view");
 		await act(async () => {
 			await map.props.onRegionChange({
@@ -441,6 +442,7 @@ describe("#1375 «お店を探す»（pick モード）のピン", () => {
 				longitude: 139.76,
 				latitudeDelta: 0.05,
 				longitudeDelta: 0.05,
+				...change,
 			});
 		});
 		await act(async () => {
@@ -536,11 +538,30 @@ describe("#1375 «お店を探す»（pick モード）のピン", () => {
 
 		await press(tree, "restaurant-pin");
 
-		expect(tree.root.findAll((node) => node.props?.testID === "select-restaurant-pick-confirm").length).toBeGreaterThan(
-			0,
-		);
+		const bar = tree.root.findAll((node) => node.props?.testID === "select-restaurant-pick-confirm");
+		expect(bar.length).toBeGreaterThan(0);
+		// 地図の下端には、地図の提供元の著作権の表示がある。帯は地図に重ねず、地図の下に並べる
+		expect(StyleSheet.flatten(bar[0]!.props.style).position).toBeUndefined();
 		// **まだ確定していない**（画面を離れない）
 		expect(mockBack).not.toHaveBeenCalled();
+	});
+
+	it("帯を出して地図の高さだけが変わっても、近くの店舗を取り直さない", async () => {
+		mockRouteParams.current = { mode: "pick" };
+		mockCallBackend.mockImplementation((path: string) =>
+			Promise.resolve(path === "v1/restaurants/search" ? nearby(1) : { data: [SAVED] }),
+		);
+		const searches = () => mockCallBackend.mock.calls.filter(([path]) => path === "v1/restaurants/search").length;
+
+		const tree = await render(<SelectRestaurantScreen />);
+		await settleRegion(tree);
+		await press(tree, "restaurant-pin");
+		expect(searches()).toBe(1);
+		await settleRegion(tree, { latitudeDelta: 0.042 });
+		expect(searches()).toBe(1);
+		// 倍率が変わったときは、これまでどおり取り直す
+		await settleRegion(tree, { latitudeDelta: 0.021, longitudeDelta: 0.025 });
+		expect(searches()).toBe(2);
 	});
 
 	it("カードの «このお店にする» で確定して前の画面へ戻る", async () => {

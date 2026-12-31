@@ -1772,6 +1772,7 @@
 		"accountLead": "振込先はまだ登録されていません",
 		"accountNote": "決済会社のページで口座を登録します。",
 		"startRegistration": "登録のページを開く",
+		"accountRegistered": "振込先を登録しました",
 		"pointsTitle": "点数の決まり",
 		"howLead": "応援額の{{percent}}%を、{{days}}日間の点数に応じて、投稿した人で分けます。",
 		"withLedger": "予約台帳を\n使っている店舗",
@@ -1831,7 +1832,9 @@
 		"nowDays": "応援の後の{{n}}日",
 		"beforeDays": "応援の前の{{n}}日",
 		"distributed": "投稿した{{n}}人へ、合計 {{amount}}を分配しました",
+		"distributedOn": "分配日",
 		"refunded": "対象の投稿がなかったため、\n{{amount}}を全額返金しました",
+		"refundedOn": "返金日",
 		"refundedNoCount": "地図を開いた人などが0人だったため、\n{{amount}}を全額返金しました"
 	}
 }

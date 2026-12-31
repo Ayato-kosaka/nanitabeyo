@@ -1772,6 +1772,7 @@
 		"accountLead": "尚未登记收款账户",
 		"accountNote": "在支付公司的页面登记账户。",
 		"startRegistration": "打开登记页面",
+		"accountRegistered": "已登记收款账户",
 		"pointsTitle": "分数规则",
 		"howLead": "支持金额的{{percent}}%，按{{days}}天内的分数由投稿的人分配。",
 		"withLedger": "使用预订台账的店铺",
@@ -1831,7 +1832,9 @@
 		"nowDays": "支持后的{{n}}天",
 		"beforeDays": "支持前的{{n}}天",
 		"distributed": "已向投稿的{{n}}人分配合计{{amount}}",
+		"distributedOn": "分配日",
 		"refunded": "由于没有符合条件的投稿，已全额退还{{amount}}",
+		"refundedOn": "退款日",
 		"refundedNoCount": "由于没有人从投稿打开地图、预订或到店，已全额退还{{amount}}"
 	}
 }

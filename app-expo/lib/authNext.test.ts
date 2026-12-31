@@ -240,4 +240,16 @@ describe("countStepsBackToNext", () => {
 	])("%s → %#", (_name, routes, next, expected) => {
 		expect(countStepsBackToNext({ index: routes.length - 1, routes }, next, "ja-JP")).toBe(expected);
 	});
+
+	it("Array.prototype.findLastIndex の無いブラウザでも動く", () => {
+		const original = Array.prototype.findLastIndex;
+		// @ts-expect-error 古いブラウザを再現する
+		delete Array.prototype.findLastIndex;
+		try {
+			const routes = [store, review("a"), callback];
+			expect(countStepsBackToNext({ index: 2, routes }, "/ja-JP/restaurant/a/review", "ja-JP")).toBe(1);
+		} finally {
+			Object.defineProperty(Array.prototype, "findLastIndex", { value: original, configurable: true, writable: true });
+		}
+	});
 });

@@ -67,7 +67,6 @@ const RULES = {
 		find: shadowUses,
 		allow: {
 			"app/[locale]/(tabs)/my-dishes/index.tsx": [1, "一覧と地図の上に重なる追加の丸いボタン"],
-			"app/[locale]/(tabs)/my-dishes/select-restaurant.tsx": [1, "地図の上に重なる店の確認"],
 			"app/[locale]/(tabs)/profile/search-results.tsx": [1, "地図の上の閉じるボタン"],
 			"app/[locale]/(tabs)/search/result.tsx": [2, "地図の上の閉じるボタンと共有ボタン"],
 			"app/[locale]/contribution-tasks/dish-category-manual-image-supply.tsx": [2, "写真の上の文字"],
