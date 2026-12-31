@@ -82,7 +82,7 @@ describe('#1629 集計より前に候補を絞っている（索引に乗って�
     // どちらも «絞ってから集計する» ために LIMIT が候補側に居ること
     expect(source).toMatch(/ORDER BY\s+sr\.last_saved_at DESC\s+LIMIT /);
     expect(source).toMatch(
-      /ORDER BY pc\.post_count DESC, hit\.distance_m ASC LIMIT /,
+      /ORDER BY h\.post_count DESC, h\.distance_m ASC, h\.id ASC LIMIT /,
     );
   });
 
@@ -116,7 +116,7 @@ describe('#1629 集計より前に候補を絞っている（索引に乗って�
       /FROM dish_media dm\s+JOIN dishes d ON d\.id = dm\.dish_id/,
     );
     expect(source).toMatch(
-      /ORDER BY pc\.post_count DESC, hit\.distance_m ASC LIMIT /,
+      /ORDER BY h\.post_count DESC, h\.distance_m ASC, h\.id ASC LIMIT /,
     );
   });
 });

@@ -53,7 +53,7 @@ export function DishCategoryGroupVoteResultHeader({ session, participants, onCop
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
-			paddingHorizontal: 20,
+			paddingHorizontal: 16,
 			paddingTop: 20,
 			paddingBottom: 16,
 			borderBottomWidth: StyleSheet.hairlineWidth,

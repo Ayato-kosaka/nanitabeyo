@@ -30,6 +30,7 @@ import { useDishMediaBackgroundImageResources } from "@/features/dishMedia/hooks
 import { computePreloadIds } from "@/features/dishMedia/preloadWindow";
 import { useContentWidth } from "@/hooks/useContentWidth";
 import { useSheetBottomPadding } from "@/hooks/useSheetBottomPadding";
+import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 
 // #958 【修正】カルーセルの幅は window 実幅ではなく中央カラム幅に追従させる必要があるため、
@@ -525,7 +526,6 @@ export default function DishMediaMap({
 						// 地図の上に浮くボタン。地図タイルが常にライト配色のため、テーマで振らない（FixedColors 参照）
 						labelStyle={{ color: FixedColors.brandOnMap }}
 						colors={[FixedColors.brandTintOnMap, FixedColors.brandTintOnMap]}
-						shadowColor="transparent"
 						borderRadius={8}
 					/>
 				</View>
@@ -603,11 +603,7 @@ const styles = StyleSheet.create({
 		height: 5,
 		borderRadius: 2.5,
 		backgroundColor: HANDLE_COLOR,
-		shadowColor: FixedColors.shadow,
-		shadowOffset: { width: 0, height: 1 },
-		shadowOpacity: 0.55,
-		shadowRadius: 3,
-		elevation: 4,
+		...overlayShadow,
 	},
 	// #638 【設計】フローティングボタンコンテナ（カード上部に配置）
 	floatingButtonContainer: {
@@ -627,11 +623,7 @@ const styles = StyleSheet.create({
 		flex: 1,
 		borderRadius: 24,
 		overflow: "hidden",
-		shadowColor: FixedColors.shadow,
-		shadowOffset: { width: 0, height: 0 },
-		shadowOpacity: 0.3,
-		shadowRadius: 32,
-		elevation: 12,
+		...overlayShadow,
 	},
 	centerContainer: {
 		flex: 1,

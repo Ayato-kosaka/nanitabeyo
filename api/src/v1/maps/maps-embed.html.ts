@@ -51,7 +51,9 @@ export function buildMapsEmbedSrc({
   url.searchParams.set('q', q);
   if (center) url.searchParams.set('center', center);
   if (zoom != null) url.searchParams.set('zoom', String(zoom));
-  if (hl) url.searchParams.set('hl', hl);
+  // #843 【設計】Maps Embed API の言語の指定は `language`。通常の Google マップの URL で使う `hl` を渡すと、
+  // 400（Unexpected parameter 'hl'）になり、地図が表示されない
+  if (hl) url.searchParams.set('language', hl);
   return url.toString();
 }
 

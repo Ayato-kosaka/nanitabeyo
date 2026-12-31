@@ -12,6 +12,7 @@
 # 接続先は Postgres の標準の環境変数で変える。
 #   PGHOST=/tmp  PGPORT=55440  PGUSER=postgres  （PGPASSWORD は要るときだけ）
 #   DB_SCHEMA=dev   既存の表を置くスキーマ（本番は public）
+#   MIGRATION_DIR=… 別の時点の migration を流すとき（ER 図の差分）。省略すると infra/supabase/migrations
 #
 # 【設計】
 # - 雛形は infra/supabase/migrations を **先頭から全部** 流して作る。search_path の決め方は
@@ -27,7 +28,7 @@ export PGOPTIONS="${PGOPTIONS:---client-min-messages=warning}"
 SCHEMA="${DB_SCHEMA:-dev}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-MIGRATIONS="$ROOT/infra/supabase/migrations"
+MIGRATIONS="${MIGRATION_DIR:-$ROOT/infra/supabase/migrations}"
 
 [[ "$SCHEMA" =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "DB_SCHEMA が不正です: $SCHEMA" >&2; exit 1; }
 
@@ -126,7 +127,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

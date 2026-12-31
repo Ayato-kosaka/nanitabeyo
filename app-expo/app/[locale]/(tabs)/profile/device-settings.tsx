@@ -18,15 +18,14 @@
 ⚠️ ここに BlurModal を置かないこと（理由は profile/index.tsx 冒頭の Portal.Host の注意書きと同じ）。
 */
 import React, { useCallback } from "react";
-import { StyleSheet, ScrollView, Text } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { StyleSheet, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
-import { Card } from "@/components/Card";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 import type { Palette } from "@/constants/Palette";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Section } from "@/components/Section";
 import { SettingsMenuItem } from "@/features/settings/components/SettingsMenuItem";
 import { SettingsToggleItem } from "@/features/settings/components/SettingsToggleItem";
 import { setHapticsEnabled } from "@/features/settings/hapticsSettingsStore";
@@ -41,7 +40,6 @@ import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function DeviceSettingsScreen() {
 	const styles = useThemedStyles(createStyles);
-	const { colors } = useAppTheme();
 	useScreenTrace("DeviceSettings");
 
 	const { lightImpact } = useHaptics();
@@ -120,7 +118,7 @@ export default function DeviceSettingsScreen() {
 	);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					title={i18n.t("Settings.deviceSettings.title")}
@@ -144,7 +142,7 @@ export default function DeviceSettingsScreen() {
 					  表示テーマは 3 択ラジオを直置きせず `profile/theme` へ送る（同じくオーナー指示）。
 					  これで «この画面に並ぶのは 1 行 1 設定» という形が揃う。
 					*/}
-					<Card style={styles.card}>
+					<Section rows divider>
 						<SettingsMenuItem
 							label={i18n.t("Settings.language.navigationLabel")}
 							onPress={handleNavigateToLanguage}
@@ -164,9 +162,9 @@ export default function DeviceSettingsScreen() {
 							testID="settings-theme"
 							accessibilityRole="link"
 						/>
-					</Card>
+					</Section>
 					{/* #2280 «PR» の表示がある投稿を除く設定 */}
-					<Card style={styles.card}>
+					<Section rows>
 						<SettingsToggleItem
 							label={i18n.t("Settings.sponsoredPosts.title")}
 							description={i18n.t("Settings.sponsoredPosts.description")}
@@ -175,22 +173,19 @@ export default function DeviceSettingsScreen() {
 							isLast
 							testID="settings-sponsored-posts"
 						/>
-					</Card>
+					</Section>
 				</ScrollView>
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
-/*
-#1504 【修正】画面の地を直書きしていたため、**ダークでもカードの外側が白のまま**だった
-（エビデンス撮影で実測: 地 rgb(251,252,252)）。カードとヘッダーだけがテーマに追従し、
-その周りが白いという絵になっていた。
-*/
+/* 画面の地は、行の並ぶ面と同じ `surface` にする。直書きするとダークで外側だけ白く残る */
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: colors.surface,
 		},
 		safeArea: {
 			flex: 1,
@@ -208,8 +203,5 @@ const createStyles = (colors: Palette) =>
 			paddingHorizontal: 16,
 			paddingTop: 8,
 			paddingBottom: 12,
-		},
-		card: {
-			padding: 0,
 		},
 	});

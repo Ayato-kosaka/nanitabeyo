@@ -20,6 +20,12 @@ import { DishMediaEntryEntity } from '../dish-media/dish-media.repository';
 import { USABLE_DISH_MEDIA_CONDITIONS } from '../dish-media/usable-dish-media-filter';
 import { roundToOneDecimal } from '../../core/utils/backend-utils';
 
+/**
+ * #2087 【性能】この半径（m）以下では、半径内の店舗を先に取り出してから投稿数を数える。
+ * 1km 以内なら密集した地域でも全件を読む量が限られ、全店舗の投稿を集計するより速い。広いと逆転する。
+ */
+const RADIUS_FIRST_MAX_M = 1_000;
+
 /** 日付だけを渡す。時刻つきで渡すと、DB の接続の時間帯によって前後の日になる */
 const isoDate = (at: Date): string => at.toISOString().slice(0, 10);
 
@@ -483,7 +489,8 @@ export class RestaurantsRepository {
       ⚠️ 距離順の経路（店名検索 / 住所照合 = orderByDistance）は従来どおり **KNN のみ**である。
 
       ⚠️ **索引の申し送り（未適用。migration はオーナー承認制なのでここでは作らない）。**
-         投稿枠は «生存している dish_media → dishes → restaurants» を辿って店ごとに数える。
+         投稿枠は «生存している dish_media → dishes → restaurants» を辿って店ごとに数える
+         （半径が RADIUS_FIRST_MAX_M 以下のときだけは、半径内の店舗から数える。#2087）。
          いま効くのは `idx_dish_media_alive_dish (dish_id) WHERE deleted_at IS NULL` と
          `idx_dishes_restaurant (restaurant_id)` で、**dish_media の行数に比例**して重くなる。
          投稿が数百万行に育ったら、次のどちらかが要る:
@@ -524,6 +531,151 @@ export class RestaurantsRepository {
             JOIN dish_media dm2 ON dm2.dish_id = d2.id AND dm2.deleted_at IS NULL AND dm2.owner_store_id IS NULL
             WHERE d2.restaurant_id = b.id
           )`;
+    /*
+      #2087 投稿枠（posted）は、半径で 2 通りに分ける。どちらも «半径内で投稿がある店舗を、
+      投稿の多い順 → 近い順に limit 件» を返し、店舗と順序は同じである。
+
+      【性能】分ける前は «広いとき» の形だけだった。再現環境では、半径が小さいと、投稿がある店舗を
+      1 件ずつ探すときにプランナが主キーではなく位置索引を選び、**同じ半径内の店舗を、
+      投稿がある店舗の数だけ読み直した**（半径 200m で 20 秒以上）。
+    */
+    const postedCte =
+      radiusInMeters <= RADIUS_FIRST_MAX_M
+        ? Prisma.sql`
+      in_radius AS MATERIALIZED (
+        -- 半径内の店舗を位置索引で 1 回だけ取り出す。行数は RADIUS_FIRST_MAX_M で頭打ちになる
+        SELECT r.id, ST_Distance(r.location, ${originPoint}) AS distance_m
+        FROM restaurants r
+        WHERE ST_DWithin(r.location, ${originPoint}, ${radiusInMeters})
+          ${nameFilter}
+      ),
+      posted AS (
+        SELECT i.id, pc.post_count, i.distance_m
+        FROM in_radius i
+        JOIN LATERAL (
+          SELECT COUNT(*)::int AS post_count
+          FROM dishes d
+          -- #1513 削除済みの投稿は数えない。#2247 店舗が登録した写真も数えない
+          JOIN dish_media dm ON dm.dish_id = d.id AND dm.deleted_at IS NULL AND dm.owner_store_id IS NULL
+          WHERE d.restaurant_id = i.id
+        ) pc ON pc.post_count > 0
+        -- 最終 ORDER BY と同じ順序で «どの limit 件を残すか» を決める
+        ORDER BY pc.post_count DESC, i.distance_m ASC, i.id ASC LIMIT ${limitSql}
+      )`
+        : Prisma.sql`
+      post_counts AS MATERIALIZED (
+        /*
+          #1629 【設計】**投稿数の集計は «restaurants と混ぜずに» 1 回で終わらせる。**
+
+          最初の実装は dish_media / dishes / restaurants を 1 つの WHERE に混ぜ、
+          そこへ半径（ST_DWithin）まで入れていた。全国規模の半径では restaurants の
+          ほぼ全件が条件を満たすため、プランナは «restaurants → dishes → dish_media» の
+          順に nested loop を選び、**dish_media を店舗ごとに Seq Scan** した。
+
+          dev 実測（run 33172881100・EXPLAIN ANALYZE）:
+            Seq Scan on dish_media (rows=4896, loops=2357)  = 延べ 1,150 万行
+            日本全体 225 ms → **3,478 ms** / 50km 107 ms → **2,188 ms**
+          並びを変えただけで 15〜20 倍遅くなっていた。
+
+          そこで «店ごとの投稿数» だけを先に 1 回で作る。MATERIALIZED を付けるのは、
+          外して inline されると上と同じ nested loop へ戻るためである（Postgres 12 以降、
+          CTE は既定で inline されうる）。**この 2 語を消さないこと。**
+
+          ⚠️ ここは dish_media の全行を 1 回走る。いまは 4,896 行なので安いが、
+             投稿が数百万行に育ったら restaurants への非正規化列
+             （post_count + btree）か集計済みビューが要る。
+        */
+        SELECT d.restaurant_id AS id, COUNT(*)::int AS post_count
+        FROM dish_media dm
+        JOIN dishes d ON d.id = dm.dish_id
+        -- #1513 削除済みの投稿は数えない。#2247 店舗が登録した写真も数えない
+        WHERE dm.deleted_at IS NULL
+          AND dm.owner_store_id IS NULL
+        GROUP BY d.restaurant_id
+      ),
+      posted AS (
+        /*
+          #1629 【設計】**投稿枠の駆動表は «投稿を持つ店（post_counts）» でなければならない。
+          restaurants 側を先に半径で絞らせてはいけない**（半径 1km 以下だけは別の形。#2087）。
+
+          ## 何が起きていたか（オーナーが実機で踏んだ回帰）
+
+          «投稿が多い順» を入れた commit 3dfd061d のあと、dev の
+          GET /v1/restaurants/search（東京駅・半径 20,000m・limit 20）が
+          **7,625 / 16,222 / 25,954 ms** かかった（queue_ms は 1〜2 ms なので接続待ちではない）。
+          ところが同じ SQL を literal 埋め込みで EXPLAIN ANALYZE すると 46〜270 ms で速い。
+          **測り方が実運用と違っていた**のが «速く見えていた» 理由である。
+
+          ## 真因（force_generic_plan で再現させて確定させた）
+
+          この CTE は「post_counts と restaurants を普通に join し、restaurants 側へ
+          ST_DWithin を掛ける」形だった。半径がバインドパラメータなので、
+          **generic plan ではプランナに半径の値が見えない**。GIST 索引の行数見積りは
+          既定値（rows=57）へ落ち、「restaurants を索引で引けば数十行」と誤認する。
+          その結果 **restaurants を build 側にした Hash Join**（= 半径内の全店を読む）を選ぶ。
+
+          再現環境（restaurants 570,000 行 / 投稿を持つ店 7,990 / limit 20）の実測:
+
+            旧: 半径 20km   … restaurants から延べ 117,935 行  / generic 425 ms
+                半径 1,500km … 延べ **558,060 行**（ほぼ全店） / generic 1,897 ms
+            新: 半径 20km   … 延べ 60 行                      / generic 116 ms
+                半径 1,500km … 延べ 8,050 行（= 投稿を持つ店） / generic 124 ms
+
+          走る行数が半径に比例するのが旧、半径に依存しないのが新である。dev の
+          restaurants は 1 行が address_components（JSONB）ぶん太いので、
+          この «半径内の全店を読む» が remote storage 上では秒単位になる。
+          同じ半径で 7.6 秒と 26 秒が混在するのは、custom plan と generic plan が
+          切り替わる（＋ページがキャッシュに載っているか）ためである。
+
+          ## どう直したか
+
+          **post_counts（投稿を持つ店だけの小さな集合）を外側に置き、
+          LATERAL で 1 行ずつ restaurants を主キーで引いて半径を判定する。**
+          searchNearbySavedRestaurants（#1682）と同じ構えである。
+          LATERAL の内側は外側の行を参照するので、プランナは nested loop 以外を選べない。
+
+          ⚠️ この SQL のコメントに **半角の疑問符**を書かないこと。Prisma.Sql#sql は
+             バインド位置を半角疑問符で表現するため、コメントの中に混ざると
+             ダンプした SQL からプレースホルダを数える側が位置をずらす
+             （scripts/db-checks/measure_order_by_posts.py が実際にずれた）。
+             restaurants.order-by-posts-plan.spec.ts が個数一致を機械検査している。
+
+          ⚠️ LIMIT 1 を消さないこと。これが無いと副問い合わせが pull up されて
+             普通の join に均され、上の悪いプランへ戻る余地が生まれる。
+             r.id = pc.id は主キー一致なので、LIMIT 1 は意味を変えない。
+
+          ⚠️ 並び（投稿が多い順 → 同数なら中心から近い順）も、返る行も、
+             書き換えの前後で完全に同一であることを再現環境で確認済み
+             （半径 20km / 1,500km の両方で 20 行が完全一致）。
+
+          #2087 【性能】**投稿の多い順に調べ、limit 件そろったところで止める。**
+          投稿数で並べた post_counts を外側にすると、nested loop はその順序を保つ。
+          WITH TIES は «limit 件目と投稿数が同じ店舗» をすべて残すので、そのあと距離で並べて
+          limit 件に切った結果は、全件を調べた場合と同じになる。
+          ⚠️ WITH TIES を外さないこと。同数の店舗のうち、遠い店舗が残りうる。
+          ⚠️ 半径内の «投稿がある店舗» が limit 件に満たないときは、最後まで調べる。
+        */
+        SELECT h.id, h.post_count, h.distance_m
+        FROM (
+          SELECT
+            pc.id,
+            pc.post_count,
+            hit.distance_m
+          FROM (SELECT id, post_count FROM post_counts ORDER BY post_count DESC) pc
+          JOIN LATERAL (
+            SELECT ST_Distance(r.location, ${originPoint}) AS distance_m
+            FROM restaurants r
+            WHERE r.id = pc.id
+              AND ST_DWithin(r.location, ${originPoint}, ${radiusInMeters})
+              ${nameFilter}
+            LIMIT 1
+          ) hit ON TRUE
+          ORDER BY pc.post_count DESC
+          FETCH FIRST ${limitSql} ROWS WITH TIES
+        ) h
+        -- 同数なら中心から近い順。«どの limit 件を残すか» を最終 ORDER BY と一致させる
+        ORDER BY h.post_count DESC, h.distance_m ASC, h.id ASC LIMIT ${limitSql}
+      )`;
     const candidatesCte = orderByDistance
       ? Prisma.sql`
       nearby AS (
@@ -597,107 +749,7 @@ export class RestaurantsRepository {
         ${activeBidJoin}
       )`
       : Prisma.sql`
-      post_counts AS MATERIALIZED (
-        /*
-          #1629 【設計】**投稿数の集計は «restaurants と混ぜずに» 1 回で終わらせる。**
-
-          最初の実装は dish_media / dishes / restaurants を 1 つの WHERE に混ぜ、
-          そこへ半径（ST_DWithin）まで入れていた。全国規模の半径では restaurants の
-          ほぼ全件が条件を満たすため、プランナは «restaurants → dishes → dish_media» の
-          順に nested loop を選び、**dish_media を店舗ごとに Seq Scan** した。
-
-          dev 実測（run 33172881100・EXPLAIN ANALYZE）:
-            Seq Scan on dish_media (rows=4896, loops=2357)  = 延べ 1,150 万行
-            日本全体 225 ms → **3,478 ms** / 50km 107 ms → **2,188 ms**
-          並びを変えただけで 15〜20 倍遅くなっていた。
-
-          そこで «店ごとの投稿数» だけを先に 1 回で作る。MATERIALIZED を付けるのは、
-          外して inline されると上と同じ nested loop へ戻るためである（Postgres 12 以降、
-          CTE は既定で inline されうる）。**この 2 語を消さないこと。**
-
-          ⚠️ ここは dish_media の全行を 1 回走る。いまは 4,896 行なので安いが、
-             投稿が数百万行に育ったら restaurants への非正規化列
-             （post_count + btree）か集計済みビューが要る。
-        */
-        SELECT d.restaurant_id AS id, COUNT(*)::int AS post_count
-        FROM dish_media dm
-        JOIN dishes d ON d.id = dm.dish_id
-        -- #1513 削除済みの投稿は数えない。#2247 店舗が登録した写真も数えない
-        WHERE dm.deleted_at IS NULL
-          AND dm.owner_store_id IS NULL
-        GROUP BY d.restaurant_id
-      ),
-      posted AS (
-        /*
-          #1629 【設計】**投稿枠の駆動表は «投稿を持つ店（post_counts）» でなければならない。
-          restaurants 側を先に半径で絞らせてはいけない。**
-
-          ## 何が起きていたか（オーナーが実機で踏んだ回帰）
-
-          «投稿が多い順» を入れた commit 3dfd061d のあと、dev の
-          GET /v1/restaurants/search（東京駅・半径 20,000m・limit 20）が
-          **7,625 / 16,222 / 25,954 ms** かかった（queue_ms は 1〜2 ms なので接続待ちではない）。
-          ところが同じ SQL を literal 埋め込みで EXPLAIN ANALYZE すると 46〜270 ms で速い。
-          **測り方が実運用と違っていた**のが «速く見えていた» 理由である。
-
-          ## 真因（force_generic_plan で再現させて確定させた）
-
-          この CTE は「post_counts と restaurants を普通に join し、restaurants 側へ
-          ST_DWithin を掛ける」形だった。半径がバインドパラメータなので、
-          **generic plan ではプランナに半径の値が見えない**。GIST 索引の行数見積りは
-          既定値（rows=57）へ落ち、「restaurants を索引で引けば数十行」と誤認する。
-          その結果 **restaurants を build 側にした Hash Join**（= 半径内の全店を読む）を選ぶ。
-
-          再現環境（restaurants 570,000 行 / 投稿を持つ店 7,990 / limit 20）の実測:
-
-            旧: 半径 20km   … restaurants から延べ 117,935 行  / generic 425 ms
-                半径 1,500km … 延べ **558,060 行**（ほぼ全店） / generic 1,897 ms
-            新: 半径 20km   … 延べ 60 行                      / generic 116 ms
-                半径 1,500km … 延べ 8,050 行（= 投稿を持つ店） / generic 124 ms
-
-          走る行数が半径に比例するのが旧、半径に依存しないのが新である。dev の
-          restaurants は 1 行が address_components（JSONB）ぶん太いので、
-          この «半径内の全店を読む» が remote storage 上では秒単位になる。
-          同じ半径で 7.6 秒と 26 秒が混在するのは、custom plan と generic plan が
-          切り替わる（＋ページがキャッシュに載っているか）ためである。
-
-          ## どう直したか
-
-          **post_counts（投稿を持つ店だけの小さな集合）を外側に置き、
-          LATERAL で 1 行ずつ restaurants を主キーで引いて半径を判定する。**
-          searchNearbySavedRestaurants（#1682）と同じ構えである。
-          LATERAL の内側は外側の行を参照するので、プランナは nested loop 以外を選べない。
-
-          ⚠️ この SQL のコメントに **半角の疑問符**を書かないこと。Prisma.Sql#sql は
-             バインド位置を半角疑問符で表現するため、コメントの中に混ざると
-             ダンプした SQL からプレースホルダを数える側が位置をずらす
-             （scripts/db-checks/measure_order_by_posts.py が実際にずれた）。
-             restaurants.order-by-posts-plan.spec.ts が個数一致を機械検査している。
-
-          ⚠️ LIMIT 1 を消さないこと。これが無いと副問い合わせが pull up されて
-             普通の join に均され、上の悪いプランへ戻る余地が生まれる。
-             r.id = pc.id は主キー一致なので、LIMIT 1 は意味を変えない。
-
-          ⚠️ 並び（投稿が多い順 → 同数なら中心から近い順）も、返る行も、
-             書き換えの前後で完全に同一であることを再現環境で確認済み
-             （半径 20km / 1,500km の両方で 20 行が完全一致）。
-        */
-        SELECT
-          pc.id,
-          pc.post_count,
-          hit.distance_m
-        FROM post_counts pc
-        JOIN LATERAL (
-          SELECT ST_Distance(r.location, ${originPoint}) AS distance_m
-          FROM restaurants r
-          WHERE r.id = pc.id
-            AND ST_DWithin(r.location, ${originPoint}, ${radiusInMeters})
-            ${nameFilter}
-          LIMIT 1
-        ) hit ON TRUE
-        -- 同数なら中心から近い順。«どの limit 件を残すか» を最終 ORDER BY と一致させる
-        ORDER BY pc.post_count DESC, hit.distance_m ASC LIMIT ${limitSql}
-      ),
+      ${postedCte},
       nearest AS (
         /*
           #1629 【設計】**近傍枠は «KNN を内側に閉じ、半径は外側で掛ける»。

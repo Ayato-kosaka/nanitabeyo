@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useRef, useCallback, useState, forwardRef, useImperativeHandle } from "react";
-import { View, StyleSheet, Text, TouchableOpacity, useWindowDimensions, Platform } from "react-native";
+import {
+	View,
+	StyleSheet,
+	Text,
+	TouchableOpacity,
+	useWindowDimensions,
+	Platform,
+	type LayoutChangeEvent,
+} from "react-native";
 import { DetentChangeEvent, TrueSheet } from "@lodev09/react-native-true-sheet";
 import { presentSheetSafely, dismissSheetSafely } from "@/lib/trueSheet";
 import { SheetGestureRoot } from "@/components/SheetGestureRoot";
@@ -7,6 +15,7 @@ import { Carousel, type CarouselRef } from "react-native-reanimated-carousel";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import i18n from "@/lib/i18n";
 import type { QueryMeSavedRestaurantsResponse } from "@shared/api/v1/res";
+import { RowDivider } from "@/components/Section";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -14,12 +23,21 @@ import { RestaurantAvatar } from "@/components/RestaurantAvatar";
 import { InteractionManager } from "react-native";
 import { ScrollView } from "react-native";
 import { useContentWidth } from "@/hooks/useContentWidth";
-import { CARD_HEIGHT, LARGE_DETENT, computeSmallDetent } from "./savedRestaurantsSheetDetents";
+import {
+	CARD_HEIGHT,
+	HINT_LINE_HEIGHT,
+	LARGE_DETENT,
+	computeHeaderOverflow,
+	computeSmallDetent,
+} from "./savedRestaurantsSheetDetents";
 import {
 	CAROUSEL_DRAG_RESET_TIMEOUT_MS,
 	configureCarouselPanGesture,
 	isSheetDraggable,
 } from "./savedRestaurantsSheetGesture";
+
+/** 店の写真は縦長（3:4） */
+const PHOTO_WIDTH = CARD_HEIGHT * 0.75;
 
 type SavedRestaurant = QueryMeSavedRestaurantsResponse["data"][number];
 
@@ -56,6 +74,15 @@ type SavedRestaurant = QueryMeSavedRestaurantsResponse["data"][number];
  * （Issue #1126）。
  */
 const GATES_SHEET_DRAG = Platform.OS === "android";
+
+/**
+ * #2369 見出しがつまみに届く言語で、見出しを下げる量。
+ * つまみの下端は、シートの上端から 20（Android）・12（web。iOS は約 10）にある。見出しは 8 から始まるため、
+ * つまみの下端との間に 4 を空ける。
+ */
+const TITLE_CLEARANCE = GATES_SHEET_DRAG ? 16 : 8;
+/** つまみの幅の半分（iOS の 18 が最大）と、見出しとの間隔 */
+const GRABBER_CLEARANCE = 24;
 
 export type SavedRestaurantsSheetHandle = {
 	present: () => Promise<void>;
@@ -96,7 +123,7 @@ function useWidthMetrics() {
 				width: cardWidth,
 				marginHorizontal: (contentWidth - cardWidth) / 2,
 			},
-			listItemContainer: { width: cardWidth },
+			listItemContainer: { width: contentWidth },
 		};
 	}, [contentWidth]);
 }
@@ -108,11 +135,42 @@ function useWidthMetrics() {
  * `useWidthMetrics` と同様、`TrueSheet` の `detents` へ渡す配列を毎レンダー新規生成しないよう
  * `useMemo` でまとめる。
  */
-function useSheetDetents() {
+function useSheetDetents(headerOverflow: number) {
 	const { height: windowHeight } = useWindowDimensions();
 	return useMemo(() => {
-		return [computeSmallDetent(windowHeight), LARGE_DETENT];
-	}, [windowHeight]);
+		return [computeSmallDetent(windowHeight, headerOverflow), LARGE_DETENT];
+	}, [windowHeight, headerOverflow]);
+}
+
+const heightOf = (event: LayoutChangeEvent) => event.nativeEvent.layout.height;
+
+/**
+ * #2369 見出しがつまみに届く場合だけ、つまみの高さを空ける。
+ *
+ * 見出しは、つまみと同じ高さで左端（アラビア語では右端）から始まる。短い言語ではつまみの手前で終わるが、
+ * 幅 360 のスペイン語とフランス語では画面の中央まで届き、つまみに重なっていた。
+ *
+ * 見出しの幅は、言語・書体・端末の文字の大きさで変わるため、言語の名前では分けない。
+ * 高さが 0 の同じ見出しと、つまみの反対側の端までの幅を 1 行に並べ、収まらずに折り返した場合だけ、
+ * 行の間隔（rowGap）が高さになる。1 行に収まる言語では高さが 0 になり、見出しの位置は変わらない。
+ */
+function TitleClearance({ title, onLayout }: { title: string; onLayout: (event: LayoutChangeEvent) => void }) {
+	const styles = useThemedStyles(createStyles);
+	return (
+		<View
+			style={styles.titleClearance}
+			testID="saved-restaurants-sheet-title-clearance"
+			onLayout={onLayout}
+			pointerEvents="none"
+			aria-hidden
+			accessibilityElementsHidden
+			importantForAccessibility="no-hide-descendants">
+			<Text style={[styles.savedRestaurantsTitle, styles.titleClearanceText]} numberOfLines={1}>
+				{title}
+			</Text>
+			<View style={styles.titleClearanceGrabber} />
+		</View>
+	);
 }
 
 /**
@@ -137,7 +195,9 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 		const { colors } = useAppTheme();
 		const styles = useThemedStyles(createStyles);
 		const widthMetrics = useWidthMetrics();
-		const sheetDetents = useSheetDetents();
+		const [titleClearance, setTitleClearance] = useState(0);
+		const [hintHeight, setHintHeight] = useState(0);
+		const sheetDetents = useSheetDetents(computeHeaderOverflow(titleClearance, hintHeight));
 		const sheetRef = useRef<TrueSheet>(null);
 		const carouselRef = useRef<CarouselRef | null>(null);
 		const isDraggingRef = useRef(false);
@@ -257,14 +317,14 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 		const renderItem = useCallback(
 			({ item }: { item: SavedRestaurant }) => (
 				<View style={[styles.savedRestaurantItemContainer, widthMetrics.savedRestaurantItemContainer]}>
-					<PrimaryCard
+					<SavedRestaurantRow
 						item={item}
 						onPress={() => {
 							if (isDraggingRef.current) return;
 							onRestaurantCardPress(item);
 						}}
 						/* #1375（6 巡目）**ここが showReviewButton を無視していた。**
-						   下の縦リスト側（PrimaryCard の 2 つ目の呼び出し）は pick モードで
+						   下の縦リスト側（SavedRestaurantRow の 2 つ目の呼び出し）は pick モードで
 						   «写真・動画を投稿» を隠していたのに、横スクロールの帯だけ常に渡しており、
 						   «お店を選ぶだけ» の画面にこのボタンが出続けていた（実機で指摘） */
 						onReview={
@@ -303,11 +363,18 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 					<View style={styles.header}>
 						{/* #1126 ネイティブのグラバーは draggable の切り替えで点滅するため、Android では自前で描画する */}
 						{GATES_SHEET_DRAG ? <View style={styles.grabber} /> : null}
+						<TitleClearance
+							title={i18n.t("SelectRestaurant.savedRestaurantList")}
+							onLayout={(event) => setTitleClearance(heightOf(event))}
+						/>
 						<Text style={styles.savedRestaurantsTitle}>{i18n.t("SelectRestaurant.savedRestaurantList")}</Text>
 						{/* #1375 実機確認: このシートに出るのは «保存済みの店» だけなので、
 						    保存していない店を選ぶ道が無いように見えていた。実際は上の検索に店名を打つか
 						    地図の店アイコンを押せば選べる。その 2 本を、常に見えるところに書いておく */}
-						<Text style={styles.headerHint} testID="saved-restaurants-sheet-unsaved-hint">
+						<Text
+							style={styles.headerHint}
+							testID="saved-restaurants-sheet-unsaved-hint"
+							onLayout={(event) => setHintHeight(heightOf(event))}>
 							{i18n.t("SelectRestaurant.unsavedHint")}
 						</Text>
 					</View>
@@ -328,7 +395,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 								// カルーセル表示時のスケルトン（2-3件）
 								<View style={[styles.carouselWrapper, widthMetrics.carouselWrapper]}>
 									<View style={[styles.savedRestaurantItemContainer, widthMetrics.savedRestaurantItemContainer]}>
-										<SkeletonCard />
+										<SkeletonRow />
 									</View>
 								</View>
 							) : (
@@ -336,7 +403,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 								<View style={styles.listContent}>
 									{[1, 2, 3, 4, 5].map((key) => (
 										<View key={key} style={[styles.listItemContainer, widthMetrics.listItemContainer]}>
-											<SkeletonCard />
+											<SkeletonRow />
 										</View>
 									))}
 								</View>
@@ -397,13 +464,16 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 									contentContainerStyle={styles.listContent}
 									showsVerticalScrollIndicator={false}
 									nestedScrollEnabled>
-									{savedRestaurants.map((item) => (
-										<View key={item.restaurant.id} style={[styles.listItemContainer, widthMetrics.listItemContainer]}>
-											<PrimaryCard
-												item={item}
-												onPress={() => onRestaurantCardPress(item)}
-												onReview={showReviewButton ? () => onRestaurantReviewPress(item) : undefined}
-											/>
+									{savedRestaurants.map((item, index) => (
+										<View key={item.restaurant.id} style={widthMetrics.listItemContainer}>
+											{index > 0 && <RowDivider />}
+											<View style={styles.listItemContainer}>
+												<SavedRestaurantRow
+													item={item}
+													onPress={() => onRestaurantCardPress(item)}
+													onReview={showReviewButton ? () => onRestaurantReviewPress(item) : undefined}
+												/>
+											</View>
 										</View>
 									))}
 									<View style={{ height: 60 }} />
@@ -433,7 +503,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 	},
 );
 
-function PrimaryCard({
+function SavedRestaurantRow({
 	item,
 	onPress,
 	onReview,
@@ -445,7 +515,7 @@ function PrimaryCard({
 	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
 	return (
-		<TouchableOpacity style={styles.savedRestaurantCard} activeOpacity={0.7} onPress={onPress}>
+		<TouchableOpacity style={styles.savedRestaurantRow} activeOpacity={0.7} onPress={onPress}>
 			{/* #1780 画像を持たない店でも空の枠にしない */}
 			<RestaurantAvatar
 				testID="saved-restaurant-image"
@@ -463,7 +533,6 @@ function PrimaryCard({
 						onPress={onReview}
 						label={i18n.t("SelectRestaurant.postPhotoVideo")}
 						colors={[colors.brand, colors.brand]}
-						shadowColor={"transparent"}
 						// ブランド色の塗りはライト / ダークで変わらないため、上の文字は固定の白でよい
 						labelStyle={{ color: FixedColors.onFilled, fontSize: 12 }}
 						style={{ alignSelf: "flex-end" }}
@@ -474,13 +543,13 @@ function PrimaryCard({
 	);
 }
 
-// #644 【UX】ローディングスケルトンカードコンポーネント
-function SkeletonCard() {
+// #644 【UX】読み込み中の行
+function SkeletonRow() {
 	const styles = useThemedStyles(createStyles);
 	return (
-		<View style={styles.savedRestaurantCard}>
+		<View style={styles.savedRestaurantRow}>
 			{/* 画像エリア */}
-			<SkeletonShimmer width={100} height={CARD_HEIGHT} style={styles.savedRestaurantImage} />
+			<SkeletonShimmer width={PHOTO_WIDTH} height={CARD_HEIGHT} style={styles.savedRestaurantImage} />
 			{/* テキスト部分 */}
 			<View style={styles.savedRestaurantInfo}>
 				{/* 店名エリア（2行分） */}
@@ -516,6 +585,13 @@ const createStyles = (c: Palette) =>
 			borderRadius: 2,
 			backgroundColor: "rgba(0, 0, 0, 0.4)",
 		},
+		titleClearance: {
+			flexDirection: "row",
+			flexWrap: "wrap",
+			rowGap: TITLE_CLEARANCE,
+		},
+		titleClearanceText: { height: 0, opacity: 0 },
+		titleClearanceGrabber: { width: "50%", height: 0, marginStart: GRABBER_CLEARANCE },
 		savedRestaurantsTitle: {
 			fontSize: 14,
 			fontWeight: "600",
@@ -542,29 +618,23 @@ const createStyles = (c: Palette) =>
 			paddingBottom: 40,
 		},
 		listItemContainer: {
-			marginBottom: 12,
+			paddingHorizontal: 16,
+			paddingVertical: 12,
 		},
-		savedRestaurantCard: {
-			flex: 1,
+		savedRestaurantRow: {
 			flexDirection: "row",
-			backgroundColor: c.surface,
-			borderRadius: 12,
 			height: CARD_HEIGHT,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.2,
-			shadowRadius: 8,
-			elevation: 5,
 		},
 		savedRestaurantImage: {
-			width: 100,
+			width: PHOTO_WIDTH,
 			height: CARD_HEIGHT,
-			borderTopLeftRadius: 12,
-			borderBottomLeftRadius: 12,
+			borderRadius: 8,
 		},
 		savedRestaurantInfo: {
 			flex: 1,
-			padding: 12,
+			paddingLeft: 12,
+			paddingTop: 4,
+			paddingBottom: 12,
 			justifyContent: "space-between",
 		},
 		savedRestaurantName: {
@@ -576,7 +646,7 @@ const createStyles = (c: Palette) =>
 		headerHint: {
 			fontSize: 12,
 			color: c.textSecondary,
-			lineHeight: 17,
+			lineHeight: HINT_LINE_HEIGHT,
 			marginTop: 4,
 		},
 		emptyStateText: {

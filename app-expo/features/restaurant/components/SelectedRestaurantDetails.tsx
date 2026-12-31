@@ -399,7 +399,7 @@ const createStyles = (c: Palette) =>
 			paddingTop: 16,
 			paddingBottom: 12,
 			borderTopWidth: 1,
-			borderTopColor: c.divider,
+			borderTopColor: c.borderMuted,
 			fontSize: 15,
 			fontWeight: "700",
 			color: c.textPrimaryAlt,

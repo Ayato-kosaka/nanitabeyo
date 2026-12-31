@@ -19,27 +19,28 @@ def extract_title(image_raw: str) -> Optional[str]:
     if not image_raw:
         return None
     s = image_raw.strip()
-    # URLデコードして扱いやすく（%20 → 空白 など）
-    u = urllib.parse.unquote(s)
+    # 区切りの ? # を除いてからデコードする。先にデコードすると、ファイル名に含まれる
+    # %26（&）・%3F（?）・%23（#）まで区切りとみなし、途中で切れた名前から存在しない URL を作る
+    u = urllib.parse.unquote(re.split(r"[?#]", s, maxsplit=1)[0])
 
     # 1) Special:FilePath/XXXX の形式
-    m = re.search(r"Special:FilePath/([^?&#]+)", u, flags=re.IGNORECASE)
+    m = re.search(r"Special:FilePath/(.+)$", u, flags=re.IGNORECASE)
     if m:
         return m.group(1)
 
     # 2) upload.wikimedia.org の原寸画像: /wikipedia/commons/<d1>/<d2>/<FileName>
-    m = re.search(r"/wikipedia/commons/[0-9a-f]/[0-9a-f]{2}/([^/?#]+)$", u)
+    m = re.search(r"/wikipedia/commons/[0-9a-f]/[0-9a-f]{2}/([^/]+)$", u)
     if m:
         return m.group(1)
 
     # 3) サムネイル (thumb) URL: /wikipedia/commons/thumb/<d1>/<d2>/<FileName>/<WIDTH>px-<FileName>
     # 元ファイル名は「/thumb/.../<FileName>/...」の <FileName>
-    m = re.search(r"/wikipedia/commons/thumb/[0-9a-f]/[0-9a-f]{2}/([^/?#]+)/", u)
+    m = re.search(r"/wikipedia/commons/thumb/[0-9a-f]/[0-9a-f]{2}/([^/]+)/", u)
     if m:
         return m.group(1)
 
     # 4) 上記に当てはまらない場合 → URL末尾のファイル名っぽい部分を保険で拾う
-    m = re.search(r"/([^/?#]+)$", u)
+    m = re.search(r"/([^/]+)$", u)
     if m:
         return m.group(1)
 

@@ -26,7 +26,6 @@
 */
 import React, { useCallback } from "react";
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 
@@ -39,11 +38,10 @@ import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
 import { type Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function DishCategorySelectScreen() {
-	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
 	const { restaurantId } = useLocalSearchParams<{ restaurantId: string }>();
 	const { lightImpact } = useHaptics();
@@ -122,7 +120,7 @@ export default function DishCategorySelectScreen() {
 	);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				{/* タイトルはこのヘッダーだけが持つ（フォーム側の見出しは title={null} で落とす） */}
 				<ScreenHeader
@@ -166,7 +164,7 @@ export default function DishCategorySelectScreen() {
 					</View>
 				)}
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -174,6 +172,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: c.surface,
 		},
 		safeArea: {
 			flex: 1,

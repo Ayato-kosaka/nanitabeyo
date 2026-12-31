@@ -302,10 +302,10 @@ export default function DishCategoryImageOptimizerPage() {
 				<TouchableOpacity
 					onPress={() => setShowDescription(!showDescription)}
 					style={{ flexDirection: "row", alignItems: "center", paddingVertical: 6 }}>
-					<Text style={{ fontSize: 14, fontWeight: "600", flex: 1 }}>
+					<Text style={{ fontSize: 14, fontWeight: "600", flex: 1, color: colors.textPrimary }}>
 						{showDescription ? "この画面の使い方を閉じる" : "この画面の使い方を開く"}
 					</Text>
-					<Text style={{ fontSize: 16 }}>{showDescription ? "▲" : "▼"}</Text>
+					<Text style={{ fontSize: 16, color: colors.textSecondary }}>{showDescription ? "▲" : "▼"}</Text>
 				</TouchableOpacity>
 
 				{showDescription && (
@@ -416,7 +416,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			backgroundColor: c.background,
+			backgroundColor: c.surface,
 		},
 		header: {
 			paddingHorizontal: 16,

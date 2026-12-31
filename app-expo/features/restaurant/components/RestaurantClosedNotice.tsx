@@ -22,13 +22,13 @@ export function RestaurantClosedNotice() {
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
+		// 区画の形（罫線・余白）は RestaurantSection と同じ
 		container: {
 			marginHorizontal: 16,
-			marginBottom: 16,
-			padding: 16,
+			paddingVertical: 16,
 			gap: 4,
-			borderRadius: 12,
-			backgroundColor: c.surfaceSubtle,
+			borderTopWidth: 1,
+			borderTopColor: c.borderMuted,
 		},
 		title: { fontSize: 15, fontWeight: "700", color: c.textPrimaryAlt },
 		description: { fontSize: 13, lineHeight: 20, color: c.textSecondary },

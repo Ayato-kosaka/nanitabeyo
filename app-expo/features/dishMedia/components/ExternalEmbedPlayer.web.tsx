@@ -37,6 +37,7 @@ import { buildExternalEmbedPlayerSource } from "../embedUrl";
 import { computeEmbedCropLayout, computeTikTokEmbedLayout, isReelUrl } from "../embedCrop";
 import type { ExternalEmbedPlayerProps } from "./ExternalEmbedPlayer";
 // #1509 メディア埋め込みの黒背景・再生 UI はメディアを引き立てる固定色（テーマ非追従）
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 
 export type { ExternalEmbedPlayerProps };
@@ -292,7 +293,6 @@ const styles = StyleSheet.create({
 		fontSize: 12,
 		fontWeight: "700",
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0,0,0,0.6)",
-		textShadowRadius: 6,
+		...mediaTextShadow,
 	},
 });

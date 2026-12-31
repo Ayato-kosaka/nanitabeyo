@@ -20,8 +20,7 @@ presentation は指定しない（＝既定の card）。`feedback.tsx`（#951�
 LocationAutocomplete が自分の下に描くため、キーボードに隠れて困る要素も無い。
 */
 import React, { useCallback } from "react";
-import { StyleSheet } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 
@@ -39,7 +38,10 @@ export default function SavedTopicLocationScreen() {
 	const { lightImpact } = useHaptics();
 	const { logFrontendEvent } = useLogger();
 	const { locale } = useLocale();
-	const { dishCategoryId, dishCategoryLabelEn } = useLocalSearchParams<{ dishCategoryId?: string; dishCategoryLabelEn?: string }>();
+	const { dishCategoryId, dishCategoryLabelEn } = useLocalSearchParams<{
+		dishCategoryId?: string;
+		dishCategoryLabelEn?: string;
+	}>();
 
 	const handleBack = useCallback(() => {
 		lightImpact();
@@ -63,7 +65,7 @@ export default function SavedTopicLocationScreen() {
 	useAndroidHardwareBack(handleBack);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={[styles.container, { backgroundColor: colors.surface }]}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					title={i18n.t("Search.locationModal.title")}
@@ -72,7 +74,7 @@ export default function SavedTopicLocationScreen() {
 				/>
 				<SavedDishCategoryLocationSearch dishCategoryId={dishCategoryId} dishCategoryLabelEn={dishCategoryLabelEn} />
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 

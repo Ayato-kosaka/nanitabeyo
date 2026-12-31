@@ -117,8 +117,7 @@ test.describe("保存料理カテゴリからの地点検索(#1133)", () => {
 	// setViewportSize で同じ狭さを作る。
 	//
 	// ## なぜ見る必要があるのか
-	// `LocationSearchForm` のルートは `Card` で、`Card` は overflow: hidden を持つ。
-	// 「最近使った場所」パネルは入力欄の下へ積まれて Card の高さを押し広げるため、
+	// 「最近使った場所」パネルは入力欄の下へ積まれて区画の高さを押し広げるため、
 	// 縦が足りないと下端が切れる／画面外へ出る恐れが設計時から未確認のまま残っていた。
 	// 実装を読むだけでは分からず、実際にレイアウトさせるしかない。
 	test("狭いビューポートでも「最近使った場所」パネルが画面外へはみ出さない", async ({ appPage, context }) => {
@@ -167,7 +166,7 @@ test.describe("保存料理カテゴリからの地点検索(#1133)", () => {
 		//
 		// この spec は元々 `panelBox.y + panelBox.height <= viewport.height` を要求していたが、
 		// **実測でパネルの下端は 478 で、420 のビューポートを 58px はみ出す**。
-		// ただし `Card` に閉じ込められて切り取られているのではなく、**スクロールすれば到達できる**
+		// ただし切り取られているのではなく、**スクロールすれば到達できる**
 		// （`scrollIntoViewIfNeeded()` の成功を実測）。つまり「操作不能」ではない。
 		//
 		// 5 件目を見るのにひと擦りが要るのは、キーボードで高さが半減した状態としては許容範囲で、
@@ -175,12 +174,12 @@ test.describe("保存料理カテゴリからの地点検索(#1133)", () => {
 		// 通常の高さのときの見た目まで変わる。**そこはデザインの判断なのでテストで既成事実化しない。**
 		//
 		// ここで守りたいのは「切れて触れなくなる」事故なので、要件を **到達可能性** に置く。
-		// Card の overflow: hidden で本当にクリップされたら scrollIntoViewIfNeeded では出てこない。
+		// 本当にクリップされたら scrollIntoViewIfNeeded では出てこない。
 		const lastItem = profilePage.locationSearchRecentLocation(4);
 		await lastItem.scrollIntoViewIfNeeded();
 		await expect(
 			lastItem,
-			"5 件目の「最近使った場所」がスクロールしても見えない（Card に切り取られている）",
+			"5 件目の「最近使った場所」がスクロールしても見えない（切り取られている）",
 		).toBeVisible();
 
 		const lastItemBox = await lastItem.boundingBox();

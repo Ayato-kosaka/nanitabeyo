@@ -1,6 +1,6 @@
 /**
  * #856 【責務】
- * 結果画面で候補1件の状態を示すカード。
+ * 結果画面で候補1件の状態を示す行。
  *
  * 投票結果、削除状態、店舗提案キャッシュ状態の3つをここで読み分ける。
  */
@@ -22,7 +22,7 @@ type Props = {
 	onDeleteCandidate: (candidate: DishCategoryGroupVoteCandidate) => void;
 };
 
-export function DishCategoryGroupVoteCandidateCard({
+export function DishCategoryGroupVoteCandidateRow({
 	candidate,
 	isHost,
 	hasVotes,
@@ -38,7 +38,7 @@ export function DishCategoryGroupVoteCandidateCard({
 
 	return (
 		<Pressable
-			style={styles.card}
+			style={styles.row}
 			onPress={() => onPressCandidate(candidate)}
 			// #1122 E2E から「一覧カード導線」と「詳細モーダル導線」を撃ち分けるための識別子
 			testID={`dish-category-group-vote-candidate-${candidate.id}`}>
@@ -104,20 +104,17 @@ export function DishCategoryGroupVoteCandidateCard({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		card: {
+		row: {
 			flexDirection: "row",
 			alignItems: "center",
 			gap: 8,
-			padding: 10,
-			borderRadius: 12,
-			backgroundColor: c.surface,
-			borderWidth: StyleSheet.hairlineWidth,
-			borderColor: c.borderMuted,
+			paddingHorizontal: 16,
+			paddingVertical: 12,
 		},
 		image: {
-			width: 56,
-			height: 56,
-			borderRadius: 10,
+			width: 48,
+			height: 64,
+			borderRadius: 8,
 			backgroundColor: c.surfacePlaceholder,
 		},
 		rankBadge: {

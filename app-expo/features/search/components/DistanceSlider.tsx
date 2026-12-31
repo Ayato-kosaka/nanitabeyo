@@ -18,7 +18,7 @@ import {
 } from "@/features/search/travelTimeEstimates";
 import i18n from "@/lib/i18n";
 import { useHaptics } from "@/hooks/useHaptics";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
 // #935 【設計】距離スライダーの再実装。旧実装は以下の不具合を抱えていた:
@@ -399,11 +399,6 @@ const createStyles = (c: Palette) =>
 			top: -11,
 			borderWidth: 3,
 			borderColor: c.brand,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.12,
-			shadowRadius: 4,
-			elevation: 4,
 		},
 		estimateRow: {
 			flexDirection: "row",

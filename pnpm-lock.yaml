@@ -19,6 +19,9 @@ importers:
         specifier: ^0.14.0
         version: 0.14.2
     devDependencies:
+      elkjs:
+        specifier: ^0.12.2
+        version: 0.12.2
       firebase-tools:
         specifier: ^14.1.0
         version: 14.26.0(@swc/core@1.15.3)(@types/node@22.19.1)(encoding@0.1.13)(typescript@5.8.3)
@@ -9228,6 +9231,10 @@ packages:
   electron-to-chromium@1.5.514:
     resolution:
       { integrity: sha512-RXFaN3odEsS5dAlmZ2k3HJ506RnVpTNBDobgViNgEQ5oz2OFAgOvB1DNgbdz/uff65MD5ngGKF8s3m3anj9uSw== }
+
+  elkjs@0.12.2:
+    resolution:
+      { integrity: sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew== }
 
   emittery@0.13.1:
     resolution:
@@ -26212,6 +26219,8 @@ snapshots:
   electron-to-chromium@1.5.259: {}
 
   electron-to-chromium@1.5.514: {}
+
+  elkjs@0.12.2: {}
 
   emittery@0.13.1: {}
 

@@ -50,7 +50,7 @@ export class SettingsScreen {
 	 * #1132 で文言は「料理トピック」→「料理カテゴリ」へ変わったが、testID は据え置かれている。
 	 */
 	readonly blockedDishCategoriesItem = by.id("settings-blocked-dish-categories");
-	/** 表示言語行（#1508。Card 2 の最終行として追加された） */
+	/** 表示言語行（#1508） */
 	readonly languageItem = by.id("settings-language");
 
 	/**
@@ -344,7 +344,7 @@ export class SettingsScreen {
 	/**
 	 * 表示言語の選択画面へ遷移する（#1508）。
 	 *
-	 * ⚠️ この行は Card 2 の最終行で、エミュレータの画面高では初期表示から少し外れることがある。
+	 * ⚠️ この行は一覧の下の方にあり、エミュレータの画面高では初期表示から少し外れることがある。
 	 * `scrollToLogout()` と同じ理由（Detox の `toBeVisible()` は面積の 75% 以上の可視を要求する）で、
 	 * 見えるところまでスクロールしてから押す。既に見えていれば 1 度も動かさずに返る。
 	 */
@@ -391,6 +391,7 @@ export class SettingsScreen {
 	 * ネイティブには代替経路が無いため settings.test.ts / openBlockedTopics と同じく実 UI 導線をタップする。
 	 */
 	async openMyGroupVotes(): Promise<void> {
+		await this.expectRowVisibleIn(SettingsScreen.CONTAINERS.settings, this.myGroupVotesItem);
 		await tapWhenVisible(this.myGroupVotesItem);
 	}
 

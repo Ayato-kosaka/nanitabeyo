@@ -114,6 +114,7 @@ const probeNativeWebView = (): ProbeResult => {
 	}
 };
 // #1509 メディア（サムネイル）の上に重ねる再生 UI のため、テーマ非追従の FixedColors を使う
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 
 /*
@@ -2085,7 +2086,6 @@ const styles = StyleSheet.create({
 		fontSize: 12,
 		fontWeight: "700",
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0,0,0,0.6)",
-		textShadowRadius: 6,
+		...mediaTextShadow,
 	},
 });

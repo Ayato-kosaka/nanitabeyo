@@ -4,11 +4,13 @@ import i18n from "@/lib/i18n";
 import { useAuth } from "@/contexts/AuthProvider";
 import { isGuestUser } from "@/lib/authGuest";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { View } from "react-native";
-import { FixedColors } from "@/constants/Palette";
+import { StyleSheet, View } from "react-native";
+import { CONTENT_MAX_WIDTH } from "@/constants/layout";
 import { useAppTheme } from "@/contexts/ThemeProvider";
 
 const ICON_SIZE = 21;
+/** タブの部品（@react-navigation/bottom-tabs）が、1 つのタブの左右に持つ余白 */
+const TAB_PADDING = 5;
 
 export default function TabLayout() {
 	const { user } = useAuth();
@@ -23,9 +25,7 @@ export default function TabLayout() {
 			screenOptions={{
 				header: () => null,
 				tabBarShowLabel: true,
-				tabBarLabelStyle: {
-					fontSize: 11,
-				},
+				tabBarLabelStyle: styles.tabLabel,
 				tabBarIconStyle: {
 					width: ICON_SIZE,
 					height: ICON_SIZE,
@@ -34,11 +34,8 @@ export default function TabLayout() {
 					// #1509 ライトでは `#fff`（= `surface` の `#FFFFFF`）と同一色。表記だけを揃えており見た目は変わらない
 					backgroundColor: colors.surface,
 					paddingTop: 4,
-					shadowColor: FixedColors.shadow,
-					shadowOffset: { width: 0, height: -4 },
-					shadowOpacity: 0.15,
-					shadowRadius: 24,
-					elevation: 12,
+					borderTopWidth: 1,
+					borderTopColor: colors.borderMuted,
 				},
 				tabBarActiveTintColor: colors.brand,
 				tabBarInactiveTintColor: colors.textSecondary,
@@ -112,3 +109,19 @@ export default function TabLayout() {
 		</Tabs>
 	);
 }
+
+const styles = StyleSheet.create({
+	/*
+	#2369 幅 360・4 つのタブでは、左右の余白を除くと文字に使える幅が 80 になり、
+	日本語の「食べたい/食べた」（約 82）が省略されていた。文字だけは、タブの幅の全体を使う。
+
+	- maxWidth は、web の 1 行の文字が既定で持つ「余白を除いた幅まで」の制限を外すために指定する
+	- 値は StyleSheet.create で渡す。screenOptions に直接書くと、web の広い幅（アイコンの横に文字を置く配置）で、
+	  タブの部品が指定する左右の間隔を上書きし、文字がアイコンに近づく
+	*/
+	tabLabel: {
+		fontSize: 11,
+		marginHorizontal: -TAB_PADDING,
+		maxWidth: CONTENT_MAX_WIDTH,
+	},
+});

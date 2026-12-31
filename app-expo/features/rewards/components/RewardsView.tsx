@@ -261,7 +261,6 @@ function Register({
 				loading={isBusy}
 				disabled={!isReady}
 				colors={isReady ? undefined : [colors.ctaBackgroundDisabled, colors.ctaBackgroundDisabled]}
-				shadowColor="transparent"
 				testID="rewards-register-button"
 			/>
 		</Block>

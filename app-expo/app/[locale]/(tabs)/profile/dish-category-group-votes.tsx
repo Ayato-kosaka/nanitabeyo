@@ -27,7 +27,6 @@
 import React, { useCallback, useEffect, useState, useRef, memo } from "react";
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity } from "react-native";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { ChevronRight, UtensilsCrossed } from "lucide-react-native";
@@ -43,7 +42,7 @@ import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import { dateStringToTimestamp } from "@/lib/frontend-utils";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 
 import type { QueryMeDishCategoryGroupVotesResponse } from "@shared/api/v1/res";
 import type { MeDishCategoryGroupVoteListItem } from "@shared/api/v1/res";
@@ -62,7 +61,8 @@ const ITEM_TITLE_TEST_ID = "me-dish-category-group-votes-item-title";
 const ITEM_UNVOTED_TEST_ID = "me-dish-category-group-votes-item-unvoted";
 
 /** サムネイル 1 枚の一辺。行の最小高（44pt）は上下 padding 14 と合わせてこれで満たす */
-const THUMBNAIL_SIZE = 44;
+const THUMBNAIL_WIDTH = 36;
+const THUMBNAIL_HEIGHT = 48;
 /** 重なり量。少しだけ重ねて «同じ投票の候補» に見せる（隠しすぎると何の写真か分からない） */
 const THUMBNAIL_OVERLAP = 14;
 
@@ -355,8 +355,6 @@ export default function MyDishCategoryGroupVotesScreen() {
 		if (isLoading) return null;
 		return (
 			<EmptyState
-				// 白いシートの中に置くので、白いカードは重ねない（輪郭が見えず余白が増えるだけ）
-				variant="plain"
 				icon={<UtensilsCrossed size={28} color={colors.textTertiary} />}
 				message={i18n.t("DishCategoryGroupVotes.myVotes.emptyTitle")}
 				description={i18n.t("DishCategoryGroupVotes.myVotes.emptyDescription")}
@@ -368,7 +366,7 @@ export default function MyDishCategoryGroupVotesScreen() {
 	}, [isLoading, colors.textTertiary, handleCreateVote]);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					testID="me-dish-category-group-votes-header"
@@ -376,43 +374,41 @@ export default function MyDishCategoryGroupVotesScreen() {
 					onPressBack={handleBack}
 				/>
 
-				<View style={styles.listWrapper}>
-					<View style={styles.sheet}>
-						{isLoading ? (
-							<View style={styles.loaderContainer}>
-								<LoadingIndicator size="large" />
-							</View>
-						) : (
-							<FlatList
-								data={votes}
-								keyExtractor={keyExtractor}
-								renderItem={renderItem}
-								ItemSeparatorComponent={renderSeparator}
-								ListEmptyComponent={renderEmpty}
-								ListFooterComponent={renderFooter}
-								onEndReached={handleLoadMore}
-								onEndReachedThreshold={0.5}
-								// #1629 `refreshing` / `onRefresh` を直接渡すと RN が色を持たない RefreshControl を
-								// 作り、ダークの地に OS 既定の暗いスピナーが出て見えない。GridList と同じ渡し方に揃える
-								refreshControl={
-									<RefreshControl
-										refreshing={isRefreshing}
-										onRefresh={handleRefresh}
-										colors={[colors.brand]}
-										tintColor={colors.brand}
-									/>
-								}
-								contentContainerStyle={[styles.listContent, votes.length === 0 && styles.listContentEmpty]}
-								removeClippedSubviews={true}
-								initialNumToRender={10}
-								maxToRenderPerBatch={10}
-								windowSize={5}
-							/>
-						)}
-					</View>
+				<View style={styles.list}>
+					{isLoading ? (
+						<View style={styles.loaderContainer}>
+							<LoadingIndicator size="large" />
+						</View>
+					) : (
+						<FlatList
+							data={votes}
+							keyExtractor={keyExtractor}
+							renderItem={renderItem}
+							ItemSeparatorComponent={renderSeparator}
+							ListEmptyComponent={renderEmpty}
+							ListFooterComponent={renderFooter}
+							onEndReached={handleLoadMore}
+							onEndReachedThreshold={0.5}
+							// #1629 `refreshing` / `onRefresh` を直接渡すと RN が色を持たない RefreshControl を
+							// 作り、ダークの地に OS 既定の暗いスピナーが出て見えない。GridList と同じ渡し方に揃える
+							refreshControl={
+								<RefreshControl
+									refreshing={isRefreshing}
+									onRefresh={handleRefresh}
+									colors={[colors.brand]}
+									tintColor={colors.brand}
+								/>
+							}
+							contentContainerStyle={[styles.listContent, votes.length === 0 && styles.listContentEmpty]}
+							removeClippedSubviews={true}
+							initialNumToRender={10}
+							maxToRenderPerBatch={10}
+							windowSize={5}
+						/>
+					)}
 				</View>
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -420,28 +416,13 @@ const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: colors.surface,
 		},
 		safeArea: {
 			flex: 1,
 		},
-		listWrapper: {
+		list: {
 			flex: 1,
-			marginTop: 16,
-			borderTopLeftRadius: 32,
-			borderTopRightRadius: 32,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 10,
-		},
-		sheet: {
-			flex: 1,
-			backgroundColor: colors.surface,
-			borderTopLeftRadius: 32,
-			borderTopRightRadius: 32,
-			overflow: "hidden",
-			paddingTop: 8,
 		},
 		loaderContainer: {
 			flex: 1,
@@ -451,25 +432,23 @@ const createStyles = (colors: Palette) =>
 		listContent: {
 			paddingBottom: 32,
 		},
-		// 0 件のときだけ、空状態をシートの中で上下中央に置くために伸ばす
+		// 0 件のときだけ、空状態を上下中央に置くために伸ばす
 		listContentEmpty: {
 			flexGrow: 1,
 			justifyContent: "center",
 			paddingHorizontal: 16,
 		},
-		// #1505 行はカードにしない。1 枚の面（sheet）の中に行が並び、細い区切り線で切る。
-		// 影付きカードを 20 個積むと «情報の少ない箱の羅列» に見えるのが元の不格好さの一因だった。
 		itemContainer: {
 			flexDirection: "row",
 			alignItems: "center",
-			paddingVertical: 14,
+			paddingVertical: 12,
 			paddingHorizontal: 16,
-			// サムネイル 44 + 上下 14 で 72。タップ領域は 44pt を余裕で超える
+			// サムネイル 48 + 上下 12 で 72
 			minHeight: 72,
 		},
 		separator: {
-			height: StyleSheet.hairlineWidth,
-			backgroundColor: colors.divider,
+			height: 1,
+			backgroundColor: colors.borderMuted,
 			marginHorizontal: 16,
 		},
 		thumbnails: {
@@ -478,9 +457,9 @@ const createStyles = (colors: Palette) =>
 			marginRight: 12,
 		},
 		thumbnail: {
-			width: THUMBNAIL_SIZE,
-			height: THUMBNAIL_SIZE,
-			borderRadius: 12,
+			width: THUMBNAIL_WIDTH,
+			height: THUMBNAIL_HEIGHT,
+			borderRadius: 8,
 			// 画像が来る前・失敗時に残る地。ここが «同寸法のプレースホルダ» になる。
 			// 面（surface）より一段沈めて、写真が来なくても «枠がある» ことが分かるようにする
 			backgroundColor: colors.surfaceSubtle,
@@ -507,6 +486,8 @@ const createStyles = (colors: Palette) =>
 		},
 		itemBody: {
 			flex: 1,
+			// 省略した題名と、右の点・矢印の間
+			marginRight: 12,
 		},
 		itemTitle: {
 			fontSize: 15,

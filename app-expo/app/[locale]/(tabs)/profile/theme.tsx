@@ -13,15 +13,14 @@
    同期する設定は端末設定ではなくアカウント側へ置く（device-settings.tsx 冒頭の注意書きと同じ）。
 */
 import React, { useCallback } from "react";
-import { StyleSheet, ScrollView } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { StyleSheet, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
-import { Card } from "@/components/Card";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Section } from "@/components/Section";
 import type { Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { ThemeSelector } from "@/features/settings/components/ThemeSelector";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
@@ -32,7 +31,6 @@ import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function ThemeSettingsScreen() {
 	const styles = useThemedStyles(createStyles);
-	const { colors } = useAppTheme();
 	useScreenTrace("ThemeSettings");
 
 	const { lightImpact } = useHaptics();
@@ -65,7 +63,7 @@ export default function ThemeSettingsScreen() {
 	useAndroidHardwareBack(handleBack);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					title={i18n.t("Settings.theme.sectionTitle")}
@@ -76,23 +74,21 @@ export default function ThemeSettingsScreen() {
 					style={styles.scrollView}
 					contentContainerStyle={styles.scrollContent}
 					testID="theme-settings-scroll">
-					<Card style={styles.card}>
+					<Section rows>
 						<ThemeSelector />
-					</Card>
+					</Section>
 				</ScrollView>
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
-/*
-#1504 と同じ理由で地の色を直書きしない。カードとヘッダーだけがテーマに追従して
-その周りが白い、という絵になるのを防ぐ。
-*/
+/* 画面の地は、行の並ぶ面と同じ `surface` にする。直書きするとダークで外側だけ白く残る */
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: colors.surface,
 		},
 		safeArea: {
 			flex: 1,
@@ -101,12 +97,6 @@ const createStyles = (colors: Palette) =>
 			flex: 1,
 		},
 		scrollContent: {
-			paddingHorizontal: 16,
-			paddingTop: 16,
 			paddingBottom: 32,
-		},
-		card: {
-			padding: 0,
-			borderColor: colors.border,
 		},
 	});

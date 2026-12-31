@@ -114,7 +114,7 @@ export function DishCategoryVisualCard({
 	);
 }
 
-// #1629 【修正】画像が載る前に覗くカードの地と影がライト固定の直書きで、ダークでも明るい矩形が出ていた。
+// #1629 【修正】画像が載る前に覗くカードの地がライト固定の直書きで、ダークでも明るい矩形が出ていた。
 // 写真の上に載る文字・アイコンは地が常に暗いメディアなので FixedColors（固定の白）のままにする。
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
@@ -122,13 +122,6 @@ const createStyles = (colors: Palette) =>
 			borderRadius: 24,
 			overflow: "hidden",
 			backgroundColor: colors.dividerMuted,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.3,
-			// #1008 【パフォーマンス】parallaxモードのスケール変換と重なるとAndroidでオーバードロー・
-			// ラスタライズ負荷が増えるため、shadowRadius/elevationを縮小する。
-			shadowRadius: 12,
-			elevation: 6,
 			position: "relative",
 		},
 		cardImage: {

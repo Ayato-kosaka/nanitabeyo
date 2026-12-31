@@ -29,7 +29,7 @@
 // 分かったら、その時に別途出す。
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { View, Text, StyleSheet, TextInput, ScrollView, Platform } from "react-native";
+import { View, Text, StyleSheet, TextInput, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 // ⚠️ **`Marker` は `react-native-maps` から直接 import しないこと。**
@@ -37,6 +37,7 @@ import { router, useLocalSearchParams } from "expo-router";
 // 解決される必要がある。`react-native-maps` から取るとネイティブ専用の実体が
 // 混ざり、web で画面ごと落ちる（実際にプレビューが真っ白になった）。
 import MapView, { Marker } from "@/components/MapView";
+import { KeyboardAwareForm } from "@/components/KeyboardAwareForm";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
@@ -55,6 +56,9 @@ import type { CreateRestaurantDraftDto, CreateRestaurantDto } from "@shared/api/
 
 /** 地図の見せ方。店 1 軒を確認するだけなので、はじめから寄せておく */
 const CONFIRM_MAP_DELTA = 0.003;
+
+/** 選んだ時に、キーボードの上まで送る入力欄。店名は画面の上部にあるため、送らない */
+const FIELDS = ["address"] as const;
 
 type Draft = CreateRestaurantDraftResponse["draft"];
 
@@ -258,74 +262,80 @@ export default function ConfirmRestaurantScreen() {
 					<LoadingIndicator />
 				</View>
 			) : (
-				<>
-					<ScrollView
-						style={styles.scroll}
-						contentContainerStyle={styles.scrollContent}
-						keyboardShouldPersistTaps="handled">
-						<Text style={styles.lead}>{i18n.t("SelectRestaurant.confirmPage.lead")}</Text>
-
-						{/* ---------------- 店名 ---------------- */}
-						<Text style={styles.label}>{i18n.t("SelectRestaurant.confirmPage.nameLabel")}</Text>
-						<TextInput
-							style={styles.input}
-							value={name}
-							onChangeText={setName}
-							placeholder={i18n.t("SelectRestaurant.confirmPage.namePlaceholder")}
-							// #1629 ダークで既定色のまま地に埋もれるため、テーマのトークンを明示する
-							placeholderTextColor={colors.textSecondary}
-							maxLength={200}
-							testID="confirm-restaurant-name"
-						/>
-
-						{/* ---------------- 位置 ---------------- */}
-						<Text style={styles.label}>{i18n.t("SelectRestaurant.confirmPage.locationLabel")}</Text>
-						<Text style={styles.hint}>{i18n.t("SelectRestaurant.confirmPage.locationHint")}</Text>
-						<View style={styles.mapWrapper} testID="confirm-restaurant-map">
-							<MapView
-								style={styles.map}
-								initialRegion={region}
-								// 確認するだけの地図なので操作させない（動かせると «直せる» と誤解させる）
-								scrollEnabled={false}
-								zoomEnabled={false}
-								rotateEnabled={false}
-								pitchEnabled={false}
-								pointerEvents="none">
-								<Marker coordinate={{ latitude: draft.latitude, longitude: draft.longitude }} />
-							</MapView>
+				/* #2369 店名と住所の入力欄と、画面の下に固定した登録ボタンがある。Android では、キーボードを
+				   避ける処理が無いと、入力中の住所欄と登録ボタンがキーボードに隠れる */
+				<KeyboardAwareForm
+					fields={FIELDS}
+					bottomNode={
+						<View style={styles.footer}>
+							<PrimaryButton
+								label={i18n.t("SelectRestaurant.confirmPage.submit")}
+								onPress={handleConfirm}
+								loading={isSubmitting}
+								disabled={!canSubmit}
+								testID="confirm-restaurant-submit"
+							/>
 						</View>
+					}>
+					{({ recordY, onFocusFactory }) => (
+						<View style={styles.body}>
+							<Text style={styles.lead}>{i18n.t("SelectRestaurant.confirmPage.lead")}</Text>
 
-						{/* ---------------- 住所 ---------------- */}
-						<Text style={styles.label}>{i18n.t("SelectRestaurant.confirmPage.addressLabel")}</Text>
-						<TextInput
-							style={[styles.input, styles.inputMulti]}
-							value={address}
-							onChangeText={setAddress}
-							placeholder={i18n.t("SelectRestaurant.confirmPage.addressPlaceholder")}
-							placeholderTextColor={colors.textSecondary}
-							maxLength={500}
-							multiline
-							testID="confirm-restaurant-address"
-						/>
+							{/* ---------------- 店名 ---------------- */}
+							<Text style={styles.label}>{i18n.t("SelectRestaurant.confirmPage.nameLabel")}</Text>
+							<TextInput
+								style={styles.input}
+								value={name}
+								onChangeText={setName}
+								placeholder={i18n.t("SelectRestaurant.confirmPage.namePlaceholder")}
+								// #1629 ダークで既定色のまま地に埋もれるため、テーマのトークンを明示する
+								placeholderTextColor={colors.textSecondary}
+								maxLength={200}
+								testID="confirm-restaurant-name"
+							/>
 
-						{/* ---------------- 国 ---------------- */}
-						<Text style={styles.label}>{i18n.t("SelectRestaurant.confirmPage.countryLabel")}</Text>
-						<Text style={styles.readonlyValue} testID="confirm-restaurant-country">
-							{/* 国コード（JP）だけを見せても «確認» にならないので、表示名を優先する */}
-							{draft.countryName ?? draft.countryCode ?? i18n.t("SelectRestaurant.confirmPage.countryUnknown")}
-						</Text>
-					</ScrollView>
+							{/* ---------------- 位置 ---------------- */}
+							<Text style={styles.label}>{i18n.t("SelectRestaurant.confirmPage.locationLabel")}</Text>
+							<Text style={styles.hint}>{i18n.t("SelectRestaurant.confirmPage.locationHint")}</Text>
+							<View style={styles.mapWrapper} testID="confirm-restaurant-map">
+								<MapView
+									style={styles.map}
+									initialRegion={region}
+									// 確認するだけの地図なので操作させない（動かせると «直せる» と誤解させる）
+									scrollEnabled={false}
+									zoomEnabled={false}
+									rotateEnabled={false}
+									pitchEnabled={false}
+									pointerEvents="none">
+									<Marker coordinate={{ latitude: draft.latitude, longitude: draft.longitude }} />
+								</MapView>
+							</View>
 
-					<View style={styles.footer}>
-						<PrimaryButton
-							label={i18n.t("SelectRestaurant.confirmPage.submit")}
-							onPress={handleConfirm}
-							loading={isSubmitting}
-							disabled={!canSubmit}
-							testID="confirm-restaurant-submit"
-						/>
-					</View>
-				</>
+							{/* ---------------- 住所 ---------------- */}
+							<Text style={styles.label} onLayout={recordY("address")}>
+								{i18n.t("SelectRestaurant.confirmPage.addressLabel")}
+							</Text>
+							<TextInput
+								style={[styles.input, styles.inputMulti]}
+								value={address}
+								onChangeText={setAddress}
+								onFocus={onFocusFactory("address")}
+								placeholder={i18n.t("SelectRestaurant.confirmPage.addressPlaceholder")}
+								placeholderTextColor={colors.textSecondary}
+								maxLength={500}
+								multiline
+								testID="confirm-restaurant-address"
+							/>
+
+							{/* ---------------- 国 ---------------- */}
+							<Text style={styles.label}>{i18n.t("SelectRestaurant.confirmPage.countryLabel")}</Text>
+							<Text style={styles.readonlyValue} testID="confirm-restaurant-country">
+								{/* 国コード（JP）だけを見せても «確認» にならないので、表示名を優先する */}
+								{draft.countryName ?? draft.countryCode ?? i18n.t("SelectRestaurant.confirmPage.countryUnknown")}
+							</Text>
+						</View>
+					)}
+				</KeyboardAwareForm>
 			)}
 		</View>
 	);
@@ -333,18 +343,17 @@ export default function ConfirmRestaurantScreen() {
 
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
-		container: { flex: 1, backgroundColor: colors.background },
+		container: { flex: 1, backgroundColor: colors.surface },
 		loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center" },
-		scroll: { flex: 1 },
-		scrollContent: { padding: 16, paddingBottom: 24 },
+		// 下端の余白（24）は KeyboardAwareForm が持つ
+		body: { paddingHorizontal: 16, paddingTop: 16 },
 		lead: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, marginBottom: 20 },
 		label: { color: colors.textPrimary, fontSize: 14, fontWeight: "600", marginBottom: 6 },
 		hint: { color: colors.textSecondary, fontSize: 12, marginBottom: 8 },
 		input: {
-			backgroundColor: colors.surfaceSubtle,
-			borderRadius: 10,
-			borderWidth: StyleSheet.hairlineWidth,
-			borderColor: colors.border,
+			borderRadius: 8,
+			borderWidth: 1,
+			borderColor: colors.trackMuted,
 			color: colors.textPrimary,
 			fontSize: 16,
 			paddingHorizontal: 12,
@@ -366,6 +375,6 @@ const createStyles = (colors: Palette) =>
 			padding: 16,
 			borderTopWidth: StyleSheet.hairlineWidth,
 			borderTopColor: colors.border,
-			backgroundColor: colors.background,
+			backgroundColor: colors.surface,
 		},
 	});

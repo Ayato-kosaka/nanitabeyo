@@ -3,6 +3,7 @@ import { DishCategoriesPage } from "../../pages/DishCategoriesPage";
 import { RestaurantDetailPage } from "../../pages/RestaurantDetailPage";
 import { ResultPage } from "../../pages/ResultPage";
 import { SearchPage } from "../../pages/SearchPage";
+import { PRERENDER_MISS_HYDRATION_NOISE } from "../../utils/consoleNoise";
 import { stubDishCategoryAndResults } from "../../utils/network";
 import {
 	MOCK_RESTAURANT_ID,
@@ -63,6 +64,13 @@ test.describe("店舗詳細までの通し（#2194）", () => {
 		await expect(appPage).not.toHaveURL(/\/restaurant\//);
 		await expect(resultPage.restaurantButton).toBeVisible();
 	});
+});
+
+test.describe("店舗詳細を URL で直接開いて使う（#2194）", () => {
+	// 店舗詳細は prerender されない動的ルートなので、URL で直接開くと React の #418 が必ず 1 回出る
+	// （同じ URL を開く restaurant-routes.spec.ts と同じ。理由は utils/consoleNoise.ts）。
+	// 画面の遷移だけで店舗詳細へ進む上の通しの試験には適用しない
+	test.use({ allowedConsoleErrors: PRERENDER_MISS_HYDRATION_NOISE });
 
 	// ─ 主ボタンは 1 つ。電話が分かる店は電話、分からない店は経路 ─
 	test("電話の有無で下のボタンが決まる", async ({ appPage }) => {

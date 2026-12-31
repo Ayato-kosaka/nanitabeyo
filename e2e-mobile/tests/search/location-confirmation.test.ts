@@ -34,7 +34,7 @@ import { SearchScreen } from "../../screens/SearchScreen";
  * e2e-web は `page.route()` で v1/locations/details を遅延・失敗させ、confirming/confirmed に加えて
  * error(失敗)→再試行→confirmed までの3状態を検証している。
  * **Detox には `page.route()` に相当する仕組みが無い。** app-expo 側の E2E フックも `lib/e2e/` にある
- * 4 つ(セッション注入・チュートリアル既読・メディア選択差し替え・先読みプローブ)だけで、
+ * もの(セッション注入・チュートリアル既読・メディア選択差し替え・描画のプローブ)だけで、
  * ネットワークを差し替える/失敗させるものは存在しない(tests/mutation/review-submit-loading.test.ts の
  * ヘッダコメントで既に確定している判断と同じ)。`device.setURLBlacklist` は Detox の同期機構(idling
  * resource)からその URL を除外するだけで、**実際にリクエストを失敗させるものではない**ため使えない。
@@ -60,30 +60,33 @@ describe("地点確認(confirming/confirmed)の状態表示(実 API)", () => {
 	//   1. 「渋谷」で検索し、先頭候補が表示されるまで待つ
 	//   2. 同期機構を切ってから候補をタップする(切らないと Detox が details の完了まで
 	//      次の評価をブロックし、確認中の一瞬を必ず取り逃がす。review-submit-loading.test.ts と同じ理由)
-	//   3. 確認中の表示(search-location-autocomplete-confirmation-confirming)をポーリングで観測する
-	//   4. 確定の ✓ は 2000ms しか表示されない(案A)。details の解決タイミングは実 API 依存で
+	//   3. 確定の ✓ は 2000ms しか表示されない(案A)。details の解決タイミングは実 API 依存で
 	//      読めないため、同期機構は切ったままポーリングで ✓ の一瞬を掴む
 	//      (✓ の 2000ms タイマー自体は Detox が追跡しない 1.5s 超だが、可視待ちに切り替える
 	//       enableSynchronization の往復の間に表示期間が終わり得る)
+	//   4. ✓ より前に確認中のスピナーが描画されたことを、アプリが残した描画の順番で検証する。
+	//      ⚠️ スピナーを画面から直接探さないこと。Detox のタップは制御が戻るまでに約 400ms かかり、
+	//      details がそれより速く返ると、最初に探す時点でスピナーは正しく消えている（#1579 の不安定の原因）
 	//   5. ✓ が黙って消える(表示が残り続けない)ことまで確認してから同期機構を戻す
 	it("候補選択直後は確認中のスピナーが出て、details 成功後に ✓ が一瞬出て消える", async () => {
 		await search.clearLocationIfPresent();
 		await search.typeLocation("渋谷");
 		await waitUntilVisible(search.locationSuggestion(0));
+		assert.equal(await search.readLocationConfirmationHistory(), "-", "選択の前に確認の表示が出ている");
 
 		await device.disableSynchronization();
 		await tapWhenVisible(search.locationSuggestion(0));
-
-		await waitUntil(() => visibleNow(search.locationConfirming, 500), {
-			interval: 100,
-			description: "地点確認中のスピナー(search-location-autocomplete-confirmation-confirming)",
-		});
 
 		// 案A: 成功文言は無く、✓ が一瞬(2000ms)だけ出る
 		await waitUntil(() => visibleNow(search.locationConfirmed, 500), {
 			interval: 100,
 			description: "地点確定の ✓ (search-location-autocomplete-confirmation-confirmed)",
 		});
+		assert.equal(
+			await search.readLocationConfirmationHistory(),
+			"confirming>confirmed",
+			"確認中のスピナーが、確定の ✓ より前に描画されていない",
+		);
 		assert.equal(
 			await existsNow(search.locationConfirming),
 			false,

@@ -2,7 +2,7 @@ import React, { useCallback } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import { BellOff, ChevronRight } from "lucide-react-native";
 
-import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
 import i18n from "@/lib/i18n";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -15,7 +15,7 @@ import { useNotificationPreferences } from "../hooks/useNotificationPreferences"
 import { useOsNotificationPermission } from "../hooks/useOsNotificationPermission";
 
 /**
- * 🔔 #1510 SET-02 通知カテゴリ別のオン/オフカード。
+ * 🔔 #1510 SET-02 通知カテゴリ別のオン/オフ。
  *
  * ## 「オフ」の意味（リーダー判断 §2）
  * オフ＝**プッシュ送信のみ抑止**。通知一覧には残る。抑止の判定はサーバー側の
@@ -24,12 +24,12 @@ import { useOsNotificationPermission } from "../hooks/useOsNotificationPermissio
  * ## OS が拒否中でもトグルを無効化しない（リーダー判断 §4）
  * 設定はアカウント単位で、許可済みの他端末には効く。この端末の OS 状態でトグルを
  * 無効化すると、後から OS 側を許可したときに自分の設定が何だったか分からなくなる。
- * 無効化ではなく、カード先頭の案内行で状況を説明する。
+ * 無効化ではなく、先頭の案内行で状況を説明する。
  *
  * ## ゲストには出さない
  * 呼び出し側（settings.tsx）が `isGuest` で出し分ける。プッシュの受け手が居ないため。
  */
-export function NotificationSettingsCard() {
+export function NotificationSettingsSection() {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
 	const { lightImpact } = useHaptics();
@@ -57,9 +57,7 @@ export function NotificationSettingsCard() {
 	);
 
 	return (
-		<Card style={styles.card} testID="settings-notifications-card">
-			<Text style={styles.sectionTitle}>{i18n.t("Settings.notifications.sectionTitle")}</Text>
-
+		<Section rows title={i18n.t("Settings.notifications.sectionTitle")} testID="settings-notifications-card">
 			{/* OS 側が拒否のときだけ出る案内。トグルの上に置き、状況を先に伝える */}
 			{isOsNotificationDenied && (
 				<TouchableOpacity
@@ -126,28 +124,17 @@ export function NotificationSettingsCard() {
 						testID={`settings-notifications-${category}`}
 					/>
 				))}
-		</Card>
+		</Section>
 	);
 }
 
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
-		card: {
-			padding: 0,
-		},
-		sectionTitle: {
-			fontSize: 13,
-			fontWeight: "600",
-			color: colors.textSecondary,
-			paddingHorizontal: 16,
-			paddingTop: 16,
-			paddingBottom: 4,
-		},
 		osNotice: {
 			flexDirection: "row",
 			alignItems: "center",
 			gap: 12,
-			marginHorizontal: 12,
+			marginHorizontal: 16,
 			marginVertical: 8,
 			paddingHorizontal: 12,
 			paddingVertical: 12,

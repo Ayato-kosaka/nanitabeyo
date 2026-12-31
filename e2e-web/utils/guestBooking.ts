@@ -9,6 +9,7 @@ import type {
 	QueryNotificationsResponse,
 	UnreadCountResponse,
 } from "@shared/api/v1/res";
+import type { MyRewards } from "@shared/contracts/ads";
 import type { PublicMenus, PublicPhotos } from "@shared/contracts/menus";
 import type {
 	GuestAlternatives,
@@ -366,6 +367,19 @@ export async function mockNotices(page: Page, storeName = STORE_NAME): Promise<v
 		updated_at: new Date().toISOString(),
 		lock_no: 0,
 	};
+	// マイページは、ログインしている利用者に報酬の行を出すかを問い合わせる
+	const rewards: MyRewards = {
+		isAvailable: false,
+		money: "off",
+		account: "none",
+		currency: "JPY",
+		unpaidMinor: 0,
+		nextPayout: null,
+		nextPayoutOn: null,
+		terms: null,
+		items: [],
+		payouts: [],
+	};
 	const unread: UnreadCountResponse = { unread: 2 };
 	const read: MarkAllReadResponse = { lastReadAt: new Date().toISOString() };
 	const reply = (path: RegExp, data: unknown) =>
@@ -374,6 +388,7 @@ export async function mockNotices(page: Page, storeName = STORE_NAME): Promise<v
 	await reply(/\/v1\/notifications\/unread-count/, unread);
 	await reply(/\/v1\/notifications\/mark-all-read/, read);
 	await reply(/\/v1\/users\/me\/notification-preferences/, preferences);
+	await reply(/\/v1\/users\/me\/rewards(\?.*)?$/, rewards);
 	await reply(new RegExp(`/v1/users/${USER_ID}$`), member);
 }
 

@@ -4,7 +4,6 @@ import { X, Share2 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import DishMediaMap from "@/features/dishMedia/components/DishMediaMap";
-import { LinearGradient } from "expo-linear-gradient";
 import { useSearchResult } from "@/features/search/hooks/useSearchResult";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLogger } from "@/hooks/useLogger";
@@ -22,6 +21,7 @@ import { useDishMediaActions } from "@/features/dishMedia/hooks/useDishMediaActi
 import i18n from "@/lib/i18n";
 import { useLocale } from "@/hooks/useLocale";
 import { googleMapsFallbackReasonFor, useGoogleMapsFallback } from "@/features/search/hooks/useGoogleMapsFallback";
+import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 import { useAppTheme } from "@/contexts/ThemeProvider";
 
@@ -209,7 +209,7 @@ export default function ResultScreen() {
 	}, [entriesKey, currentIndex, lightImpact, logFrontendEvent, shareRestaurant]);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={[styles.container, { backgroundColor: colors.surface }]}>
 			{/* Header with Back Button */}
 			{/* #1962 【設計】top は端末の安全領域から取る（理由は `restaurant/[restaurantId]/feed.tsx` の同じ箇所） */}
 			<View style={{ ...styles.closeButtonContainer, top: insets.top }}>
@@ -258,7 +258,7 @@ export default function ResultScreen() {
 						<RestaurantLoading />
 					</View>
 				))}
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -280,22 +280,14 @@ const styles = StyleSheet.create({
 		padding: 8,
 		borderRadius: 24,
 		backgroundColor: FixedColors.mapMarkerSurface,
-		shadowColor: FixedColors.shadow,
-		shadowOffset: { width: 0, height: 0 },
-		shadowOpacity: 0.3,
-		shadowRadius: 12,
-		elevation: 6,
+		...overlayShadow,
 	},
 	// #659 【UI】一括シェアボタンスタイル - closeButton と同じデザイン
 	shareButton: {
 		padding: 8,
 		borderRadius: 24,
 		backgroundColor: FixedColors.mapMarkerSurface,
-		shadowColor: FixedColors.shadow,
-		shadowOffset: { width: 0, height: 0 },
-		shadowOpacity: 0.3,
-		shadowRadius: 12,
-		elevation: 6,
+		...overlayShadow,
 		marginTop: 8, // #659 【UI】閉じるボタンとの間隔
 	},
 });

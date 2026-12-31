@@ -13,8 +13,7 @@ topic という表現を消す）。ストアのキー（`profileSavedDishCatego
 e2e-web/tests/profile/blocked-categories-wording.spec.ts が旧文言の残存を見張っている）。
 */
 import React, { useCallback } from "react";
-import { StyleSheet } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
@@ -56,7 +55,7 @@ export default function ProfileSavedTopicsScreen() {
 	useAndroidHardwareBack(handleBack);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={[styles.container, { backgroundColor: colors.surface }]}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					title={i18n.t("Profile.menu.savedDishCategories")}
@@ -65,7 +64,7 @@ export default function ProfileSavedTopicsScreen() {
 				/>
 				<SavedDishCategoriesTab />
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 

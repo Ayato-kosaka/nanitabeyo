@@ -1,8 +1,12 @@
 import React, { useCallback } from "react";
 import { View, Text, Switch, TouchableOpacity, StyleSheet, StyleProp, TextStyle, Platform } from "react-native";
 
+import { RowDivider } from "@/components/Section";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+
+/** web の Switch だけが持つ、オンのつまみの色。渡さないと青緑になる */
+const WEB_THUMB = Platform.OS === "web" ? { activeThumbColor: FixedColors.onFilled } : null;
 
 interface SettingsToggleItemProps {
 	label: string;
@@ -143,12 +147,13 @@ export function SettingsToggleItem({
 						accessibilityHint={isWeb ? description : undefined}
 						trackColor={{ false: colors.trackMuted, true: colors.brand }}
 						thumbColor={FixedColors.onFilled}
+						{...WEB_THUMB}
 						ios_backgroundColor={colors.trackMuted}
 						testID={testID ? `${testID}-switch` : undefined}
 					/>
 				</View>
 			</TouchableOpacity>
-			{!isLast && <View style={styles.separator} />}
+			{!isLast && <RowDivider />}
 		</>
 	);
 }
@@ -177,10 +182,5 @@ const createStyles = (colors: Palette) =>
 			fontSize: 13,
 			color: colors.textSecondary,
 			fontWeight: "400",
-		},
-		separator: {
-			height: 1,
-			backgroundColor: colors.divider,
-			marginHorizontal: 16,
 		},
 	});

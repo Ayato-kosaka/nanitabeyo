@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Pencil as Edit3 } from "lucide-react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { PrimaryButton } from "@/components/PrimaryButton";
@@ -56,21 +56,20 @@ export function ProfileHeader({ profile, isGuest = false, onEditProfile, onLogin
 				</Text>
 			</View>
 
-			{/* Profile Info Card */}
-			<View style={styles.cardContainer} pointerEvents="box-none">
-				<Card style={styles.card} pointerEvents="box-none">
-					{/* Avatar and Stats */}
-					<View style={[styles.profileHeader]} pointerEvents="none">
-						{isGuest ? (
-							// ゲストは従来通りアプリアイコンを表示
-							<Image
-								key={"guest-icon"}
-								source={require("@/assets/images/icon.webp")}
-								style={styles.avatar}
-								contentFit="cover"
-								transition={0}
-								cachePolicy={"disk"}
-								/*
+			{/* 画像・自己紹介・操作 */}
+			<Section divider style={styles.info} pointerEvents="box-none">
+				{/* Avatar and Stats */}
+				<View style={[styles.profileHeader]} pointerEvents="none">
+					{isGuest ? (
+						// ゲストは従来通りアプリアイコンを表示
+						<Image
+							key={"guest-icon"}
+							source={require("@/assets/images/icon.webp")}
+							style={styles.avatar}
+							contentFit="cover"
+							transition={0}
+							cachePolicy={"disk"}
+							/*
 								#1785 **空の `accessibilityLabel` を «付け忘れ» と読まないこと。**
 								expo-image は web で `alt={accessibilityLabel}` を出すので、未指定だと
 								`alt` の無い `<img>` になり、axe の `image-alt`(critical) で落ちる
@@ -79,28 +78,28 @@ export function ProfileHeader({ profile, isGuest = false, onEditProfile, onLogin
 								この画像は装飾である。**すぐ隣に表示名（ゲストなら «ゲスト»）が文字で出ている**ので、
 								読み上げに名前を 2 度言わせる意味は無い。WCAG の «装飾画像は空の代替テキスト» に従う。
 								*/
-								accessibilityLabel=""
-							/>
-						) : avatarUrl ? (
-							// avatarUrl がある場合はその画像を表示
-							<Image
-								key={avatarUrl}
-								source={{ uri: avatarUrl, cacheKey: getCacheKeyForImage(avatarUrl) }}
-								style={styles.avatar}
-								contentFit="cover"
-								transition={0}
-								cachePolicy={"disk"}
-								// #1785 装飾（隣に表示名が出ている）。理由は上の guest-icon 側のコメント
-								accessibilityLabel=""
-							/>
-						) : (
-							// avatarUrl がない場合のフォールバック
-							<View style={styles.avatarPlaceholder}>
-								<Ionicons name="person-circle-outline" size={48} color={colors.iconPlaceholder} />
-							</View>
-						)}
+							accessibilityLabel=""
+						/>
+					) : avatarUrl ? (
+						// avatarUrl がある場合はその画像を表示
+						<Image
+							key={avatarUrl}
+							source={{ uri: avatarUrl, cacheKey: getCacheKeyForImage(avatarUrl) }}
+							style={styles.avatar}
+							contentFit="cover"
+							transition={0}
+							cachePolicy={"disk"}
+							// #1785 装飾（隣に表示名が出ている）。理由は上の guest-icon 側のコメント
+							accessibilityLabel=""
+						/>
+					) : (
+						// avatarUrl がない場合のフォールバック
+						<View style={styles.avatarPlaceholder}>
+							<Ionicons name="person-circle-outline" size={48} color={colors.iconPlaceholder} />
+						</View>
+					)}
 
-						{/* {!isGuest && (
+					{/* {!isGuest && (
 							<View style={styles.statsContainer}>
 								<View style={styles.statColumn}>
 									<Text style={styles.statNumber}>{formatNumber(profile.followingCount)}</Text>
@@ -116,38 +115,36 @@ export function ProfileHeader({ profile, isGuest = false, onEditProfile, onLogin
 								</View>
 							</View>
 						)} */}
-					</View>
+				</View>
 
-					{/* Bio */}
-					<Text style={[styles.bio]} pointerEvents="none">
-						{isGuest ? i18n.t("Profile.guestBio") : profile.bio}
-					</Text>
+				{/* Bio */}
+				<Text style={[styles.bio]} pointerEvents="none">
+					{isGuest ? i18n.t("Profile.guestBio") : profile.bio}
+				</Text>
 
-					{/* Action Buttons */}
-					<View style={styles.actionButtons}>
-						{isGuest ? (
-							<PrimaryButton
-								testID="profile-login-button"
-								style={{ flex: 1 }}
-								onPress={onLogin || (() => {})}
-								label={i18n.t("auth.btn_login")}
-							/>
-						) : (
-							<PrimaryButton
-								// #1369 編集はモーダルではなくルート（/[locale]/profile/edit）になった。
-								// 「押した先」を E2E から検証できるよう、ログインボタンと同じく testID を持たせる
-								testID="profile-edit-button"
-								style={{ flex: 1 }}
-								onPress={onEditProfile || (() => {})}
-								label={i18n.t("Profile.buttons.editProfile")}
-								shadowColor="transparent"
-								// PrimaryButton の地は常に濃い（components/PrimaryButton.tsx は未テーマ化）ため文字側も固定
-								icon={<Edit3 size={16} color={FixedColors.onFilled} />}
-							/>
-						)}
-					</View>
-				</Card>
-			</View>
+				{/* Action Buttons */}
+				<View style={styles.actionButtons}>
+					{isGuest ? (
+						<PrimaryButton
+							testID="profile-login-button"
+							style={{ flex: 1 }}
+							onPress={onLogin || (() => {})}
+							label={i18n.t("auth.btn_login")}
+						/>
+					) : (
+						<PrimaryButton
+							// #1369 編集はモーダルではなくルート（/[locale]/profile/edit）になった。
+							// 「押した先」を E2E から検証できるよう、ログインボタンと同じく testID を持たせる
+							testID="profile-edit-button"
+							style={{ flex: 1 }}
+							onPress={onEditProfile || (() => {})}
+							label={i18n.t("Profile.buttons.editProfile")}
+							// PrimaryButton の地は常に濃い（components/PrimaryButton.tsx は未テーマ化）ため文字側も固定
+							icon={<Edit3 size={16} color={FixedColors.onFilled} />}
+						/>
+					)}
+				</View>
+			</Section>
 		</View>
 	);
 }
@@ -168,8 +165,7 @@ const createStyles = (c: Palette) =>
 			color: c.textPrimary,
 			letterSpacing: -0.5,
 		},
-		cardContainer: {},
-		card: {
+		info: {
 			alignItems: "center",
 		},
 		profileHeader: {
@@ -181,28 +177,14 @@ const createStyles = (c: Palette) =>
 			width: 80,
 			height: 80,
 			borderRadius: 20,
-			borderWidth: 3,
-			borderColor: c.surface,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.15,
-			shadowRadius: 8,
-			elevation: 6,
 		},
 		avatarPlaceholder: {
 			width: 80,
 			height: 80,
 			borderRadius: 20,
-			borderWidth: 3,
-			borderColor: c.surface,
 			backgroundColor: c.surfaceSubtle,
 			justifyContent: "center",
 			alignItems: "center",
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.15,
-			shadowRadius: 8,
-			elevation: 6,
 		},
 		statsContainer: {
 			flex: 1,

@@ -38,7 +38,7 @@ const createStyles = (c: Palette) =>
 			marginHorizontal: 16,
 			paddingVertical: 16,
 			borderTopWidth: 1,
-			borderTopColor: c.divider,
+			borderTopColor: c.borderMuted,
 		},
 		header: {
 			flexDirection: "row",
