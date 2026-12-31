@@ -43,17 +43,8 @@ CREATE TABLE IF NOT EXISTS dish_review_comments (
   CONSTRAINT dish_review_comments_parent_fk
     FOREIGN KEY (parent_comment_id, dish_review_id) REFERENCES dish_review_comments (id, dish_review_id)
 );
-CREATE INDEX IF NOT EXISTS idx_dish_review_comments_review
-  ON dish_review_comments (dish_review_id, created_at) WHERE deleted_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_dish_review_comments_user
-  ON dish_review_comments (user_id) WHERE user_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_dish_review_comments_parent
-  ON dish_review_comments (parent_comment_id) WHERE parent_comment_id IS NOT NULL;
--- 店舗からの直接の返信は、レビュー 1 件に 1 件
-CREATE UNIQUE INDEX IF NOT EXISTS uq_dish_review_comments_store_reply
-  ON dish_review_comments (dish_review_id, owner_store_id)
-  WHERE owner_store_id IS NOT NULL AND parent_comment_id IS NULL AND deleted_at IS NULL;
 
+-- 途中で停止しても、クライアントに開いた表を残さないため、索引より先に権限を絞る
 ALTER TABLE dish_review_comments ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON dish_review_comments FROM PUBLIC;
 DO $$
@@ -84,6 +75,17 @@ BEGIN
     EXECUTE format('GRANT UPDATE (body, written_by, deleted_at, updated_at, lock_no) ON dish_review_comments TO %s', api);
   END LOOP;
 END $$;
+
+CREATE INDEX IF NOT EXISTS idx_dish_review_comments_review
+  ON dish_review_comments (dish_review_id, created_at) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_dish_review_comments_user
+  ON dish_review_comments (user_id) WHERE user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_dish_review_comments_parent
+  ON dish_review_comments (parent_comment_id) WHERE parent_comment_id IS NOT NULL;
+-- 店舗からの直接の返信は、レビュー 1 件に 1 件
+CREATE UNIQUE INDEX IF NOT EXISTS uq_dish_review_comments_store_reply
+  ON dish_review_comments (dish_review_id, owner_store_id)
+  WHERE owner_store_id IS NOT NULL AND parent_comment_id IS NULL AND deleted_at IS NULL;
 
 COMMENT ON TABLE dish_review_comments IS 'レビューへのコメントと返信。owner_store_id がある行は、店舗の公式アカウントの名義';
 

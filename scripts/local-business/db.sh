@@ -65,6 +65,11 @@ build_template() {
   }
   rm -f "${TMPDIR:-/tmp}/$work.log"
   sql -d "$work" -v schema="$SCHEMA" -f "$HERE/api-role.sql"
+  # api-role.sql は、全部の表に同じ権限を付ける。書ける列と操作を限る表は、migration の権限に戻す
+  for file in "$MIGRATIONS"/20261231T0200_*.sql "$MIGRATIONS"/20261231T0500_*.sql; do
+    [[ -e "$file" ]] || continue # MIGRATION_DIR で、この 2 本が無い時点を指定した場合
+    sql -d "$work" -c "SET search_path TO $SCHEMA, extensions" -f "$file" >/dev/null
+  done
   sql -d "$work" -c "ANALYZE"
   sql -d postgres -c "ALTER DATABASE \"$work\" RENAME TO \"$name\"" \
     -c "ALTER DATABASE \"$name\" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false"
