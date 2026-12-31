@@ -31,7 +31,7 @@ export function Site({ price }: { price: PriceText | null }) {
 				<Part id="hero">{(d) => <Hero d={d} price={price} />}</Part>
 				<Part id="pain">{(d) => <Pain d={d} price={price} />}</Part>
 				<Part id="solve">{(d) => <Solve d={d} />}</Part>
-				<Part id="offline">{(d) => <Offline d={d} />}</Part>
+				<Part id="offline">{(d) => <Offline d={d} price={price} />}</Part>
 				<Part id="app">{(d) => <About d={d} />}</Part>
 				<Part id="demo">{(d) => <Demo d={d} />}</Part>
 				<Part id="functions">{(d) => <Functions d={d} price={price} />}</Part>

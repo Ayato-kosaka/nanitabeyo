@@ -1,7 +1,22 @@
+import { Fragment } from "react";
 import { APP, CONTACT, DEMO, HERO, OFFLINE, PAIN, SOLVE } from "./copy";
+import { LEDGER_FEE } from "./functions";
 import { Icon } from "./icons";
 import { isPreparing } from "./preparing";
-import { type BlockProps, Button, Fold, Phone, Pic, Rich, SoonTag, Tablet, TextLink, Wave, type Width } from "./ui";
+import {
+	type BlockProps,
+	Button,
+	Fold,
+	linkTo,
+	Phone,
+	Pic,
+	Rich,
+	SoonTag,
+	Tablet,
+	TextLink,
+	Wave,
+	type Width,
+} from "./ui";
 
 /**
  * スマートフォンの最初の画面。傾けた端末から、アプリの店舗の表示（料理の写真・店舗名・価格帯）が大きくはみ出す。
@@ -89,7 +104,7 @@ export function Hero({ d, price }: BlockProps) {
 	);
 }
 
-/** 悩みを、1 つの枠にまとめる。吹き出しは、話している人物の横に置く。1 件ごとに、左右を入れ替える */
+/** 悩み。吹き出しは、話している人物の横に置く。1 件ごとに、左右を入れ替える */
 const Voices = () => (
 	<ul className="voices">
 		{PAIN.items.map(({ image, text }) => (
@@ -116,6 +131,7 @@ export function Pain({ d, price }: BlockProps) {
 					<h2>
 						<Rich text={price ? HERO.leadPriced : HERO.leadUnpriced} price={price} />
 					</h2>
+					<p className="body">{HERO.ledgerUse}</p>
 					<div className="device">
 						<Pic name="ledgerRows" />
 					</div>
@@ -188,19 +204,12 @@ const SolveTags = ({ item, isFree }: { item: (typeof SOLVE.items)[number]; isFre
 	</>
 );
 
-/** 画面の一部を拡大し、枠の端で切る。画面の文字を、説明を読む時の大きさで読める */
+/** 5 項目の画像を、同じ位置・同じ形の枠に入れる。画面は、文字を読める大きさのまま、一部だけを使う */
 function SolveSp() {
-	const soon = SOLVE.items.filter(({ feature }) => feature && isPreparing(feature)).map(({ short }) => short);
 	const shots = [
-		<div key="listing" className="cut is-listing">
-			<Pic name="listing" />
-		</div>,
-		<div key="booking" className="cut is-booking">
-			<Pic name="guestPart" />
-		</div>,
-		<div key="ledger" className="cut is-list">
-			<Pic name="ledgerList" />
-		</div>,
+		<Pic key="listing" name="listing" />,
+		<Pic key="booking" name="guestPart" />,
+		<Pic key="ledger" name="ledgerList" />,
 		<div key="seating" className="moved">
 			{SOLVE.seatingMarks.map((mark, index) => (
 				<p key={mark}>
@@ -217,12 +226,9 @@ function SolveSp() {
 			<h2>
 				<Rich text={SOLVE.title} />
 			</h2>
-			{soon.length > 0 && (
-				<p className="note">
-					{soon.join("と")}
-					{SOLVE.soon}
-				</p>
-			)}
+			<p className="body">
+				<Rich text={SOLVE.lead} />
+			</p>
 			<div className="tabs" id="solve-tabs">
 				{SOLVE.items.map((item, index) => (
 					<button key={item.short} type="button" className={index === 0 ? "is-on" : undefined}>
@@ -234,7 +240,9 @@ function SolveSp() {
 			<div className="carousel" id="solve-items" role="group" aria-label="解決できること" tabIndex={0}>
 				{SOLVE.items.map((item, index) => (
 					<article key={item.short}>
-						<div className="shot">{shots[index]}</div>
+						<div className="shot">
+							<div className="frame">{shots[index]}</div>
+						</div>
 						<div className="text">
 							<div className="tags">
 								<SolveTags item={item} isFree={index === 0} />
@@ -298,7 +306,7 @@ export function Solve({ d }: { d: Width }) {
 	);
 }
 
-export function Offline({ d }: { d: Width }) {
+export function Offline({ d, price }: BlockProps) {
 	const icons = ["wifi-off", "refresh-cw"] as const;
 	const title = (
 		<h2>
@@ -345,40 +353,40 @@ export function Offline({ d }: { d: Width }) {
 			</div>
 		);
 	return (
-		<div className="sec offline">
+		<div className="sec outage">
 			<Wave at="top" color="coral" />
+			<p className="tag">
+				{OFFLINE.tag}
+				{price && `　${LEDGER_FEE}`}
+			</p>
 			{title}
 			{body}
-			<div className="panes">
+			<div className="timeline">
 				{OFFLINE.steps.map((step, index) => (
-					<div key={step.title} className={index === 0 ? "pane" : "pane is-on"}>
-						<b>
+					<Fragment key={step.title}>
+						<h3>
 							<Icon name={icons[index]!} />
 							{step.sp}
-						</b>
-						{index === 0 ? (
-							<div className="shot">
-								<p>
-									<Pic name="offlineBar" />
-								</p>
+						</h3>
+						{index === 0 && (
+							<div className="timeline-screen">
 								<Pic name="offlineRows" />
+								{/* 仮予約の予約を囲む線 */}
+								<i />
 							</div>
-						) : (
-							<>
-								<dl>
-									{OFFLINE.results.map(([when, result]) => (
-										<div key={when}>
-											<dt>{when}</dt>
-											<dd>{result}</dd>
-										</div>
-									))}
-								</dl>
-								<Fold title={OFFLINE.noteTitle}>{note}</Fold>
-							</>
 						)}
-					</div>
+					</Fragment>
 				))}
 			</div>
+			<dl className="terms">
+				{OFFLINE.results.map(([when, result]) => (
+					<div key={when}>
+						<dt>{when}</dt>
+						<dd>{result}</dd>
+					</div>
+				))}
+			</dl>
+			<Fold title={OFFLINE.noteTitle}>{note}</Fold>
 		</div>
 	);
 }
@@ -449,17 +457,16 @@ export function Demo({ d }: { d: Width }) {
 		return (
 			<div className="sec trial">
 				{title}
-				<div className="pane is-on">
-					<p>
-						<Rich text={DEMO.result} />
-					</p>
-					<Pic name="bookingForm" />
-					<div className="seated">
-						<Pic name="bookingResult" />
-					</div>
-				</div>
+				{/* 図の全体を、デモへのリンクにする */}
+				<a className="trial-screen" {...linkTo("full-demo")}>
+					<b>{DEMO.result}</b>
+					<Pic name="floor" />
+					<span className="btn btn-sub">
+						{DEMO.action}
+						<i />
+					</span>
+				</a>
 				<p className="body">{DEMO.body.sp}</p>
-				<Button to="full-demo">{DEMO.action}</Button>
 			</div>
 		);
 	return (
