@@ -7,6 +7,8 @@ import { enqueueOutbox } from '../../../core/ledger';
  */
 export const POST_DETAILS_TOPIC = 'store_post.details';
 export type PostDetailsJob = { dishMediaIds: string[] };
+/** 1 回に読む投稿の件数。1 回の処理には時間の上限があるため、分けて加える */
+const POSTS_PER_JOB = 5;
 
 export const POST_DRAFTS_TOPIC = 'store_post.drafts';
 export type PostDraftsJob = { personId: string };
@@ -17,9 +19,14 @@ export async function enqueuePostDetails(
   storeId: string,
   dishMediaIds: readonly string[],
 ): Promise<void> {
-  if (dishMediaIds.length === 0) return;
-  const payload: PostDetailsJob = { dishMediaIds: [...dishMediaIds] };
-  await enqueueOutbox(tx, storeId, [{ topic: POST_DETAILS_TOPIC, payload }]);
+  const jobs: PostDetailsJob[] = [];
+  for (let i = 0; i < dishMediaIds.length; i += POSTS_PER_JOB)
+    jobs.push({ dishMediaIds: dishMediaIds.slice(i, i + POSTS_PER_JOB) });
+  await enqueueOutbox(
+    tx,
+    storeId,
+    jobs.map((payload) => ({ topic: POST_DETAILS_TOPIC, payload })),
+  );
 }
 
 /**

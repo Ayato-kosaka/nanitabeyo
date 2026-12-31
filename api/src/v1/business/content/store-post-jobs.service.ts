@@ -4,16 +4,12 @@ import { OutboxDispatcher, OutboxRegistry } from '../../../core/ledger';
 import { DishMediaImportsService } from '../../dish-media-imports/dish-media-imports.service';
 import { lockActiveStore, lockStores } from '../stores/store-lock';
 import {
-  enqueuePostDetails,
   POST_DETAILS_TOPIC,
   POST_DRAFTS_TOPIC,
   type PostDetailsJob,
   type PostDraftsJob,
 } from './store-post-jobs';
 import { publishDraftPosts } from './store-posts';
-
-/** 1 回に読む投稿の件数。残りは次の回に読み、予約の確認などのほかの送信を待たせない */
-const POSTS_PER_JOB = 5;
 
 /** #2377 店舗の SNS の投稿について、変更の確定の後に行う処理（store-post-jobs.ts）を行う */
 @Injectable()
@@ -26,8 +22,11 @@ export class StorePostJobsService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.outbox.handle(POST_DETAILS_TOPIC, ({ storeId, payload }) =>
-      this.readDetails(storeId, (payload as PostDetailsJob).dishMediaIds),
+    // 投稿先の応答を待つ間も、予約の確認などの送信を行う
+    this.outbox.handle(
+      POST_DETAILS_TOPIC,
+      ({ payload }) => this.readDetails(payload as PostDetailsJob),
+      { isSlow: true },
     );
     this.outbox.handle(POST_DRAFTS_TOPIC, ({ storeId, payload }) =>
       this.publishDrafts(storeId, (payload as PostDraftsJob).personId),
@@ -38,18 +37,10 @@ export class StorePostJobsService implements OnModuleInit {
    * 投稿先から読む。店舗が投稿を追加するときと同じ処理を使い、読めなかった場合も同じく、投稿はそのまま残す。
    * 同じ投稿を 2 回処理しても、サムネイルを保存した後の回は何もしない
    */
-  private async readDetails(
-    storeId: string,
-    dishMediaIds: readonly string[],
-  ): Promise<void> {
+  private async readDetails({ dishMediaIds }: PostDetailsJob): Promise<void> {
     const results = await Promise.allSettled(
-      dishMediaIds.slice(0, POSTS_PER_JOB).map((id) => this.readPost(id)),
+      dishMediaIds.map((id) => this.readPost(id)),
     );
-    const rest = dishMediaIds.slice(POSTS_PER_JOB);
-    if (rest.length > 0) {
-      await this.transaction.run((tx) => enqueuePostDetails(tx, storeId, rest));
-      this.dispatcher.kick();
-    }
     const failed = results.find((result) => result.status === 'rejected');
     if (failed) throw failed.reason;
   }

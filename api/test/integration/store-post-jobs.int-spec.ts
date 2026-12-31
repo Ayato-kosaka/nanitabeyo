@@ -1,10 +1,16 @@
 import type { OpsContentStop } from '@shared/contracts/ops';
 import type { StoreVideo } from '@shared/contracts/storeVideos';
 import type { VerificationState } from '@shared/contracts/stores';
-import { OutboxDispatcher } from '../../src/core/ledger';
+import { BusinessTransaction } from '../../src/core/business';
+import {
+  enqueueOutbox,
+  OutboxDispatcher,
+  OutboxRegistry,
+} from '../../src/core/ledger';
 import { SafeFetchService } from '../../src/core/safe-fetch/safe-fetch.service';
 import { StorageService } from '../../src/core/storage/storage.service';
 import { ContactGateway } from '../../src/v1/business/stores/contact-gateway';
+import { DishMediaImportsService } from '../../src/v1/dish-media-imports/dish-media-imports.service';
 import { SnsOembedService } from '../../src/v1/dish-media-imports/sns-oembed.service';
 import { lockStoreMedia } from '../../src/v1/dish-media/store-media-writes';
 import { type Caller, startTestApi, type TestApi } from './support/api';
@@ -121,6 +127,17 @@ const postsOf = async ({ restaurantId }: Shop) =>
     row.dish_media.thumbnail_path !== '',
   ]);
 const settle = () => api.get(OutboxDispatcher).drain();
+/** 終わっていない処理の件数 */
+const unsentOf = ({ store }: Shop) =>
+  api.db.outbox.count({
+    where: { store_id: store.storeId, status: { not: 'sent' } },
+  });
+/** 条件を満たすまで待つ */
+async function until(isMet: () => boolean): Promise<void> {
+  for (let i = 0; i < 100 && !isMet(); i += 1)
+    await new Promise((done) => setTimeout(done, 50));
+  expect(isMet()).toBe(true);
+}
 /** 失敗した処理の、次に行う時刻を過ぎた状態にする */
 const passTime = ({ store }: Shop) =>
   api.db.outbox.updateMany({
@@ -222,11 +239,68 @@ describe('認証で登録した投稿のサムネイル', () => {
     expect(await postsOf(shop)).toEqual(expected(true));
     // 保存した投稿は、再び取得しない
     expect(fetched).not.toContain(plain);
-    expect(
-      await api.db.outbox.count({
-        where: { store_id: shop.store.storeId, status: { not: 'sent' } },
-      }),
-    ).toBe(0);
+    expect(await unsentOf(shop)).toBe(0);
+  });
+
+  it('保存の失敗が続いても、取得の処理の件数は増えない。解消すると、すべての投稿のサムネイルを取得する', async () => {
+    const { shop, start } = await openApplicant();
+    const ids = Array.from({ length: 23 }, newPostId);
+    for (const id of ids) await addPost(shop, id);
+    const broken = jest
+      .spyOn(api.get(DishMediaImportsService), 'writeDetails')
+      .mockRejectedValue(new Error('DB_DOWN'));
+    const verify = await start();
+    try {
+      expect((await verify()).status).toBe(200);
+      await settle();
+      for (let attempt = 1; attempt <= 4; attempt += 1) {
+        // 23 件を 5 件ずつに分けた件数
+        expect([attempt, await unsentOf(shop)]).toEqual([attempt, 5]);
+        await passTime(shop);
+        await settle();
+      }
+    } finally {
+      broken.mockRestore();
+    }
+    expect(await postsOf(shop)).toEqual(ids.map((id) => [id, false]));
+    await passTime(shop);
+    await settle();
+    expect(await postsOf(shop)).toEqual(ids.map((id) => [id, true]));
+    expect(await unsentOf(shop)).toBe(0);
+  });
+
+  it('投稿先の応答を待つ間も、ほかの送信を行う', async () => {
+    const { shop, start } = await openApplicant();
+    const id = newPostId();
+    await addPost(shop, id);
+    let answer = () => {};
+    const waiting = new Promise<void>((done) => (answer = done));
+    answers.set(id, () => waiting.then(() => playable(id)));
+    const verify = await start();
+    expect((await verify()).status).toBe(200);
+    try {
+      await until(() => asked.filter((each) => each === id).length === 2);
+      const notified = new Promise<string>((done) =>
+        api.get(OutboxRegistry).handle('test.notice', async () => done('送信')),
+      );
+      await api
+        .get(BusinessTransaction)
+        .run((tx) =>
+          enqueueOutbox(tx, shop.store.storeId, [
+            { topic: 'test.notice', payload: {} },
+          ]),
+        );
+      api.get(OutboxDispatcher).kick();
+      const timeout = new Promise((done) =>
+        setTimeout(() => done('待っている'), 3_000).unref(),
+      );
+      expect(await Promise.race([notified, timeout])).toBe('送信');
+      expect(await postsOf(shop)).toEqual([[id, false]]);
+    } finally {
+      answer();
+    }
+    await settle();
+    expect(await postsOf(shop)).toEqual([[id, true]]);
   });
 
   it('投稿先の応答が遅くても、認証の応答を待たせない', async () => {
