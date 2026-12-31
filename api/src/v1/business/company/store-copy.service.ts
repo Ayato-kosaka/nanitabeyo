@@ -266,15 +266,16 @@ export class StoreCopyService {
     from: string,
     to: string,
   ): Promise<Map<string, string>> {
-    const read = (storeId: string): Promise<{ id: string; name: string }[]> => {
-      const query = {
-        where: { store_id: storeId, is_active: true },
-        select: { id: true, name: true },
-      };
-      return table === 'seat_types'
-        ? tx.seat_types.findMany(query)
-        : tx.service_periods.findMany(query);
-    };
+    const select = { id: true, name: true } as const;
+    // 席の種類は、使わなくなると行を削除するため、有効かどうかの列が無い。
+    // 条件を変数で共有すると、無い列を型の検査で見つけられないため、表ごとに書く
+    const read = (storeId: string): Promise<{ id: string; name: string }[]> =>
+      table === 'seat_types'
+        ? tx.seat_types.findMany({ where: { store_id: storeId }, select })
+        : tx.service_periods.findMany({
+            where: { store_id: storeId, is_active: true },
+            select,
+          });
     const target = new Map((await read(to)).map((row) => [row.name, row.id]));
     return new Map(
       (await read(from)).flatMap((row) => {

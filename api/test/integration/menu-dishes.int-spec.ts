@@ -713,6 +713,8 @@ describe('ほかの店舗への複製と、表の出力', () => {
       name: '鳥づくしコース',
       description: '唐揚げ、サラダ',
       priceAmount: 4000,
+      servicePeriodIds: [store.servicePeriodId],
+      seatTypeIds: [store.seatTypeId],
     });
     expect(course.status).toBe(201);
     // コースの写真は、料理を指定せずに保存する
@@ -733,6 +735,21 @@ describe('ほかの店舗への複製と、表の出力', () => {
         store_sync: { create: {} },
       },
     });
+    const seatType = await api.db.seat_types.create({
+      data: { store_id: toStoreId, name: 'テーブル' },
+    });
+    const dinner = {
+      store_id: toStoreId,
+      name: 'ディナー',
+      days_of_week: [5, 6],
+      start_minute: 18 * 60,
+      end_minute: 22 * 60,
+      last_entry_minute: 20 * 60,
+    };
+    await api.db.service_periods.create({
+      data: { ...dinner, is_active: false },
+    });
+    const period = await api.db.service_periods.create({ data: dinner });
     await passSecondFactor(api, store.owner);
     const input = {
       fromStoreId: store.storeId,
@@ -772,7 +789,7 @@ describe('ほかの店舗への複製と、表の出力', () => {
       },
       { name: '未設定', dish_id: null },
     ]);
-    // 写真は、店舗ごとに登録する（複製元の店舗が削除すると、表示できなくなるため）
+    // 時間帯と席の種類は、複製先の同じ名前のものに付け替える。写真は、複製先の店舗が登録する
     expect(
       await api.db.courses.findMany({ where: { store_id: toStoreId } }),
     ).toMatchObject([
@@ -782,6 +799,8 @@ describe('ほかの店舗への複製と、表の出力', () => {
         price_amount: 4000n,
         image_paths: [],
         is_active: false,
+        service_period_ids: [period.id],
+        seat_type_ids: [seatType.id],
       },
     ]);
   });
