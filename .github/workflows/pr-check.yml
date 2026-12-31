@@ -524,7 +524,7 @@ jobs:
           }
           common='^(shared/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/pr-check\.yml$)'
           web='^(app-business/|e2e-business/|firebase\.json$|scripts/[^/]*business-hosting|\.github/workflows/business-web-deploy\.yml$)'
-          database='^(api/|infra/supabase/|scripts/local-business/|scripts/restaurant-reports/|scripts/static-master/|scripts/20260808T0000_restaurant/|scripts/[^/]*(migration|-db-|prisma|shared-schema)[^/]*$|\.github/workflows/(api-deploy|db-migrate)\.yml$)'
+          database='^(api/|infra/supabase/|scripts/local-business/|scripts/restaurant-reports/|scripts/static-master/|scripts/20260808T0000_restaurant/|scripts/20251213T0000_wikidata_food_graph/[^/]*\.py$|scripts/db-checks/|scripts/[^/]*(migration|-db-|prisma|shared-schema)[^/]*$|\.github/workflows/(api-deploy|db-migrate)\.yml$)'
           for name in business-web database; do
             [ "$name" = database ] && pattern="$database" || pattern="$web"
             if touches "$common" || touches "$pattern"; then value=true; else value=false; fi
@@ -764,6 +764,20 @@ jobs:
           scripts/local-business/db.sh clone nb_sync
           DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nb_sync" \
             python3 scripts/20260808T0000_restaurant/tests/check_owner_values_against_database.py
+
+      - name: 料理カテゴリの付け替えが、店舗の品目・写真・集計を失わないことを確かめる
+        run: |
+          set -euo pipefail
+          scripts/local-business/db.sh clone nb_remap
+          DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nb_remap" \
+            python3 scripts/20251213T0000_wikidata_food_graph/check_remap_against_database.py
+
+      - name: 店舗の投稿・写真の確認が、違反だけを見つけることを確かめる
+        run: |
+          set -euo pipefail
+          scripts/local-business/db.sh clone nb_content
+          DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nb_content" \
+            python3 scripts/db-checks/check_store_content_against_database.py
 
       - name: sharedパッケージをビルド
         run: pnpm --filter shared build

@@ -53,6 +53,7 @@
 | `measure_restaurant_images.py` | **#1780** Google 由来画像を消したときに「見た目が変わる」店の数 | `--schema dev` |
 | `measure_external_embed_thumbnails.py` | 外部埋め込みのサムネイル欠落 | `--schema dev` |
 | `audit_schema_drift.py` / `audit_schema_indexes.py` / `assert_index_valid.py` | スキーマ・索引の点検 | `--schema dev` |
+| `assert_store_content.py` | 認証済みでない店舗が登録元の投稿と、品目と料理が一致しないまま表示される写真が 0 件か。表示の条件は `sql/usable_dish_media_conditions.sql` を読む | `--schema dev` |
 | `diagnose_slow_db.py` | 遅いクエリの切り分け | `--schema dev` |
 
 ## 回し方
