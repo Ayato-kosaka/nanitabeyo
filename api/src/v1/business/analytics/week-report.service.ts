@@ -134,9 +134,7 @@ export class WeekReportService {
 }
 
 /** いちばん多く断った曜日と時。時刻を聞く前に断ったものは数えない */
-function peakOf({
-  declined: { current },
-}: ReservationFacts): {
+function peakOf({ declined: { current } }: ReservationFacts): {
   dayOfWeek: number;
   hour: number;
   groups: number;
