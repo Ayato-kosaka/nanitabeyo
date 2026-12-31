@@ -24,6 +24,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DishMediaService } from './dish-media.service';
 import { DishMediaRepository } from './dish-media.repository';
 import { PostDisclosures } from '../business/ads/post-disclosures';
+import { OutboxDispatcher } from '../../core/ledger';
 import { DishMediaAssembler } from './dish-media.assembler';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
@@ -117,6 +118,7 @@ describe('DishMediaService テレメトリの FK 違反ハンドリング', () =
         { provide: CloudTasksService, useValue: cloudTasks },
         { provide: ClsService, useValue: { get: jest.fn() } },
         { provide: PostDisclosures, useValue: disclosures },
+        { provide: OutboxDispatcher, useValue: { kick: jest.fn() } },
       ],
     }).compile();
 
@@ -566,6 +568,7 @@ describe('DishMediaService #1560 投稿とレビューの 1 トランザクシ�
           provide: PostDisclosures,
           useValue: { attach: jest.fn().mockResolvedValue(SPONSORSHIP) },
         },
+        { provide: OutboxDispatcher, useValue: { kick: jest.fn() } },
       ],
     }).compile();
     service = module.get<DishMediaService>(DishMediaService);
