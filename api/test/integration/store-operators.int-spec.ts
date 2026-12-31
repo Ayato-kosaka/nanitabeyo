@@ -884,6 +884,33 @@ describe('投稿者が選択した料理', () => {
     return [status, code];
   };
 
+  it('投稿者の ID がある投稿は、非表示の後に店舗が登録しても、投稿者の投稿のまま料理に付け、運営者の交代も完了する', async () => {
+    const [shop, next] = await twoShops();
+    const post = await authored(shop, 'owned');
+    const hide = () =>
+      api.db.dish_media.update({
+        where: { id: post.id },
+        data: { deleted_at: new Date() },
+      });
+    await hide();
+    await addPost(
+      shop,
+      'owned',
+      (await newDish(shop.store, { name: '鶏' })).id,
+    );
+    expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', 'owned']]);
+    // 認証の前に登録した下書きを、交代のときに登録する
+    await addPost(
+      next,
+      'owned',
+      (await newDish(next.store, { name: '新鶏' })).id,
+    );
+    await hide();
+    await makeOperator(next);
+    expect(await shown(next)).toEqual([['Q1', '新鶏', 'guest', 'owned']]);
+    expect(await draftsOf(next)).toEqual([]);
+  });
+
   it('前の運営者の料理を選択していた投稿には、新しい運営者が料理を付けられる。交代で戻ると、投稿者の選択を優先する', async () => {
     const [before, after] = await twoShops();
     const old = await newDish(before.store, { name: '旧鶏' });
@@ -1199,6 +1226,33 @@ describe('解約と、猶予期間の中の再開', () => {
       expect(path).toBe(`/app/${shop.store.storeId}/videos`);
     // 運営の担当者は、店舗に知らせない
     expect(JSON.stringify(notices)).not.toContain(operator.userId);
+  });
+
+  it('停止した後に解約し、解約の間に停止を解除した投稿も、運営の一覧に出し、解約の間に再び停止できる (番号 314・315)', async () => {
+    const { shop } = await shopWith('l-again', 'l-other');
+    expect((await stopPost(await idOf(shop, 'l-again'))).status).toBe(204);
+    expect((await closeOrganization(shop)).status).toBe(204);
+    const all = [
+      ['menu_photo', '鶏'],
+      ['post', 'l-other'],
+    ];
+    expect(await listed(shop)).toEqual(all);
+    const [stop] = await stopsOf('post', 1);
+    expect((await lift(stop)).status).toBe(204);
+    // 再開すると表示に戻るため、解約の間も停止の対象とする
+    expect(await shown(shop)).toEqual([]);
+    expect(await listed(shop)).toEqual([
+      all[0],
+      ['post', 'l-again'],
+      ['post', 'l-other'],
+    ]);
+    expect((await stopPost(await idOf(shop, 'l-again'))).status).toBe(204);
+    expect(await listed(shop)).toEqual(all);
+    expect((await restore(shop)).status).toBe(204);
+    expect(await shown(shop)).toEqual([
+      ['Q1', '鶏', 'added', 'l-other'],
+      ['Q1', '鶏', 'store', '写真'],
+    ]);
   });
 
   const inBothOrders = [

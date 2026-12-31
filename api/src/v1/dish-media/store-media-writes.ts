@@ -401,6 +401,8 @@ export async function handOverAddedPosts(
  * 同じ投稿をもう一度登録したときに、外された投稿と、ページを公開していない店舗が追加した投稿を、表示に戻す。
  * 登録元は、今回登録した店舗（`addedBy`）とする。利用者が登録した場合は null。戻した場合に true を返す。
  * 表示中の投稿は変えない。登録元を変えると、利用者が先に登録した投稿が、店舗が追加した投稿になるため。
+ * 投稿者の ID がある投稿は、投稿者の投稿として戻す。1 つの行に、投稿者と登録元の店舗の両方は保存できない
+ * （制約 dish_media_added_by_store_check）。現在の取り込みは、投稿者の ID を保存しない。
  * 投稿の鍵と、停止の記録の照合の後に呼ぶ
  */
 export async function showPostAgain(
@@ -410,7 +412,8 @@ export async function showPostAgain(
   addedBy: string | null,
 ): Promise<boolean> {
   const count = await tx.$executeRaw`
-    UPDATE dish_media SET deleted_at = NULL, added_by_store_id = ${addedBy}::uuid,
+    UPDATE dish_media SET deleted_at = NULL,
+      added_by_store_id = CASE WHEN user_id IS NULL THEN ${addedBy}::uuid END,
       updated_at = now(), lock_no = lock_no + 1
     WHERE id = ${dishMediaId}::uuid AND (deleted_at IS NOT NULL
       OR (added_by_store_id IS NOT NULL AND NOT EXISTS (

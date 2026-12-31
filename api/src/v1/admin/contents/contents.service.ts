@@ -96,9 +96,12 @@ const PUBLISHED = Prisma.sql`
   FROM dish_media dm JOIN dishes dish ON dish.id = dm.dish_id
   LEFT JOIN dish_categories category ON category.id = dish.category_id
   JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
-  JOIN restaurant_profiles page ON page.restaurant_id = dish.restaurant_id
-    AND page.owner_store_id = dm.added_by_store_id AND page.is_published
-  WHERE dm.deleted_at IS NULL
+  WHERE dm.deleted_at IS NULL AND (
+    EXISTS (SELECT 1 FROM restaurant_profiles page WHERE page.restaurant_id = dish.restaurant_id
+      AND page.owner_store_id = dm.added_by_store_id AND page.is_published)
+    /* 解約の前に停止し、解約の間に停止を解除した投稿。下書きには無く、再開すると表示に戻る */
+    OR EXISTS (SELECT 1 FROM business.stores store WHERE store.id = dm.added_by_store_id
+      AND store.restaurant_id = dish.restaurant_id AND store.status = 'closed'))
   UNION ALL
   SELECT 'post', id, store_id, title, NULL, image_path, url, created_at FROM (
     /* 同じ投稿を複数の料理に登録していると、行が分かれる。停止は投稿の単位で行うため、1 件にまとめる */
