@@ -104,9 +104,25 @@ export const opsQueueInput = z.object({
 	status: z.enum(["pending", "done"]).default("pending"),
 	limit: z.coerce.number().int().min(1).max(200).default(100),
 });
-/** お客様から届いた店舗情報の誤りの報告。店舗が回答したものと、期限までに回答が無いもの */
+/**
+ * 店舗情報の誤りの報告を、運営が対応する理由。
+ * no_store: 店舗管理画面を利用している店舗が無い / store_accepted: 店舗が認めた店名・閉店の承認 /
+ * reported_again: 店舗が「誤りではない」と回答してから 90 日以内の、同じ項目の報告 / no_answer: 回答の期限を過ぎた /
+ * store_closed: 店舗が解約した
+ */
+export const OPS_REPORT_REASONS = [
+	"no_store",
+	"store_accepted",
+	"reported_again",
+	"store_closed",
+	"no_answer",
+] as const;
+export type OpsReportReason = (typeof OPS_REPORT_REASONS)[number];
+/** お客様から届いた店舗情報の誤りの報告のうち、運営が対応するもの */
 export type OpsStoreReport = {
 	id: string;
+	/** 対応済みの報告では null */
+	reason: OpsReportReason | null;
 	storeName: string;
 	restaurantId: string;
 	field: RestaurantReportField;
@@ -118,10 +134,11 @@ export type OpsStoreReport = {
 	status: "pending" | "actioned" | "rejected";
 	note: string | null;
 };
-/** 口コミ・投稿への通報。店舗からの確認の依頼と、利用者からの通報 */
+/** 口コミ・投稿・コメントへの通報。店舗からの確認の依頼と、利用者からの通報 */
 export type OpsContentReport = {
 	id: string;
-	kind: "review" | "post";
+	/** comment: 口コミへのコメント。店舗からの返信を含む */
+	kind: "review" | "post" | "comment";
 	restaurantName: string | null;
 	isFromStore: boolean;
 	reason: ContentReportReasonCode;
@@ -140,11 +157,19 @@ export const storeReportDecisionInput = z.object({
 	decision: z.enum(["actioned", "rejected"]),
 	note: textSchema(500).optional(),
 });
-/** keep = 掲載を継続する / escalate = 削除の要否を責任者が決める */
-export const contentReportDecisionInput = z.object({
-	decision: z.enum(["keep", "escalate"]),
-	note: textSchema(500).optional(),
-});
+/**
+ * keep = 掲載を継続する / escalate = 削除の要否を責任者が決める / remove = コメントを削除する（口コミと投稿には使えない）。
+ * remove では note が必要。店舗の返信を削除した場合は、店舗のオーナーへの通知に表示する
+ */
+export const contentReportDecisionInput = z
+	.object({
+		decision: z.enum(["keep", "escalate", "remove"]),
+		note: textSchema(500).optional(),
+	})
+	.refine((input) => input.decision !== "remove" || input.note !== undefined, {
+		path: ["note"],
+		message: "削除する理由が必要です",
+	});
 
 // ==== 店舗へのお知らせ ====
 

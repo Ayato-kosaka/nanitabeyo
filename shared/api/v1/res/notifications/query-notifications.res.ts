@@ -1,4 +1,5 @@
 import type { REWARD_NOTICE, RewardNoticeKind } from "../../../../domain/ads/notice";
+import type { COMMENT_NOTICE, CommentNoticeKind } from "../../../../domain/reviewComment";
 import type {
 	GuestNoticeFacts,
 	GuestNoticeKind,
@@ -14,10 +15,11 @@ import { UserProfile } from "../users.response";
  * 通知レスポンス（SupabaseNotifications から actionType と targetTable を抽出）
  */
 export type NotificationResponse = Omit<SupabaseNotifications, "action_type" | "target_table"> & {
-	action_type: "like" | "save" | "vote" | GuestNoticeKind | RewardNoticeKind;
+	action_type: "like" | "save" | "vote" | CommentNoticeKind | GuestNoticeKind | RewardNoticeKind;
 	target_table:
 		| "dish_media"
 		| "dish_reviews"
+		| typeof COMMENT_NOTICE
 		| "dish_category_group_vote_sessions"
 		| typeof RESERVATION_NOTICE
 		| typeof WAITLIST_NOTICE
@@ -48,6 +50,14 @@ export type NotificationBooking = GuestNoticeFacts & {
 	restaurantId: string | null;
 };
 
+/** #2377 コメントと返信の通知の中身 */
+export type NotificationReviewComment = {
+	/** コメントが付いたレビュー */
+	dishReviewId: string;
+	/** 店舗からの返信のときの、店舗の名前。利用者のコメントでは null（相手は actors にある） */
+	storeName: string | null;
+};
+
 /**
  * 通知アイテム（アクターとターゲットコンテンツを含む）
  */
@@ -58,6 +68,8 @@ export interface NotificationItem {
 	dishCategoryGroupVoteSession?: NotificationDishCategoryGroupVoteSession;
 	/** target_table が予約・空席待ちのとき。予約が削除されていれば無い */
 	booking?: NotificationBooking;
+	/** target_table がコメントのとき。コメントが表示されなくなっていれば無い（削除・運営者の交代・ブロックなど） */
+	reviewComment?: NotificationReviewComment;
 }
 
 /**

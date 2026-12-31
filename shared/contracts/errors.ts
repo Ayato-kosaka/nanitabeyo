@@ -230,6 +230,10 @@ export const API_ERROR_STATUS = {
 	HOURS_INVALID: 422,
 	/** 地図の場所が無いと、新しい店を作れない */
 	LOCATION_REQUIRED: 422,
+	/** 正しい店名が書かれていない報告を認めるときは、店舗が店名を入力する */
+	REPORT_NAME_REQUIRED: 422,
+	/** 口コミと投稿は、運営の画面から削除できない */
+	CONTENT_NOT_REMOVABLE: 422,
 	/** 過ぎた日の休み・特別な日は入れられない */
 	DATE_IN_PAST: 422,
 	/** カードの決まりの書き間違い。details.problems に全部入る */

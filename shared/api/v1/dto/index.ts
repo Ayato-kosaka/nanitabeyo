@@ -20,6 +20,8 @@ export { CreateDishCategoryVariantDto } from "./dish-category-variants/create-di
 export { CreateDishReviewDto } from "./dish-reviews/create-dish-review.dto";
 export { LikeDishReviewParamsDto } from "./dish-reviews/like-dish-review.dto";
 export { UpdateDishReviewDto } from "./dish-reviews/update-dish-review.dto";
+export { CreateDishReviewCommentDto } from "./dish-reviews/create-dish-review-comment.dto";
+export { QueryDishReviewCommentsDto } from "./dish-reviews/query-dish-review-comments.dto";
 
 export { CreateDishDto } from "./dishes/create-dish.dto";
 export { BulkImportDishesDto } from "./dishes/bulk-import-dishes.dto";
@@ -52,6 +54,7 @@ export { QueryMeSavedDishCategoriesDto } from "./users/query-me-saved-dish-categ
 export { QueryMeSavedDishMediaDto } from "./users/query-me-saved-dish-media.dto";
 export { QuerySavedRestaurantsDto } from "./users/query-saved-restaurants.dto";
 export { QueryMeBlockedDishCategoriesDto } from "./users/query-me-blocked-dish-categories.dto";
+export { QueryMeBlockedUsersDto } from "./users/query-me-blocked-users.dto";
 export {
 	QueryMyDishesDto,
 	MY_DISH_STATUSES,

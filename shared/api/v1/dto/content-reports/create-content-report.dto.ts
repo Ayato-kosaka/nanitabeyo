@@ -16,11 +16,11 @@ import {
  *
  * ## 通報の「対象」を polymorphic にしてある理由
  * `target_type` を持たない形にすると対象を増やすときにテーブルごと作り直しになる。
- * 対象は `CONTENT_REPORT_TARGET_TYPES`（投稿 `dish_media` とレビュー `dish_reviews`）で、
+ * 対象は `CONTENT_REPORT_TARGET_TYPES`（投稿・レビュー・レビューへのコメント）で、
  * それ以外の値は 400 になる。ユーザー・店舗は対象外（オーナー確定仕様）。
  */
 export class CreateContentReportDto {
-	/** 通報対象の種別。`dish_media`（投稿）または `dish_reviews`（レビュー） */
+	/** 通報対象の種別。投稿・レビュー・レビューへのコメント（店舗からの返信を含む） */
 	@IsIn(CONTENT_REPORT_TARGET_TYPES)
 	targetType!: ContentReportTargetType;
 

@@ -38,6 +38,12 @@ export type QueryMeSavedDishCategoriesResponse = PaginatedResponse<SupabaseDishC
 /** GET /v1/users/me/blocked-dish-categories のレスポンス型 */
 export type QueryMeBlockedDishCategoriesResponse = PaginatedResponse<SupabaseDishCategories>;
 
+/** GET /v1/users/me/blocked-users のレスポンス型。退会した利用者は含まない */
+export type QueryMeBlockedUsersResponse = PaginatedResponse<Pick<UserProfile, "id" | "display_name" | "avatarUrls">>;
+
+/** DELETE /v1/users/me/blocked-users/:userId のレスポンス型。ブロックしていない場合は false */
+export type UnblockUserResponse = { isUnblocked: boolean };
+
 /** GET /v1/users/me/saved-dish-media のレスポンス型 */
 export type QueryMeSavedDishMediaResponse = PaginatedResponse<DishMediaEntry>;
 

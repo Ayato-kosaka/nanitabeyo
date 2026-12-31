@@ -82,6 +82,15 @@ export const remoteConfigSchema = z.object({
 	 * キャストしているだけなので無症状のまま——という気づきにくい壊れ方をする。
 	 */
 	v1_bulk_import_preflight_enabled: z.string().optional().default("true"),
+	/**
+	 * #2377 レビューへのコメントと、店舗からの返信を公開するか。一般向けアプリの画面（#2381）と同じ時に `"true"` にする。
+	 *
+	 * `"false"` の間は、一般向けの API がコメントと返信を返さず、利用者のコメントを受け付けず、通知も作らない。
+	 * 店舗の返信は受け付けて保存し、公開の時点から表示する。
+	 *
+	 * ⚠️ 必ず optional + default（上と同じ理由）
+	 */
+	v1_review_comments_enabled: z.string().optional().default("false"),
 });
 
 export type RemoteConfigValues = z.infer<typeof remoteConfigSchema>;

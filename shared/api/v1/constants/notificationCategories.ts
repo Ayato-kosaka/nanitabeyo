@@ -1,4 +1,5 @@
 import { GUEST_NOTICE_KINDS, RESERVATION_NOTICE, WAITLIST_NOTICE } from "../../../domain/guestNotice";
+import { COMMENT_NOTICE, COMMENT_NOTICE_KINDS } from "../../../domain/reviewComment";
 
 /**
  * 🔔 通知カテゴリの共有定義（#1510 SET-02）。
@@ -25,7 +26,14 @@ import { GUEST_NOTICE_KINDS, RESERVATION_NOTICE, WAITLIST_NOTICE } from "../../.
  *
  * 値は DB・API・i18n キーで共通の snake_case。順序はそのまま設定画面の並び順になる。
  */
-export const NOTIFICATION_CATEGORIES = ["likes", "saves", "group_votes", "bookings", "visit_followups"] as const;
+export const NOTIFICATION_CATEGORIES = [
+	"likes",
+	"comments",
+	"saves",
+	"group_votes",
+	"bookings",
+	"visit_followups",
+] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
@@ -67,6 +75,12 @@ export const NOTIFICATION_CATEGORY_DEFINITIONS: readonly NotificationCategoryDef
 			// api/src/v1/dish-reviews/dish-reviews.service.ts の like 経由
 			{ targetTable: "dish_reviews", actionType: "like" },
 		],
+	},
+	{
+		category: "comments",
+		defaultEnabled: true,
+		// #2377 レビューへのコメントと、店舗・利用者からの返信（api/src/v1/review-comments/）
+		kinds: COMMENT_NOTICE_KINDS.map((actionType) => ({ targetTable: COMMENT_NOTICE, actionType })),
 	},
 	{
 		category: "saves",

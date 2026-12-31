@@ -27,10 +27,7 @@ import {
 	CONTENT_REPORT_STATUSES,
 	CONTENT_REPORT_TARGET_TYPES,
 } from "../../api/v1/constants/contentReports";
-import {
-	RESTAURANT_REPORT_FIELDS,
-	RESTAURANT_REPORT_STATUSES,
-} from "../../api/v1/constants/restaurantReports";
+import { RESTAURANT_REPORT_FIELDS, RESTAURANT_REPORT_STATUSES } from "../../api/v1/constants/restaurantReports";
 
 const MIGRATIONS = join(__dirname, "..", "..", "..", "infra", "supabase", "migrations");
 
@@ -57,10 +54,7 @@ function migrationSqlForTable(table: string): string {
 	const files = readdirSync(MIGRATIONS)
 		.filter((f) => f.endsWith(".sql") && f.includes(table))
 		.sort();
-	assert.ok(
-		files.length > 0,
-		`ファイル名に ${table} を含む migration が 1 本も無い（テーブル名が変わった？）`,
-	);
+	assert.ok(files.length > 0, `ファイル名に ${table} を含む migration が 1 本も無い（テーブル名が変わった？）`);
 	return files.map((f) => readFileSync(join(MIGRATIONS, f), "utf8")).join("\n");
 }
 
@@ -106,7 +100,6 @@ const CASES: {
 		column: "target_type",
 		constant: CONTENT_REPORT_TARGET_TYPES,
 		label: "content_reports.target_type",
-		dbOnly: ["dish_review_comments"],
 	},
 	{
 		table: "content_reports",
@@ -125,7 +118,6 @@ const CASES: {
 		column: "field",
 		constant: RESTAURANT_REPORT_FIELDS,
 		label: "restaurant_reports.field",
-		dbOnly: ["menu", "course"],
 	},
 	{
 		table: "restaurant_reports",
@@ -156,9 +148,5 @@ test("migration を «名前» ではなくテーブル名で探しているこ�
 	//    migration の名前は «適用列に並ぶ順序» なので、main の状況で変わる。
 	const source = readFileSync(__filename.replace(/\.js$/, ".ts"), "utf8");
 	const hardcoded = source.match(/"\d{8}T\d{4}_[^"]*\.sql"/g);
-	assert.equal(
-		hardcoded,
-		null,
-		`migration のファイル名が直接書かれている: ${hardcoded?.join(", ")}`,
-	);
+	assert.equal(hardcoded, null, `migration のファイル名が直接書かれている: ${hardcoded?.join(", ")}`);
 });

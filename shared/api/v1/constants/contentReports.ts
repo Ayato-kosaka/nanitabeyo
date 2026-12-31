@@ -15,14 +15,14 @@
  * ⚠️ **値は「対象テーブル名」にすること。** このリポジトリの `target_type` は
  * `reactions` / `contribution_tasks` / `share_links` で既に対象テーブル名を採っている。
  *
- * 対象は **投稿（`dish_media`）とレビュー（`dish_reviews`）**。オーナー確定仕様により、
- * ユーザー・店舗は対象外。列を polymorphic にしてあるのは、対象が増えたときに
+ * 対象は **投稿（`dish_media`）・レビュー（`dish_reviews`）・レビューへのコメント（`dish_review_comments`。
+ * 店舗からの返信を含む）**。オーナー確定仕様により、ユーザー・店舗は対象外。列を polymorphic にしてあるのは、対象が増えたときに
  * テーブルを作り直さずに済ませるためで、増やすときは
  * **CHECK 制約の変更（= migration）とこの配列の両方**が要る。
  * 加えて API 側の存在検証（`ContentReportsRepository.existsTarget`）の分岐も要る
  * （足し忘れは `never` 代入でコンパイルエラーになる）。
  */
-export const CONTENT_REPORT_TARGET_TYPES = ["dish_media", "dish_reviews"] as const;
+export const CONTENT_REPORT_TARGET_TYPES = ["dish_media", "dish_reviews", "dish_review_comments"] as const;
 
 export type ContentReportTargetType = (typeof CONTENT_REPORT_TARGET_TYPES)[number];
 

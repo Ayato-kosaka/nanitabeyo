@@ -309,9 +309,9 @@ export type PublicVideo = {
 	/** 関連付けた料理（公開中のもの） */
 	menuItemIds: readonly string[];
 };
-/** `GET /v1/restaurants/:id/replies`。投稿・口コミへの店舗の返信。店舗名を付けて、対象の下に表示する */
+/** `GET /v1/restaurants/:id/replies`。口コミへの店舗の返信。店舗名を付けて、対象の下に表示する */
 export type PublicReply = {
-	target: { type: "dish_media" | "dish_reviews"; id: string };
+	target: { type: "dish_reviews"; id: string };
 	storeName: string;
 	body: string;
 	repliedMs: number;
