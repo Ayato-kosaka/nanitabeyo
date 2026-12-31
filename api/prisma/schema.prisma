@@ -302,13 +302,13 @@ model dish_media_external_embeddings {
   canonical_url       String
   embed_status        String     @default("unknown")
   last_verified_at    DateTime?  @db.Timestamptz(6)
-  created_at          DateTime   @default(now()) @db.Timestamptz(6)
-  updated_at          DateTime   @default(now()) @db.Timestamptz(6)
-  thumbnail_url       String?
   playback_status     String     @default("unknown")
   playback_reason     String?
   playback_checked_at DateTime?  @db.Timestamptz(6)
-  dish_media          dish_media @relation(fields: [dish_media_id, dish_id], references: [id, dish_id], onDelete: Cascade, onUpdate: NoAction, map: "dmee_dish_media_dish_fk")
+  thumbnail_url       String?
+  created_at          DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime   @default(now()) @db.Timestamptz(6)
+  dish_media          dish_media @relation(fields: [dish_media_id, dish_id], references: [id, dish_id], onDelete: Cascade, map: "dmee_dish_media_dish_fk")
 
   @@unique([dish_media_id, dish_id], map: "dmee_media_dish_uq")
   @@unique([provider, external_content_id, dish_id], map: "dmee_provider_content_dish_uq")
@@ -742,8 +742,8 @@ model restaurants {
   name_language_code          String
   latitude                    Float
   longitude                   Float
-  created_at                  DateTime                      @default(now()) @db.Timestamptz(6)
   location                    Unsupported("geography")?     @default(dbgenerated("(st_setsrid(st_makepoint(longitude, latitude), 4326))::geography"))
+  created_at                  DateTime                      @default(now()) @db.Timestamptz(6)
   image_path                  String?
   source_seed_id              String?                       @db.Uuid
   source_names                String[]                      @default([])
@@ -890,15 +890,15 @@ model user_roles {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model users {
   id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username             String                 @unique(map: "uq_users_username") @db.Citext
   display_name         String?
   bio                  String?
   last_login_at        DateTime?              @db.Timestamptz(6)
   created_at           DateTime               @default(now()) @db.Timestamptz(6)
   updated_at           DateTime               @default(now()) @db.Timestamptz(6)
   lock_no              Int                    @default(0)
-  username             String                 @unique(map: "uq_users_username") @db.Citext
-  preferred_locale     String
   avatar_path          String?
+  preferred_locale     String
   deleted_at           DateTime?              @db.Timestamptz(6)
   dish_media           dish_media[]
   dish_media_likes     dish_media_likes[]
@@ -1285,7 +1285,7 @@ model calendar_overrides {
   public_note  String?
   created_by   String?     @db.Uuid
   created_at   DateTime    @default(now()) @db.Timestamptz(6)
-  seat_types   seat_types? @relation(fields: [seat_type_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "booking_calendar_overrides_seat_type_fkey")
+  seat_types   seat_types? @relation(fields: [seat_type_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   stores       stores      @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([store_id, service_date], map: "idx_booking_calendar_overrides")

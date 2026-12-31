@@ -284,12 +284,12 @@ exports.Prisma.Dish_media_external_embeddingsScalarFieldEnum = {
   canonical_url: 'canonical_url',
   embed_status: 'embed_status',
   last_verified_at: 'last_verified_at',
-  created_at: 'created_at',
-  updated_at: 'updated_at',
-  thumbnail_url: 'thumbnail_url',
   playback_status: 'playback_status',
   playback_reason: 'playback_reason',
-  playback_checked_at: 'playback_checked_at'
+  playback_checked_at: 'playback_checked_at',
+  thumbnail_url: 'thumbnail_url',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
 };
 
 exports.Prisma.Dish_media_impressionsScalarFieldEnum = {
@@ -620,15 +620,15 @@ exports.Prisma.User_rolesScalarFieldEnum = {
 
 exports.Prisma.UsersScalarFieldEnum = {
   id: 'id',
+  username: 'username',
   display_name: 'display_name',
   bio: 'bio',
   last_login_at: 'last_login_at',
   created_at: 'created_at',
   updated_at: 'updated_at',
   lock_no: 'lock_no',
-  username: 'username',
-  preferred_locale: 'preferred_locale',
   avatar_path: 'avatar_path',
+  preferred_locale: 'preferred_locale',
   deleted_at: 'deleted_at'
 };
 

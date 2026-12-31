@@ -194,7 +194,7 @@ ALTER TABLE ... DROP COLUMN ...;
 gh api repos/{owner}/{repo}/actions/workflows/db-migrate.yml/runs
 ```
 
-> **2026-12-24 時点の現在地**
+> **2026-12-31 時点の現在地**
 >
 > - `public`: `20260906T0000` まで（[2026-09-09 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/34414144421)）と、
 >   `20260924T0000`（[run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51627763358)）・
@@ -203,6 +203,8 @@ gh api repos/{owner}/{repo}/actions/workflows/db-migrate.yml/runs
 >   順番は [release-restaurant-detail.md](../../../docs/runbooks/release-restaurant-detail.md)
 > - `dev`: `20260924T0200` まで適用済み（[2026-09-25 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/36087074412)）。
 >   開発用の新しいプロジェクトも同じところまで適用済み（[手順](../../../docs/runbooks/split-development-database.md)）
+> - `20261231T0000`〜`T0500` は、`public` と開発用の新しいプロジェクトの両方に適用済み（2026-12-31。
+>   実行の一覧は [#2375](https://github.com/Ayato-kosaka/nanitabeyo/issues/2375)）
 > - run のログは 90 日で消える。ログが無いときは、その run の commit にある最後のファイルを見る
 > - `20261224T*`: `public` には適用していない（規則 5 のとおり直接直してよい）。開発用の新しいプロジェクトには、
 >   2026-12-24 に `T0000`〜`T0600` を適用した（[最初の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51655395775)・

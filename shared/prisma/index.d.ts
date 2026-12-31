@@ -36753,12 +36753,12 @@ export namespace Prisma {
     canonical_url: string | null
     embed_status: string | null
     last_verified_at: Date | null
-    created_at: Date | null
-    updated_at: Date | null
-    thumbnail_url: string | null
     playback_status: string | null
     playback_reason: string | null
     playback_checked_at: Date | null
+    thumbnail_url: string | null
+    created_at: Date | null
+    updated_at: Date | null
   }
 
   export type Dish_media_external_embeddingsMaxAggregateOutputType = {
@@ -36769,12 +36769,12 @@ export namespace Prisma {
     canonical_url: string | null
     embed_status: string | null
     last_verified_at: Date | null
-    created_at: Date | null
-    updated_at: Date | null
-    thumbnail_url: string | null
     playback_status: string | null
     playback_reason: string | null
     playback_checked_at: Date | null
+    thumbnail_url: string | null
+    created_at: Date | null
+    updated_at: Date | null
   }
 
   export type Dish_media_external_embeddingsCountAggregateOutputType = {
@@ -36785,12 +36785,12 @@ export namespace Prisma {
     canonical_url: number
     embed_status: number
     last_verified_at: number
-    created_at: number
-    updated_at: number
-    thumbnail_url: number
     playback_status: number
     playback_reason: number
     playback_checked_at: number
+    thumbnail_url: number
+    created_at: number
+    updated_at: number
     _all: number
   }
 
@@ -36803,12 +36803,12 @@ export namespace Prisma {
     canonical_url?: true
     embed_status?: true
     last_verified_at?: true
-    created_at?: true
-    updated_at?: true
-    thumbnail_url?: true
     playback_status?: true
     playback_reason?: true
     playback_checked_at?: true
+    thumbnail_url?: true
+    created_at?: true
+    updated_at?: true
   }
 
   export type Dish_media_external_embeddingsMaxAggregateInputType = {
@@ -36819,12 +36819,12 @@ export namespace Prisma {
     canonical_url?: true
     embed_status?: true
     last_verified_at?: true
-    created_at?: true
-    updated_at?: true
-    thumbnail_url?: true
     playback_status?: true
     playback_reason?: true
     playback_checked_at?: true
+    thumbnail_url?: true
+    created_at?: true
+    updated_at?: true
   }
 
   export type Dish_media_external_embeddingsCountAggregateInputType = {
@@ -36835,12 +36835,12 @@ export namespace Prisma {
     canonical_url?: true
     embed_status?: true
     last_verified_at?: true
-    created_at?: true
-    updated_at?: true
-    thumbnail_url?: true
     playback_status?: true
     playback_reason?: true
     playback_checked_at?: true
+    thumbnail_url?: true
+    created_at?: true
+    updated_at?: true
     _all?: true
   }
 
@@ -36924,12 +36924,12 @@ export namespace Prisma {
     canonical_url: string
     embed_status: string
     last_verified_at: Date | null
-    created_at: Date
-    updated_at: Date
-    thumbnail_url: string | null
     playback_status: string
     playback_reason: string | null
     playback_checked_at: Date | null
+    thumbnail_url: string | null
+    created_at: Date
+    updated_at: Date
     _count: Dish_media_external_embeddingsCountAggregateOutputType | null
     _min: Dish_media_external_embeddingsMinAggregateOutputType | null
     _max: Dish_media_external_embeddingsMaxAggregateOutputType | null
@@ -36957,12 +36957,12 @@ export namespace Prisma {
     canonical_url?: boolean
     embed_status?: boolean
     last_verified_at?: boolean
-    created_at?: boolean
-    updated_at?: boolean
-    thumbnail_url?: boolean
     playback_status?: boolean
     playback_reason?: boolean
     playback_checked_at?: boolean
+    thumbnail_url?: boolean
+    created_at?: boolean
+    updated_at?: boolean
     dish_media?: boolean | dish_mediaDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["dish_media_external_embeddings"]>
 
@@ -36974,12 +36974,12 @@ export namespace Prisma {
     canonical_url?: boolean
     embed_status?: boolean
     last_verified_at?: boolean
-    created_at?: boolean
-    updated_at?: boolean
-    thumbnail_url?: boolean
     playback_status?: boolean
     playback_reason?: boolean
     playback_checked_at?: boolean
+    thumbnail_url?: boolean
+    created_at?: boolean
+    updated_at?: boolean
     dish_media?: boolean | dish_mediaDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["dish_media_external_embeddings"]>
 
@@ -36991,12 +36991,12 @@ export namespace Prisma {
     canonical_url?: boolean
     embed_status?: boolean
     last_verified_at?: boolean
-    created_at?: boolean
-    updated_at?: boolean
-    thumbnail_url?: boolean
     playback_status?: boolean
     playback_reason?: boolean
     playback_checked_at?: boolean
+    thumbnail_url?: boolean
+    created_at?: boolean
+    updated_at?: boolean
     dish_media?: boolean | dish_mediaDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["dish_media_external_embeddings"]>
 
@@ -37008,15 +37008,15 @@ export namespace Prisma {
     canonical_url?: boolean
     embed_status?: boolean
     last_verified_at?: boolean
-    created_at?: boolean
-    updated_at?: boolean
-    thumbnail_url?: boolean
     playback_status?: boolean
     playback_reason?: boolean
     playback_checked_at?: boolean
+    thumbnail_url?: boolean
+    created_at?: boolean
+    updated_at?: boolean
   }
 
-  export type dish_media_external_embeddingsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"dish_media_id" | "dish_id" | "provider" | "external_content_id" | "canonical_url" | "embed_status" | "last_verified_at" | "created_at" | "updated_at" | "thumbnail_url" | "playback_status" | "playback_reason" | "playback_checked_at", ExtArgs["result"]["dish_media_external_embeddings"]>
+  export type dish_media_external_embeddingsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"dish_media_id" | "dish_id" | "provider" | "external_content_id" | "canonical_url" | "embed_status" | "last_verified_at" | "playback_status" | "playback_reason" | "playback_checked_at" | "thumbnail_url" | "created_at" | "updated_at", ExtArgs["result"]["dish_media_external_embeddings"]>
   export type dish_media_external_embeddingsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     dish_media?: boolean | dish_mediaDefaultArgs<ExtArgs>
   }
@@ -37040,12 +37040,12 @@ export namespace Prisma {
       canonical_url: string
       embed_status: string
       last_verified_at: Date | null
-      created_at: Date
-      updated_at: Date
-      thumbnail_url: string | null
       playback_status: string
       playback_reason: string | null
       playback_checked_at: Date | null
+      thumbnail_url: string | null
+      created_at: Date
+      updated_at: Date
     }, ExtArgs["result"]["dish_media_external_embeddings"]>
     composites: {}
   }
@@ -37477,12 +37477,12 @@ export namespace Prisma {
     readonly canonical_url: FieldRef<"dish_media_external_embeddings", 'String'>
     readonly embed_status: FieldRef<"dish_media_external_embeddings", 'String'>
     readonly last_verified_at: FieldRef<"dish_media_external_embeddings", 'DateTime'>
-    readonly created_at: FieldRef<"dish_media_external_embeddings", 'DateTime'>
-    readonly updated_at: FieldRef<"dish_media_external_embeddings", 'DateTime'>
-    readonly thumbnail_url: FieldRef<"dish_media_external_embeddings", 'String'>
     readonly playback_status: FieldRef<"dish_media_external_embeddings", 'String'>
     readonly playback_reason: FieldRef<"dish_media_external_embeddings", 'String'>
     readonly playback_checked_at: FieldRef<"dish_media_external_embeddings", 'DateTime'>
+    readonly thumbnail_url: FieldRef<"dish_media_external_embeddings", 'String'>
+    readonly created_at: FieldRef<"dish_media_external_embeddings", 'DateTime'>
+    readonly updated_at: FieldRef<"dish_media_external_embeddings", 'DateTime'>
   }
     
 
@@ -69733,43 +69733,43 @@ export namespace Prisma {
 
   export type UsersMinAggregateOutputType = {
     id: string | null
+    username: string | null
     display_name: string | null
     bio: string | null
     last_login_at: Date | null
     created_at: Date | null
     updated_at: Date | null
     lock_no: number | null
-    username: string | null
-    preferred_locale: string | null
     avatar_path: string | null
+    preferred_locale: string | null
     deleted_at: Date | null
   }
 
   export type UsersMaxAggregateOutputType = {
     id: string | null
+    username: string | null
     display_name: string | null
     bio: string | null
     last_login_at: Date | null
     created_at: Date | null
     updated_at: Date | null
     lock_no: number | null
-    username: string | null
-    preferred_locale: string | null
     avatar_path: string | null
+    preferred_locale: string | null
     deleted_at: Date | null
   }
 
   export type UsersCountAggregateOutputType = {
     id: number
+    username: number
     display_name: number
     bio: number
     last_login_at: number
     created_at: number
     updated_at: number
     lock_no: number
-    username: number
-    preferred_locale: number
     avatar_path: number
+    preferred_locale: number
     deleted_at: number
     _all: number
   }
@@ -69785,43 +69785,43 @@ export namespace Prisma {
 
   export type UsersMinAggregateInputType = {
     id?: true
+    username?: true
     display_name?: true
     bio?: true
     last_login_at?: true
     created_at?: true
     updated_at?: true
     lock_no?: true
-    username?: true
-    preferred_locale?: true
     avatar_path?: true
+    preferred_locale?: true
     deleted_at?: true
   }
 
   export type UsersMaxAggregateInputType = {
     id?: true
+    username?: true
     display_name?: true
     bio?: true
     last_login_at?: true
     created_at?: true
     updated_at?: true
     lock_no?: true
-    username?: true
-    preferred_locale?: true
     avatar_path?: true
+    preferred_locale?: true
     deleted_at?: true
   }
 
   export type UsersCountAggregateInputType = {
     id?: true
+    username?: true
     display_name?: true
     bio?: true
     last_login_at?: true
     created_at?: true
     updated_at?: true
     lock_no?: true
-    username?: true
-    preferred_locale?: true
     avatar_path?: true
+    preferred_locale?: true
     deleted_at?: true
     _all?: true
   }
@@ -69914,15 +69914,15 @@ export namespace Prisma {
 
   export type UsersGroupByOutputType = {
     id: string
+    username: string
     display_name: string | null
     bio: string | null
     last_login_at: Date | null
     created_at: Date
     updated_at: Date
     lock_no: number
-    username: string
-    preferred_locale: string
     avatar_path: string | null
+    preferred_locale: string
     deleted_at: Date | null
     _count: UsersCountAggregateOutputType | null
     _avg: UsersAvgAggregateOutputType | null
@@ -69947,15 +69947,15 @@ export namespace Prisma {
 
   export type usersSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
+    username?: boolean
     display_name?: boolean
     bio?: boolean
     last_login_at?: boolean
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
-    username?: boolean
-    preferred_locale?: boolean
     avatar_path?: boolean
+    preferred_locale?: boolean
     deleted_at?: boolean
     dish_media?: boolean | users$dish_mediaArgs<ExtArgs>
     dish_media_likes?: boolean | users$dish_media_likesArgs<ExtArgs>
@@ -69967,47 +69967,47 @@ export namespace Prisma {
 
   export type usersSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
+    username?: boolean
     display_name?: boolean
     bio?: boolean
     last_login_at?: boolean
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
-    username?: boolean
-    preferred_locale?: boolean
     avatar_path?: boolean
+    preferred_locale?: boolean
     deleted_at?: boolean
   }, ExtArgs["result"]["users"]>
 
   export type usersSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
+    username?: boolean
     display_name?: boolean
     bio?: boolean
     last_login_at?: boolean
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
-    username?: boolean
-    preferred_locale?: boolean
     avatar_path?: boolean
+    preferred_locale?: boolean
     deleted_at?: boolean
   }, ExtArgs["result"]["users"]>
 
   export type usersSelectScalar = {
     id?: boolean
+    username?: boolean
     display_name?: boolean
     bio?: boolean
     last_login_at?: boolean
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
-    username?: boolean
-    preferred_locale?: boolean
     avatar_path?: boolean
+    preferred_locale?: boolean
     deleted_at?: boolean
   }
 
-  export type usersOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "display_name" | "bio" | "last_login_at" | "created_at" | "updated_at" | "lock_no" | "username" | "preferred_locale" | "avatar_path" | "deleted_at", ExtArgs["result"]["users"]>
+  export type usersOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "username" | "display_name" | "bio" | "last_login_at" | "created_at" | "updated_at" | "lock_no" | "avatar_path" | "preferred_locale" | "deleted_at", ExtArgs["result"]["users"]>
   export type usersInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     dish_media?: boolean | users$dish_mediaArgs<ExtArgs>
     dish_media_likes?: boolean | users$dish_media_likesArgs<ExtArgs>
@@ -70030,15 +70030,15 @@ export namespace Prisma {
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
+      username: string
       display_name: string | null
       bio: string | null
       last_login_at: Date | null
       created_at: Date
       updated_at: Date
       lock_no: number
-      username: string
-      preferred_locale: string
       avatar_path: string | null
+      preferred_locale: string
       deleted_at: Date | null
     }, ExtArgs["result"]["users"]>
     composites: {}
@@ -70469,15 +70469,15 @@ export namespace Prisma {
    */
   interface usersFieldRefs {
     readonly id: FieldRef<"users", 'String'>
+    readonly username: FieldRef<"users", 'String'>
     readonly display_name: FieldRef<"users", 'String'>
     readonly bio: FieldRef<"users", 'String'>
     readonly last_login_at: FieldRef<"users", 'DateTime'>
     readonly created_at: FieldRef<"users", 'DateTime'>
     readonly updated_at: FieldRef<"users", 'DateTime'>
     readonly lock_no: FieldRef<"users", 'Int'>
-    readonly username: FieldRef<"users", 'String'>
-    readonly preferred_locale: FieldRef<"users", 'String'>
     readonly avatar_path: FieldRef<"users", 'String'>
+    readonly preferred_locale: FieldRef<"users", 'String'>
     readonly deleted_at: FieldRef<"users", 'DateTime'>
   }
     
@@ -236320,12 +236320,12 @@ export namespace Prisma {
     canonical_url: 'canonical_url',
     embed_status: 'embed_status',
     last_verified_at: 'last_verified_at',
-    created_at: 'created_at',
-    updated_at: 'updated_at',
-    thumbnail_url: 'thumbnail_url',
     playback_status: 'playback_status',
     playback_reason: 'playback_reason',
-    playback_checked_at: 'playback_checked_at'
+    playback_checked_at: 'playback_checked_at',
+    thumbnail_url: 'thumbnail_url',
+    created_at: 'created_at',
+    updated_at: 'updated_at'
   };
 
   export type Dish_media_external_embeddingsScalarFieldEnum = (typeof Dish_media_external_embeddingsScalarFieldEnum)[keyof typeof Dish_media_external_embeddingsScalarFieldEnum]
@@ -236743,15 +236743,15 @@ export namespace Prisma {
 
   export const UsersScalarFieldEnum: {
     id: 'id',
+    username: 'username',
     display_name: 'display_name',
     bio: 'bio',
     last_login_at: 'last_login_at',
     created_at: 'created_at',
     updated_at: 'updated_at',
     lock_no: 'lock_no',
-    username: 'username',
-    preferred_locale: 'preferred_locale',
     avatar_path: 'avatar_path',
+    preferred_locale: 'preferred_locale',
     deleted_at: 'deleted_at'
   };
 
@@ -240520,12 +240520,12 @@ export namespace Prisma {
     canonical_url?: StringFilter<"dish_media_external_embeddings"> | string
     embed_status?: StringFilter<"dish_media_external_embeddings"> | string
     last_verified_at?: DateTimeNullableFilter<"dish_media_external_embeddings"> | Date | string | null
-    created_at?: DateTimeFilter<"dish_media_external_embeddings"> | Date | string
-    updated_at?: DateTimeFilter<"dish_media_external_embeddings"> | Date | string
-    thumbnail_url?: StringNullableFilter<"dish_media_external_embeddings"> | string | null
     playback_status?: StringFilter<"dish_media_external_embeddings"> | string
     playback_reason?: StringNullableFilter<"dish_media_external_embeddings"> | string | null
     playback_checked_at?: DateTimeNullableFilter<"dish_media_external_embeddings"> | Date | string | null
+    thumbnail_url?: StringNullableFilter<"dish_media_external_embeddings"> | string | null
+    created_at?: DateTimeFilter<"dish_media_external_embeddings"> | Date | string
+    updated_at?: DateTimeFilter<"dish_media_external_embeddings"> | Date | string
     dish_media?: XOR<Dish_mediaScalarRelationFilter, dish_mediaWhereInput>
   }
 
@@ -240537,12 +240537,12 @@ export namespace Prisma {
     canonical_url?: SortOrder
     embed_status?: SortOrder
     last_verified_at?: SortOrderInput | SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    thumbnail_url?: SortOrderInput | SortOrder
     playback_status?: SortOrder
     playback_reason?: SortOrderInput | SortOrder
     playback_checked_at?: SortOrderInput | SortOrder
+    thumbnail_url?: SortOrderInput | SortOrder
+    created_at?: SortOrder
+    updated_at?: SortOrder
     dish_media?: dish_mediaOrderByWithRelationInput
   }
 
@@ -240559,12 +240559,12 @@ export namespace Prisma {
     canonical_url?: StringFilter<"dish_media_external_embeddings"> | string
     embed_status?: StringFilter<"dish_media_external_embeddings"> | string
     last_verified_at?: DateTimeNullableFilter<"dish_media_external_embeddings"> | Date | string | null
-    created_at?: DateTimeFilter<"dish_media_external_embeddings"> | Date | string
-    updated_at?: DateTimeFilter<"dish_media_external_embeddings"> | Date | string
-    thumbnail_url?: StringNullableFilter<"dish_media_external_embeddings"> | string | null
     playback_status?: StringFilter<"dish_media_external_embeddings"> | string
     playback_reason?: StringNullableFilter<"dish_media_external_embeddings"> | string | null
     playback_checked_at?: DateTimeNullableFilter<"dish_media_external_embeddings"> | Date | string | null
+    thumbnail_url?: StringNullableFilter<"dish_media_external_embeddings"> | string | null
+    created_at?: DateTimeFilter<"dish_media_external_embeddings"> | Date | string
+    updated_at?: DateTimeFilter<"dish_media_external_embeddings"> | Date | string
     dish_media?: XOR<Dish_mediaScalarRelationFilter, dish_mediaWhereInput>
   }, "dish_media_id" | "dish_media_id_dish_id" | "provider_external_content_id_dish_id">
 
@@ -240576,12 +240576,12 @@ export namespace Prisma {
     canonical_url?: SortOrder
     embed_status?: SortOrder
     last_verified_at?: SortOrderInput | SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    thumbnail_url?: SortOrderInput | SortOrder
     playback_status?: SortOrder
     playback_reason?: SortOrderInput | SortOrder
     playback_checked_at?: SortOrderInput | SortOrder
+    thumbnail_url?: SortOrderInput | SortOrder
+    created_at?: SortOrder
+    updated_at?: SortOrder
     _count?: dish_media_external_embeddingsCountOrderByAggregateInput
     _max?: dish_media_external_embeddingsMaxOrderByAggregateInput
     _min?: dish_media_external_embeddingsMinOrderByAggregateInput
@@ -240598,12 +240598,12 @@ export namespace Prisma {
     canonical_url?: StringWithAggregatesFilter<"dish_media_external_embeddings"> | string
     embed_status?: StringWithAggregatesFilter<"dish_media_external_embeddings"> | string
     last_verified_at?: DateTimeNullableWithAggregatesFilter<"dish_media_external_embeddings"> | Date | string | null
-    created_at?: DateTimeWithAggregatesFilter<"dish_media_external_embeddings"> | Date | string
-    updated_at?: DateTimeWithAggregatesFilter<"dish_media_external_embeddings"> | Date | string
-    thumbnail_url?: StringNullableWithAggregatesFilter<"dish_media_external_embeddings"> | string | null
     playback_status?: StringWithAggregatesFilter<"dish_media_external_embeddings"> | string
     playback_reason?: StringNullableWithAggregatesFilter<"dish_media_external_embeddings"> | string | null
     playback_checked_at?: DateTimeNullableWithAggregatesFilter<"dish_media_external_embeddings"> | Date | string | null
+    thumbnail_url?: StringNullableWithAggregatesFilter<"dish_media_external_embeddings"> | string | null
+    created_at?: DateTimeWithAggregatesFilter<"dish_media_external_embeddings"> | Date | string
+    updated_at?: DateTimeWithAggregatesFilter<"dish_media_external_embeddings"> | Date | string
   }
 
   export type dish_media_impressionsWhereInput = {
@@ -242778,15 +242778,15 @@ export namespace Prisma {
     OR?: usersWhereInput[]
     NOT?: usersWhereInput | usersWhereInput[]
     id?: UuidFilter<"users"> | string
+    username?: StringFilter<"users"> | string
     display_name?: StringNullableFilter<"users"> | string | null
     bio?: StringNullableFilter<"users"> | string | null
     last_login_at?: DateTimeNullableFilter<"users"> | Date | string | null
     created_at?: DateTimeFilter<"users"> | Date | string
     updated_at?: DateTimeFilter<"users"> | Date | string
     lock_no?: IntFilter<"users"> | number
-    username?: StringFilter<"users"> | string
-    preferred_locale?: StringFilter<"users"> | string
     avatar_path?: StringNullableFilter<"users"> | string | null
+    preferred_locale?: StringFilter<"users"> | string
     deleted_at?: DateTimeNullableFilter<"users"> | Date | string | null
     dish_media?: Dish_mediaListRelationFilter
     dish_media_likes?: Dish_media_likesListRelationFilter
@@ -242797,15 +242797,15 @@ export namespace Prisma {
 
   export type usersOrderByWithRelationInput = {
     id?: SortOrder
+    username?: SortOrder
     display_name?: SortOrderInput | SortOrder
     bio?: SortOrderInput | SortOrder
     last_login_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
-    username?: SortOrder
-    preferred_locale?: SortOrder
     avatar_path?: SortOrderInput | SortOrder
+    preferred_locale?: SortOrder
     deleted_at?: SortOrderInput | SortOrder
     dish_media?: dish_mediaOrderByRelationAggregateInput
     dish_media_likes?: dish_media_likesOrderByRelationAggregateInput
@@ -242826,8 +242826,8 @@ export namespace Prisma {
     created_at?: DateTimeFilter<"users"> | Date | string
     updated_at?: DateTimeFilter<"users"> | Date | string
     lock_no?: IntFilter<"users"> | number
-    preferred_locale?: StringFilter<"users"> | string
     avatar_path?: StringNullableFilter<"users"> | string | null
+    preferred_locale?: StringFilter<"users"> | string
     deleted_at?: DateTimeNullableFilter<"users"> | Date | string | null
     dish_media?: Dish_mediaListRelationFilter
     dish_media_likes?: Dish_media_likesListRelationFilter
@@ -242838,15 +242838,15 @@ export namespace Prisma {
 
   export type usersOrderByWithAggregationInput = {
     id?: SortOrder
+    username?: SortOrder
     display_name?: SortOrderInput | SortOrder
     bio?: SortOrderInput | SortOrder
     last_login_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
-    username?: SortOrder
-    preferred_locale?: SortOrder
     avatar_path?: SortOrderInput | SortOrder
+    preferred_locale?: SortOrder
     deleted_at?: SortOrderInput | SortOrder
     _count?: usersCountOrderByAggregateInput
     _avg?: usersAvgOrderByAggregateInput
@@ -242860,15 +242860,15 @@ export namespace Prisma {
     OR?: usersScalarWhereWithAggregatesInput[]
     NOT?: usersScalarWhereWithAggregatesInput | usersScalarWhereWithAggregatesInput[]
     id?: UuidWithAggregatesFilter<"users"> | string
+    username?: StringWithAggregatesFilter<"users"> | string
     display_name?: StringNullableWithAggregatesFilter<"users"> | string | null
     bio?: StringNullableWithAggregatesFilter<"users"> | string | null
     last_login_at?: DateTimeNullableWithAggregatesFilter<"users"> | Date | string | null
     created_at?: DateTimeWithAggregatesFilter<"users"> | Date | string
     updated_at?: DateTimeWithAggregatesFilter<"users"> | Date | string
     lock_no?: IntWithAggregatesFilter<"users"> | number
-    username?: StringWithAggregatesFilter<"users"> | string
-    preferred_locale?: StringWithAggregatesFilter<"users"> | string
     avatar_path?: StringNullableWithAggregatesFilter<"users"> | string | null
+    preferred_locale?: StringWithAggregatesFilter<"users"> | string
     deleted_at?: DateTimeNullableWithAggregatesFilter<"users"> | Date | string | null
   }
 
@@ -257272,12 +257272,12 @@ export namespace Prisma {
     canonical_url: string
     embed_status?: string
     last_verified_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    thumbnail_url?: string | null
     playback_status?: string
     playback_reason?: string | null
     playback_checked_at?: Date | string | null
+    thumbnail_url?: string | null
+    created_at?: Date | string
+    updated_at?: Date | string
     dish_media: dish_mediaCreateNestedOneWithoutDish_media_external_embeddingsInput
   }
 
@@ -257289,12 +257289,12 @@ export namespace Prisma {
     canonical_url: string
     embed_status?: string
     last_verified_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    thumbnail_url?: string | null
     playback_status?: string
     playback_reason?: string | null
     playback_checked_at?: Date | string | null
+    thumbnail_url?: string | null
+    created_at?: Date | string
+    updated_at?: Date | string
   }
 
   export type dish_media_external_embeddingsUpdateInput = {
@@ -257303,12 +257303,12 @@ export namespace Prisma {
     canonical_url?: StringFieldUpdateOperationsInput | string
     embed_status?: StringFieldUpdateOperationsInput | string
     last_verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
     playback_status?: StringFieldUpdateOperationsInput | string
     playback_reason?: NullableStringFieldUpdateOperationsInput | string | null
     playback_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     dish_media?: dish_mediaUpdateOneRequiredWithoutDish_media_external_embeddingsNestedInput
   }
 
@@ -257320,12 +257320,12 @@ export namespace Prisma {
     canonical_url?: StringFieldUpdateOperationsInput | string
     embed_status?: StringFieldUpdateOperationsInput | string
     last_verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
     playback_status?: StringFieldUpdateOperationsInput | string
     playback_reason?: NullableStringFieldUpdateOperationsInput | string | null
     playback_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type dish_media_external_embeddingsCreateManyInput = {
@@ -257336,12 +257336,12 @@ export namespace Prisma {
     canonical_url: string
     embed_status?: string
     last_verified_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    thumbnail_url?: string | null
     playback_status?: string
     playback_reason?: string | null
     playback_checked_at?: Date | string | null
+    thumbnail_url?: string | null
+    created_at?: Date | string
+    updated_at?: Date | string
   }
 
   export type dish_media_external_embeddingsUpdateManyMutationInput = {
@@ -257350,12 +257350,12 @@ export namespace Prisma {
     canonical_url?: StringFieldUpdateOperationsInput | string
     embed_status?: StringFieldUpdateOperationsInput | string
     last_verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
     playback_status?: StringFieldUpdateOperationsInput | string
     playback_reason?: NullableStringFieldUpdateOperationsInput | string | null
     playback_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type dish_media_external_embeddingsUncheckedUpdateManyInput = {
@@ -257366,12 +257366,12 @@ export namespace Prisma {
     canonical_url?: StringFieldUpdateOperationsInput | string
     embed_status?: StringFieldUpdateOperationsInput | string
     last_verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
     playback_status?: StringFieldUpdateOperationsInput | string
     playback_reason?: NullableStringFieldUpdateOperationsInput | string | null
     playback_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type dish_media_impressionsCreateInput = {
@@ -259756,15 +259756,15 @@ export namespace Prisma {
 
   export type usersCreateInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaCreateNestedManyWithoutUsersInput
     dish_media_likes?: dish_media_likesCreateNestedManyWithoutUsersInput
@@ -259775,15 +259775,15 @@ export namespace Prisma {
 
   export type usersUncheckedCreateInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaUncheckedCreateNestedManyWithoutUsersInput
     dish_media_likes?: dish_media_likesUncheckedCreateNestedManyWithoutUsersInput
@@ -259794,15 +259794,15 @@ export namespace Prisma {
 
   export type usersUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUpdateManyWithoutUsersNestedInput
     dish_media_likes?: dish_media_likesUpdateManyWithoutUsersNestedInput
@@ -259813,15 +259813,15 @@ export namespace Prisma {
 
   export type usersUncheckedUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUncheckedUpdateManyWithoutUsersNestedInput
     dish_media_likes?: dish_media_likesUncheckedUpdateManyWithoutUsersNestedInput
@@ -259832,43 +259832,43 @@ export namespace Prisma {
 
   export type usersCreateManyInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
   }
 
   export type usersUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type usersUncheckedUpdateManyInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
@@ -275869,12 +275869,12 @@ export namespace Prisma {
     canonical_url?: SortOrder
     embed_status?: SortOrder
     last_verified_at?: SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    thumbnail_url?: SortOrder
     playback_status?: SortOrder
     playback_reason?: SortOrder
     playback_checked_at?: SortOrder
+    thumbnail_url?: SortOrder
+    created_at?: SortOrder
+    updated_at?: SortOrder
   }
 
   export type dish_media_external_embeddingsMaxOrderByAggregateInput = {
@@ -275885,12 +275885,12 @@ export namespace Prisma {
     canonical_url?: SortOrder
     embed_status?: SortOrder
     last_verified_at?: SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    thumbnail_url?: SortOrder
     playback_status?: SortOrder
     playback_reason?: SortOrder
     playback_checked_at?: SortOrder
+    thumbnail_url?: SortOrder
+    created_at?: SortOrder
+    updated_at?: SortOrder
   }
 
   export type dish_media_external_embeddingsMinOrderByAggregateInput = {
@@ -275901,12 +275901,12 @@ export namespace Prisma {
     canonical_url?: SortOrder
     embed_status?: SortOrder
     last_verified_at?: SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    thumbnail_url?: SortOrder
     playback_status?: SortOrder
     playback_reason?: SortOrder
     playback_checked_at?: SortOrder
+    thumbnail_url?: SortOrder
+    created_at?: SortOrder
+    updated_at?: SortOrder
   }
 
   export type dish_media_impressionsCountOrderByAggregateInput = {
@@ -277475,15 +277475,15 @@ export namespace Prisma {
 
   export type usersCountOrderByAggregateInput = {
     id?: SortOrder
+    username?: SortOrder
     display_name?: SortOrder
     bio?: SortOrder
     last_login_at?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
-    username?: SortOrder
-    preferred_locale?: SortOrder
     avatar_path?: SortOrder
+    preferred_locale?: SortOrder
     deleted_at?: SortOrder
   }
 
@@ -277493,29 +277493,29 @@ export namespace Prisma {
 
   export type usersMaxOrderByAggregateInput = {
     id?: SortOrder
+    username?: SortOrder
     display_name?: SortOrder
     bio?: SortOrder
     last_login_at?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
-    username?: SortOrder
-    preferred_locale?: SortOrder
     avatar_path?: SortOrder
+    preferred_locale?: SortOrder
     deleted_at?: SortOrder
   }
 
   export type usersMinOrderByAggregateInput = {
     id?: SortOrder
+    username?: SortOrder
     display_name?: SortOrder
     bio?: SortOrder
     last_login_at?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
-    username?: SortOrder
-    preferred_locale?: SortOrder
     avatar_path?: SortOrder
+    preferred_locale?: SortOrder
     deleted_at?: SortOrder
   }
 
@@ -302805,15 +302805,15 @@ export namespace Prisma {
 
   export type usersCreateWithoutDish_mediaInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media_likes?: dish_media_likesCreateNestedManyWithoutUsersInput
     dish_review_comments?: dish_review_commentsCreateNestedManyWithoutUsersInput
@@ -302823,15 +302823,15 @@ export namespace Prisma {
 
   export type usersUncheckedCreateWithoutDish_mediaInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media_likes?: dish_media_likesUncheckedCreateNestedManyWithoutUsersInput
     dish_review_comments?: dish_review_commentsUncheckedCreateNestedManyWithoutUsersInput
@@ -302881,12 +302881,12 @@ export namespace Prisma {
     canonical_url: string
     embed_status?: string
     last_verified_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    thumbnail_url?: string | null
     playback_status?: string
     playback_reason?: string | null
     playback_checked_at?: Date | string | null
+    thumbnail_url?: string | null
+    created_at?: Date | string
+    updated_at?: Date | string
   }
 
   export type dish_media_external_embeddingsUncheckedCreateWithoutDish_mediaInput = {
@@ -302895,12 +302895,12 @@ export namespace Prisma {
     canonical_url: string
     embed_status?: string
     last_verified_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    thumbnail_url?: string | null
     playback_status?: string
     playback_reason?: string | null
     playback_checked_at?: Date | string | null
+    thumbnail_url?: string | null
+    created_at?: Date | string
+    updated_at?: Date | string
   }
 
   export type dish_media_external_embeddingsCreateOrConnectWithoutDish_mediaInput = {
@@ -303317,15 +303317,15 @@ export namespace Prisma {
 
   export type usersUpdateWithoutDish_mediaInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media_likes?: dish_media_likesUpdateManyWithoutUsersNestedInput
     dish_review_comments?: dish_review_commentsUpdateManyWithoutUsersNestedInput
@@ -303335,15 +303335,15 @@ export namespace Prisma {
 
   export type usersUncheckedUpdateWithoutDish_mediaInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media_likes?: dish_media_likesUncheckedUpdateManyWithoutUsersNestedInput
     dish_review_comments?: dish_review_commentsUncheckedUpdateManyWithoutUsersNestedInput
@@ -303405,12 +303405,12 @@ export namespace Prisma {
     canonical_url?: StringFieldUpdateOperationsInput | string
     embed_status?: StringFieldUpdateOperationsInput | string
     last_verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
     playback_status?: StringFieldUpdateOperationsInput | string
     playback_reason?: NullableStringFieldUpdateOperationsInput | string | null
     playback_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type dish_media_external_embeddingsUncheckedUpdateWithoutDish_mediaInput = {
@@ -303419,12 +303419,12 @@ export namespace Prisma {
     canonical_url?: StringFieldUpdateOperationsInput | string
     embed_status?: StringFieldUpdateOperationsInput | string
     last_verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
     playback_status?: StringFieldUpdateOperationsInput | string
     playback_reason?: NullableStringFieldUpdateOperationsInput | string | null
     playback_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    thumbnail_url?: NullableStringFieldUpdateOperationsInput | string | null
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type dish_media_impressionsUpsertWithWhereUniqueWithoutDish_mediaInput = {
@@ -304109,15 +304109,15 @@ export namespace Prisma {
 
   export type usersCreateWithoutDish_media_likesInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaCreateNestedManyWithoutUsersInput
     dish_review_comments?: dish_review_commentsCreateNestedManyWithoutUsersInput
@@ -304127,15 +304127,15 @@ export namespace Prisma {
 
   export type usersUncheckedCreateWithoutDish_media_likesInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaUncheckedCreateNestedManyWithoutUsersInput
     dish_review_comments?: dish_review_commentsUncheckedCreateNestedManyWithoutUsersInput
@@ -304234,15 +304234,15 @@ export namespace Prisma {
 
   export type usersUpdateWithoutDish_media_likesInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUpdateManyWithoutUsersNestedInput
     dish_review_comments?: dish_review_commentsUpdateManyWithoutUsersNestedInput
@@ -304252,15 +304252,15 @@ export namespace Prisma {
 
   export type usersUncheckedUpdateWithoutDish_media_likesInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUncheckedUpdateManyWithoutUsersNestedInput
     dish_review_comments?: dish_review_commentsUncheckedUpdateManyWithoutUsersNestedInput
@@ -304529,15 +304529,15 @@ export namespace Prisma {
 
   export type usersCreateWithoutDish_reviewsInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaCreateNestedManyWithoutUsersInput
     dish_media_likes?: dish_media_likesCreateNestedManyWithoutUsersInput
@@ -304547,15 +304547,15 @@ export namespace Prisma {
 
   export type usersUncheckedCreateWithoutDish_reviewsInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaUncheckedCreateNestedManyWithoutUsersInput
     dish_media_likes?: dish_media_likesUncheckedCreateNestedManyWithoutUsersInput
@@ -304649,15 +304649,15 @@ export namespace Prisma {
 
   export type usersUpdateWithoutDish_reviewsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUpdateManyWithoutUsersNestedInput
     dish_media_likes?: dish_media_likesUpdateManyWithoutUsersNestedInput
@@ -304667,15 +304667,15 @@ export namespace Prisma {
 
   export type usersUncheckedUpdateWithoutDish_reviewsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUncheckedUpdateManyWithoutUsersNestedInput
     dish_media_likes?: dish_media_likesUncheckedUpdateManyWithoutUsersNestedInput
@@ -305885,15 +305885,15 @@ export namespace Prisma {
 
   export type usersCreateWithoutRestaurant_bidsInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaCreateNestedManyWithoutUsersInput
     dish_media_likes?: dish_media_likesCreateNestedManyWithoutUsersInput
@@ -305903,15 +305903,15 @@ export namespace Prisma {
 
   export type usersUncheckedCreateWithoutRestaurant_bidsInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaUncheckedCreateNestedManyWithoutUsersInput
     dish_media_likes?: dish_media_likesUncheckedCreateNestedManyWithoutUsersInput
@@ -306038,15 +306038,15 @@ export namespace Prisma {
 
   export type usersUpdateWithoutRestaurant_bidsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUpdateManyWithoutUsersNestedInput
     dish_media_likes?: dish_media_likesUpdateManyWithoutUsersNestedInput
@@ -306056,15 +306056,15 @@ export namespace Prisma {
 
   export type usersUncheckedUpdateWithoutRestaurant_bidsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUncheckedUpdateManyWithoutUsersNestedInput
     dish_media_likes?: dish_media_likesUncheckedUpdateManyWithoutUsersNestedInput
@@ -372854,15 +372854,15 @@ export namespace Prisma {
 
   export type usersCreateWithoutDish_review_commentsInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaCreateNestedManyWithoutUsersInput
     dish_media_likes?: dish_media_likesCreateNestedManyWithoutUsersInput
@@ -372872,15 +372872,15 @@ export namespace Prisma {
 
   export type usersUncheckedCreateWithoutDish_review_commentsInput = {
     id?: string
+    username: string
     display_name?: string | null
     bio?: string | null
     last_login_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
-    username: string
-    preferred_locale: string
     avatar_path?: string | null
+    preferred_locale: string
     deleted_at?: Date | string | null
     dish_media?: dish_mediaUncheckedCreateNestedManyWithoutUsersInput
     dish_media_likes?: dish_media_likesUncheckedCreateNestedManyWithoutUsersInput
@@ -373010,15 +373010,15 @@ export namespace Prisma {
 
   export type usersUpdateWithoutDish_review_commentsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUpdateManyWithoutUsersNestedInput
     dish_media_likes?: dish_media_likesUpdateManyWithoutUsersNestedInput
@@ -373028,15 +373028,15 @@ export namespace Prisma {
 
   export type usersUncheckedUpdateWithoutDish_review_commentsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    username?: StringFieldUpdateOperationsInput | string
     display_name?: NullableStringFieldUpdateOperationsInput | string | null
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     last_login_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-    username?: StringFieldUpdateOperationsInput | string
-    preferred_locale?: StringFieldUpdateOperationsInput | string
     avatar_path?: NullableStringFieldUpdateOperationsInput | string | null
+    preferred_locale?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_media?: dish_mediaUncheckedUpdateManyWithoutUsersNestedInput
     dish_media_likes?: dish_media_likesUncheckedUpdateManyWithoutUsersNestedInput
