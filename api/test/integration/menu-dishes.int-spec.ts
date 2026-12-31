@@ -71,12 +71,13 @@ const addPost = (
       restaurantId: shop.restaurantId,
       personId: shop.store.manager.userId,
     };
-    return registerPost(
+    const { dishMediaId } = await registerPost(
       tx,
       registrant,
       { ...SAME, id },
       { categoryId, itemId },
     );
+    return dishMediaId;
   });
 type PostTarget = { itemId?: string | null; categoryId?: string };
 

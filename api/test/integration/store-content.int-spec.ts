@@ -185,7 +185,6 @@ describe('動画を店舗ページに掲載する', () => {
       provider: 'tiktok',
       suggestedItemIds: [karaage],
       isAdded: false,
-      isOfficial: false,
       playback: 'playable',
     });
     expect(await api.db.dish_media.count()).toBe(0);
@@ -193,7 +192,7 @@ describe('動画を店舗ページに掲載する', () => {
     const added = await addVideo(store, { url, menuItemIds: [karaage] });
     expect(added.status).toBe(201);
     expect(added.data).toMatchObject({
-      isPublished: true,
+      draftReason: null,
       dishName: '唐揚げ',
       menuItemIds: [karaage],
     });
@@ -204,12 +203,7 @@ describe('動画を店舗ページに掲載する', () => {
       `/v1/restaurants/${restaurantId}/videos`,
     );
     expect(videos).toEqual([
-      {
-        dishMediaId: added.data.id,
-        isPinned: false,
-        isOfficial: false,
-        menuItemIds: [karaage],
-      },
+      { dishMediaId: added.data.id, menuItemIds: [karaage] },
     ]);
     expect(await mediaOfDish(restaurantId, karaage)).toEqual([added.data.id]);
   });
@@ -258,28 +252,59 @@ describe('動画を店舗ページに掲載する', () => {
     expect(await mediaOfDish(restaurantId, item)).toEqual([shown.data.id]);
   });
 
-  it('固定した投稿を先頭に表示する。店舗ページから外しても、料理との関連付けと投稿は残る', async () => {
+  it('追加した投稿を新しい順に表示する。外すと、店舗ページと料理の両方に表示されなくなる', async () => {
     const { store, restaurantId } = await linkedStore();
     const [item] = await publishedDishes(store, ['鶏もも']);
     const first = await addVideo(store, { url: newUrl(), menuItemIds: [item] });
-    const second = await addVideo(store, {
-      url: newUrl(),
-      menuItemIds: [item],
-    });
-    const pinned = await store.manager.call<StoreVideo>(
-      'patch',
-      store.path(`/videos/${first.data.id}`),
-      { isPinned: true, menuItemIds: [] },
-    );
-    expect(pinned.data).toMatchObject({ isPinned: true, menuItemIds: [] });
+    const url = newUrl();
+    const second = await addVideo(store, { url, menuItemIds: [item] });
     const ids = async () =>
       (
         await publicGet<PublicVideo[]>(`/v1/restaurants/${restaurantId}/videos`)
       ).map((video) => video.dishMediaId);
-    expect(await ids()).toEqual([first.data.id, second.data.id]);
-    await store.manager.call('delete', store.path(`/videos/${second.data.id}`));
+    expect(await ids()).toEqual([second.data.id, first.data.id]);
+
+    const removed = await store.manager.call(
+      'delete',
+      store.path(`/videos/${second.data.id}`),
+    );
+    expect(removed.status).toBe(204);
     expect(await ids()).toEqual([first.data.id]);
-    expect(await mediaOfDish(restaurantId, item)).toEqual([second.data.id]);
+    expect(await mediaOfDish(restaurantId, item)).toEqual([first.data.id]);
+    // 追加し直すと、同じ投稿の行が表示に戻る
+    expect(
+      (await addVideo(store, { url, dishCategoryId: 'Q1' })).data,
+    ).toMatchObject({
+      id: second.data.id,
+      menuItemIds: [],
+    });
+    expect(await ids()).toEqual([second.data.id, first.data.id]);
+  });
+
+  it('関連付ける料理を入れ替える。どの料理からも外した投稿は、店舗が追加した投稿ではなくなる', async () => {
+    const { store, restaurantId } = await linkedStore();
+    const [first, second] = await publishedDishes(store, ['鶏もも', '手羽']);
+    const { data: added } = await addVideo(store, {
+      url: newUrl(),
+      menuItemIds: [first],
+    });
+    const choose = (menuItemIds: string[]) =>
+      store.manager.call<StoreVideo | null>(
+        'patch',
+        store.path(`/videos/${added.id}`),
+        { menuItemIds },
+      );
+    expect((await choose([second])).data).toMatchObject({
+      id: added.id,
+      menuItemIds: [second],
+    });
+    expect(await mediaOfDish(restaurantId, first)).toEqual([]);
+    expect(await mediaOfDish(restaurantId, second)).toEqual([added.id]);
+    expect((await choose([])).status).toBe(200);
+    expect(await publicGet(`/v1/restaurants/${restaurantId}/videos`)).toEqual(
+      [],
+    );
+    expect((await choose([first])).status).toBe(404);
   });
 
   it('料理と異なる種類の投稿は、その料理に関連付けられない', async () => {
@@ -336,14 +361,22 @@ describe('動画を店舗ページに掲載する', () => {
     const reply = await store.manager.call(
       'patch',
       store.path(`/videos/${theirs.data.id}`),
-      { isPublished: false },
+      { menuItemIds: [] },
     );
     expect(reply.status).toBe(404);
+    expect(
+      (
+        await store.manager.call(
+          'delete',
+          store.path(`/videos/${theirs.data.id}`),
+        )
+      ).status,
+    ).toBe(404);
   });
 });
 
-describe('お客様の投稿を店舗ページに掲載する', () => {
-  it('投稿者のいる投稿だけを新しい順に出し、選ぶと一覧から外れる', async () => {
+describe('お客様の投稿の一覧', () => {
+  it('投稿者のいる投稿だけを新しい順に返す。料理に付けても、店舗が追加した投稿にはならない', async () => {
     const { store, restaurantId } = await linkedStore();
     const user = await createUser('ゲスト');
     const posts: string[] = [];
@@ -365,84 +398,104 @@ describe('お客様の投稿を店舗ページに掲載する', () => {
     ).toEqual(posts.toSorted());
     expect(rest.nextCursor).toBeNull();
 
-    const added = await addVideo(store, { dishMediaId: posts[0] });
-    expect(added.data).toMatchObject({ isOfficial: false, provider: null });
-    expect((await list()).items).toHaveLength(2);
+    const [item] = await publishedDishes(store, ['鶏もも']);
+    const link = (postId: string) =>
+      store.manager.call(
+        'put',
+        store.path(`/menu-items/${item}/posts/${postId}`),
+      );
+    expect((await link(posts[0])).status).toBe(204);
+    expect(await mediaOfDish(restaurantId, item)).toContain(posts[0]);
+    expect((await list()).items).toHaveLength(3);
+    const { data } = await store.manager.call<VideoList>(
+      'get',
+      store.path('/videos'),
+    );
+    expect(data.videos).toEqual([]);
+
+    // 店舗が追加した投稿は、お客様の投稿の一覧に含めない
+    await addVideo(store, { url: newUrl(), menuItemIds: [item] });
+    expect((await list()).items).toHaveLength(3);
 
     const elsewhere = await createPost(
       await createTestRestaurant(api, 'ほかの店'),
       user,
     );
-    expect((await addVideo(store, { dishMediaId: elsewhere })).status).toBe(
-      404,
-    );
+    expect((await link(elsewhere)).status).toBe(404);
   });
 });
 
-describe('店の SNS アカウント', () => {
-  it('確認用コードのある本人の投稿でだけ «公式» になり、店のページのリンクに出る', async () => {
+describe('店舗の SNS アカウント', () => {
+  const add = (store: TestStore, account: string) =>
+    store.manager.call<SocialAccount>('post', store.path('/social-accounts'), {
+      platform: 'tiktok',
+      account,
+    });
+  const remove = (store: TestStore, { platform, url }: SocialAccount) =>
+    store.manager.call(
+      'delete',
+      store.path(
+        `/social-accounts?${new URLSearchParams({ platform, url }).toString()}`,
+      ),
+    );
+  const accounts = async (store: TestStore) =>
+    (await store.manager.call<VideoList>('get', store.path('/videos'))).data
+      .accounts;
+  const linksOf = (restaurantId: string) =>
+    api.db.restaurant_links.findMany({
+      where: { restaurant_id: restaurantId, kind: 'tiktok' },
+      orderBy: { created_at: 'asc' },
+      select: { value: true, source: true, hidden_at: true },
+    });
+
+  it('確認の手続きなしで店舗ページのリンクになる。大文字と小文字の違いは同じアカウントとする', async () => {
     const { store, restaurantId } = await linkedStore();
-    const add = (account: string) =>
-      store.manager.call<SocialAccount>(
-        'post',
-        store.path('/social-accounts'),
-        {
-          platform: 'tiktok',
-          account,
-        },
-      );
-    expect((await add('https://example.com/x')).code).toBe(
+    expect((await add(store, 'https://example.com/x')).code).toBe(
       'SOCIAL_ACCOUNT_INVALID',
     );
-    const account = (await add('@Mihon_Sakaba')).data;
+    const { data: account } = await add(store, '@Mihon_Sakaba');
     expect(account).toMatchObject({
+      platform: 'tiktok',
       handle: 'Mihon_Sakaba',
-      isConfirmed: false,
     });
-    expect((await add('https://www.tiktok.com/@mihon_sakaba')).data.id).toBe(
-      account.id,
-    );
-    const links = () =>
-      api.db.restaurant_links.count({
-        where: { restaurant_id: restaurantId, kind: 'tiktok', source: 'owner' },
-      });
-    expect(await links()).toBe(1);
+    await add(store, 'https://www.tiktok.com/@mihon_sakaba');
+    expect(await accounts(store)).toHaveLength(1);
+    expect(await linksOf(restaurantId)).toMatchObject([
+      { value: account.url, source: 'owner', hidden_at: null },
+    ]);
+  });
 
-    const url = newUrl();
-    expect(
-      (await addVideo(store, { url, dishCategoryId: 'Q1' })).data.isOfficial,
-    ).toBe(false);
-    const confirm = () =>
-      store.manager.call<SocialAccount>(
-        'post',
-        store.path(`/social-accounts/${account.id}/confirm`),
-        { url: newUrl() },
-      );
-    expect((await confirm()).body.details).toEqual({ reason: 'no_code' });
-    nextPost({
-      title: `確認 ${account.confirmCode}`,
-      authorUrl: 'https://www.tiktok.com/@someone_else',
+  it('外したアカウントは、行を残して非表示にする。登録し直すと表示に戻る', async () => {
+    const { store, restaurantId } = await linkedStore();
+    const { data: account } = await add(store, '@mihon_sakaba');
+    expect((await remove(store, account)).status).toBe(204);
+    expect(await accounts(store)).toEqual([]);
+    expect(await linksOf(restaurantId)).toMatchObject([
+      { source: 'owner', hidden_at: expect.any(Date) as Date },
+    ]);
+    expect((await remove(store, account)).status).toBe(404);
+    await add(store, '@mihon_sakaba');
+    expect(await linksOf(restaurantId)).toMatchObject([{ hidden_at: null }]);
+  });
+
+  it('公開データの SNS も外せる。外した記録があるため、公開データを取り込み直しても表示しない（番号 337）', async () => {
+    const { store, restaurantId } = await linkedStore();
+    const url = 'https://www.tiktok.com/@from_open_data';
+    await api.db.restaurant_links.create({
+      data: {
+        restaurant_id: restaurantId,
+        kind: 'tiktok',
+        value: url,
+        source: 'open_data',
+      },
     });
-    expect((await confirm()).body.details).toEqual({ reason: 'other_account' });
-    nextPost({ title: `確認 ${account.confirmCode}` });
-    expect((await confirm()).data).toMatchObject({
-      isConfirmed: true,
-      confirmCode: null,
-    });
-
-    nextPost();
-    expect((await addVideo(store, { url })).data.isOfficial).toBe(true);
-    nextPost({ authorUrl: 'https://www.tiktok.com/@someone_else' });
-    expect(
-      (await addVideo(store, { url: newUrl(), dishCategoryId: 'Q1' })).data
-        .isOfficial,
-    ).toBe(false);
-
-    await store.manager.call(
-      'delete',
-      store.path(`/social-accounts/${account.id}`),
-    );
-    expect(await links()).toBe(0);
+    const [account] = await accounts(store);
+    expect(account).toMatchObject({ url, handle: 'from_open_data' });
+    expect((await remove(store, account)).status).toBe(204);
+    expect(await accounts(store)).toEqual([]);
+    expect(await linksOf(restaurantId)).toMatchObject([
+      { value: url, source: 'owner', hidden_at: expect.any(Date) as Date },
+    ]);
   });
 });
 
