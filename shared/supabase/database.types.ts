@@ -86,6 +86,7 @@ export type Database = {
           reporter_user_id: string
           resolution_note: string | null
           resolved_at: string | null
+          resolved_by: string | null
           status: string
           target_id: string
           target_type: string
@@ -101,6 +102,7 @@ export type Database = {
           reporter_user_id: string
           resolution_note?: string | null
           resolved_at?: string | null
+          resolved_by?: string | null
           status?: string
           target_id: string
           target_type: string
@@ -116,6 +118,7 @@ export type Database = {
           reporter_user_id?: string
           resolution_note?: string | null
           resolved_at?: string | null
+          resolved_by?: string | null
           status?: string
           target_id?: string
           target_type?: string
@@ -2054,6 +2057,7 @@ export type Database = {
           restaurant_id: string
           status: string
           store_answer: string | null
+          store_answer_value: string | null
           store_answered_at: string | null
           store_answered_by: string | null
           store_id: string | null
@@ -2073,6 +2077,7 @@ export type Database = {
           restaurant_id: string
           status?: string
           store_answer?: string | null
+          store_answer_value?: string | null
           store_answered_at?: string | null
           store_answered_by?: string | null
           store_id?: string | null
@@ -2092,6 +2097,7 @@ export type Database = {
           restaurant_id?: string
           status?: string
           store_answer?: string | null
+          store_answer_value?: string | null
           store_answered_at?: string | null
           store_answered_by?: string | null
           store_id?: string | null

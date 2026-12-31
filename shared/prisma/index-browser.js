@@ -153,7 +153,8 @@ exports.Prisma.Content_reportsScalarFieldEnum = {
   created_version: 'created_version',
   created_at: 'created_at',
   updated_at: 'updated_at',
-  lock_no: 'lock_no'
+  lock_no: 'lock_no',
+  resolved_by: 'resolved_by'
 };
 
 exports.Prisma.Contribution_tasksScalarFieldEnum = {
@@ -537,7 +538,8 @@ exports.Prisma.Restaurant_reportsScalarFieldEnum = {
   store_id: 'store_id',
   store_answer: 'store_answer',
   store_answered_by: 'store_answered_by',
-  store_answered_at: 'store_answered_at'
+  store_answered_at: 'store_answered_at',
+  store_answer_value: 'store_answer_value'
 };
 
 exports.Prisma.RestaurantsScalarFieldEnum = {
