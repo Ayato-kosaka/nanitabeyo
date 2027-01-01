@@ -23,10 +23,11 @@ const dish = (part: Partial<MenuItem> = {}): MenuItem => ({
 const matches = (part: Partial<MenuItem>, ...filters: Filter[]) => matchesFilters(dish(part), filters, TODAY);
 
 describe("料理の一覧の絞り込み", () => {
-	it("ランチとディナーは、時間帯を指定した料理だけを抽出する", () => {
+	it("ランチのみ・ディナーのみは、一方の時間帯だけに提供する料理を抽出する", () => {
 		expect(matches({ servingSlots: ["lunch"] }, "lunch")).toBe(true);
 		expect(matches({ servingSlots: [] }, "lunch")).toBe(false);
-		expect(matches({ servingSlots: ["lunch", "dinner"] }, "lunch", "dinner")).toBe(true);
+		expect(matches({ servingSlots: ["lunch", "dinner"] }, "lunch")).toBe(false);
+		expect(matches({ servingSlots: ["dinner"] }, "dinner")).toBe(true);
 	});
 	it("売り切れには、ランチだけ・ディナーだけの売り切れを含める", () => {
 		expect(matches({ stock: "available", soldOutSlots: [] }, "soldOut")).toBe(false);

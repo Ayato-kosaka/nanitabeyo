@@ -1407,7 +1407,9 @@ test.describe("料理の一覧", () => {
 		const isPublished = () => dishes.catalog.items.filter((item) => item.isPublished).length;
 		const before = isPublished();
 		await go("/menus?filter=lunch");
-		const lunch = dishes.catalog.items.filter(({ servingSlots }) => servingSlots.includes("lunch")).length;
+		// ランチとディナーの両方に提供する料理は、対象に含めない
+		const lunch = dishes.catalog.items.filter(({ servingSlots }) => servingSlots.join() === "lunch").length;
+		await expect(page.getByText(`ランチのみの料理 ${lunch}品を表示`)).toBeVisible();
 		await selectShown(page);
 		await expect(page.getByText(`${lunch}品を選択中`)).toBeVisible();
 		await page.getByRole("button", { name: "非公開にする", exact: true }).click();
@@ -1555,7 +1557,10 @@ test.describe("料理の一覧", () => {
 		["保存の時点で、ほかの担当者の変更を知らされた後", false],
 		["入力の途中で、一覧を読み直した後", true],
 	] as const)
-		test(`価格を続けて入力する画面では、${when}も、ほかの担当者が変更した価格を元に戻さない`, async ({ page, guard }) => {
+		test(`価格を続けて入力する画面では、${when}も、ほかの担当者が変更した価格を元に戻さない`, async ({
+			page,
+			guard,
+		}) => {
 			if (!isReloaded) guard.allow(NETWORK_NOISE);
 			const { dishes, go } = await openShop(page, 12);
 			dishes.editByOthers(dishes.item(KARAAGE).id, { lunchPriceAmount: 580 });

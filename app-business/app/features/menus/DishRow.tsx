@@ -15,8 +15,8 @@ import { LINK_ACCENT, LINK_TINT } from "./tone";
 /** 広い幅の列。列の見出しと行で同じ幅を使う（狭い幅では写真の右に重ねて表示する）。変更できない利用者には、選択と操作の列を設けない */
 export const columnsOf = (canEdit: boolean) =>
 	canEdit
-		? "@min-[840px]:grid-cols-[28px_36px_minmax(0,1fr)_116px_76px_88px_184px_44px] @min-[840px]:gap-x-3"
-		: "@min-[840px]:grid-cols-[36px_minmax(0,1fr)_116px_76px_88px_184px] @min-[840px]:gap-x-3";
+		? "@min-[840px]:grid-cols-[28px_36px_minmax(0,1fr)_116px_84px_88px_184px_44px] @min-[840px]:gap-x-3"
+		: "@min-[840px]:grid-cols-[36px_minmax(0,1fr)_116px_84px_88px_184px] @min-[840px]:gap-x-3";
 const TONES = { listed: "ok", upcoming: "warn", ended: "neutral", unpublished: "neutral" } as const satisfies Record<
 	ReturnType<typeof listingOf>,
 	BadgeTone

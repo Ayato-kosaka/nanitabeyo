@@ -11,7 +11,11 @@ describe("提供の時間帯", () => {
 		expect(SERVE_CHOICES.map((key) => slotChoiceOf(SLOT_CHOICES[key]))).toEqual(SERVE_CHOICES);
 	});
 	it("ランチとディナーの両方を指定した料理を «終日» と表示しない", () => {
-		expect(slotsText(["dinner", "lunch"], t)).toBe("ランチ・ディナー");
+		expect(slotsText(["dinner", "lunch"], t)).toBe("ランチとディナー");
 		expect(slotsText([], t)).toBe("終日");
+	});
+	it("一方の時間帯だけに提供する料理は、もう一方に提供しないことが分かる名前にする", () => {
+		expect(slotsText(["lunch"], t)).toBe("ランチのみ");
+		expect(slotsText(["dinner"], t)).toBe("ディナーのみ");
 	});
 });

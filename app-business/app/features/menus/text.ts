@@ -38,7 +38,7 @@ export const matchesSearch = (item: MenuItem, key: string) =>
 
 type T = Translate<keyof (typeof menuMessages)["ja"]>;
 /** 提供の時間帯。指定の無い料理は終日 */
-export const slotsText = (slots: readonly ServingSlot[], t: T) => t(`slot_${slotChoiceOf(slots)}`);
+export const slotsText = (slots: readonly ServingSlot[], t: T) => t(`serve_${slotChoiceOf(slots)}`);
 export const serveTimeText = (
 	{ serveFromMinute: from, serveUntilMinute: until }: Pick<MenuItem, "serveFromMinute" | "serveUntilMinute">,
 	t: T,

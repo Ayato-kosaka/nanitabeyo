@@ -1,16 +1,17 @@
 /**
  * #2246 料理の一覧の絞り込みと表示の規則（画面に依存しない部分）。
  *
- * 【設計】«ランチ» «ディナー» は、提供の時間帯を指定した料理だけを抽出する。一般向けの絞り込みは終日の料理を
- * 両方に含めるが、店舗の一覧では «ランチの料理をまとめて非公開にする» のような一括の操作の対象を選ぶために使う。
+ * 【設計】«ランチのみ» «ディナーのみ» は、一方の時間帯だけに提供する料理を抽出する。一般向けの絞り込みは終日の料理を
+ * 両方に含めるが、店舗の一覧では «ランチのみの料理をまとめて非公開にする» のような一括の操作の対象を選ぶために使う。
  */
 import { listingOf, type MenuItem } from "@shared/domain/menu";
 import { stockChoiceOf } from "./serving";
+import { slotChoiceOf } from "./slots";
 
 /** 絞り込みの条件。複数を指定した場合は、すべてに一致する料理を抽出する */
 export const FILTERS = {
-	lunch: (item) => item.servingSlots.includes("lunch"),
-	dinner: (item) => item.servingSlots.includes("dinner"),
+	lunch: (item) => slotChoiceOf(item.servingSlots) === "lunch",
+	dinner: (item) => slotChoiceOf(item.servingSlots) === "dinner",
 	unpublished: (item) => !item.isPublished,
 	noPhoto: (item) => !item.media.some(({ kind }) => kind === "photo"),
 	// ランチだけ・ディナーだけの売り切れを含める

@@ -226,11 +226,9 @@ export const menuMessages = defineMessages(
 		serve_both: "ランチとディナー",
 		serve_lunch: "ランチのみ",
 		serve_dinner: "ディナーのみ",
-		// 一覧の列と、絞り込み・一括の変更では、「時間帯」の見出しの下に短く示す
-		slot_all: "終日",
+		// 時間帯ごとの価格の前に示す名前
 		slot_lunch: "ランチ",
 		slot_dinner: "ディナー",
-		slot_both: "ランチ・ディナー",
 		serveHint_all: "ランチとディナーの間も提供します。",
 		serveHint_allPrices: "ランチとディナーの間も提供し、お客様には両方の価格を表示します。",
 		serveHint_both: "ランチとディナーの間は提供しません。",
@@ -722,10 +720,8 @@ export const menuMessages = defineMessages(
 		serve_both: "Lunch and dinner",
 		serve_lunch: "Lunch only",
 		serve_dinner: "Dinner only",
-		slot_all: "All day",
 		slot_lunch: "Lunch",
 		slot_dinner: "Dinner",
-		slot_both: "Lunch and dinner",
 		serveHint_all: "Also served between lunch and dinner.",
 		serveHint_allPrices: "Also served between lunch and dinner. Guests see both prices.",
 		serveHint_both: "Not served between lunch and dinner.",
