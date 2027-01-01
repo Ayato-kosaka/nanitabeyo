@@ -246,8 +246,14 @@ test("卓が無いことの知らせは、どの操作で卓が決まっても�
 	assert.deepEqual(asked(full), ["overlap:unassigned"]);
 	const moved = run(full, change({ startMs: hm("21:00") }), media());
 	assert.deepEqual([tablesOf(moved.state, "m"), asked(moved.state)], [["T1"], []]);
-	// 動かした先も満席なら、知らせは残る
-	assert.ok(asked(run(full, change({ startMs: hm("19:30") }), media()).state).length > 0);
+	// 動かした先も満席なら、知らせは残る。前の日時の知らせは閉じ、いまの日時の 1 件だけにする
+	const stuck = run(full, change({ startMs: hm("19:30") }), media());
+	const open = Object.values(stuck.state.inbox).filter((item) => item.status === "open" && item.kind === "overlap");
+	assert.deepEqual(
+		open.map((item) => item.payload.startMs),
+		[hm("19:30")],
+	);
+	assert.deepEqual(asked(undo(stuck.state, stuck)), ["overlap:unassigned"]);
 	// 動かした操作を元に戻すと卓がまた無くなるので、知らせも戻る
 	assert.deepEqual(asked(undo(moved.state, moved)), ["overlap:unassigned"]);
 

@@ -221,22 +221,27 @@ export class Draft {
 		});
 	}
 
+	/** 卓の知らせのうち、`codes` のものだけを閉じる */
+	closeOverlap(reservationId: string, codes: ReadonlySet<unknown>): void {
+		for (const item of Object.values(this.state.inbox)) {
+			if (item.status !== "open" || item.reservationId !== reservationId || item.kind !== "overlap") continue;
+			if (codes.has(item.payload.code)) this.closeInbox(item.id);
+		}
+	}
 	/**
 	 * #2364 卓が決まった予約の «空いている卓が無い» の知らせを閉じる。卓を決める操作ごとに閉じると、書き忘れた操作
 	 * （日時の変更・元に戻す）の後に、済んだ知らせが残る。卓は決まったが重なっている知らせは、まだ対応が要るので残す
 	 */
 	private closeUnseated(): void {
-		for (const item of Object.values(this.state.inbox)) {
-			const { reservationId: id, payload } = item;
-			if (item.status !== "open" || item.kind !== "overlap" || !UNSEATED.has(payload.code)) continue;
-			const r = id && this.reseated.has(id) ? this.state.reservations[id] : undefined;
-			if (r && isOccupying(r.status) && tableIdsOf(this.state, r.id).length > 0) this.closeInbox(item.id);
+		for (const id of this.reseated) {
+			const r = this.state.reservations[id];
+			if (r && isOccupying(r.status) && tableIdsOf(this.state, id).length > 0) this.closeOverlap(id, UNSEATED);
 		}
 	}
 
 	finish(): { patch: PatchOp[]; events: LedgerEvent[]; state: LedgerState } {
 		// 途中で外して置き直す操作があるので、全部を終えた姿で見る
-		if (this.reseated.size > 0) this.closeUnseated();
+		this.closeUnseated();
 		const patch: PatchOp[] = [];
 		const events: LedgerEvent[] = [];
 		// 参照される側（予約）を先に書く
