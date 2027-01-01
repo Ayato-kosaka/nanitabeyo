@@ -1,0 +1,176 @@
+import type { ChannelBooking, MappingKind } from '@shared/contracts/channels';
+import type { ReservationChanges } from '@shared/domain/ledger/commands';
+import { isSame } from '@shared/domain/ledger/draft';
+import type { FieldChange } from '@shared/domain/ledger/types';
+import type { reservations } from '../../../../../shared/prisma/client';
+import { type Mapped, mappingKey } from './channel-links.service';
+
+const MINUTE = 60_000;
+
+/** サイトの 1 通を、台帳の言葉に直したもの */
+export type Wish = ReturnType<typeof wishOf>;
+export function wishOf(booking: ChannelBooking, mapped: Mapped) {
+  const find = (kind: MappingKind, code: string) =>
+    mapped.get(mappingKey(kind, code));
+  const seatType = booking.seatTypeCode
+    ? find('seat_type', booking.seatTypeCode)
+    : undefined;
+  const courses = new Map<string, number>();
+  // 結び付いていないものは捨てずに、要望の欄で店の人に見せる
+  const unknown: string[] = [];
+  if (seatType && !seatType.internal_id) {
+    unknown.push(`席: ${seatType.external_name ?? seatType.external_id}`);
+  }
+  for (const { code, name, quantity } of booking.courses) {
+    const id = find('course', code)?.internal_id;
+    if (id) courses.set(id, (courses.get(id) ?? 0) + quantity);
+    else unknown.push(`コース: ${name ?? code} ×${quantity}`);
+  }
+  const { guest } = booking;
+  return {
+    startMs: booking.startMs,
+    partySize: booking.partySize,
+    childCount: Math.min(booking.childCount, booking.partySize),
+    durationMinutes: booking.durationMinutes ?? undefined,
+    seatTypeId: seatType?.internal_id ?? null,
+    courses: inOrder(
+      [...courses].map(([courseId, quantity]) => ({ courseId, quantity })),
+    ),
+    guestName: guest.name,
+    guestPhoneE164: guest.phoneE164,
+    guestEmail: guest.email,
+    guestLanguage: guest.language,
+    guestRequest:
+      [booking.request, ...unknown].filter(Boolean).join('\n').slice(0, 2000) ||
+      null,
+  };
+}
+export const detailsOf = (wish: Wish) => ({
+  guestName: wish.guestName,
+  guestPhoneE164: wish.guestPhoneE164,
+  guestEmail: wish.guestEmail,
+  guestLanguage: wish.guestLanguage,
+  guestRequest: wish.guestRequest,
+});
+const inOrder = (courses: { courseId: string; quantity: number }[]) =>
+  courses.sort((a, b) => (a.courseId < b.courseId ? -1 : 1));
+
+/** サイトから届いた姿 1 つ。`at` は控えた時刻（DB の時計） */
+export type Notice = { wish: Wish; at: number };
+/** 予約の履歴 1 件。`at` は書いたトランザクションが始まった時刻（DB の時計） */
+export type Written = {
+  kind: string;
+  isMedia: boolean;
+  changes: Readonly<Record<string, FieldChange>>;
+  at: number;
+};
+
+/**
+ * サイトの側で変わった項目のうち、台帳とまだ違うもの。
+ *
+ * #2366 «サイトの側で変わったか» は、台帳のその項目の値が決まった時点にサイトから届いていた姿と、その後の姿を比べて決める。
+ * 店が直した項目は、直した後にサイトで変わったときだけ上書きする。
+ * 途中で変わって元に戻ったものも «変わった» に数える（2 名 → 1 名 → 2 名の最後の 2 名を、落とさない）。
+ *
+ * @param notices 新しい版から順。先頭が、台帳に入れる姿
+ * @param history 書いた順
+ * @param toldAt この時刻までに届いた姿とは、値が決まった時点によらず比べる
+ */
+export function changesOf(
+  notices: readonly [Notice, ...Notice[]],
+  history: readonly Written[],
+  row: reservations & {
+    reservation_courses: { course_id: string | null; quantity: number }[];
+  },
+  toldAt = -Infinity,
+): ReservationChanges | null {
+  const [{ wish: next }] = notices;
+  const current: Wish = {
+    startMs: row.start_at.getTime(),
+    partySize: row.party_size,
+    childCount: row.child_count,
+    durationMinutes: lengthOf(row.start_at.getTime(), row.end_at.getTime()),
+    seatTypeId: row.seat_type_id,
+    courses: inOrder(
+      row.reservation_courses.flatMap(({ course_id: courseId, quantity }) =>
+        courseId ? [{ courseId, quantity }] : [],
+      ),
+    ),
+    guestName: row.guest_name,
+    guestPhoneE164: row.guest_phone_e164,
+    guestEmail: row.guest_email,
+    guestLanguage: row.guest_language,
+    guestRequest: row.guest_request,
+  };
+  const hasMoved = (key: keyof Wish) => {
+    const settledAt = Math.max(toldAt, settledAtOf(history, key));
+    const base = notices.findIndex(({ at }) => at <= settledAt);
+    return (
+      base < 0 ||
+      notices
+        .slice(0, base)
+        .some(({ wish }) => !isSame(wish[key], notices[base].wish[key]))
+    );
+  };
+  const changed = (Object.keys(next) as (keyof Wish)[]).filter(
+    (key) =>
+      next[key] !== undefined &&
+      !isSame(next[key], current[key]) &&
+      hasMoved(key),
+  );
+  return changed.length === 0
+    ? null
+    : Object.fromEntries(changed.map((key) => [key, next[key]]));
+}
+const lengthOf = (startMs: number, endMs: number) =>
+  Math.round((endMs - startMs) / MINUTE);
+
+/** 履歴の行（台帳の項目の名前）から、`Wish` の項目の値を読む */
+function valueOf(row: Readonly<Record<string, unknown>>, key: keyof Wish) {
+  if (key === 'courses') return row.courseLines ?? [];
+  if (key !== 'durationMinutes') return row[key];
+  return lengthOf(Number(row.startMs), Number(row.endMs));
+}
+
+/**
+ * 台帳のその項目の、いまの値が決まった時刻。作ったときの値のままなら、作った時刻。履歴に無ければ -Infinity
+ *
+ * - 店が元に戻した修正は、無かったものとして数える。サイトの変更を店が戻したときは、店の修正として数える
+ * - 店の行のロックを待ったトランザクションは、先に確定した履歴より早い時刻を持つ。前の履歴より後に直す
+ */
+function settledAtOf(history: readonly Written[], key: keyof Wish): number {
+  type Settled = { from: unknown; to: unknown; isMedia: boolean; at: number };
+  const settled: Settled[] = [];
+  let row: Record<string, unknown> = {};
+  let at = -Infinity;
+  for (const { kind, isMedia, changes, at: startedAt } of history) {
+    at = Math.max(at, startedAt);
+    const from = valueOf({ ...row, ...side(changes, 'from') }, key);
+    row = { ...row, ...side(changes, 'to') };
+    const to = valueOf(row, key);
+    if (changes.row) settled.push({ from, to, isMedia, at });
+    else if (!isSame(from, to)) {
+      const undone =
+        kind === 'undone'
+          ? settled.findLastIndex(
+              (it) => !it.isMedia && isSame(it.from, to) && isSame(it.to, from),
+            )
+          : -1;
+      if (undone < 0) settled.push({ from, to, isMedia, at });
+      else settled.length = undone;
+    }
+  }
+  return settled.at(-1)?.at ?? -Infinity;
+}
+/** 履歴の前後どちらかの値。作った行は `row` にまとめて入っている */
+function side(
+  { row, ...fields }: Written['changes'],
+  from: keyof FieldChange,
+): Record<string, unknown> {
+  return {
+    ...(row?.[from] as object | null | undefined),
+    ...Object.fromEntries(
+      Object.entries(fields).map(([field, change]) => [field, change[from]]),
+    ),
+  };
+}

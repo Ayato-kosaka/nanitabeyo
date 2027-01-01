@@ -73,21 +73,39 @@ export class ChannelLinks {
     return found;
   }
 
-  async mappings(connectionId: string): Promise<Mapped> {
-    const rows = await this.transaction.db.channel_mappings.findMany({
+  async mappings(
+    connectionId: string,
+    db: Tx = this.transaction.db,
+  ): Promise<Mapped> {
+    const rows = await db.channel_mappings.findMany({
       where: { connection_id: connectionId },
       orderBy: [{ kind: 'desc' }, { external_id: 'asc' }],
     });
-    return new Map(
-      rows.map((row) => [
-        mappingKey(row.kind as MappingKind, row.external_id),
-        row,
-      ]),
-    );
+    return toMapped(rows);
   }
 
-  async options(storeId: string): Promise<MappingOptions> {
-    const { db } = this.transaction;
+  /** 前の接続で受信した通知を読むための対応表。同じ番号が両方にあれば、新しい接続のものを使う */
+  async allMappings(
+    { store_id: storeId, adapter }: channel_connections,
+    db: Tx,
+  ): Promise<Mapped> {
+    const rows = await db.channel_mappings.findMany({
+      where: {
+        channel_connections: {
+          store_id: storeId,
+          kind: 'site_controller',
+          adapter,
+        },
+      },
+      orderBy: { channel_connections: { created_at: 'asc' } },
+    });
+    return toMapped(rows);
+  }
+
+  async options(
+    storeId: string,
+    db: Tx = this.transaction.db,
+  ): Promise<MappingOptions> {
     const [seatTypes, courses] = await Promise.all([
       db.seat_types.findMany({
         where: { store_id: storeId },
@@ -107,10 +125,10 @@ export class ChannelLinks {
   async saveCatalog(
     link: Pick<SiteLink, 'connectionId' | 'storeId'>,
     catalog: SiteCatalog,
+    db: Tx = this.transaction.db,
   ): Promise<void> {
-    const options = await this.options(link.storeId);
-    const known = await this.mappings(link.connectionId);
-    const { db } = this.transaction;
+    const options = await this.options(link.storeId, db);
+    const known = await this.mappings(link.connectionId, db);
     const items = [
       ...catalog.seatTypes.map((item) => ({
         ...item,
@@ -165,6 +183,14 @@ export class ChannelLinks {
       WHERE id = ${id}::uuid`;
   }
 }
+
+const toMapped = (rows: readonly channel_mappings[]): Mapped =>
+  new Map(
+    rows.map((row) => [
+      mappingKey(row.kind as MappingKind, row.external_id),
+      row,
+    ]),
+  );
 
 export const linkOf = (row: channel_connections): SiteLink => ({
   connectionId: row.id,
