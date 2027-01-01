@@ -7,6 +7,7 @@ import { CategoryField } from "../menus/CategoryField";
 import { ItemPicker } from "./ItemPicker";
 import { videoMessages } from "./messages";
 import { OriginalLink, PostPicture } from "./PostTile";
+import type { HiddenReason } from "./status";
 import type { Videos } from "./useVideos";
 
 function Head({ post }: { post: Pick<GuestPost, "thumbnailUrl" | "provider" | "dishName" | "url"> }) {
@@ -98,8 +99,15 @@ export function PostSheet({ video, items, videos, onClose }: Props) {
  * 【設計】料理を選択した場合は、下書きを変更する（PATCH）。変更すると、その料理の種類で登録する。
  * 料理の種類だけを選択した場合は、同じ投稿をその種類で追加し、残った下書きを削除する（下書きの変更では、種類を指定できない）。
  * 料理を選択していた下書きには、この方法を使わない。下書きの削除で、同じ投稿の登録も外れる場合があるため。
+ * 登録できても、非公開の料理を選択した場合などはお客様に表示しない。通知は、一覧と同じ判定（reasonOf）で分ける。
  */
-export function RegisterSheet({ video, items, videos, onClose }: Props) {
+export function RegisterSheet({
+	video,
+	items,
+	videos,
+	reasonOf,
+	onClose,
+}: Props & { reasonOf: (video: StoreVideo) => HiddenReason | null }) {
 	const t = useT(videoMessages);
 	const { send, isBusy } = videos;
 	const [menuItemIds, setMenuItemIds] = useState<string[]>([]);
@@ -114,7 +122,7 @@ export function RegisterSheet({ video, items, videos, onClose }: Props) {
 				: await send<StoreVideo>("POST", "/videos", { url: video.url, menuItemIds, dishCategoryId: category?.id });
 		if (!result.ok) return;
 		if (menuItemIds.length === 0 && !(await send("DELETE", `/videos/${video.id}`)).ok) return;
-		const reason = result.data?.draftReason;
+		const reason = result.data && reasonOf(result.data);
 		showToast({ message: t(!reason ? "registered" : reason === "pending" ? "addedDraft" : "addedHeld") });
 		onClose();
 	};

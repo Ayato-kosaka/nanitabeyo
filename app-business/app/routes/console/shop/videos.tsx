@@ -168,7 +168,9 @@ function AddedPosts({
 					),
 			)}
 			{editing && opened?.sheet === "edit" && <PostSheet key={editing.id} video={editing} {...shared} />}
-			{editing && opened?.sheet === "register" && <RegisterSheet key={editing.id} video={editing} {...shared} />}
+			{editing && opened?.sheet === "register" && (
+				<RegisterSheet key={editing.id} video={editing} reasonOf={reasonOf} {...shared} />
+			)}
 			{editing && opened?.sheet === "link" && (
 				<GuestPostSheet key={editing.id} post={editing} linkedIds={editing.menuItemIds} {...shared} />
 			)}

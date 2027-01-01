@@ -82,8 +82,8 @@ test.describe("追加した投稿", () => {
 		const rows = held(page).getByRole("listitem");
 		await expect(rows).toHaveCount(7);
 		for (const [index, reason, action] of [
-			[0, /関連付けた料理を削除したため/, "料理を選択する"],
-			[1, /の料理の種類を設定すると、表示を再開します/, "料理の種類を設定する"],
+			[0, /関連付けた料理を削除したため、表示していません。公開中の料理を選択すると/, "料理を選択する"],
+			[1, /の料理の種類を設定して公開すると、表示を再開します/, "料理の種類を設定する"],
 			[2, /料理の種類を選択すると、表示を再開します/, "料理を選択する"],
 			[3, /運営が掲載を停止しました/, "運営に問い合わせる"],
 			[4, /投稿者の選択を優先します/, null],
@@ -114,11 +114,40 @@ test.describe("追加した投稿", () => {
 		await expect(sheet.getByText("料理を選択してください", { exact: true })).toBeVisible();
 		await sheet.getByRole("checkbox", { name: /刺身の盛り合わせ/ }).click({ force: true });
 		await button(sheet, "登録する").click();
-		await expect(toast(page, "投稿を登録しました。お客様に表示されます")).toBeVisible();
+		await expect(toast(page, "投稿を登録しました")).toBeVisible();
 		await expect(held(page)).toBeHidden();
 		expect(care.received).toEqual([
 			{ method: "PATCH", path: `/videos/${draft.id}`, body: { menuItemIds: [DISH.first] } },
 		]);
+	});
+
+	test("登録し直しの通知は、非公開の料理を選択した場合と、店舗ページが非公開の場合に、表示されると書かない", async ({
+		page,
+	}) => {
+		const { care, go } = await openShop(page);
+		care.videos = [1, 2].map((n) => videoOf(n, { draftReason: "item_deleted", dishName: null, dishCategoryId: null }));
+		const register = async (dish: RegExp) => {
+			await button(held(page), /料理を選択する$/)
+				.first()
+				.click();
+			const sheet = page.getByRole("dialog", { name: "料理を選択する" });
+			await sheet.getByRole("checkbox", { name: dish }).click({ force: true });
+			await button(sheet, "登録する").click();
+		};
+		await go("/videos");
+		await register(/焼き鳥の盛り合わせ/);
+		await expect(
+			toast(page, "投稿を保存しました。お客様には表示していません。理由を一覧で確認してください"),
+		).toBeVisible();
+		await expect(held(page).getByText(/関連付けた料理をお客様に表示していないため/)).toBeVisible();
+		await expect(page.getByText(/お客様に表示されます/)).toHaveCount(0);
+
+		care.page = { ...care.page, isPublished: false, isPublic: false };
+		await page.reload();
+		await register(/刺身の盛り合わせ/);
+		await expect(toast(page, "投稿を登録しました")).toBeVisible();
+		await expect(page.getByText(/店舗ページが非公開のため、追加した投稿はお客様に表示されていません/)).toBeVisible();
+		await expect(page.getByText(/お客様に表示されます/)).toHaveCount(0);
 	});
 
 	test("すべての料理から外すと削除と同じ結果になることを、保存の前に示す", async ({ page }) => {
