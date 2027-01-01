@@ -330,10 +330,11 @@ function Posts({
 	return (
 		<>
 			<div className="overflow-x-auto max-md:hidden">
-				<table className={cx(TABLE, "[&_td]:!h-20")}>
+				{/* タブレットの縦置きでは、料理の名前の幅を確保するため、列の間隔を詰め、表示回数の棒を名前の下に置く */}
+				<table className={cx(TABLE, "[&_td]:!h-20 [&_td]:py-1.5 max-lg:[&_td]:px-2 max-lg:[&_th]:px-2")}>
 					<thead>
 						<tr>
-							<th scope="col" className="w-[27%]">
+							<th scope="col" className="w-[27%] max-lg:w-2/5">
 								{t("dish")}
 							</th>
 							<th scope="col">{t("postedOn")}</th>
@@ -342,7 +343,7 @@ function Posts({
 									key={column}
 									scope="col"
 									aria-sort={column === sort ? "descending" : "none"}
-									className={cx(column === "impressions" && "w-1/4")}>
+									className={cx(column === "impressions" && "lg:w-1/4")}>
 									<button
 										type="button"
 										aria-label={t("sortBy", { column: t(column) })}
@@ -369,16 +370,24 @@ function Posts({
 									<span className="flex items-center gap-3">
 										<span className="w-5 shrink-0 text-right text-ink-3">{index + 1}</span>
 										<Photo dish={post} className="h-16 w-12 rounded-s" />
-										<span className="min-w-0 whitespace-normal">
+										<span className="min-w-0 flex-1 whitespace-normal">
 											{name(post)}
 											<small className="block text-sub text-ink-3">{kind(post)}</small>
+											<span className="lg:hidden">
+												<ShareLine share={shareOf(post.counts?.impressions ?? 0, views)} />
+											</span>
 										</span>
 									</span>
 								</td>
 								<td className="text-ink-3">{day(post)}</td>
 								<td>
 									{post.counts ? (
-										<ShareCell share={shareOf(post.counts.impressions, views)}>{count(post.counts.impressions)}</ShareCell>
+										<>
+											<span className="max-lg:hidden">
+												<ShareCell share={shareOf(post.counts.impressions, views)}>{count(post.counts.impressions)}</ShareCell>
+											</span>
+											<span className="lg:hidden">{count(post.counts.impressions)}</span>
+										</>
 									) : (
 										<span className="text-ink-3">{t("few")}</span>
 									)}
