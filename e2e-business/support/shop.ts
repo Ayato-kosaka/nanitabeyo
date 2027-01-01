@@ -1,6 +1,6 @@
 import type { BillingOverview } from "@shared/contracts/billing";
 import type { CourseList, StoreCourse } from "@shared/contracts/courses";
-import type { ItemPosts } from "@shared/contracts/menus";
+import type { ItemPostCounts, ItemPosts } from "@shared/contracts/menus";
 import type { PhotoList, StorePhoto } from "@shared/contracts/storeMedia";
 import type { NewsList } from "@shared/contracts/storeNews";
 import type { GuestPostPage, VideoList } from "@shared/contracts/storeVideos";
@@ -204,6 +204,9 @@ export function shopData(kind: string, path: string): unknown {
 	const size = (many: number) => (kind === "empty" ? 0 : kind === "one" ? 1 : many);
 	if (/^\/menu-items\/[^/]+\/posts$/.test(path)) {
 		return { linked: [], candidates: { items: [], nextCursor: null } } satisfies ItemPosts;
+	}
+	if (/^\/menu-items\/[^/]+\/posts\/counts$/.test(path)) {
+		return { guestPosts: 0, reviews: 0, addedPosts: 0, savedMedia: 0 } satisfies ItemPostCounts;
 	}
 	switch (path) {
 		case "/menu-items":

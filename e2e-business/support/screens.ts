@@ -72,7 +72,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "dish-new",
 		path: "/menus/new",
 		see: {
-			many: /必要に応じて設定する項目/,
+			many: /説明・アレルギー・持ち帰りなど/,
 			error: ERROR,
 			forbidden: /料理を編集する権限がありません|権限/,
 			offline: OFFLINE,
@@ -84,7 +84,7 @@ export const SCREENS: readonly Screen[] = [
 		path: `/menus/${idOf(1001)}`,
 		see: {
 			empty: /この料理は見つかりません/,
-			many: /この料理のお客様の投稿/,
+			many: /^この料理の投稿/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,

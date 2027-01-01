@@ -2,6 +2,8 @@ import type {
 	CreateItemsInput,
 	DeletedItem,
 	DishCategoryChoice,
+	ItemPost,
+	ItemPostCounts,
 	ItemPosts,
 	LayoutInput,
 	LinkedPost,
@@ -13,7 +15,7 @@ import type {
 } from "@shared/contracts/menus";
 import type { MenuReading } from "@shared/contracts/menuReading";
 import type { MenuVideoUpload, UploadedMenuPhoto } from "@shared/contracts/storeMedia";
-import type { AddVideoInput, GuestPost, VideoPreview } from "@shared/contracts/storeVideos";
+import type { AddVideoInput, VideoPreview } from "@shared/contracts/storeVideos";
 import {
 	stockColumns,
 	stockOf,
@@ -157,8 +159,9 @@ export function catalogOf(count: number): MenuCatalog {
 	};
 }
 
-const guestPost = (n: number, category = categoryOf("唐揚げ")): GuestPost => ({
+const guestPost = (n: number, category = categoryOf("唐揚げ")): ItemPost => ({
 	id: idOf(30_000 + n),
+	isAddedByStore: false,
 	provider: null,
 	url: null,
 	thumbnailUrl: pictureOf(n + 1),
@@ -166,6 +169,15 @@ const guestPost = (n: number, category = categoryOf("唐揚げ")): GuestPost => 
 	dishCategoryId: category.id,
 	playback: "playable",
 	addedMs: NOW_MS - n * DAY_MS,
+});
+/** 店舗が追加し、料理に関連付けた SNS の投稿 */
+export const addedPost = (n: number, category?: DishCategoryChoice): LinkedPost => ({
+	...guestPost(n, category),
+	isAddedByStore: true,
+	provider: "instagram",
+	url: `https://www.instagram.com/p/added-${n}/`,
+	linkedBy: "store",
+	linkedMs: NOW_MS - DAY_MS,
 });
 /** 1 枚のメニュー表から読み取った内容。確認が必要な行を含む */
 export const READING: MenuReading = {
@@ -205,10 +217,12 @@ export class FakeDishes {
 	readonly received: { method: string; path: string; body: unknown }[] = [];
 	/** 次の 1 回の書き込みを失敗させる */
 	private failure: { pattern: RegExp; failure: Failure; body: object } | null = null;
-	posts: { linked: LinkedPost[]; candidates: GuestPost[] } = {
+	posts: { linked: LinkedPost[]; candidates: ItemPost[] } = {
 		linked: [{ ...guestPost(1), linkedBy: "author", linkedMs: NOW_MS - DAY_MS }],
 		candidates: [guestPost(2), guestPost(3)],
 	};
+	/** 料理の種類を変更すると残るレビューの件数と、«食べたい» に保存されている写真・動画・投稿の点数 */
+	counted = { reviews: 2, savedMedia: 1 };
 	reading: MenuReading = READING;
 	/** n 番目に送信された写真の表示。操作動画では、送信した写真と同じものを返す */
 	pictureOf = pictureOf;
@@ -227,6 +241,8 @@ export class FakeDishes {
 		this.replace((item) => (item.id === id ? { ...item, ...set, lockNo: item.lockNo + 1 } : item));
 	}
 	item = (name: string): MenuItem => this.catalog.items.find((item) => item.name === name)!;
+	private categoryIdOf = (itemId: string): string | undefined =>
+		this.catalog.items.find(({ id }) => id === itemId)?.dishCategory?.id;
 	private replace(change: (item: MenuItem) => MenuItem): void {
 		this.catalog = { ...this.catalog, items: this.catalog.items.map(change) };
 	}
@@ -271,7 +287,11 @@ export class FakeDishes {
 			this.received.push({ method, path, body });
 		}
 		const [, itemId, , postId] = path.match(/^\/menu-items\/([^/]+)\/posts(\/([^/]+))?$/) ?? [];
-		if (itemId) return this.answerPosts(method, itemId, postId, ok);
+		if (itemId && method === "GET") return ok(postId === "counts" ? this.countsOf(itemId) : this.postsOf(itemId));
+		if (itemId && postId) {
+			const isChanged = method === "PUT" ? this.linkPost(postId) : this.unlinkPost(postId);
+			return isChanged ? route.fulfill({ status: 204 }) : fail(404, "NOT_FOUND");
+		}
 		const [, sectionId] = path.match(/^\/menu-sections\/([^/]+)$/) ?? [];
 		if (sectionId) {
 			const isRemoving = method === "DELETE";
@@ -300,6 +320,7 @@ export class FakeDishes {
 				);
 				if (isStale) return fail(409, "EDITED_BY_OTHERS");
 				const items = edits.map(({ id, set }) => this.apply(known.find((item) => item.id === id)!, set));
+				for (const { id, set } of edits) if (set.dishCategoryId) this.moveAddedPosts(id, set.dishCategoryId);
 				const gone = new Set(edits.filter(({ set }) => set.isDeleted).map(({ id }) => id));
 				const fresh = new Map(items.map((item) => [item.id, item]));
 				this.deleted = [
@@ -402,29 +423,47 @@ export class FakeDishes {
 		}
 		return fail(404, "NOT_FAKED");
 	}
-	private answerPosts(
-		method: string,
-		itemId: string,
-		postId: string | undefined,
-		ok: (data: unknown) => Promise<void>,
-	) {
-		const { linked, candidates } = this.posts;
-		const post = [...linked, ...candidates].find(({ id }) => id === postId);
-		if (post && method === "PUT") {
-			this.posts = {
-				linked: [...linked, { ...post, linkedBy: "store", linkedMs: NOW_MS }],
-				candidates: candidates.filter(({ id }) => id !== postId),
-			};
-		} else if (post) {
-			this.posts = { linked: linked.filter(({ id }) => id !== postId), candidates: [post, ...candidates] };
-		}
-		// お客様の投稿は種類に付いているため、料理の種類を変更すると、変更前の種類に残る
-		const categoryId = this.catalog.items.find(({ id }) => id === itemId)?.dishCategory?.id;
-		const ofSameKind = <T extends GuestPost>(all: T[]) => all.filter((one) => one.dishCategoryId === categoryId);
-		return ok({
+	/** 投稿は料理の種類に付いているため、料理の種類を変更すると、お客様の投稿は変更前の種類に残る */
+	private postsOf(itemId: string): ItemPosts {
+		const categoryId = this.categoryIdOf(itemId);
+		const ofSameKind = <T extends ItemPost>(all: T[]) => all.filter((one) => one.dishCategoryId === categoryId);
+		return {
 			linked: ofSameKind(this.posts.linked),
 			candidates: { items: ofSameKind(this.posts.candidates), nextCursor: null },
-		} satisfies ItemPosts);
+		};
+	}
+	private countsOf(itemId: string): ItemPostCounts {
+		if (!this.categoryIdOf(itemId)) return { guestPosts: 0, reviews: 0, addedPosts: 0, savedMedia: 0 };
+		const { linked } = this.postsOf(itemId);
+		const addedPosts = linked.filter((post) => post.isAddedByStore).length;
+		return { guestPosts: linked.length - addedPosts, addedPosts, ...this.counted };
+	}
+	/** 店舗が追加した投稿は、新しい種類へ移る */
+	private moveAddedPosts(itemId: string, dishCategoryId: string): void {
+		const moved = new Set(this.postsOf(itemId).linked.filter((post) => post.isAddedByStore));
+		const linked = this.posts.linked.map((post) => (moved.has(post) ? { ...post, dishCategoryId } : post));
+		this.posts = { ...this.posts, linked };
+	}
+	private linkPost(postId: string): boolean {
+		const { linked, candidates } = this.posts;
+		const post = candidates.find(({ id }) => id === postId);
+		if (!post) return linked.some(({ id }) => id === postId);
+		this.posts = {
+			linked: [...linked, { ...post, linkedBy: "store", linkedMs: NOW_MS }],
+			candidates: candidates.filter((one) => one !== post),
+		};
+		return true;
+	}
+	/** 店舗が追加した投稿は、どの料理からも外すと非表示になり、候補にも戻らない */
+	private unlinkPost(postId: string): boolean {
+		const { linked, candidates } = this.posts;
+		const post = linked.find(({ id }) => id === postId);
+		if (!post) return false;
+		this.posts = {
+			linked: linked.filter((one) => one !== post),
+			candidates: post.isAddedByStore ? candidates : [post, ...candidates],
+		};
+		return true;
 	}
 }
 

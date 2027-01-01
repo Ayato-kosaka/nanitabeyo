@@ -1,11 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { expectAccessible, expectTidy } from "../support/checks";
-import { categoryOf, openDishes, type FakeDishes } from "../support/dishes";
+import { addedPost, categoryOf, openDishes, type FakeDishes } from "../support/dishes";
 import { tablePdf, VIDEO_121S, VIDEO_2S, workbookFile } from "../support/dishFiles";
 import { openStore, type FakeStore } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
 
-/** #2246 料理の登録・一覧の一括の操作・まとめて登録・投稿の関連付け、#2378 昼と夜の価格と売り切れ */
+/** #2246 料理の登録・一覧の一括の操作・まとめて登録・投稿の関連付け、#2378 ランチとディナーの価格と売り切れ */
 type Shop = { store: FakeStore; dishes: FakeDishes; go: (path: string) => Promise<unknown> };
 async function openShop(page: Page, count: number, options: Parameters<typeof openStore>[1] = {}): Promise<Shop> {
 	const store = await openStore(page, options);
@@ -95,7 +95,9 @@ test.describe("料理の登録", () => {
 		await decideCategory(page, "つくね");
 		dishes.failOnce(/^POST \/menu-items$/, "cut");
 		await page.getByRole("button", { name: "登録する", exact: true }).click();
-		await expect(page.getByRole("status").or(page.getByRole("alert")).filter({ visible: true }).first()).toBeVisible();
+		await expect(
+			toast(page, "つくねを登録できませんでした。入力した内容は残っています。しばらくしてから、再度お試しください"),
+		).toBeVisible();
 		await expect(nameField(page)).toHaveValue("つくね");
 		await page.getByRole("button", { name: "登録する", exact: true }).click();
 		await expect(toast(page, "つくねを登録しました")).toBeVisible();
@@ -111,7 +113,7 @@ test.describe("料理の登録", () => {
 		dishes.editByOthers(id, { priceAmount: 1380, description: "産地が日によって変わります" });
 		await page.getByRole("button", { name: "保存する" }).click();
 		await expect(page.getByText("ほかの担当者が先に変更しました")).toBeVisible();
-		await page.getByRole("button", { name: "自分の変更で保存する" }).click();
+		await page.getByRole("button", { name: "自分の内容で保存する" }).click();
 		await expect(toast(page, "刺身の盛り合わせを保存しました")).toBeVisible();
 		expect(dishes.item("刺身の盛り合わせ")).toMatchObject({
 			priceAmount: 1580,
@@ -171,10 +173,10 @@ test.describe("料理の登録", () => {
 	});
 });
 
-/** #2378 昼と夜で価格・売り切れが異なる料理を 1 件で扱う */
+/** #2378 ランチとディナーで価格・売り切れが異なる料理を 1 件で扱う */
 test.describe("料理の編集", () => {
 	const KARAAGE = "鶏の唐揚げ";
-	/** 鶏の唐揚げ（昼と夜の両方に提供、680 円）を開く。前の画面で変更した内容を set で渡す */
+	/** 鶏の唐揚げ（ランチとディナーの両方に提供、680 円）を開く。前の画面で変更した内容を set で渡す */
 	async function openKaraage(page: Page, set: Parameters<FakeDishes["editByOthers"]>[1] = {}): Promise<Shop> {
 		const shop = await openShop(page, 12);
 		shop.dishes.editByOthers(shop.dishes.item(KARAAGE).id, set);
@@ -185,48 +187,66 @@ test.describe("料理の編集", () => {
 	const options = (page: Page, label: string) => page.getByRole("radiogroup", { name: label, exact: true });
 	const serve = (page: Page, name: string) =>
 		options(page, "提供する時間帯").getByRole("radio", { name, exact: true }).click();
-	const markSoldOut = (page: Page, name: string) =>
-		options(page, "売り切れにする").getByRole("radio", { name, exact: true }).click();
+	/** 売り切れの操作は、ボタンを押した後に、動作の全文から選択する */
+	const openStock = (page: Page) => page.getByRole("button", { name: /^売り切れ(にする|を変更する)$/ }).click();
+	const markSoldOut = async (page: Page, name: string) => {
+		await openStock(page);
+		await page.getByRole("menuitem", { name, exact: true }).click();
+	};
+	/** 公開と販売の状態の 1 行 */
+	const stockState = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
 	const showPreview = async (page: Page, project: string) => {
 		if (project === "phone") await page.getByRole("tab", { name: "お客様への表示" }).click();
 	};
+	const showForm = async (page: Page, project: string) => {
+		if (project === "phone") await page.getByRole("tab", { name: "入力内容" }).click();
+	};
 	const preview = (page: Page) => page.getByRole("region", { name: "お客様への表示" });
-	/** 保存の操作の左に表示する、変更の有無 */
-	const saveState = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
+	const saveButton = (page: Page) => page.getByRole("button", { name: "保存する", exact: true });
+	const save = (page: Page) => saveButton(page).click();
 	const sent = ({ received }: FakeDishes, method: string) => received.filter((one) => one.method === method);
-	const save = (page: Page) => page.getByRole("button", { name: "保存する" }).click();
-	const lunchPrice = (page: Page) => page.getByLabel("昼の価格", { exact: true });
+	const lunchPrice = (page: Page) => page.getByLabel("ランチの価格", { exact: true });
+	const pickCategory = async (page: Page, name: string) => {
+		await page.getByRole("button", { name: "変更する", exact: true }).click();
+		await page.getByPlaceholder(/種類を検索/).fill(name);
+		await page.getByRole("option", { name }).click();
+	};
 
-	test("昼の価格を 1 件の料理に追加し、お客様への表示で両方の価格を確認できる", async ({ page }, { project }) => {
+	test("ランチの価格を 1 件の料理に追加し、お客様への表示で両方の価格を確認できる", async ({ page }, { project }) => {
 		const { dishes, go } = await openKaraage(page);
 		await expect(lunchPrice(page)).toHaveCount(0);
-		await page.getByRole("button", { name: "昼の価格を追加する" }).click();
-		// 空欄の間は、使用される夜の価格を示す
+		await page.getByRole("button", { name: "ランチの価格を追加する" }).click();
+		// 空欄の間は、使用されるディナーの価格を示す
 		await expect(lunchPrice(page)).toBeFocused();
 		await expect(lunchPrice(page)).toHaveAttribute("placeholder", "680");
 		await lunchPrice(page).fill("580");
 		await showPreview(page, project.name);
-		await expect(preview(page).getByText("昼 580円").first()).toBeVisible();
-		await expect(preview(page).getByText("夜 680円").first()).toBeVisible();
+		await expect(preview(page).getByText("ランチ 580円").first()).toBeVisible();
+		await expect(preview(page).getByText("ディナー 680円").first()).toBeVisible();
 		await save(page);
-		await expect(toast(page, "鶏の唐揚げを保存しました")).toBeVisible();
+		await expect(toast(page, "鶏の唐揚げを保存しました（ランチ 580円・ディナー 680円）")).toBeVisible();
 		expect(dishes.item(KARAAGE)).toMatchObject({ priceAmount: 680, lunchPriceAmount: 580 });
 		expect(dishes.catalog.items.filter(({ name }) => name === KARAAGE)).toHaveLength(1);
 		await go(`/menus/${dishes.item(KARAAGE).id}`);
 		await expect(lunchPrice(page)).toHaveValue("580");
-		await page.getByRole("button", { name: "昼の価格を削除する" }).click();
+		await page.getByRole("button", { name: "ランチの価格を削除する" }).click();
 		await expect(lunchPrice(page)).toHaveCount(0);
 		await save(page);
 		await expect.poll(() => dishes.item(KARAAGE).lunchPriceAmount).toBeNull();
 	});
 
-	test("昼だけの料理に変更しても、表示している価格を保存する。別に登録した夜の価格は残る", async ({ page }) => {
+	test("ランチのみの料理に変更しても、表示している価格を保存する。別に登録したディナーの価格は残る", async ({
+		page,
+	}) => {
 		const { dishes } = await openKaraage(page, { lunchPriceAmount: 580 });
-		await serve(page, "昼だけ");
+		const effect = page.getByText("保存すると、ディナーには表示されなくなります");
+		await expect(effect).toHaveCount(0);
+		await serve(page, "ランチのみ");
+		await expect(effect).toBeVisible();
 		await expect(page.getByLabel("価格", { exact: true })).toHaveValue("580");
 		await page.getByLabel("価格", { exact: true }).fill("600");
 		await save(page);
-		await expect(toast(page, "鶏の唐揚げを保存しました")).toBeVisible();
+		await expect(toast(page, "鶏の唐揚げを保存しました（600円）")).toBeVisible();
 		expect(dishes.item(KARAAGE)).toMatchObject({
 			servingSlots: ["lunch"],
 			priceAmount: 680,
@@ -234,85 +254,161 @@ test.describe("料理の編集", () => {
 		});
 	});
 
-	test("終日と、昼と夜は、別の設定として保存する", async ({ page }) => {
-		const { dishes, go } = await openKaraage(page);
-		await expect(options(page, "提供する時間帯").getByRole("radio", { name: "昼と夜", exact: true })).toBeChecked();
-		await expect(page.getByText(/間の時間帯を除く/)).toBeVisible();
-		await serve(page, "終日");
+	test("ランチのみの料理の価格を空欄にする場合は、残していたディナーの価格も削除されることを、保存の前に示す", async ({
+		page,
+	}) => {
+		const { dishes } = await openKaraage(page, { servingSlots: ["lunch"], lunchPriceAmount: 580 });
+		await page.getByLabel("価格", { exact: true }).fill("");
+		await expect(page.getByText("保存すると、ディナーの価格（680円）も削除されます")).toBeVisible();
 		await save(page);
-		await expect(toast(page, "鶏の唐揚げを保存しました")).toBeVisible();
-		expect(dishes.item(KARAAGE).servingSlots).toEqual([]);
-		await go(`/menus/${dishes.item(KARAAGE).id}`);
-		await expect(options(page, "提供する時間帯").getByRole("radio", { name: "終日", exact: true })).toBeChecked();
+		await expect.poll(() => dishes.item(KARAAGE).priceAmount).toBeNull();
+		expect(dishes.item(KARAAGE).lunchPriceAmount).toBeNull();
 	});
 
-	test("昼だけを売り切れにし、直後に元に戻せる。夜だけへの変更も 1 回の操作で行える", async ({ page }, { project }) => {
+	test("新しく登録する料理では、時間帯を変更する前に入力したランチの価格を送信しない", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 1);
+		await go("/menus/new");
+		await nameField(page).fill("つくね");
+		await decideCategory(page, "つくね");
+		await page.getByLabel("価格", { exact: true }).fill("220");
+		await page.getByRole("button", { name: "ランチの価格を追加する" }).click();
+		await lunchPrice(page).fill("180");
+		await serve(page, "ディナーのみ");
+		await page.getByRole("button", { name: "登録する", exact: true }).click();
+		await expect(toast(page, "つくねを登録しました")).toBeVisible();
+		expect(dishes.item("つくね")).toMatchObject({
+			servingSlots: ["dinner"],
+			priceAmount: 220,
+			lunchPriceAmount: null,
+		});
+	});
+
+	test("終日と、ランチとディナーは、別の設定として保存する", async ({ page }) => {
+		const { dishes, go } = await openKaraage(page);
+		const chosen = (name: string) => options(page, "提供する時間帯").getByRole("radio", { name, exact: true });
+		await expect(chosen("ランチとディナー")).toBeChecked();
+		await expect(page.getByText("ランチとディナーの間は提供しません。")).toBeVisible();
+		await serve(page, "終日");
+		await expect(page.getByText("ランチとディナーの間も提供します。")).toBeVisible();
+		// どちらの時間帯でも提供を続けるため、表示されなくなるものは無い
+		await expect(page.getByText(/表示されなくなります$/)).toHaveCount(0);
+		await save(page);
+		await expect(toast(page, "鶏の唐揚げを保存しました（680円）")).toBeVisible();
+		expect(dishes.item(KARAAGE).servingSlots).toEqual([]);
+		await go(`/menus/${dishes.item(KARAAGE).id}`);
+		await expect(chosen("終日")).toBeChecked();
+	});
+
+	test("ランチだけを売り切れにし、直後に元に戻せる。ディナーだけへの変更も 1 回の操作で行える", async ({ page }, {
+		project,
+	}) => {
 		const { dishes } = await openKaraage(page);
 		const stock = () => [dishes.item(KARAAGE).stock, ...dishes.item(KARAAGE).soldOutSlots];
-		await expect(page.getByText("昼・夜とも販売中")).toBeVisible();
-		await markSoldOut(page, "昼だけ");
-		await expect(toast(page, soldOut("鶏の唐揚げを、昼だけ売り切れにしました"))).toBeVisible();
-		await expect(page.getByText("昼は売り切れ・夜は販売中")).toBeVisible();
-		await expect(page.getByText("明日 12/25（金）の営業から、自動で販売中に戻ります。")).toBeVisible();
+		await expect(stockState(page, "公開中・販売中")).toBeVisible();
+		await openStock(page);
+		await expect(page.getByText("選択すると、保存しなくてもお客様への表示に反映されます")).toBeVisible();
+		await expect(page.getByRole("menuitem")).toHaveText([
+			"本日は売り切れ",
+			"本日のランチだけ売り切れ",
+			"本日のディナーだけ売り切れ",
+			"再開するまで売り切れ",
+		]);
+		await page.getByRole("menuitem", { name: "本日のランチだけ売り切れ" }).click();
+		await expect(toast(page, soldOut("鶏の唐揚げのランチを売り切れにしました"))).toBeVisible();
+		await expect(
+			stockState(page, `${soldOut("ランチは売り切れです。")}明日 12/25（金）に販売中に戻ります`),
+		).toBeVisible();
 		await expect.poll(stock).toEqual(["available", "lunch"]);
 		await page.getByRole("button", { name: "元に戻す" }).click();
 		await expect.poll(stock).toEqual(["available"]);
-		await expect(page.getByText("昼・夜とも販売中")).toBeVisible();
-		await markSoldOut(page, "昼だけ");
+		await expect(stockState(page, "公開中・販売中")).toBeVisible();
+		await markSoldOut(page, "本日のランチだけ売り切れ");
 		await expect.poll(stock).toEqual(["available", "lunch"]);
-		await markSoldOut(page, "夜だけ");
+		await markSoldOut(page, "本日のディナーだけ売り切れ");
 		await expect.poll(stock).toEqual(["available", "dinner"]);
 		await showPreview(page, project.name);
-		await expect(preview(page).getByText("夜は売り切れ")).toHaveCount(2);
-		if (project.name === "phone") await page.getByRole("tab", { name: "入力内容" }).click();
+		await expect(preview(page).getByText("ディナーは売り切れ")).toHaveCount(2);
+		await showForm(page, project.name);
 		await page.getByRole("button", { name: "販売中に戻す" }).click();
 		await expect.poll(stock).toEqual(["available"]);
+		await expect(toast(page, "鶏の唐揚げを販売中に戻しました")).toBeVisible();
 		// 販売状況は保存の対象ではない
-		await expect(saveState(page, "変更はありません")).toBeVisible();
+		await expect(saveButton(page)).toHaveCount(0);
 		expect(sent(dishes, "PATCH")).toHaveLength(0);
 	});
 
-	test("昼だけから夜だけへの変更が途中で失敗した場合は、保存されている状態を表示する", async ({ page, guard }) => {
+	test("売り切れの操作に失敗した場合は、できなかった操作と、現在の販売状況を示す", async ({ page, guard }) => {
+		guard.allow(NETWORK_NOISE);
+		const { dishes } = await openKaraage(page);
+		dishes.failOnce(/^POST \/menu-items\/stock$/, "cut");
+		await markSoldOut(page, "本日は売り切れ");
+		await expect(
+			toast(
+				page,
+				new RegExp(`^${soldOut("鶏の唐揚げを売り切れにできませんでした。販売中のままです。")}しばらくしてから`),
+			),
+		).toBeVisible();
+		await expect(stockState(page, "公開中・販売中")).toBeVisible();
+		await markSoldOut(page, "本日は売り切れ");
+		await expect(stockState(page, soldOut("本日は売り切れです。"))).toBeVisible();
+		dishes.failOnce(/^POST \/menu-items\/stock$/, { status: 500, code: "INTERNAL" });
+		await page.getByRole("button", { name: "販売中に戻す" }).click();
+		await expect(
+			toast(page, new RegExp(`^${soldOut("鶏の唐揚げを販売中に戻せませんでした。売り切れのままです。")}`)),
+		).toBeVisible();
+		await expect(stockState(page, soldOut("本日は売り切れです。"))).toBeVisible();
+	});
+
+	test("ランチだけからディナーだけへの変更が途中で失敗した場合は、保存されている状態を表示する", async ({
+		page,
+		guard,
+	}) => {
 		guard.allow(NETWORK_NOISE);
 		const { dishes } = await openKaraage(page, { soldOutSlots: ["lunch"] });
 		dishes.failOnce(/^POST \/menu-items\/stock$/, "cut", { body: { state: "available" } });
-		await markSoldOut(page, "夜だけ");
-		// 夜の売り切れは保存され、昼の解除だけが失敗している
+		await markSoldOut(page, "本日のディナーだけ売り切れ");
+		// ディナーの売り切れは保存され、ランチの解除だけが失敗している
 		await expect.poll(() => dishes.item(KARAAGE).stock).toBe("today");
-		await expect(page.getByText("本日は売り切れ")).toBeVisible();
-		await expect(options(page, "売り切れにする").getByRole("radio", { name: "本日", exact: true })).toBeChecked();
+		await expect(toast(page, /途中までしか変更できませんでした/)).toBeVisible();
+		await expect(stockState(page, soldOut("本日は売り切れです。"))).toBeVisible();
 	});
 
-	test("夜だけに提供する料理では、昼の価格と、昼だけ・夜だけの売り切れを選択できない", async ({ page }) => {
+	test("ディナーのみの料理では、ランチの価格と、時間帯だけの売り切れを選択できない", async ({ page }) => {
 		await openKaraage(page, { servingSlots: ["dinner"] });
-		const soldOut = options(page, "売り切れにする");
-		await expect(soldOut.getByRole("radio", { name: "本日", exact: true })).toBeVisible();
-		await expect(soldOut.getByRole("radio", { name: /だけ$/ })).toHaveCount(0);
-		await expect(page.getByRole("button", { name: "昼の価格を追加する" })).toHaveCount(0);
-		// 昼にも提供する変更を保存すると、選択できることを示す
-		await serve(page, "昼と夜");
-		await expect(soldOut.getByRole("radio", { name: /だけ$/ })).toHaveCount(0);
-		await expect(page.getByText(/変更を保存すると、昼だけ・夜だけの売り切れを選択できます/)).toBeVisible();
+		await openStock(page);
+		await expect(page.getByRole("menuitem")).toHaveText(["本日は売り切れ", "再開するまで売り切れ"]);
+		await page.keyboard.press("Escape");
+		await expect(page.getByRole("button", { name: "ランチの価格を追加する" })).toHaveCount(0);
+		// ランチにも提供する変更を保存すると、選択できることを示す
+		await serve(page, "ランチとディナー");
+		await openStock(page);
+		const lunchOnly = page.getByRole("menuitem", { name: /^本日のランチだけ売り切れ/ });
+		await expect(lunchOnly).toBeDisabled();
+		await expect(lunchOnly).toContainText("提供する時間帯の変更を保存すると、選択できます");
 	});
 
-	test("夜だけの料理を昼にも提供する場合は、残っている昼の価格を選択するまで、表示も保存もしない", async ({ page }, {
-		project,
-	}) => {
+	test("ディナーのみの料理をランチにも提供する場合は、残っているランチの価格を選択するまで、表示も保存もしない", async ({
+		page,
+	}, { project }) => {
 		const { dishes } = await openKaraage(page, { servingSlots: ["dinner"], lunchPriceAmount: 500 });
-		await serve(page, "昼と夜");
-		const question = page.getByRole("group", { name: "昼の価格を選択してください" });
-		await expect(question.getByText(/現在、お客様には夜の価格（680円）だけを表示しています/)).toBeVisible();
+		await serve(page, "ランチとディナー");
+		const question = page.getByRole("group", { name: "ランチの価格を選択してください" });
+		await expect(question.getByText("以前に登録したランチの価格（500円）が残っています。")).toBeVisible();
+		await expect(question.getByRole("button")).toHaveText([
+			"ランチ 500円・ディナー 680円にする",
+			"ランチもディナーも 680円にする",
+		]);
 		await expect(lunchPrice(page)).toHaveCount(0);
 		await showPreview(page, project.name);
-		await expect(preview(page).getByText("昼の価格を選択するまで", { exact: false })).toBeVisible();
-		await expect(preview(page).getByText("昼 500円")).toHaveCount(0);
+		await expect(preview(page).getByText("680円").first()).toBeVisible();
+		await expect(preview(page).getByText(/500円/)).toHaveCount(0);
+		await showForm(page, project.name);
 		await save(page);
-		await expect(question.getByRole("alert")).toHaveText("昼の価格を選択すると、保存できます。");
+		await expect(question.getByRole("alert")).toHaveText("ランチの価格を選択してください");
 		expect(sent(dishes, "PATCH")).toHaveLength(0);
-		await expect(question.getByRole("button", { name: "昼 500円・夜 680円にする" })).toBeVisible();
-		await question.getByRole("button", { name: "昼も夜も 680円にする" }).click();
+		await question.getByRole("button", { name: "ランチもディナーも 680円にする" }).click();
 		await save(page);
-		await expect(toast(page, "鶏の唐揚げを保存しました")).toBeVisible();
+		await expect(toast(page, "鶏の唐揚げを保存しました（680円）")).toBeVisible();
 		expect(dishes.item(KARAAGE)).toMatchObject({
 			servingSlots: ["dinner", "lunch"],
 			priceAmount: 680,
@@ -320,35 +416,51 @@ test.describe("料理の編集", () => {
 		});
 	});
 
-	test("昼の価格が 0円の場合は、確認してから保存する", async ({ page }) => {
+	test("ランチの価格が 0円の場合は、確認してから保存する", async ({ page }) => {
 		const { dishes } = await openKaraage(page);
-		await page.getByRole("button", { name: "昼の価格を追加する" }).click();
+		await page.getByRole("button", { name: "ランチの価格を追加する" }).click();
 		await lunchPrice(page).fill("0");
 		await save(page);
-		await expect(page.getByText(/昼の価格が 0円です/)).toBeVisible();
+		await expect(page.getByText("お客様には、ランチの価格を 0円と表示します。")).toBeVisible();
 		expect(sent(dishes, "PATCH")).toHaveLength(0);
-		await page.getByRole("button", { name: "昼 0円・夜 680円にする" }).click();
+		await page.getByRole("button", { name: "ランチ 0円・ディナー 680円にする" }).click();
 		await save(page);
-		await expect(toast(page, "鶏の唐揚げを保存しました")).toBeVisible();
+		await expect(toast(page, "鶏の唐揚げを保存しました（ランチ 0円・ディナー 680円）")).toBeVisible();
 		expect(dishes.item(KARAAGE).lunchPriceAmount).toBe(0);
 	});
 
-	test("夜の価格が空欄の場合は、昼の価格だけでは登録できない理由を表示する", async ({ page }) => {
+	test("価格を 1 つだけ登録したランチのみの料理でも、0円は確認してから保存する", async ({ page }) => {
+		const { dishes } = await openKaraage(page, { servingSlots: ["lunch"] });
+		await page.getByLabel("価格", { exact: true }).fill("0");
+		await save(page);
+		const question = page.getByRole("group", { name: "ランチの価格を選択してください" });
+		await expect(question.getByRole("alert")).toBeVisible();
+		expect(sent(dishes, "PATCH")).toHaveLength(0);
+		await question.getByRole("button", { name: "ランチ 0円にする" }).click();
+		await save(page);
+		await expect.poll(() => dishes.item(KARAAGE).priceAmount).toBe(0);
+	});
+
+	test("ディナーの価格が空欄の場合は、ランチの価格だけでは登録できない理由を表示する", async ({ page }) => {
 		const { dishes } = await openKaraage(page, { lunchPriceAmount: 580 });
-		const dinner = page.getByLabel("夜の価格", { exact: true });
+		const dinner = page.getByLabel("ディナーの価格", { exact: true });
 		await dinner.fill("");
 		await save(page);
-		await expect(page.getByText(/夜の価格を入力してください.*昼と夜を別の料理として登録してください/)).toBeVisible();
 		await expect(dinner).toBeFocused();
+		await expect(dinner).toHaveAccessibleDescription(
+			"ディナーの価格を入力してください。時価の場合は、ランチとディナーを別の料理として登録してください",
+		);
 		expect(sent(dishes, "PATCH")).toHaveLength(0);
 	});
 
-	test("時価の料理に昼の価格だけを入力した場合も、入力を無視せずに理由を表示する", async ({ page }) => {
+	test("時価の料理にランチの価格だけを入力した場合も、入力を無視せずに理由を表示する", async ({ page }) => {
 		const { dishes } = await openKaraage(page, { priceAmount: null, priceNote: "時価" });
-		await page.getByRole("button", { name: "昼の価格を追加する" }).click();
+		await page.getByRole("button", { name: "ランチの価格を追加する" }).click();
 		await lunchPrice(page).fill("580");
 		await save(page);
-		await expect(page.getByText(/夜の価格を時価にする場合は、昼と夜を別の料理として登録してください/)).toBeVisible();
+		await expect(
+			page.getByText(/時価の場合は、ランチとディナーを別の料理として登録してください/).filter({ visible: true }),
+		).toBeVisible();
 		await expect(lunchPrice(page)).toHaveValue("580");
 		expect(sent(dishes, "PATCH")).toHaveLength(0);
 	});
@@ -356,15 +468,19 @@ test.describe("料理の編集", () => {
 	test("自分が時間帯を、ほかの担当者が価格を変更した場合は、両方を並べて選択する", async ({ page, guard }) => {
 		guard.allow(NETWORK_NOISE);
 		const { dishes } = await openKaraage(page);
-		await serve(page, "昼だけ");
+		await serve(page, "ランチのみ");
 		dishes.editByOthers(dishes.item(KARAAGE).id, { lunchPriceAmount: 500 });
 		await save(page);
 		const notice = page.getByRole("alert").filter({ hasText: "ほかの担当者が先に変更しました" });
-		await expect(notice.getByText("現在の内容: 昼 500円・夜 680円")).toBeVisible();
-		await expect(notice.getByText("自分の変更: 昼だけ")).toBeVisible();
-		await page.getByRole("button", { name: "自分の変更で保存する" }).click();
-		await expect(toast(page, "鶏の唐揚げを保存しました")).toBeVisible();
-		// 画面に表示していた 680 円を、昼の価格として保存する
+		await expect(notice.getByText("ほかの担当者: ランチ 500円・ディナー 680円")).toBeVisible();
+		await expect(notice.getByText("自分: ランチのみ")).toBeVisible();
+		// 選択するまでは、保存の操作を 1 組だけにする
+		await expect(notice.getByRole("button")).toHaveText(["ほかの担当者の内容にする", "自分の内容で保存する"]);
+		await expect(saveButton(page)).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "変更を取り消す" })).toHaveCount(0);
+		await notice.getByRole("button", { name: "自分の内容で保存する" }).click();
+		await expect(toast(page, "鶏の唐揚げを保存しました（680円）")).toBeVisible();
+		// 画面に表示していた 680 円を、ランチの価格として保存する
 		expect(dishes.item(KARAAGE)).toMatchObject({
 			servingSlots: ["lunch"],
 			priceAmount: 680,
@@ -372,48 +488,71 @@ test.describe("料理の編集", () => {
 		});
 	});
 
-	test("料理の種類を変更すると、移るものと残るものを保存の前に示し、残った投稿の件数を保存の後に示す", async ({
+	test("料理の種類を変更すると、移るものと残るものを件数付きで保存の前に示し、残った件数を保存の後に示す", async ({
 		page,
 	}) => {
 		const { dishes } = await openKaraage(page);
-		await expect(page.getByText("お客様が選択", { exact: true })).toBeVisible();
-		const change = page.getByRole("button", { name: "変更する", exact: true });
-		await change.click();
-		await expect(
-			page.getByText("店舗の写真・動画（3点）と、店舗が追加した投稿は、新しい種類の料理として表示されます。"),
-		).toBeVisible();
-		const left = page.getByText("お客様の投稿とレビューは「唐揚げ」に残り、この料理には表示されなくなります。");
-		await expect(left).toBeVisible();
-		// 新しい種類を選択するまでは、変更として扱わない
-		await expect(saveState(page, "変更はありません")).toBeVisible();
+		dishes.posts.linked.push(addedPost(5));
+		const moving = page.getByRole("status").filter({ hasText: "保存すると、「唐揚げ」から" });
+		await page.getByRole("button", { name: "変更する", exact: true }).click();
+		// 新しい種類を選択するまでは、変更として扱わず、説明も表示しない
+		await expect(moving).toHaveCount(0);
+		await expect(saveButton(page)).toHaveCount(0);
 		await page.getByRole("button", { name: "「唐揚げ」のままにする" }).click();
-		await expect(left).toHaveCount(0);
-		await change.click();
-		await page.getByPlaceholder(/種類を検索/).fill("焼き鳥");
-		await page.getByRole("option", { name: "焼き鳥" }).click();
-		await expect(page.getByText("保存すると、「唐揚げ」から「焼き鳥」に変わります")).toBeVisible();
-		await expect(
-			page.getByText(/「食べたい」に保存しているお客様の一覧でも、料理が「焼き鳥」に変わります/),
-		).toBeVisible();
-		await expect(page.getByText(/^見出しは「.+」のままです/)).toBeVisible();
+		await pickCategory(page, "焼き鳥");
+		await expect(moving.getByText("保存すると、「唐揚げ」から「焼き鳥」に変わります")).toBeVisible();
+		await expect(moving.getByRole("listitem")).toHaveText([
+			"店舗の写真・動画 3点と店舗が追加した投稿 1件は、「焼き鳥」の料理として表示されます。",
+			"お客様の投稿 1件とレビュー 2件は「唐揚げ」に残り、この料理には表示されなくなります。",
+			"お客様が「食べたい」に保存している写真・投稿 1点も、「焼き鳥」の料理に変わります。",
+		]);
+		await expect(page.getByText(/^料理の一覧では「.+」の中に表示されたままです。$/)).toBeVisible();
 		await save(page);
-		await expect(toast(page, "鶏の唐揚げを保存しました。投稿 1件は「唐揚げ」に残っています")).toBeVisible();
+		await expect(
+			toast(page, "鶏の唐揚げを保存しました。投稿 1件とレビュー 2件は「唐揚げ」に残っています"),
+		).toBeVisible();
 		expect(dishes.item(KARAAGE).dishCategory).toEqual(categoryOf("焼き鳥"));
 		await page.getByRole("button", { name: "元に戻す" }).click();
 		await expect.poll(() => dishes.item(KARAAGE).dishCategory).toEqual(categoryOf("唐揚げ"));
 	});
 
-	test("残った投稿の件数を確認できない場合は、確認できなかったことを示す", async ({ page, guard }) => {
+	test("料理の種類の変更の説明に、該当が無い項目を表示しない。見出しの欄へ移動できる", async ({ page }) => {
+		const { dishes } = await openKaraage(page, { media: [] });
+		dishes.posts = { linked: [], candidates: [] };
+		dishes.counted = { reviews: 0, savedMedia: 0 };
+		await pickCategory(page, "焼き鳥");
+		const moving = page.getByRole("status").filter({ hasText: "保存すると、「唐揚げ」から「焼き鳥」に変わります" });
+		await expect(moving).toHaveAttribute("aria-busy", "false");
+		await expect(moving.getByRole("listitem")).toHaveCount(0);
+		await expect(moving).not.toContainText(/0(件|点)/);
+		await page.getByRole("button", { name: "見出しを変更する" }).click();
+		await expect(page.getByRole("combobox", { name: "見出し" })).toBeFocused();
+	});
+
+	test("残る件数を確認できない場合は、その旨を示す。保存の後も、確認できなかったことを示す", async ({
+		page,
+		guard,
+	}) => {
 		guard.allow(NETWORK_NOISE);
 		guard.allow(/ERR_CONNECTION_RESET/);
 		const shop = await openShop(page, 12);
 		await page.route("**/menu-items/*/posts**", (route) => route.abort("connectionreset"));
+		await page.route("**/menu-items/*/posts/counts", (route) => route.abort("connectionreset"));
 		await shop.go(`/menus/${shop.dishes.item(KARAAGE).id}`);
-		await page.getByRole("button", { name: "変更する", exact: true }).click();
-		await page.getByPlaceholder(/種類を検索/).fill("焼き鳥");
-		await page.getByRole("option", { name: "焼き鳥" }).click();
+		await pickCategory(page, "焼き鳥");
+		await expect(page.getByText("投稿とレビューの件数を確認できませんでした。")).toBeVisible();
+		await expect(page.getByRole("button", { name: "件数を再度確認する" })).toBeVisible();
 		await save(page);
-		await expect(toast(page, /変更前の種類に残った投稿の件数は確認できませんでした/)).toBeVisible({ timeout: 15_000 });
+		await expect(
+			toast(page, "鶏の唐揚げを保存しました。「唐揚げ」に残った投稿とレビューの件数は確認できませんでした"),
+		).toBeVisible({ timeout: 15_000 });
+	});
+
+	test("種類の候補が無い場合は、次に行うことを示す", async ({ page }) => {
+		await openKaraage(page);
+		await page.getByRole("button", { name: "変更する", exact: true }).click();
+		await page.getByPlaceholder(/種類を検索/).fill("ラザニア");
+		await expect(page.getByText(/「ラザニア」に一致する種類はありません。.*短い名前で検索してください/)).toBeVisible();
 	});
 
 	test("画面の描画が遅い端末でも、種類の候補の一覧が入力の途中で閉じない", async ({ page }) => {
@@ -431,52 +570,108 @@ test.describe("料理の編集", () => {
 		await expect(option).toBeVisible();
 	});
 
-	test("保存の操作を常に表示し、変更の有無を示す。キーボードで移動した欄が、その下に隠れない", async ({ page }) => {
+	test("保存の操作は、変更がある間だけ表示する。キーボードで移動した欄が、その下に隠れない", async ({ page }) => {
 		const { dishes } = await openKaraage(page, { lunchPriceAmount: 580 });
-		const button = page.getByRole("button", { name: "保存する" });
-		await expect(saveState(page, "変更はありません")).toBeVisible();
-		await expect(button).toBeDisabled();
-		await button.click({ force: true });
-		expect(sent(dishes, "PATCH")).toHaveLength(0);
-		const bar = await button.boundingBox();
-		const dinnerOnly = options(page, "提供する時間帯").getByRole("radio", { name: "夜だけ", exact: true });
+		await expect(saveButton(page)).toHaveCount(0);
+		const dinnerOnly = options(page, "提供する時間帯").getByRole("radio", { name: "ディナーのみ", exact: true });
 		for (const [target, key] of [
 			[lunchPrice(page), "5"],
 			[dinnerOnly, "Space"],
 		] as const) {
-			// 保存の操作の下に隠れる位置から、焦点を移す
+			// 保存の操作が表示される位置から、変更する
 			await target.evaluate((node) => {
 				node.closest("main")!.scrollBy(0, node.getBoundingClientRect().bottom - innerHeight);
 				(node as HTMLElement).focus();
 			});
 			await target.press(key);
-			await expect(saveState(page, "保存していない変更があります")).toBeVisible();
-			const isShown = await target.evaluate((node) => {
-				const { x, y, width, height } = node.getBoundingClientRect();
-				return node.contains(document.elementFromPoint(x + width / 2, y + height - 2));
-			});
-			expect(isShown).toBe(true);
-			// 変更しても、保存の操作の位置は変わらない
-			expect(await button.boundingBox()).toEqual(bar);
+			await expect(saveButton(page)).toBeVisible();
+			await expect(page.getByRole("status").filter({ hasText: "保存していない変更があります" })).toHaveCount(1);
+			const isShown = () =>
+				target.evaluate((node) => {
+					const { x, y, width, height } = node.getBoundingClientRect();
+					return node.contains(document.elementFromPoint(x + width / 2, y + height - 2));
+				});
+			await expect.poll(isShown).toBe(true);
 			await page.getByRole("button", { name: "変更を取り消す" }).click();
-			await expect(saveState(page, "変更はありません")).toBeVisible();
+			await expect(saveButton(page)).toHaveCount(0);
 		}
+		expect(sent(dishes, "PATCH")).toHaveLength(0);
+	});
+
+	test("保存の間は、保存していることを示し、取り消しの操作も選択できない", async ({ page }) => {
+		const { dishes } = await openKaraage(page, { lunchPriceAmount: 580 });
+		let release = () => {};
+		const held = new Promise<void>((done) => (release = done));
+		await page.route("**/menu-items", async (route) => {
+			if (route.request().method() === "PATCH") await held;
+			await route.fallback();
+		});
+		await lunchPrice(page).fill("600");
+		await save(page);
+		await expect(page.getByRole("status").filter({ hasText: "保存しています" })).toBeVisible();
+		const discard = page.getByRole("button", { name: "変更を取り消す" });
+		await expect(discard).toBeDisabled();
+		await discard.click({ force: true });
+		await expect(lunchPrice(page)).toHaveValue("600");
+		release();
+		await expect(toast(page, "鶏の唐揚げを保存しました（ランチ 600円・ディナー 680円）")).toBeVisible();
+		expect(sent(dishes, "PATCH")).toHaveLength(1);
 	});
 
 	test("複製と削除の操作に、投稿の扱いと元に戻す方法を示す", async ({ page }) => {
 		await openKaraage(page);
 		await page.getByRole("button", { name: "その他の操作" }).click();
 		await expect(
-			page.getByRole("menuitem", { name: /複製する.*お客様がこの料理を選択した投稿は引き継ぎません/ }),
+			page.getByRole("menuitem", {
+				name: /複製する.*非公開で作成します。.*お客様がこの料理を選択した投稿は引き継ぎません/,
+			}),
 		).toBeVisible();
 		await expect(
-			page.getByRole("menuitem", { name: /削除する.*30 日以内は、料理の一覧から復元できます/ }),
+			page.getByRole("menuitem", {
+				name: /削除する.*店舗が追加した投稿も表示されなくなります。.*30 日以内は、料理の一覧から復元できます/,
+			}),
 		).toBeVisible();
 	});
 
-	test("昼の価格と昼だけの売り切れがある料理でも、配置が崩れず、読み上げに対応する", async ({ page }) => {
+	test("保存していない変更がある場合は、複製と削除の前に確認する", async ({ page }) => {
+		const { dishes } = await openKaraage(page, { lunchPriceAmount: 580 });
+		await lunchPrice(page).fill("600");
+		for (const [operation, confirm] of [
+			["複製する", "保存せずに複製する"],
+			["削除する", "保存せずに削除する"],
+		] as const) {
+			await page.getByRole("button", { name: "その他の操作" }).click();
+			await page.getByRole("menuitem", { name: new RegExp(`^${operation}`) }).click();
+			const dialog = page.getByRole("alertdialog", { name: "保存していない変更があります" });
+			await expect(dialog.getByRole("button", { name: confirm })).toBeVisible();
+			await dialog.getByRole("button", { name: "編集を続ける" }).click();
+			await expect(lunchPrice(page)).toHaveValue("600");
+		}
+		expect(dishes.received).toHaveLength(0);
+		await page.getByRole("button", { name: "その他の操作" }).click();
+		await page.getByRole("menuitem", { name: /^削除する/ }).click();
+		await page.getByRole("button", { name: "保存せずに削除する" }).click();
+		await expect(toast(page, "鶏の唐揚げを削除しました")).toBeVisible();
+		await expect(page).toHaveURL(/\/menus(\?|$)/);
+		await page.getByRole("button", { name: "元に戻す" }).click();
+		await expect.poll(() => dishes.item(KARAAGE)?.lunchPriceAmount).toBe(580);
+	});
+
+	test("写真 3 枚の全体と売り切れの操作が、最初の画面に入る", async ({ page }) => {
+		await openKaraage(page, { lunchPriceAmount: 580 });
+		const { height } = page.viewportSize()!;
+		const photos = page.getByRole("region", { name: "写真・動画" }).getByRole("img").or(page.locator("main li img"));
+		await expect(photos.first()).toBeVisible();
+		for (const target of [...(await photos.all()).slice(0, 3), page.getByRole("button", { name: "売り切れにする" })]) {
+			const box = (await target.boundingBox())!;
+			expect(box.y).toBeGreaterThanOrEqual(0);
+			expect(box.y + box.height).toBeLessThanOrEqual(height);
+		}
+	});
+
+	test("ランチの価格とランチだけの売り切れがある料理でも、配置が崩れず、読み上げに対応する", async ({ page }) => {
 		await openKaraage(page, { lunchPriceAmount: 580, soldOutSlots: ["lunch"] });
-		await expect(page.getByText("昼は売り切れ・夜は販売中")).toBeVisible();
+		await expect(stockState(page, soldOut("ランチは売り切れです。"))).toBeVisible();
 		await expectTidy(page);
 		await expectAccessible(page);
 	});
@@ -563,7 +758,7 @@ test.describe("料理の一覧", () => {
 	});
 });
 
-test.describe("お客様の投稿の関連付け", () => {
+test.describe("この料理の投稿", () => {
 	test("候補を確認して関連付け、直後に取り消せる。お客様が選択した投稿は取り消せない", async ({ page }) => {
 		const { dishes, go } = await openShop(page, 12);
 		await go(`/menus/${dishes.item("鶏の唐揚げ").id}`);
@@ -573,8 +768,52 @@ test.describe("お客様の投稿の関連付け", () => {
 		await expect(page.getByRole("button", { name: "2件目の投稿の関連付けを取り消す" })).toBeVisible();
 		await page.getByRole("button", { name: "元に戻す" }).click();
 		await expect(page.getByRole("button", { name: /の関連付けを取り消す$/ })).toHaveCount(0);
-		// 投稿そのものを隠す操作は設けない
+		// お客様の投稿そのものを隠す操作は設けない
 		await expect(page.getByRole("button", { name: /投稿を(非表示|削除|隠)/ })).toHaveCount(0);
+	});
+
+	test("店舗が追加した投稿は、結果を確認してから削除する。元に戻せないため、取り消しを案内しない", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 12);
+		dishes.posts.linked.push(addedPost(5));
+		await go(`/menus/${dishes.item("鶏の唐揚げ").id}`);
+		await expect(page.getByText("店舗が追加", { exact: true })).toBeVisible();
+		const remove = page.getByRole("button", { name: "2件目の投稿を削除する" });
+		await remove.click();
+		const dialog = page.getByRole("alertdialog", { name: "店舗が追加した投稿を削除しますか？" });
+		await expect(dialog.getByText(/お客様に表示されなくなります。.*「SNSの投稿を追加する」から登録/)).toBeVisible();
+		await expectAccessible(page);
+		await dialog.getByRole("button", { name: "キャンセル" }).click();
+		await expect(remove).toBeVisible();
+		expect(dishes.received).toHaveLength(0);
+		await remove.click();
+		await dialog.getByRole("button", { name: "削除する" }).click();
+		await expect(toast(page, "店舗が追加した投稿を削除しました")).toBeVisible();
+		await expect(page.getByText("店舗が追加", { exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "元に戻す" })).toHaveCount(0);
+		// 候補にも戻らない。本物の API も、関連付けの操作を 404 とする（api の menu-dishes.int-spec.ts）
+		await expect(page.getByRole("button", { name: /の候補の投稿を関連付ける$/ })).toHaveCount(2);
+	});
+
+	test("候補にある、店舗が追加した投稿を関連付けた場合も、元に戻せない操作を案内しない", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 12);
+		const { linkedBy: _by, linkedMs: _ms, ...post } = addedPost(5);
+		dishes.posts.candidates.unshift(post);
+		await go(`/menus/${dishes.item("鶏の唐揚げ").id}`);
+		await page.getByRole("button", { name: "1件目の候補の投稿を関連付ける" }).click();
+		await expect(toast(page, "投稿を関連付けました")).toBeVisible();
+		await expect(page.getByRole("button", { name: "2件目の投稿を削除する" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "元に戻す" })).toHaveCount(0);
+	});
+
+	test("投稿の操作に失敗した場合は、現在の状態を示す", async ({ page, guard }) => {
+		guard.allow(NETWORK_NOISE);
+		const { dishes, go } = await openShop(page, 12);
+		await go(`/menus/${dishes.item("鶏の唐揚げ").id}`);
+		dishes.failOnce(/^PUT .+\/posts\//, { status: 500, code: "INTERNAL" });
+		await page.getByRole("button", { name: "1件目の候補の投稿を関連付ける" }).click();
+		await expect(
+			toast(page, "投稿を関連付けられませんでした。候補の投稿に残っています。しばらくしてから、再度お試しください"),
+		).toBeVisible();
 	});
 });
 
