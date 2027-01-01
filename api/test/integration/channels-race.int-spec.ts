@@ -63,6 +63,8 @@ type Booking = {
   deliver: () => Promise<void>;
   /** 客がサイトで変え、その通知が途中で失われる */
   changeAndLose: (change: Change) => void;
+  /** 客がサイトで取り消し、その通知が途中で失われる */
+  cancelAndLose: () => void;
   /** 毎時の照合。ほかの予約も一緒に見る */
   check: () => Promise<unknown>;
 };
@@ -213,6 +215,41 @@ const LOST_STORIES: typeof STORIES = [
     await Promise.all([booking.check(), booking.check()]);
     return confirmed(booking, 2);
   },
+  // 店が取り消して戻す。戻したことが届くまで、サイトの一覧では取り消し済みになっている。
+  // 失われた変更は、予約ありに戻った後の照合で入る
+  async (booking) => {
+    booking.changeAndLose({ memo: '要望 2' });
+    await booking.press('cancel');
+    await booking.deliver();
+    await booking.press('restore');
+    await Promise.all([booking.check(), booking.deliver()]);
+    await booking.check();
+    return confirmed(booking, 2, '要望 2');
+  },
+  // 店が取り消して戻す間に、照合が 2 回重なる
+  async (booking) => {
+    booking.changeAndLose({ memo: '要望 2' });
+    await Promise.all([
+      booking
+        .press('cancel')
+        .then(booking.deliver)
+        .then(() => booking.press('restore'))
+        .then(booking.deliver),
+      booking.check().then(booking.check),
+    ]);
+    await booking.check();
+    return confirmed(booking, 2, '要望 2');
+  },
+  // 店が戻したことが届いた後に、客が取り消す
+  async (booking) => {
+    await booking.press('cancel');
+    await booking.deliver();
+    await booking.press('restore');
+    await booking.deliver();
+    booking.cancelAndLose();
+    await Promise.all([booking.check(), booking.check()]);
+    return { ...confirmed(booking, 2), status: 'cancelled' };
+  },
 ];
 
 it.each(
@@ -316,6 +353,7 @@ it.each(
           submit(store, { type: 'reservation.action', id, action }),
         deliver: () => resumeAll(store, id),
         changeAndLose: (item) => void site.change(externalId, item),
+        cancelAndLose: () => site.cancel(externalId),
         check,
       };
     };
@@ -456,7 +494,10 @@ type Held = {
   /** 最後に届いた店の変更の版と状態 */
   storeVersion: number;
   status: string;
+  isCancelledByGuest?: boolean;
 };
+const statusOf = ({ status, isCancelledByGuest }: Held) =>
+  isCancelledByGuest ? 'cancelled' : status;
 /** 店の変更を受けて、次の通知に載せて戻すサイト */
 class Site {
   private readonly bookings = new Map<string, Held>();
@@ -508,12 +549,19 @@ class Site {
     return wireOf(externalId, held);
   }
 
+  /** 客が取り消した。店の変更では、予約ありに戻らない */
+  cancel(externalId: string): void {
+    const held = this.bookings.get(externalId)!;
+    held.version += 1;
+    held.isCancelledByGuest = true;
+  }
+
   shapes(): Map<string, Shape> {
     return new Map(
       [...this.bookings].map(([externalId, held]) => [
         externalId,
         {
-          status: held.status,
+          status: statusOf(held),
           partySize: held.adults,
           startMs: held.startMs,
           memo: held.memo,
@@ -526,7 +574,7 @@ class Site {
     return [...this.bookings].map(([externalId, held]) => ({
       externalId,
       revision: held.version,
-      status: held.status === 'cancelled' ? 'cancelled' : 'booked',
+      status: statusOf(held) === 'cancelled' ? 'cancelled' : 'booked',
       media: null,
       startMs: held.startMs,
       partySize: held.adults,

@@ -27,6 +27,8 @@ export type SiteStatusUpdate = {
 /**
  * 相手に届かなかったと分かっている失敗（つながらない・受け付けなかった）。adapter が投げる。
  * 返事が来ないなど、届いたかどうか分からない失敗では投げない。届いた店の変更を、客の変更と取り違える（channel-changes）
+ * 店が戻した取り消しを、相手が予約ありに戻せないときは、必ず投げる。受け付けたことにすると、相手に残った
+ * «取り消し済み» を、客の取り消しと取り違える（channel-reconcile）
  */
 export class SiteNotReached extends Error {}
 

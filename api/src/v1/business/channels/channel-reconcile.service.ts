@@ -19,6 +19,8 @@ import { ChannelNotices } from './channel-notices.service';
 import { ChannelOutboundService } from './channel-outbound.service';
 
 const SHOWN = 20;
+/** 店の変更は、操作の 1 分後に送る。これだけたっても残っていれば、サイトが受け付けていない */
+const LATE_MS = 5 * 60_000;
 
 type LedgerRow = {
   id: string;
@@ -32,6 +34,8 @@ type LedgerRow = {
   isTaking: boolean;
   /** 店の変更の送信が、まだ予定に残っている */
   isSending: boolean;
+  /** 最後に変わってから LATE_MS が過ぎた */
+  isLate: boolean;
 };
 /** 次の照合まで覚えておくこと。画面に出す分と同じ所に置く */
 type StoredCheck = ChannelCheck & { resentIds: readonly string[] };
@@ -41,6 +45,7 @@ type StoredCheck = ChannelCheck & { resentIds: readonly string[] };
  *
  * 【設計】通知は失われることがあり、失われたことに気づけるのは照合だけである。
  * - サイトのほうが新しい → 届かなかった通知として、いつもの入口から取り込む
+ * - サイトの取り消しが、店の取り消しの届いた結果かもしれない → 台帳は取り消さず、受信箱に出す
  * - 店の変更がサイトに反映されていない → 1 回だけ送り直す
  * - サイトの変更が台帳に入らないまま終わった（止まった・断られた）→ 送り直すとその変更を消すので、受信箱に出す
  * - それでも残った不一致だけを、受信箱に出す（自動で直ったものまで見せると、本当の不一致が埋もれる）
@@ -99,12 +104,13 @@ export class ChannelReconcileService {
     await this.links.noteSuccess(row);
     if (row.status === 'error') await this.outbound.recover(row);
 
-    const recovered = await this.takeMissed(row, site, listedAt);
+    const { recovered, unsure } = await this.takeMissed(row, site, listedAt);
     const ledger = await this.ledgerOf(row, site, checkedMs);
     const { mismatches, unsent } = await compare(
       site,
       ledger,
       checkedMs,
+      unsure,
       (id) => this.inbound.isBehind(row, id),
     );
     const before = storedCheckOf(row.config)?.resentIds ?? [];
@@ -149,12 +155,16 @@ export class ChannelReconcileService {
     return check;
   }
 
-  /** サイトの姿が、届いた通知より新しいものを取り込む。入れられた件数を返す */
+  /**
+   * サイトの姿が、届いた通知より新しいものを取り込む。`recovered` は入れられた件数。
+   * `unsure` は、客が取り消したか決められず、取り込まなかった予約。控えると、サイトが予約ありに戻ったときの姿も、
+   * 同じ revision なので取り込めなくなる
+   */
   private async takeMissed(
     row: channel_connections,
     site: readonly ChannelBooking[],
     listedAt: string,
-  ): Promise<number> {
+  ): Promise<{ recovered: number; unsure: ReadonlySet<string> }> {
     const received = await this.transaction.db.$queryRaw<
       { externalId: string; revision: number }[]
     >`
@@ -166,21 +176,54 @@ export class ChannelReconcileService {
     const known = new Map(
       received.map(({ externalId, revision }) => [externalId, revision]),
     );
-    let count = 0;
-    for (const booking of site) {
-      const { externalId, revision, status } = booking;
+    const missed = site.filter(({ externalId, revision, status }) => {
       const last = known.get(externalId);
-      if (last !== undefined && last >= revision) continue;
-      // 予約も取り消しも、どちらも届かなかった。台帳に書くものが無い
-      if (last === undefined && status === 'cancelled') continue;
+      // 予約も取り消しも、どちらも届かなかったものは、台帳に書くことが無い
+      return last === undefined ? status === 'booked' : last < revision;
+    });
+    const unsure = await this.cancelledByStore(
+      row,
+      missed.filter(({ status }) => status === 'cancelled'),
+      listedAt,
+    );
+    let recovered = 0;
+    for (const booking of missed) {
+      const { externalId, revision } = booking;
+      if (unsure.has(externalId)) continue;
       const { result } = await this.inbound.take(
         row,
         { id: `${LISTED}${externalId}:${revision}`, booking },
         listedAt,
       );
-      if (result === 'processed') count += 1;
+      if (result === 'processed') recovered += 1;
     }
-    return count;
+    return { recovered, unsure };
+  }
+
+  /**
+   * #2366 一覧で取り消し済みの予約のうち、店の取り消しが届いた結果かもしれないもの。客の取り消しとして台帳に入れると、
+   * 店が取り消しを戻した予約が消える。つなぎ直す前の接続で送った取り消しも数える。
+   *
+   * 一覧を頼む前に届いた最後の変更より、後の版だけを見る（サイトは古い版を捨てる）。頼んだ後に届いたものと、
+   * 届いたか分からないものは、一覧に載っていることも、いないこともある。
+   * 店が戻したことも届いていれば、残りは客の取り消しである
+   */
+  private async cancelledByStore(
+    { store_id: storeId, adapter }: channel_connections,
+    bookings: readonly ChannelBooking[],
+    listedAt: string,
+  ): Promise<ReadonlySet<string>> {
+    if (bookings.length === 0) return new Set();
+    const rows = await this.transaction.db.$queryRaw<{ externalId: string }[]>`
+      SELECT DISTINCT external_id AS "externalId" FROM (
+        SELECT u.external_id, u.version, u.status,
+          max(u.version) FILTER (WHERE u.delivered_at <= ${listedAt}::timestamptz)
+            OVER (PARTITION BY u.external_id) AS arrived
+        FROM booking.outbound_updates u JOIN booking.channel_connections c ON c.id = u.connection_id
+        WHERE c.store_id = ${storeId}::uuid AND c.kind = 'site_controller' AND c.adapter = ${adapter}
+          AND u.external_id = ANY(${bookings.map(({ externalId }) => externalId)})) sent
+      WHERE status IN ('cancelled', 'deleted') AND version >= COALESCE(arrived, version)`;
+    return new Set(rows.map(({ externalId }) => externalId));
   }
 
   private ledgerOf(
@@ -192,7 +235,7 @@ export class ChannelReconcileService {
     return this.transaction.db.$queryRaw<LedgerRow[]>`
       SELECT r.id, r.external_id AS "externalId", r.status,
         (extract(epoch FROM r.start_at) * 1000)::float8 AS "startMs", r.party_size AS "partySize",
-        r.updated_at >= ${at} AS "isFresh",
+        r.updated_at >= ${at} AS "isFresh", r.updated_at < ${new Date(checkedMs - LATE_MS)} AS "isLate",
         EXISTS (SELECT 1 FROM booking.outbox o WHERE o.store_id = r.store_id AND o.connection_id = ${connectionId}::uuid
           AND o.topic = 'channel.status' AND o.status IN ('pending', 'sending')
           AND o.coalesce_key = r.id::text) AS "isSending",
@@ -211,12 +254,13 @@ export class ChannelReconcileService {
 
 /**
  * 食い違い。unsent は «店の変更がサイトに反映されていない» もので、送り直せば直る。ほかは人が確かめる。
- * `isBehind` は、サイトの変更が台帳に入っていないか
+ * `unsure` は、サイトの取り消しが客によるものか決められなかった予約。`isBehind` は、サイトの変更が台帳に入っていないか
  */
 async function compare(
   site: readonly ChannelBooking[],
   ledger: readonly LedgerRow[],
   checkedMs: number,
+  unsure: ReadonlySet<string>,
   isBehind: (reservationId: string) => Promise<boolean>,
 ): Promise<{ mismatches: ChannelMismatch[]; unsent: ChannelMismatch[] }> {
   const rows = new Map(ledger.map((row) => [row.externalId, row]));
@@ -235,6 +279,11 @@ async function compare(
       if (status === 'booked') mismatches.push({ kind: 'missing', ...found });
       continue;
     }
+    // 客が取り消したかもしれない。次の照合で決まるまでの間も、人に見せる
+    if (unsure.has(externalId) && !isOver(row.status)) {
+      mismatches.push({ kind: 'extra', ...found });
+      continue;
+    }
     if (row.isFresh || row.isTaking) continue;
     const isSame =
       status === 'cancelled'
@@ -245,7 +294,9 @@ async function compare(
     if (isSame) continue;
     const isMissed = await isBehind(row.id);
     // 入らなかった通知がある間は、店の変更の送信も待たせている（channel-outbound の catchUp）。知らせは閉じない
-    if (row.isSending && !isMissed) continue;
+    // 予約ありに戻せないサイトへは、送り直しが続く。送り終わるのを待つと、知らせる機会が無い
+    const isWaiting = row.isSending && !(status === 'cancelled' && row.isLate);
+    if (isWaiting && !isMissed) continue;
     if (status === 'cancelled') mismatches.push({ kind: 'extra', ...found });
     else (isMissed ? mismatches : unsent).push({ kind: 'different', ...found });
   }

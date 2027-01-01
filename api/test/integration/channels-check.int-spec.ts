@@ -12,6 +12,7 @@ import {
   DOWN_NOTICE_MS,
 } from '../../src/v1/business/channels/channel-outbound.service';
 import { ChannelReconcileService } from '../../src/v1/business/channels/channel-reconcile.service';
+import { SiteNotReached } from '../../src/v1/business/channels/site-controller.adapter';
 import { PracticeSiteAdapter } from '../../src/v1/mock/site-controller/practice-site.adapter';
 import { startTestApi, type TestApi } from './support/api';
 import {
@@ -563,6 +564,268 @@ describe('予約の照合', () => {
       await expectLedger(store.at(18), 4);
       await submit({ type: 'batch.undo', batchId });
       await expectBoth(store.at(18), 2);
+    });
+  });
+
+  // #2366 一覧の «取り消し済み» は、店の取り消しが届いた結果のことがある。客の取り消しとして台帳に入れると、
+  // 店が取り消しを戻した予約が消える
+  describe('店が取り消し、その取り消しを戻した予約を照合する', () => {
+    const MEMO = '窓側で';
+    let booking: Awaited<ReturnType<typeof book>>;
+    /** 照合 1 回の、サイトが一覧を作る前と、照合が一覧を受け取った後に割り込む */
+    let asked: (() => Promise<unknown>) | undefined;
+    let listed: (() => Promise<unknown>) | undefined;
+    beforeEach(async () => {
+      booking = await book();
+      asked = listed = undefined;
+      const adapter = api.get(PracticeSiteAdapter);
+      const list = adapter.bookings.bind(adapter) as typeof adapter.bookings;
+      jest.spyOn(adapter, 'bookings').mockImplementation(async (...args) => {
+        await asked?.();
+        const found = await list(...args);
+        await listed?.();
+        asked = listed = undefined;
+        // お試しのサイトの «変更» は日時と人数だけなので、失われた変更の要望は、ここで載せる
+        return found.map((item) =>
+          item.revision > 1 ? { ...item, request: MEMO } : item,
+        );
+      });
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    const press = (action: 'cancel' | 'restore') =>
+      submit({
+        type: 'reservation.action',
+        id: booking.reservationId!,
+        action,
+      });
+    const byGuest = (type: 'change' | 'cancel', isLost = true) =>
+      act({ type, externalId: booking.externalId, isLost });
+    /** 店の変更の受け取りだけを差し替える */
+    const onPush = (answer: () => Promise<void>) =>
+      jest
+        .spyOn(api.get(PracticeSiteAdapter), 'pushStatus')
+        .mockImplementation(answer);
+    const expectLedger = async (expected: object) =>
+      expect(await reservations()).toMatchObject([expected]);
+    const expectNotice = async (...statuses: ('open' | 'done')[]) =>
+      expect(
+        (await inboxOf('channel_mismatch')).map(({ status }) => status),
+      ).toEqual(statuses);
+    const extra = () => ({
+      recovered: 0,
+      resent: 0,
+      mismatchCount: 1,
+      mismatches: [{ kind: 'extra', externalId: booking.externalId }],
+    });
+    const settled = { recovered: 0, resent: 0, mismatchCount: 0 };
+
+    const ORDERS: Record<string, () => Promise<unknown>> = {
+      店の取り消しが届く前: async () => {
+        await press('cancel');
+        await check();
+        await settle();
+        await press('restore');
+      },
+      '一覧を待つ間に店の取り消しが届き、受け取った後に店が戻す': async () => {
+        await press('cancel');
+        asked = settle;
+        listed = () => press('restore');
+        await check();
+      },
+      '店の取り消しが届いた後、店が戻す前': async () => {
+        await press('cancel');
+        await settle();
+        await check();
+        await press('restore');
+      },
+      '店の取り消しの返事を待つ間、店が戻した後': async () => {
+        const adapter = api.get(PracticeSiteAdapter);
+        const push = adapter.pushStatus.bind(
+          adapter,
+        ) as typeof adapter.pushStatus;
+        jest
+          .spyOn(adapter, 'pushStatus')
+          .mockImplementationOnce(async (...args) => {
+            await push(...args);
+            await press('restore');
+            await check();
+            throw new Error('no reply');
+          });
+        await press('cancel');
+        await settle();
+      },
+      '店が戻した後、戻したことが届く前': async () => {
+        await press('cancel');
+        await settle();
+        await press('restore');
+        await check();
+      },
+      '一覧を受け取った後に、戻したことが届く': async () => {
+        await press('cancel');
+        await settle();
+        await press('restore');
+        listed = settle;
+        await check();
+      },
+      戻したことが届いた後: async () => {
+        await press('cancel');
+        await settle();
+        await press('restore');
+        await settle();
+        await check();
+      },
+    };
+    it.each(
+      Object.keys(ORDERS).flatMap((order) => [
+        { order, isLost: true },
+        { order, isLost: false },
+      ]),
+    )(
+      '予約が残り、サイトも予約ありに戻る（照合は$order、取り逃し: $isLost）',
+      async ({ order, isLost }) => {
+        if (isLost) await byGuest('change');
+        await ORDERS[order]();
+        await expectLedger({ status: 'confirmed' });
+        await settle();
+        // 取り逃した客の変更は、サイトが予約ありに戻った後の照合で入る
+        await age();
+        await check();
+        await settle();
+        await age();
+        expect(await check()).toMatchObject({ siteCount: 1, ...settled });
+        await expectLedger({
+          status: 'confirmed',
+          partySize: 2,
+          guestRequest: isLost ? MEMO : null,
+        });
+        expect(
+          (await inboxOf('channel_mismatch')).filter(
+            ({ status }) => status === 'open',
+          ),
+        ).toEqual([]);
+      },
+    );
+
+    it('客の取り消しか決められない間は、台帳に残して受信箱に出し、決まれば閉じる', async () => {
+      await byGuest('change');
+      await press('cancel');
+      await settle();
+      await press('restore');
+      expect(await check()).toMatchObject(extra());
+      await expectLedger({ status: 'confirmed' });
+      await expectNotice('open');
+      await settle();
+      await age();
+      expect(await check()).toMatchObject({ mismatchCount: 0 });
+      await expectLedger({ status: 'confirmed' });
+      await expectNotice('done');
+    });
+
+    it('取り逃しが無ければ、戻したことが届くまでの間の «取り消し済み» は受信箱に出さない', async () => {
+      await press('cancel');
+      await settle();
+      await press('restore');
+      expect(await check()).toMatchObject(settled);
+      await expectNotice();
+    });
+
+    describe('客がサイトで取り消した', () => {
+      const byMedia = { status: 'cancelled', cancelledBy: 'media' };
+
+      it.each([
+        { way: '通知が届いた', isLost: false },
+        { way: '通知が失われた', isLost: true },
+      ])(
+        '店が戻したことが届いた後なら、取り消しになる（$way）',
+        async ({ isLost }) => {
+          await press('cancel');
+          await settle();
+          await press('restore');
+          await settle();
+          await byGuest('cancel', isLost);
+          await check();
+          await expectLedger(byMedia);
+          await settle();
+          await age();
+          expect(await check()).toMatchObject({ siteCount: 0, ...settled });
+          await expectLedger(byMedia);
+          await expectNotice();
+        },
+      );
+
+      it('店の取り消しが届く前に店が戻していれば、取り消しになる', async () => {
+        await press('cancel');
+        await press('restore');
+        await byGuest('cancel');
+        expect(await check()).toMatchObject({ recovered: 1, mismatchCount: 0 });
+        await expectLedger(byMedia);
+      });
+
+      it('店の取り消しより前だったと後で分かれば、取り消しになる', async () => {
+        await byGuest('cancel');
+        await press('cancel');
+        await settle();
+        await press('restore');
+        expect(await check()).toMatchObject(extra());
+        await expectLedger({ status: 'confirmed' });
+        // 店が戻したことが届いても、サイトは取り消しのまま
+        await settle();
+        await age();
+        expect(await check()).toMatchObject({ recovered: 1, mismatchCount: 0 });
+        await expectLedger(byMedia);
+        await expectNotice('done');
+      });
+    });
+
+    describe('サイトの側で、予約ありに戻らない', () => {
+      it.each([true, false])(
+        'サイトが受け付けなければ、台帳に残して受信箱に出す（取り逃し: %s）',
+        async (isLost) => {
+          if (isLost) await byGuest('change');
+          await press('cancel');
+          await settle();
+          onPush(() => Promise.reject(new SiteNotReached()));
+          await press('restore');
+          await settle();
+          await age();
+          for (let index = 0; index < 2; index++) {
+            expect(await check()).toMatchObject(extra());
+            await settle();
+          }
+          // 送信をあきらめた後も、同じ
+          await api.db
+            .$executeRaw`UPDATE booking.outbox SET status = 'failed' WHERE store_id = ${store.storeId}::uuid AND status = 'pending'`;
+          expect(await check()).toMatchObject(extra());
+          await expectLedger({ status: 'confirmed' });
+          await expectNotice('open');
+        },
+      );
+
+      it('届いたか分からない間は、台帳に残して受信箱に出す', async () => {
+        await byGuest('change');
+        await press('cancel');
+        await settle();
+        onPush(() => Promise.reject(new Error('no reply')));
+        await press('restore');
+        await settle();
+        await age();
+        expect(await check()).toMatchObject(extra());
+        await expectLedger({ status: 'confirmed' });
+        await expectNotice('open');
+      });
+
+      it('受け付けても戻らなければ、受信箱に出す', async () => {
+        await press('cancel');
+        await settle();
+        onPush(() => Promise.resolve());
+        await press('restore');
+        await settle();
+        await age();
+        expect(await check()).toMatchObject(extra());
+        await expectLedger({ status: 'confirmed' });
+        await expectNotice('open');
+      });
     });
   });
 

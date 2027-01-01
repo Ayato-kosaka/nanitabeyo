@@ -353,18 +353,19 @@ export class ChannelOutboundService implements OnModuleInit {
   }
 
   /**
-   * サイトへ送った内容と、届いた時刻を残す。次の通知に載って戻ったとき、客の変更と取り違えない（channel-changes）。
+   * サイトへ送った内容と、届いた時刻を残す。次の通知や照合の一覧に載って戻ったとき、客の変更・取り消しと取り違えない
+   * （channel-changes、channel-reconcile）。
    * 送る前に控える。届いた後・記録する前に止まっても、«届いたかもしれない» と分かる
    */
   private async recordSent(
     connectionId: string,
-    { externalId, version, startMs, partySize }: SiteStatusUpdate,
+    { externalId, version, status, startMs, partySize }: SiteStatusUpdate,
     push: () => Promise<void>,
   ): Promise<void> {
     const { db } = this.transaction;
     const [{ id }] = await db.$queryRaw<{ id: bigint }[]>`
-      INSERT INTO booking.outbound_updates (connection_id, external_id, version, start_at, party_size)
-      VALUES (${connectionId}::uuid, ${externalId}, ${version}, ${new Date(startMs)}, ${partySize})
+      INSERT INTO booking.outbound_updates (connection_id, external_id, version, status, start_at, party_size)
+      VALUES (${connectionId}::uuid, ${externalId}, ${version}, ${status}, ${new Date(startMs)}, ${partySize})
       RETURNING id`;
     try {
       await push();
