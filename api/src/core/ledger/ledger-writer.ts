@@ -291,12 +291,16 @@ export class LedgerWriter {
     const others = (batchEvents ?? []).flatMap((event) =>
       event.entity === 'reservation' ? [event.entityId] : [],
     );
+    const targets = target ? [target] : others;
     const before = await this.ledger.loadState(
       tx,
       storeId,
       input.serviceDate,
       seq,
-      target ? [target] : others,
+      [
+        ...targets,
+        ...(await this.ledger.readOverlapMates(tx, storeId, targets)),
+      ],
     );
     const ctx = await this.contextOf(tx, input, command, before, batchEvents);
     const reconciled = input.judge

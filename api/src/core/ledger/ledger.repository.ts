@@ -488,6 +488,28 @@ export class LedgerRepository {
     return row ?? null;
   }
 
+  /**
+   * #2393 未対応の «席の重複» で、この予約とつながっている予約。相手を別の日へ移す操作では、残った側の予約が
+   * その日の読み込みに入らず、重複が解消したかを判定できないため、一緒に読み込む
+   */
+  async readOverlapMates(
+    tx: Tx,
+    storeId: string,
+    reservationIds: readonly string[],
+  ): Promise<string[]> {
+    if (reservationIds.length === 0) return [];
+    const ids = [...reservationIds];
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT DISTINCT m.id FROM booking.inbox_items i
+        CROSS JOIN LATERAL (
+          SELECT i.reservation_id::text AS id
+          UNION ALL SELECT jsonb_array_elements_text(i.payload -> 'reservationIds')) m
+      WHERE i.store_id = ${storeId}::uuid AND i.status = 'open' AND i.kind = 'overlap'
+        AND jsonb_typeof(i.payload -> 'reservationIds') = 'array'
+        AND (i.reservation_id = ANY(${ids}::uuid[]) OR jsonb_exists_any(i.payload -> 'reservationIds', ${ids}::text[]))`;
+    return rows.map((row) => row.id);
+  }
+
   async writeChangeLog(
     tx: Tx,
     storeId: string,
