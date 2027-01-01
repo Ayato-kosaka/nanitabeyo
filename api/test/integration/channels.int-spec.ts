@@ -788,6 +788,22 @@ describe('店の修正とサイトの変更が重なる', () => {
       await correct({ partySize: 4 }, { mutationId: batchId });
     });
 
+    it('元に戻す前に通知を処理していても、客の人数が入り、サイトにも送る', async () => {
+      const push = jest.spyOn(api.get(PracticeSiteAdapter), 'pushStatus');
+      const { id: eventId } = await api.db.inbound_events.findFirstOrThrow({
+        where: { connection_id: id, status: 'received' },
+      });
+      await inbound.process(eventId);
+      expect(await find()).toMatchObject({ party_size: 4 });
+      await submit({ type: 'batch.undo', batchId });
+      await settle();
+      expect(await find()).toMatchObject({ party_size: 3 });
+      expect(push.mock.calls.map(([, update]) => update.partySize)).toEqual([
+        3,
+      ]);
+      expect(await results()).toEqual(['processed', 'processed']);
+    });
+
     it('サイトへ届いていた店の人数が次の通知に載って戻っても、客の人数に数えない', async () => {
       await settle();
       await submit({ type: 'batch.undo', batchId });

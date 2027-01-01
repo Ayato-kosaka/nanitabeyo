@@ -549,27 +549,42 @@ export class ChannelInboundService implements OnModuleInit {
       FROM booking.reservation_events WHERE reservation_id = ${reservationId}::uuid ORDER BY id`;
   }
 
-  /** 取り消しの間に届いた姿は、台帳に入っていない。店が取り消しを戻したら、次の通知を待たずに入れ直す */
+  /**
+   * 店の操作で、台帳に入れていなかった姿が入るようになったら、次の通知を待たずに入れ直す。
+   * - 取り消しの間に届いた姿: 店が取り消しを戻したとき
+   * - 店の修正のほうが新しかった姿: 店がその修正を «元に戻す» で取り消したとき。待つと、変更前の内容をサイトへ送る
+   */
   private async planRestored(
-    { storeId, before, after, patch }: LedgerWritten,
+    { storeId, command, before, after, patch }: LedgerWritten,
     tx: Tx,
   ): Promise<OutboxEntry[]> {
-    const externalIds = patch.flatMap((op) => {
-      if (op.table !== 'reservations' || op.op !== 'update') return [];
+    const restored: string[] = [];
+    const undone: string[] = [];
+    for (const op of patch) {
+      if (op.table !== 'reservations' || op.op !== 'update') continue;
       const now = after.reservations[op.id];
-      const isRestored =
-        before.reservations[op.id]?.status === 'cancelled' &&
-        isOccupying(now.status);
-      return isRestored && isFromMedia(now) && now.externalId
-        ? [now.externalId]
-        : [];
-    });
-    if (externalIds.length === 0) return [];
+      if (!isOccupying(now.status) || !isFromMedia(now) || !now.externalId) {
+        continue;
+      }
+      if (before.reservations[op.id]?.status === 'cancelled') {
+        restored.push(now.externalId);
+      }
+      if (command.type === 'batch.undo') undone.push(now.externalId);
+    }
+    if (restored.length + undone.length === 0) return [];
     const rows = await tx.$queryRaw<{ id: string; connection_id: string }[]>`
+      WITH seen AS (
+        SELECT e.id, e.status, e.error, e.payload, e.payload->>'externalId' AS external_id,
+          row_number() OVER (PARTITION BY e.payload->>'externalId'
+            ORDER BY (e.payload->>'revision')::bigint DESC, e.received_at DESC, e.id) AS age
+        FROM booking.inbound_events e JOIN booking.channel_connections c ON c.id = e.connection_id
+        WHERE c.store_id = ${storeId}::uuid AND c.kind = 'site_controller'
+          AND e.payload->>'externalId' = ANY(${[...restored, ...undone]}))
       UPDATE booking.inbound_events e SET status = 'received', error = NULL, processed_at = NULL
-      FROM booking.channel_connections c
-      WHERE c.id = e.connection_id AND c.store_id = ${storeId}::uuid AND c.kind = 'site_controller'
-        AND e.payload->>'externalId' = ANY(${externalIds}) AND e.payload ? 'guest' AND e.error = ${HELD.reason}
+      FROM seen s
+      WHERE s.id = e.id AND s.payload ? 'guest' AND (
+        (s.external_id = ANY(${restored}) AND s.error = ${HELD.reason})
+        OR (s.external_id = ANY(${undone}) AND s.age = 1 AND s.status = 'processed' AND s.payload->>'status' = 'booked'))
       RETURNING e.id, e.connection_id`;
     return rows.map((row) => ({
       topic: INBOUND,
