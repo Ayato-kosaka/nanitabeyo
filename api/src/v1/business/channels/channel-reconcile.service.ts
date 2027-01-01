@@ -49,6 +49,7 @@ type StoredCheck = ChannelCheck & { resentIds: readonly string[] };
  * - サイトのほうが新しい → 届かなかった通知として、いつもの入口から取り込む
  * - サイトの取り消しが、店の取り消しの届いた結果かもしれない → 台帳は取り消さず、受信箱に出す
  * - 店の変更がサイトに反映されていない → 1 回だけ送り直す
+ * - 接続をやり直す前に送れなかった店の変更がある → サイトの変更を取り込んだ後に、いまの接続で送る
  * - サイトの変更が台帳に入らないまま終わった（止まった・断られた）→ 送り直すとその変更を消すので、受信箱に出す
  * - それでも残った不一致だけを、受信箱に出す（自動で直ったものまで見せると、本当の不一致が埋もれる）
  */
@@ -107,12 +108,13 @@ export class ChannelReconcileService {
     if (row.status === 'error') await this.outbound.recover(row);
 
     const { recovered, unsure } = await this.takeMissed(row, site, listedAt);
+    const carried = await this.outbound.carryOver(row);
     const ledger = await this.ledgerOf(row, site, checkedMs, listedAt);
     const { mismatches, unsent, unclear } = await compare(
       site,
       ledger,
       checkedMs,
-      unsure,
+      { unsure, carried },
       (id) => this.inbound.isBehind(row, id),
     );
     const last = storedCheckOf(row.config);
@@ -186,20 +188,21 @@ export class ChannelReconcileService {
     listedAt: string,
   ): Promise<{ recovered: number; unsure: ReadonlySet<string> }> {
     const received = await this.transaction.db.$queryRaw<
-      { externalId: string; revision: number }[]
+      { externalId: string; revision: number | null; heard: number }[]
     >`
-      SELECT payload->>'externalId' AS "externalId", max((payload->>'revision')::float8) AS revision
-      FROM booking.inbound_events
-      WHERE connection_id = ${row.id}::uuid
-        AND payload->>'externalId' = ANY(${site.map(({ externalId }) => externalId)})
+      SELECT e.payload->>'externalId' AS "externalId", max((e.payload->>'revision')::float8) AS heard,
+        max((e.payload->>'revision')::float8) FILTER (WHERE c.id = ${row.id}::uuid) AS revision
+      FROM booking.inbound_events e JOIN booking.channel_connections c ON c.id = e.connection_id
+      WHERE ${isSameSite(row)}
+        AND e.payload->>'externalId' = ANY(${site.map(({ externalId }) => externalId)})
       GROUP BY 1`;
-    const known = new Map(
-      received.map(({ externalId, revision }) => [externalId, revision]),
-    );
+    const known = new Map(received.map((item) => [item.externalId, item]));
     const missed = site.filter(({ externalId, revision, status }) => {
       const last = known.get(externalId);
-      // 予約も取り消しも、どちらも届かなかったものは、台帳に書くことが無い
-      return last === undefined ? status === 'booked' : last < revision;
+      if (last && last.revision !== null) return last.revision < revision;
+      // 予約も取り消しも、どちらも届かなかったものは、台帳に書くことが無い。
+      // #2393 接続をやり直す前に届いていた予約は、接続していない間の取り消しを台帳に入れる
+      return status === 'booked' || (!!last && last.heard < revision);
     });
     const unsure = await this.cancelledByStore(
       row,
@@ -278,13 +281,14 @@ export class ChannelReconcileService {
  * 食い違い。unsent は «店の変更がサイトに反映されていない» もので、送り直せば直る。
  * unclear は、一覧を頼んだ後に店の変更が届いていて、一覧が古いだけかもしれないもの。送り直すと、届いた後に
  * 客が変えた内容を消すので、次の照合で比べる。ほかは人が確かめる。
+ * `carried` は、接続をやり直す前に送れなかった店の変更を、これから送る予約。届いた後の照合で比べる。
  * `unsure` は、サイトの取り消しが客によるものか決められなかった予約。`isBehind` は、サイトの変更が台帳に入っていないか
  */
 async function compare(
   site: readonly ChannelBooking[],
   ledger: readonly LedgerRow[],
   checkedMs: number,
-  unsure: ReadonlySet<string>,
+  { unsure, carried }: Record<'unsure' | 'carried', ReadonlySet<string>>,
   isBehind: (reservationId: string) => Promise<boolean>,
 ): Promise<Record<'mismatches' | 'unsent' | 'unclear', ChannelMismatch[]>> {
   const rows = new Map(ledger.map((row) => [row.externalId, row]));
@@ -304,6 +308,7 @@ async function compare(
       if (status === 'booked') mismatches.push({ kind: 'missing', ...found });
       continue;
     }
+    if (carried.has(externalId)) continue;
     // 客が取り消したかもしれない。次の照合で決まるまでの間も、人に見せる
     if (unsure.has(externalId) && !isOver(row.status)) {
       mismatches.push({ kind: 'extra', ...found });

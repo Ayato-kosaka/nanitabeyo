@@ -19,6 +19,7 @@ import {
   unavailable,
 } from '../../../core/business';
 import { OutboxDispatcher } from '../../../core/ledger';
+import { AppLoggerService } from '../../../core/logger/logger.service';
 import { ChannelLinks, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
 import { ChannelOutboundService } from './channel-outbound.service';
@@ -40,6 +41,7 @@ export class ChannelsService {
     private readonly notices: ChannelNotices,
     private readonly dispatcher: OutboxDispatcher,
     private readonly audit: AuditService,
+    private readonly logger: AppLoggerService,
   ) {}
 
   async overview(store: StoreContext): Promise<ChannelOverview> {
@@ -83,6 +85,23 @@ export class ChannelsService {
       await this.links.noteFailure(row.id, 'unreachable');
     }
     await this.syncAll(row);
+    await this.carryOver(row);
+  }
+
+  /**
+   * #2393 前の接続で送れなかった店の変更を、照合の中で引き継ぐ。接続は済んでいるので、失敗しても断らない。
+   * 次の毎時の照合が引き継ぐ
+   */
+  private async carryOver(row: channel_connections): Promise<void> {
+    try {
+      const unsent = await this.outbound.unsentBefore(row);
+      if (unsent.length > 0) await this.reconciler.run(row);
+    } catch (error) {
+      this.logger.error('ChannelCarryOverFailed', 'connect', {
+        connectionId: row.id,
+        name: (error as Error).name,
+      });
+    }
   }
 
   async setStatus(
