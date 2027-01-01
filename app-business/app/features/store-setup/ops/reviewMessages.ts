@@ -16,7 +16,7 @@ export const contentMessages = defineMessages({
 	publishedLead:
 		"店舗が公開している写真・SNS の投稿・お知らせ・口コミへの返信を、新しい順に表示しています。問題がある場合は、理由を添えて掲載を停止できます。",
 	stoppedLead:
-		"掲載を停止している料理の写真・動画と SNS の投稿を、停止した日時の新しい順に表示しています。停止の間は、同じ写真・動画と投稿を、その店舗に登録できません。",
+		"掲載を停止している料理の写真・動画、店舗の写真、SNS の投稿を、停止した日時の新しい順に表示しています。停止の間、店舗は同じ内容を登録・公開できません。",
 	noneReports: "要対応の通報はありません",
 	noneStoreReports: "要対応の報告はありません",
 	noneDone: "対応済みの項目はありません",
@@ -43,6 +43,9 @@ export const contentMessages = defineMessages({
 	ratingValue: "5点中 {n}点",
 	noText: "本文はありません",
 	openPost: "投稿を開く",
+	openPhoto: "写真を開く",
+	openVideo: "動画を開く",
+	menuVideo: "料理の動画",
 	photoAlt: "通報された投稿の画像",
 	note: "運営用メモ",
 	noteHint: "店舗と利用者には表示されません",
@@ -78,6 +81,10 @@ export const contentMessages = defineMessages({
 	stop: "掲載を停止する",
 	stopTitle: "掲載を停止しますか？",
 	stopBody: "「{name}」の{kind}は、お客様に表示されなくなります。停止したことと理由を、店舗のオーナーに通知します。",
+	stopLiftable: "停止は、「停止中の内容」から解除できます。",
+	stopNews:
+		"お知らせは「停止中の内容」には表示されず、解除の操作はありません。店舗は、同じお知らせを再度公開できます。",
+	stopReply: "停止を取り消すことはできません。店舗は、再度返信できます。",
 	stopReason: "店舗に通知する理由",
 	stopReasonHint: "例: 店舗と関係のない画像のため",
 	needReason: "理由を入力してください",
@@ -93,6 +100,8 @@ export const contentMessages = defineMessages({
 	liftPostExcept:
 		"店舗ページが非公開の場合、店舗が解約している場合、停止の後に店舗の登録者が変わった場合は、表示に戻らないことがあります。",
 	liftPhoto: "「{name}」の写真・動画は、自動では表示に戻りません。店舗が料理に登録し直すと、お客様に表示されます。",
+	liftStorePhoto:
+		"「{name}」の店舗の写真は、自動では表示に戻りません。店舗が「写真」の画面で公開すると、お客様に表示されます。",
 	liftNotice: "停止を解除したことは、店舗のオーナーに通知します。",
 	lifted: "停止を解除しました",
 	remove: "コメントを削除する",

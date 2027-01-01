@@ -7,7 +7,7 @@ import { flagReasonMessages, voiceMessages } from "../../voices/messages";
 import { useSettingsSend } from "../api";
 import { dateOf } from "../dates";
 import { FormError } from "../SettingsPage";
-import { PostLink } from "./ContentPages";
+import { OpenLink } from "./ContentPages";
 import { opsMessages } from "./messages";
 import { showTaken, useHandledFact, waitedText } from "./parts";
 import { ReasonDialog } from "./ReasonDialog";
@@ -16,19 +16,27 @@ import { contentMessages } from "./reviewMessages";
 const dayOf = (ms: number) => formatDate(dateOf(new Date(ms).toISOString(), "Asia/Tokyo"));
 const isoOf = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 
-function useDecision(path: string) {
+/** `shownStatus` は、通報だけに渡す。画面が表示していた状態と異なる場合に、先に対応した担当者がいると分かる */
+function useDecision(path: string, shownStatus?: OpsContentReport["status"]) {
 	const ops = useT(opsMessages);
 	const { sendTo, isBusy } = useSettingsSend();
 	const [note, setNote] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const decide = async (decision: string, message: string, reason = note.trim()) => {
 		setError(null);
-		const result = await sendTo("POST", `/v1/admin/${path}/decision`, { decision, note: reason || undefined });
+		const body = { decision, status: shownStatus, note: reason || undefined };
+		const result = await sendTo("POST", `/v1/admin/${path}/decision`, body);
 		if (result.ok) showToast({ message });
 		else if (!showTaken(result.code, ops)) setError(result.error);
 	};
 	return { decide, isBusy, note, setNote, error };
 }
+
+/** 確認の依頼と対応のメモは、改行でつないで保存されている */
+const noteFact = (label: string, note: string) => ({
+	label,
+	value: <span className="whitespace-pre-line [overflow-wrap:anywhere]">{note}</span>,
+});
 
 function CardHead({ title, status, waiting }: { title: string; status?: ReactNode; waiting: string | null }) {
 	return (
@@ -54,7 +62,7 @@ function Decision({
 	return (
 		<div className="flex flex-col gap-4 border-t border-line pt-4">
 			<FormError text={form.error} />
-			{saved && <Facts items={[{ label: t("note"), value: <span className="whitespace-pre-line">{saved}</span> }]} />}
+			{saved && <Facts items={[noteFact(t("note"), saved)]} />}
 			<Field label={t("note")} hint={t("noteHint")} showOptional>
 				<Textarea rows={2} value={form.note} maxLength={500} onChange={(event) => form.setNote(event.target.value)} />
 			</Field>
@@ -68,7 +76,7 @@ export function ContentReportCard({ item }: { item: OpsContentReport }) {
 	const t = useT(contentMessages);
 	const ops = useT(opsMessages);
 	const reason = useT(flagReasonMessages);
-	const form = useDecision(`content-reports/${item.id}`);
+	const form = useDecision(`content-reports/${item.id}`, item.status);
 	const handled = useHandledFact();
 	const [isRemoving, setIsRemoving] = useState(false);
 	const isOpen = item.status === "pending" || item.status === "reviewing";
@@ -101,7 +109,7 @@ export function ContentReportCard({ item }: { item: OpsContentReport }) {
 				{(item.comment || !item.thumbnailUrl) && (
 					<p className="text-body whitespace-pre-line [overflow-wrap:anywhere]">{item.comment ?? t("noText")}</p>
 				)}
-				{item.url && <PostLink url={item.url} />}
+				{item.url && <OpenLink url={item.url} label="openPost" />}
 			</div>
 			<Facts
 				items={[
@@ -116,7 +124,7 @@ export function ContentReportCard({ item }: { item: OpsContentReport }) {
 						: []),
 					{ label: t("received"), value: dayOf(item.createdMs) },
 					...handled(item.resolvedByName, isoOf(item.resolvedMs)),
-					...(!isOpen && item.note ? [{ label: t("note"), value: item.note }] : []),
+					...(!isOpen && item.note ? [noteFact(t("note"), item.note)] : []),
 				]}
 			/>
 			{isOpen && (
@@ -214,7 +222,7 @@ export function StoreReportCard({ item }: { item: OpsStoreReport }) {
 						: []),
 					{ label: t("received"), value: dayOf(item.createdMs) },
 					...handled(item.resolvedByName, isoOf(item.resolvedMs)),
-					...(!isOpen && item.note ? [{ label: t("note"), value: item.note }] : []),
+					...(!isOpen && item.note ? [noteFact(t("note"), item.note)] : []),
 				]}
 			/>
 			{isOpen && !item.isRequested && (

@@ -47,8 +47,8 @@ export function ContentPages<T>({
 	);
 }
 
-/** SNS の投稿を、別の画面で開く */
-export function PostLink({ url }: { url: string }) {
+/** SNS の投稿、切り取る前の写真、動画を、別の画面で開く */
+export function OpenLink({ url, label }: { url: string; label: "openPost" | "openPhoto" | "openVideo" }) {
 	const t = useT(contentMessages);
 	return (
 		<a
@@ -56,7 +56,7 @@ export function PostLink({ url }: { url: string }) {
 			target="_blank"
 			rel="noreferrer"
 			className="inline-flex min-h-tap w-fit items-center gap-1 text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
-			{t("openPost")}
+			{t(label)}
 			<ExternalLink aria-hidden className="size-4" />
 		</a>
 	);

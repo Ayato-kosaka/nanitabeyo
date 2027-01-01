@@ -7,6 +7,7 @@ type FailureKey = keyof (typeof failureMessages)["ja"];
 const BY_CODE: Partial<Record<string, FailureKey>> = {
 	IMAGE_UNREADABLE: "unreadable",
 	IMAGE_TOO_LARGE: "tooLarge",
+	PHOTO_STOPPED: "photoStopped",
 	TOO_MANY_ROWS: "tooMany",
 	STORE_NOT_LINKED: "notLinked",
 	STORE_NOT_VERIFIED: "notVerified",

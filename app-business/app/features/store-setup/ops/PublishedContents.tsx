@@ -56,6 +56,15 @@ export function PublishedContents() {
 	);
 }
 
+/** 停止の後に、表示に戻す方法。「停止中の内容」で解除できるのは、停止の記録を残す種類だけである */
+const AFTER_STOP = {
+	menu_photo: "stopLiftable",
+	post: "stopLiftable",
+	photo: "stopLiftable",
+	news: "stopNews",
+	reply: "stopReply",
+} as const satisfies Record<OpsContentKind, string>;
+
 function StopDialog({ item, onClose }: { item: OpsContent; onClose: () => void }) {
 	const t = useT(contentMessages);
 	const ops = useT(opsMessages);
@@ -72,7 +81,12 @@ function StopDialog({ item, onClose }: { item: OpsContent; onClose: () => void }
 	return (
 		<ReasonDialog
 			title={t("stopTitle")}
-			body={<p className="text-body text-ink-2">{t("stopBody", { name: item.storeName, kind: name(item.kind) })}</p>}
+			body={
+				<>
+					<p className="text-body text-ink-2">{t("stopBody", { name: item.storeName, kind: name(item.kind) })}</p>
+					<p className="text-body text-ink-2">{t(AFTER_STOP[item.kind])}</p>
+				</>
+			}
 			label={t("stopReason")}
 			hint={t("stopReasonHint")}
 			confirmLabel={t("stop")}

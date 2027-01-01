@@ -16,6 +16,9 @@ describe("できなかった操作に続ける文", () => {
 		for (const error of [errorOf("server"), errorOf("timeout"), new Error("unknown")])
 			expect(failureAfter(FAILED, error, t)).toBe(`${FAILED}しばらくしてから、再度お試しください。`);
 	});
+	it("運営が停止した写真を公開しようとした場合は、その理由を示す", () => {
+		expect(failureText(errorOf("invalid", "PHOTO_STOPPED"), t)).toBe("運営が掲載を停止した写真のため、公開できません");
+	});
 	it("理由が分かる失敗では、その理由を続ける", () => {
 		for (const error of [errorOf("forbidden"), errorOf("conflict", "MENU_NEEDS_CATEGORY")])
 			expect(failureAfter(FAILED, error, t)).toBe(`${FAILED}${failureText(error, t)}。`);

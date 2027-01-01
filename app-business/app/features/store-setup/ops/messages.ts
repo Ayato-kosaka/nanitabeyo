@@ -69,6 +69,7 @@ export const opsMessages = defineMessages({
 	move: "申請した会社へ変更する",
 	moveTitle: "登録者を変更しますか？",
 	moveBody: "現在の登録者はネット予約の受付が停止し、店舗の情報を編集できなくなります。受付済みの予約は残ります。",
+	disputeAdminOnly: "登録者の決定には、運営の管理者の権限が必要です。",
 	kept: "維持",
 	moved: "変更",
 	withdrawn: "取り下げ",

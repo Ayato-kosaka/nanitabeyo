@@ -6,10 +6,17 @@ import { Button, ConfirmDialog, showToast } from "../../../ui";
 import { useSettingsSend } from "../api";
 import { dateOf } from "../dates";
 import { FormError } from "../SettingsPage";
-import { ContentPages, ContentRow, PostLink } from "./ContentPages";
+import { ContentPages, ContentRow, OpenLink } from "./ContentPages";
 import { opsMessages } from "./messages";
 import { showTaken } from "./parts";
 import { contentKindNames, contentMessages } from "./reviewMessages";
+
+/** 解除の結果。種類によって、表示に戻る条件が異なる */
+const LIFT_RESULTS = {
+	post: ["liftPost", "liftPostExcept"],
+	menu_photo: ["liftPhoto"],
+	photo: ["liftStorePhoto"],
+} as const satisfies Record<OpsContentStop["kind"], readonly (keyof (typeof contentMessages)["ja"])[]>;
 
 /** 掲載を停止している内容。停止した日時の新しい順に見て、問題が無くなったものの停止を解除する */
 export function StoppedContents() {
@@ -37,22 +44,24 @@ export function StoppedContents() {
 					<ContentRow
 						key={item.id}
 						imageUrl={item.imageUrl}
-						imageAlt={name(item.kind)}
+						imageAlt={item.title ?? name(item.kind)}
 						action={<Button onClick={() => setLifting(item)}>{t("lift")}</Button>}>
 						<p className="text-note text-ink-3">
 							{[
-								name(item.kind),
+								item.isVideo ? t("menuVideo") : name(item.kind),
 								t("stoppedOn", { date: formatDate(dateOf(new Date(item.stoppedMs).toISOString(), "Asia/Tokyo")) }),
 							].join("・")}
 						</p>
 						<h3 className="text-body font-bold [overflow-wrap:anywhere]">{item.storeName}</h3>
+						{item.title && <p className="text-body font-semibold [overflow-wrap:anywhere]">{item.title}</p>}
 						{item.reason && (
 							<p className="text-body whitespace-pre-line text-ink-2">{t("stoppedReason", { text: item.reason })}</p>
 						)}
 						{item.stoppedByName && (
 							<p className="text-note text-ink-2">{t("stoppedBy", { name: item.stoppedByName })}</p>
 						)}
-						{item.url && <PostLink url={item.url} />}
+						{item.url && <OpenLink url={item.url} label="openPost" />}
+						{item.fileUrl && <OpenLink url={item.fileUrl} label={item.isVideo ? "openVideo" : "openPhoto"} />}
 					</ContentRow>
 				)}
 			</ContentPages>
@@ -64,11 +73,9 @@ export function StoppedContents() {
 					title={t("liftTitle")}
 					body={
 						<div className="flex flex-col gap-3">
-							{(lifting.kind === "post" ? (["liftPost", "liftPostExcept"] as const) : (["liftPhoto"] as const)).map(
-								(key) => (
-									<p key={key}>{t(key, { name: lifting.storeName })}</p>
-								),
-							)}
+							{LIFT_RESULTS[lifting.kind].map((key) => (
+								<p key={key}>{t(key, { name: lifting.storeName })}</p>
+							))}
 							<p>{t("liftNotice")}</p>
 							<FormError text={error} />
 						</div>

@@ -57,8 +57,11 @@ export const stopOf = (n: number, values: Partial<OpsContentStop> = {}): OpsCont
 	id: id(5_200 + n),
 	kind: "menu_photo",
 	storeName: NAME,
+	title: "焼き鳥",
 	imageUrl: null,
 	url: null,
+	fileUrl: `https://media.example.com/stops/${n}.webp`,
+	isVideo: false,
 	reason: "店舗と関係のない画像のため",
 	stoppedMs: NOW - n * DAY_MS,
 	stoppedByName: "山田 太郎",
@@ -237,19 +240,36 @@ export class FakeOps {
 			body: "12月31日から1月3日まで、お休みをいただきます。",
 		}),
 		contentOf(4, { kind: "reply", body: "ご来店ありがとうございました。次回は塩味もお試しください。" }),
+		contentOf(5, { kind: "photo", title: "窓側の席" }),
 	];
 	stops: OpsContentStop[] = [
-		stopOf(1, { kind: "post", url: "https://www.tiktok.com/@mihon/video/3", reason: "権利者から申し出があったため" }),
+		stopOf(1, {
+			kind: "post",
+			title: "唐揚げ",
+			url: "https://www.tiktok.com/@mihon/video/3",
+			fileUrl: null,
+			reason: "権利者から申し出があったため",
+		}),
 		stopOf(2),
 		stopOf(3, {
 			kind: "post",
+			title: "鍋料理",
 			url: "https://www.instagram.com/p/mihon/",
+			fileUrl: null,
 			reason:
 				"投稿した方から、本人の許可を得ずに掲載されているという申し出がありました。店舗に確認した結果、掲載の許可を得ていないことが分かったため、停止しました。",
 			stoppedByName: LONG_NAME,
 		}),
 		// 担当者と理由の記録が無い停止
-		stopOf(4, { storeName: "灯り 二子玉川", reason: null, stoppedByName: null }),
+		stopOf(4, {
+			storeName: "灯り 二子玉川",
+			title: "唐揚げ",
+			fileUrl: "https://media.example.com/stops/4.mp4",
+			isVideo: true,
+			reason: null,
+			stoppedByName: null,
+		}),
+		stopOf(5, { kind: "photo", title: "窓側の席" }),
 	];
 	/** 次のページ。続きを表示すると加わる */
 	nextStops: OpsContentStop[] = [];
@@ -294,6 +314,8 @@ export class FakeOps {
 	readonly sent: Sent[] = [];
 	/** ほかの担当者が先に対応した項目の ID */
 	readonly taken = new Set<string>();
+	/** 管理者の権限が無い担当者か。登録者の決定だけは、404 で断られる */
+	isSupport = false;
 
 	empty(): void {
 		for (const queue of [this.reports, this.storeReports, this.requests, this.verifications, this.disputes])
@@ -345,6 +367,7 @@ export class FakeOps {
 			this.contents = this.contents.filter(({ id }) => id !== contentId);
 			return this.taken.has(contentId) ? fail(409, "EDITED_BY_OTHERS") : route.fulfill({ status: 204 });
 		}
+		if (head === "disputes" && this.isSupport) return fail(404, "NOT_FOUND");
 		const queue = queues[head]!;
 		if (body?.decision !== "escalate") queue.pending = queue.pending.filter(({ id }) => id !== target);
 		const isReport = head === "content-reports" || head === "store-reports";

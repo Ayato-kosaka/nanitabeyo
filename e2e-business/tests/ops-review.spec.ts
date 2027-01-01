@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expectAccessible, expectTidy } from "../support/checks";
-import { openOps, resolved, stopOf } from "../support/ops";
+import { contentReportOf, openOps, resolved, stopOf } from "../support/ops";
 import { expect, NETWORK_NOISE, test } from "../support/test";
 
 /** #2380 運営の審査。停止の解除・コメントの削除・対応した担当者・対応する理由を見る */
@@ -46,15 +46,16 @@ test("停止中の内容: 停止した理由・日・担当者を示し、投稿
 	// 要対応・対応済みの区別が無い一覧である
 	await expect(page.getByText("要対応", { exact: true })).toHaveCount(0);
 	const rows = page.getByRole("main").getByRole("listitem");
-	await expect(rows).toHaveCount(4);
+	await expect(rows).toHaveCount(5);
 	await expect(rows.first()).toContainText("SNS の投稿・12月23日（水） 停止");
+	await expect(rows.first()).toContainText("唐揚げ");
 	await expect(rows.first()).toContainText("停止した理由: 権利者から申し出があったため");
 	await expect(rows.first().getByRole("link", { name: "投稿を開く" })).toHaveAttribute(
 		"href",
 		"https://www.tiktok.com/@mihon/video/3",
 	);
 	// 記録が無い項目は出さない
-	await expect(rows.last()).not.toContainText(/停止した理由|停止した担当者|記録/);
+	await expect(rows.nth(3)).not.toContainText(/停止した理由|停止した担当者|記録/);
 
 	await rows.first().getByRole("button", { name: "停止を解除する" }).click();
 	const dialog = page.getByRole("alertdialog", { name: "停止を解除しますか？" });
@@ -68,17 +69,88 @@ test("停止中の内容: 停止した理由・日・担当者を示し、投稿
 	await rows.first().getByRole("button", { name: "停止を解除する" }).click();
 	await dialog.getByRole("button", { name: "停止を解除する" }).click();
 	await expect(page.getByText("停止を解除しました")).toBeVisible();
-	await expect(rows).toHaveCount(3);
+	await expect(rows).toHaveCount(4);
 	expect(ops.sent).toEqual([{ method: "DELETE", path: `content-stops/${stopOf(1).id}`, body: null }]);
+});
+
+test("停止中の内容: 写真・動画の行からも、切り取る前の写真と動画を開ける。料理名と種類で見分けられる", async ({
+	page,
+}) => {
+	await openOps(page);
+	await page.goto(`${CONTENTS}?view=stopped`);
+	const rows = page.getByRole("main").getByRole("listitem");
+	for (const [n, texts, link, href] of [
+		[1, ["料理の写真・", "焼き鳥"], "写真を開く", "https://media.example.com/stops/2.webp"],
+		[3, ["料理の動画・", "灯り 二子玉川", "唐揚げ"], "動画を開く", "https://media.example.com/stops/4.mp4"],
+		[4, ["店舗の写真・", "窓側の席"], "写真を開く", "https://media.example.com/stops/5.webp"],
+	] as const) {
+		for (const text of texts) await expect(rows.nth(n)).toContainText(text);
+		await expect(rows.nth(n).getByRole("link")).toHaveCount(1);
+		await expect(rows.nth(n).getByRole("link", { name: link })).toHaveAttribute("href", href);
+	}
 });
 
 test("停止中の内容: 写真・動画は、解除しても自動では表示に戻らないことを示す", async ({ page }) => {
 	await openOps(page);
 	await page.goto(`${CONTENTS}?view=stopped`);
-	await button(page, "停止を解除する").nth(1).click();
 	const dialog = page.getByRole("alertdialog");
-	await expect(dialog).toContainText("の写真・動画は、自動では表示に戻りません。店舗が料理に登録し直すと");
-	await expect(dialog).not.toContainText("再びお客様に表示されます");
+	for (const [n, text] of [
+		[1, "の写真・動画は、自動では表示に戻りません。店舗が料理に登録し直すと"],
+		[4, "の店舗の写真は、自動では表示に戻りません。店舗が「写真」の画面で公開すると"],
+	] as const) {
+		await button(page, "停止を解除する").nth(n).click();
+		await expect(dialog).toContainText(text);
+		await expect(dialog).not.toContainText("再びお客様に表示されます");
+		await inspect(page);
+		await dialog.getByRole("button", { name: "戻る" }).click();
+	}
+});
+
+test("公開中の内容: 停止の前に、解除の可否と方法を種類ごとに示す", async ({ page }) => {
+	await openOps(page);
+	await page.goto(`${CONTENTS}?view=published`);
+	const dialog = page.getByRole("dialog", { name: "掲載を停止しますか？" });
+	const isLiftable = "停止は、「停止中の内容」から解除できます。";
+	for (const [kind, text] of [
+		["料理の写真", isLiftable],
+		["SNS の投稿", isLiftable],
+		["店舗の写真", isLiftable],
+		["お知らせ", "「停止中の内容」には表示されず、解除の操作はありません。店舗は、同じお知らせを再度公開できます。"],
+		["口コミへの返信", "停止を取り消すことはできません。店舗は、再度返信できます。"],
+	] as const) {
+		await card(page, `${kind}・`).getByRole("button", { name: "掲載を停止する" }).click();
+		await expect(dialog).toContainText(`の${kind}は、お客様に表示されなくなります。`);
+		await expect(dialog).toContainText(text);
+		await inspect(page);
+		await dialog.getByRole("button", { name: "閉じる" }).click();
+		await expect(dialog).toHaveCount(0);
+	}
+});
+
+test("登録者の重複: 管理者の権限が無い担当者には、必要な権限を示す。先に処理された場合の通知とは区別する", async ({
+	page,
+	guard,
+}) => {
+	guard.allow(NETWORK_NOISE);
+	const ops = await openOps(page);
+	ops.isSupport = true;
+	await page.goto("/ops/reviews");
+	const target = card(page, "申請した会社へ変更する");
+	const needsAdmin = target.getByText("登録者の決定には、運営の管理者の権限が必要です。");
+	await target.getByRole("button", { name: "現在の登録者を維持する" }).click();
+	await expect(needsAdmin).toBeVisible();
+	await expect(page.getByTestId("toast")).toHaveCount(0);
+	await target.getByRole("button", { name: "申請した会社へ変更する" }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "申請した会社へ変更する" }).click();
+	await expect(page.getByRole("alertdialog")).toHaveCount(0);
+	await expect(needsAdmin).toBeVisible();
+	await expect(page.getByTestId("toast")).toHaveCount(0);
+
+	ops.isSupport = false;
+	ops.taken.add(ops.disputes.pending[0]!.id);
+	await target.getByRole("button", { name: "現在の登録者を維持する" }).click();
+	await expect(page.getByTestId("toast").filter({ hasText: TAKEN })).toBeVisible();
+	await expect(target).toHaveCount(0);
 });
 
 test("停止中の内容: 続きを表示できる。1 件も無い場合は、そのことを示す", async ({ page }) => {
@@ -118,7 +190,11 @@ test("コメントの通報だけに、削除の操作を出す。理由を入�
 	await dialog.getByRole("button", { name: "コメントを削除する" }).click();
 	await expect(page.getByText("コメントを削除しました")).toBeVisible();
 	await expect(target).toHaveCount(0);
-	expect(ops.sent.at(-1)?.body).toEqual({ decision: "remove", note: "宣伝を目的とした書き込みのため" });
+	expect(ops.sent.at(-1)?.body).toEqual({
+		decision: "remove",
+		status: "pending",
+		note: "宣伝を目的とした書き込みのため",
+	});
 });
 
 test("店舗の返信を削除する場合は、理由が店舗に通知されることを示し、運営用メモを引き継がない", async ({ page }) => {
@@ -135,7 +211,11 @@ test("店舗の返信を削除する場合は、理由が店舗に通知され�
 	await reason.fill("事実の確認ができない内容のため");
 	await dialog.getByRole("button", { name: "コメントを削除する" }).click();
 	await expect(page.getByText("コメントを削除しました")).toBeVisible();
-	expect(ops.sent.at(-1)?.body).toEqual({ decision: "remove", note: "事実の確認ができない内容のため" });
+	expect(ops.sent.at(-1)?.body).toEqual({
+		decision: "remove",
+		status: "pending",
+		note: "事実の確認ができない内容のため",
+	});
 });
 
 test("削除済みのコメントへの別の通報は、対応済みにするだけである", async ({ page }) => {
@@ -145,7 +225,23 @@ test("削除済みのコメントへの別の通報は、対応済みにする�
 	await expect(target.getByRole("button")).toHaveText(["対応済みにする"]);
 	await target.getByRole("button", { name: "対応済みにする" }).click();
 	await expect(target).toHaveCount(0);
-	expect(ops.sent.at(-1)?.body).toEqual({ decision: "remove", note: "対応の前に削除済み" });
+	expect(ops.sent.at(-1)?.body).toEqual({ decision: "remove", status: "pending", note: "対応の前に削除済み" });
+});
+
+test("責任者の確認待ちの通報では、画面が表示していた状態を送る。加えたメモは、対応済みの一覧に改行して示す", async ({
+	page,
+}) => {
+	const ops = await openOps(page);
+	ops.reports.done = [
+		contentReportOf(9, { ...resolved, status: "actioned", note: "店舗に電話で確認した\n規約に反するため" }),
+	];
+	await page.goto(CONTENTS);
+	await card(page, "評価 5点中 2点").getByRole("button", { name: "掲載を継続する" }).click();
+	await expect(card(page, "評価 5点中 2点")).toHaveCount(0);
+	expect(ops.sent.at(-1)?.body).toEqual({ decision: "keep", status: "reviewing" });
+	await page.goto(`${CONTENTS}?view=reports&status=done`);
+	const note = page.getByText("店舗に電話で確認した");
+	await expect(note).toHaveCSS("white-space", "pre-line");
 });
 
 test("対応した担当者と日時を示す。記録が無い過去の行では、項目を出さない", async ({ page }) => {
@@ -255,7 +351,7 @@ test("ほかの担当者が先に対応していた場合は、閉じるまで�
 	await button(page, "停止を解除する").first().click();
 	await page.getByRole("alertdialog").getByRole("button", { name: "停止を解除する" }).click();
 	await close();
-	await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(3);
+	await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(4);
 
 	await page.goto("/ops/reviews");
 	await button(page, "差し戻す").first().click();

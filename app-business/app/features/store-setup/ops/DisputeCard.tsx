@@ -22,6 +22,8 @@ export function DisputeCard({ item }: { item: DisputeReview }) {
 		const result = await sendTo("POST", `/v1/admin/disputes/${item.id}/decision`, { decision, note });
 		setIsMoving(false);
 		if (result.ok) showToast({ message: t("decided") });
+		// 登録者の決定は、管理者だけが行える。権限が無い場合も NOT_FOUND を返すため、先に処理された場合と区別する
+		else if (result.code === "NOT_FOUND") setError(t("disputeAdminOnly"));
 		else if (!showTaken(result.code, t)) setError(result.error);
 	};
 	return (
