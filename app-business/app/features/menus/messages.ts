@@ -245,7 +245,6 @@ export const menuMessages = defineMessages(
 		priceNoteHintFixed: "例: 1 本、2 名様から",
 		// 必要に応じて設定する項目
 		details: "説明・アレルギー・持ち帰りなど",
-		detailsList: "見出し、サイズ・追加、掲載する期間、ほかの言語も設定できます",
 		section: "見出し",
 		sectionHint: "メニューの中で、料理をまとめる名前です。",
 		noSection: "見出しなし",
@@ -681,7 +680,6 @@ export const menuMessages = defineMessages(
 		priceNoteHint: "Example: Market price, per skewer, from 2 people",
 		priceNoteHintFixed: "Example: per skewer, from 2 people",
 		details: "Description, allergens, takeout and more",
-		detailsList: "Also heading, sizes and extras, dates shown and other languages",
 		section: "Heading",
 		sectionHint: "Groups dishes on the menu.",
 		noSection: "No heading",

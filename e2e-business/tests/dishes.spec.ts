@@ -553,6 +553,8 @@ test.describe("料理の編集", () => {
 	test("新しく登録する料理では、複製ではなく、2 件に分けて登録することを案内する", async ({ page }) => {
 		const { go } = await openShop(page, 1);
 		await go("/menus/new");
+		// 任意の項目の要約には、設定した内容だけを示す
+		await expect(page.getByText(/^アレルギー: /).filter({ visible: true })).toHaveText("アレルギー: 未確認");
 		await nameField(page).fill("つくね");
 		await decideCategory(page, "つくね");
 		await page.getByRole("button", { name: "ランチの価格を追加する" }).click();

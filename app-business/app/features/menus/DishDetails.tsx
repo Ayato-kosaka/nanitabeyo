@@ -185,8 +185,6 @@ export function DishDetails({
 		...labels,
 		draft.description.trim(),
 	].filter(Boolean);
-	// アレルギーの «未確認» は、設定を省略してよい項目と見分けられるように、常に先頭に示す
-	const summary = [`${t("allergy")}: ${allergy}`, ...set].join(SEPARATOR);
 	return (
 		<details
 			aria-label={t("details")}
@@ -194,11 +192,9 @@ export function DishDetails({
 			<summary className="flex min-h-16 list-none items-center gap-3 px-[18px] py-2.5 max-md:px-4 [&::-webkit-details-marker]:hidden">
 				<span className="flex min-w-0 flex-1 flex-col">
 					<span className="text-section font-bold">{t("details")}</span>
-					{/* 開いた後は、中の各行が同じ内容を示す */}
+					{/* アレルギーの「未確認」は、設定を省略してよい項目と見分けられるように、常に先頭に示す。開いた後は、中の各行が同じ内容を示す */}
 					<span className="line-clamp-2 text-note text-pretty text-ink-3 group-open/all:hidden">
-						{summary}
-						{/* 狭い幅では 2 行になるため、表示しない */}
-						{set.length === 0 && <span className="max-md:hidden">{`${SEPARATOR}${t("detailsList")}`}</span>}
+						{[`${t("allergy")}: ${allergy}`, ...set].join(SEPARATOR)}
 					</span>
 					{hasUnserved && (
 						<span className="text-note font-semibold text-warn group-open/all:hidden">{t("optionsUnserved")}</span>
