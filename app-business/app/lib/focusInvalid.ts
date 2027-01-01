@@ -3,10 +3,13 @@
  *
  * 入力欄は `aria-invalid`、複数の部品をまとめた欄（写真・期間など）は `tabIndex={-1}` と `data-invalid` で示す。
  */
-export function focusFirstInvalid(scope: string) {
+export const focusFirstInvalid = (scope: string) =>
+	focusFirst(`${scope} [aria-invalid='true'], ${scope} [data-invalid='true']`);
+/** 条件に一致する先頭の欄へ移動し、その欄の説明（aria-describedby）が見える位置にする */
+export function focusFirst(selector: string) {
 	// エラーの表示が画面に反映されてから探す
 	requestAnimationFrame(() => {
-		const first = document.querySelector<HTMLElement>(`${scope} [aria-invalid='true'], ${scope} [data-invalid='true']`);
+		const first = document.querySelector<HTMLElement>(selector);
 		if (!first) return;
 		openDetailsOf(first);
 		first.focus();

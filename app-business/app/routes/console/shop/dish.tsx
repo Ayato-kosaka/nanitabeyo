@@ -49,7 +49,7 @@ import { failureMessages } from "../../../features/photos/messages";
 import { useWrite } from "../../../features/photos/useWrite";
 import { isApiError } from "../../../lib/api";
 import { cx } from "../../../lib/cx";
-import { focusFieldIn, focusFirstInvalid } from "../../../lib/focusInvalid";
+import { focusFieldIn, focusFirst, focusFirstInvalid } from "../../../lib/focusInvalid";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import {
@@ -128,6 +128,8 @@ export default function DishScreen() {
 type Conflict = { theirs: ItemDraft; lockNo: number; fields: DraftField[] };
 /** 登録・保存した後の動作 */
 type After = "leave" | "next";
+/** 小数点以下を除いた金額の欄（AmountInput） */
+const ROUNDED = "#main [data-rounded='true']";
 /** 保存していない変更がある間に選択した、画面を離れる操作 */
 type Leaving = "copy" | "remove";
 
@@ -165,6 +167,8 @@ function DishForm({
 	const [hasTried, setHasTried] = useState(false);
 	/** 店舗が確認したランチの価格。別の金額に変更した場合は、再度確認する */
 	const [checkedLunch, setCheckedLunch] = useState<number | null>(null);
+	/** 小数点以下を除いた金額の確認を求めた時点の内容。同じ内容で再度保存した場合は、確認したものとして保存する */
+	const checkedRounding = useRef<ItemDraft | null>(null);
 	/** 変更を取り消した回数。入力欄の開閉も最初の状態に戻す */
 	const [resetCount, setResetCount] = useState(0);
 	const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -330,6 +334,8 @@ function DishForm({
 			const next = draftOf(saved);
 			setBefore(next);
 			setDraft(next);
+			// 確認した金額を保存した後は、再度の確認を求めない
+			checkedRounding.current = next;
 			return;
 		}
 		// 投稿だけを追加した場合は、料理の保存の通知が無い。追加した投稿は元に戻せないため、«元に戻す» を付けない
@@ -341,7 +347,7 @@ function DishForm({
 		await (item ? save(item) : add(after));
 		setIsSaving(false);
 	};
-	const submit = (after: After) => {
+	const submit = (after: After, { isResumed = false }: { isResumed?: boolean } = {}) => {
 		setHasTried(true);
 		const blocking = Object.values(problems).filter((problem) => problem !== "mediaSending");
 		if (blocking.length > 0) {
@@ -349,12 +355,18 @@ function DishForm({
 			setView("form");
 			return focusFirstInvalid("main");
 		}
+		// 小数点以下を除いた金額は、入力した金額と異なる。公開する前に 1 回だけ保存を止め、その欄と理由を示す
+		if (!isResumed && checkedRounding.current !== draft && document.querySelector(ROUNDED)) {
+			checkedRounding.current = draft;
+			setView("form");
+			return focusFirst(ROUNDED);
+		}
 		if (draft.media.some(isSending)) return setWaiting(after);
 		setWaiting(null);
 		void run(after);
 	};
 	useEffect(() => {
-		if (waiting && !isSendingMedia) submit(waiting);
+		if (waiting && !isSendingMedia) submit(waiting, { isResumed: true });
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- 送信の完了だけを契機にする
 	}, [isSendingMedia]);
 

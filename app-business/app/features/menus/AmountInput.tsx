@@ -11,7 +11,8 @@ const withCommas = (value: number | null) => (value === null ? "" : value.toLoca
 /**
  * 金額の欄。全角でもコンマ付きでも入力でき、欄を離れると 1,480 の形に整える。
  *
- * 【設計】小数点を取り除くだけにすると、12.5 が 125 になる。小数点以下は登録せず、入力した文字を残したまま、欄の下に理由を示す
+ * 【設計】小数点を取り除くだけにすると、12.5 が 125 になる。小数点以下は登録せず、入力した文字を残したまま、欄の下に理由を示す。
+ * 欄を離れると 12 に変わるため、data-rounded を付け、保存の前に店舗が確認できるようにする（料理の編集の画面）
  */
 export function AmountInput({
 	value,
@@ -39,6 +40,7 @@ export function AmountInput({
 				{...rest}
 				unit={unit}
 				inputMode="numeric"
+				data-rounded={hasDecimals || undefined}
 				autoComplete="off"
 				aria-describedby={hasDecimals ? noteId : describedBy}
 				value={draft ?? withCommas(value)}
