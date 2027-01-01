@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef } from "react";
 import type { ItemsResult, LayoutInput, MenuCatalog, MenuItemChange, NewMenuItem } from "@shared/contracts/menus";
 import type { MenuItem, MenuSection } from "@shared/domain/menu";
+import { toServiceTime } from "@shared/domain/serviceDate";
 import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
@@ -32,6 +33,12 @@ export const menuKeys = {
 	posts: (storeId: string, itemId: string) => ["menus", storeId, "posts", itemId] as const,
 };
 
+/** デモの料理。営業日は、画面を開いた日とする */
+const demoCatalog = (store: { timeZone: string; dayEndHour: number }): MenuCatalog => ({
+	...DEMO_CATALOG,
+	serviceDate: toServiceTime(new Date(), store.timeZone, store.dayEndHour).serviceDate,
+});
+
 /** 動画の変換中だけ、完了を確認するために読み直す間隔 */
 const CONVERTING_REFETCH_MS = 15_000;
 export const isConverting = (item: Pick<MenuItem, "media">) =>
@@ -44,7 +51,7 @@ export function useMenuCatalog() {
 		// デモの店舗はこの端末の中だけで動く。設定した売り切れが、読み直しで消えないようにする
 		staleTime: isDemo ? Number.POSITIVE_INFINITY : undefined,
 		refetchInterval: ({ state }) => (state.data?.items.some(isConverting) ? CONVERTING_REFETCH_MS : false),
-		queryFn: ({ signal }) => (isDemo ? DEMO_CATALOG : apiFetch(storePath(store.id, "/menu-items"), { signal })),
+		queryFn: ({ signal }) => (isDemo ? demoCatalog(store) : apiFetch(storePath(store.id, "/menu-items"), { signal })),
 	});
 }
 
