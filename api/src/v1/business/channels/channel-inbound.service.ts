@@ -490,13 +490,21 @@ export class ChannelInboundService implements OnModuleInit {
     toldAt?: number,
   ): Promise<ReservationChanges | null> {
     const mapped = await this.links.allMappings(connection, db);
-    const notices = seen.filter(isReadable).map(
-      ({ booking, at, isListed }): Notice => ({
-        wish: wishOf(booking, mapped),
-        at,
-        isListed,
-      }),
-    );
+    const notices = seen
+      .filter(isReadable)
+      // 照合で取り込んだ通知が後から届くことも、送り直されることもある。同じ版は最初に控えたものだけを比べる。
+      // 2 通目を後の時刻の姿とみなすと、その間に届いた店の変更を、客が元に戻したことになる
+      .filter(
+        ({ booking }, index, all) =>
+          booking.revision !== all[index + 1]?.booking.revision,
+      )
+      .map(
+        ({ booking, at, isListed }): Notice => ({
+          wish: wishOf(booking, mapped),
+          at,
+          isListed,
+        }),
+      );
     return changesOf(notices, await this.historyOf(db, target.id), target, {
       sent: await this.sentOf(db, connection, target.external_id!),
       toldAt,

@@ -7,6 +7,7 @@ import type {
 } from '@shared/contracts/channels';
 import { OutboxDispatcher } from '../../src/core/ledger';
 import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
+import { linkOf } from '../../src/v1/business/channels/channel-links.service';
 import {
   ChannelOutboundService,
   DOWN_NOTICE_MS,
@@ -446,7 +447,10 @@ describe('予約の照合', () => {
       booking = await book();
     });
     afterEach(() => jest.restoreAllMocks());
-    const correct = async (changes: { partySize?: number }) => {
+    const correct = async (changes: {
+      partySize?: number;
+      startMs?: number;
+    }) => {
       const mutationId = randomUUID();
       await submit(
         {
@@ -564,6 +568,79 @@ describe('予約の照合', () => {
       await expectLedger(store.at(18), 4);
       await submit({ type: 'batch.undo', batchId });
       await expectBoth(store.at(18), 2);
+    });
+
+    /** サイトが持っている、いまの姿の通知を取っておく。返した関数を呼ぶと届く */
+    const hold = async () => {
+      const row = await api.db.channel_connections.findFirstOrThrow({
+        where: { store_id: store.storeId },
+      });
+      const listed = await api
+        .get(PracticeSiteAdapter)
+        .bookings(linkOf(row), 0);
+      const found = listed.find(
+        ({ externalId }) => externalId === booking.externalId,
+      )!;
+      return () =>
+        api
+          .get(ChannelInboundService)
+          .take(row, { id: randomUUID(), booking: found });
+    };
+
+    // 同じ版の 2 通目を «いまの姿» とみなすと、その前に届いた店の変更を、客が元に戻したことになる
+    describe('照合で取り込んだ通知が、後から届く', () => {
+      it('店がその後に直した人数が残る', async () => {
+        await change({ partySize: 3 });
+        const arrive = await hold();
+        await check();
+        await expectLedger(store.at(18), 3);
+        await correct({ partySize: 4 });
+        await settle();
+        await arrive();
+        await expectBoth(store.at(18), 4);
+      });
+
+      it('新しい予約でも、店がその後に直した日時と人数が残る', async () => {
+        booking = await book({ startMs: store.at(20), isLost: true });
+        const arrive = await hold();
+        await check();
+        const { id: reservationId } = (await reservations()).find(
+          ({ externalId }) => externalId === booking.externalId,
+        )!;
+        booking = { ...booking, reservationId };
+        await correct({ partySize: 4, startMs: store.at(21) });
+        await settle();
+        await arrive();
+        await expectBoth(store.at(21), 4);
+      });
+
+      it('店が取り消し、通知が届いた後に戻しても、店が直した人数が残る', async () => {
+        const press = (action: 'cancel' | 'restore') =>
+          submit({
+            type: 'reservation.action',
+            id: booking.reservationId!,
+            action,
+          });
+        await change({ partySize: 3 });
+        const arrive = await hold();
+        await check();
+        await correct({ partySize: 4 });
+        await settle();
+        await press('cancel');
+        await arrive();
+        await press('restore');
+        await expectBoth(store.at(18), 4);
+      });
+
+      it('照合の一覧に店の人数が載っていても、その人数が残る', async () => {
+        await change({ partySize: 3 });
+        const arrive = await hold();
+        await correct({ partySize: 4 });
+        await settle();
+        await check();
+        await arrive();
+        await expectBoth(store.at(18), 4);
+      });
     });
   });
 
