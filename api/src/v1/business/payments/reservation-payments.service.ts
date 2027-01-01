@@ -23,7 +23,6 @@ import {
 import { LedgerRepository } from '../../../core/ledger';
 import { AppLoggerService } from '../../../core/logger/logger.service';
 import { askGateway, isGatewayError } from './gateway/ask-gateway';
-import { GatewayUnavailableError } from './gateway/payment-gateway';
 import { PaymentGateways } from './gateway/payment-gateways';
 import { PaymentAccounts } from './payment-accounts';
 import { payUrl } from './payment-notices';
@@ -154,8 +153,8 @@ export class ReservationPayments {
     try {
       await this.settlement.chargeFee(fee, money);
     } catch (error) {
-      if (!(error instanceof GatewayUnavailableError)) throw error;
-      // 通ったかどうか分からない。請求中のまま見せ、見回りが同じ鍵で確かめる
+      if (!isGatewayError(error)) throw error;
+      // 通ったかどうか分からない。請求中のまま見せ、見回りが «いまの姿» を確かめて続ける
       this.logger.warn('FeeChargeUnknown', 'ReservationPayments', {
         paymentId: fee.id,
         reason: error.reason,

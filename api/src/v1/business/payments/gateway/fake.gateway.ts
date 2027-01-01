@@ -4,6 +4,7 @@ import type { Prisma } from '../../../../../../shared/prisma/client';
 import type { BusinessTransaction } from '../../../../core/business';
 import {
   type AccountSnapshot,
+  GatewayAccountHiddenError,
   type GatewayDispute,
   type GatewayIntent,
   GatewayRejectedError,
@@ -13,6 +14,8 @@ import {
 } from './payment-gateway';
 
 const DAY = 86_400_000;
+/** 決済会社が鍵を覚えている時間。過ぎた鍵は、新しい依頼として扱われる */
+const KEY_TTL_MS = DAY;
 
 /** 試し用のカードの結果。決済会社が公開しているテスト用のカードと同じ動きにする */
 export const TEST_CARD_RULES: Readonly<
@@ -67,8 +70,9 @@ type FakeIntent = Omit<GatewayIntent, 'refunds'> & {
   isManualCapture: boolean;
   refunds: GatewayIntent['refunds'];
   testCard: TestCard | null;
-  /** 同じ鍵の呼び出しを 2 回効かせない */
-  doneKeys: string[];
+  openedMs: number;
+  /** 効いた鍵と、その時刻。期限の中では、同じ鍵の呼び出しを 2 回効かせない */
+  doneKeys: Record<string, number>;
 };
 type FakeCard = {
   type: 'card';
@@ -80,6 +84,7 @@ type FakeCard = {
 type FakeAccount = AccountSnapshot & {
   type: 'account';
   isBalanceShort?: boolean;
+  isHidden?: boolean;
 };
 type FakeDispute = GatewayDispute & { type: 'dispute' };
 type FakeObject = FakeIntent | FakeCard | FakeAccount | FakeDispute;
@@ -115,25 +120,57 @@ export class FakeGateway implements PaymentGateway, MockControls {
       isManualCapture: input.isManualCapture,
     });
 
-  chargeSaved: PaymentGateway['chargeSaved'] = async (input) => {
-    const opened = await this.openIntent('pi', input.idempotencyKey, {
+  createCharge: PaymentGateway['createCharge'] = (input) =>
+    this.openIntent('pi', input.idempotencyKey, {
       accountId: input.accountId,
       kind: 'payment',
       paymentId: input.tags.paymentId,
       amountMinor: input.amountMinor,
       customerId: input.customerId,
     });
-    return this.chargeCard(
-      { accountId: input.accountId, kind: 'payment', id: opened.id },
-      input.paymentMethodId,
-      input.idempotencyKey,
-    );
-  };
 
-  retryCharge: PaymentGateway['retryCharge'] = (input) =>
-    this.chargeCard(input, input.paymentMethodId, input.idempotencyKey);
+  chargeSaved: PaymentGateway['chargeSaved'] = ({
+    paymentMethodId,
+    idempotencyKey,
+    ...ref
+  }) =>
+    this.changeIntent(ref, idempotencyKey, async (intent, tx) => {
+      // 本物と同じ。終わった支払いは、もう確定できない
+      if (!['requires_card', 'requires_action'].includes(intent.state)) {
+        throw new GatewayRejectedError('payment_intent_unexpected_state');
+      }
+      const card = await this.read<FakeCard>(paymentMethodId, tx);
+      if (!card || card.isDetached) {
+        throw new GatewayRejectedError('payment_method_not_attached');
+      }
+      const rule = TEST_CARD_RULES[card.testCard];
+      const attempts = card.attempts + 1;
+      await this.write(paymentMethodId, { ...card, attempts }, tx);
+      const shown = {
+        card: { brand: rule.brand, last4: rule.last4 },
+        paymentMethodId,
+      };
+      const isPaidNow =
+        !rule.declinesLater ||
+        (rule.declinesLater === 'insufficient_funds' && attempts > 1);
+      if (!isPaidNow) {
+        return {
+          ...shown,
+          state: 'requires_card',
+          failureCode: rule.declinesLater,
+        };
+      }
+      return {
+        ...shown,
+        state: 'succeeded',
+        capturedMinor: intent.amountMinor,
+        failureCode: null,
+        feeMinor: 0,
+      };
+    });
 
   retrieve: PaymentGateway['retrieve'] = async (ref) => {
+    await this.mustSee(ref.accountId);
     const intent = await this.read<FakeIntent>(ref.id);
     if (intent?.type !== 'intent' || intent.accountId !== ref.accountId) {
       throw new GatewayRejectedError('resource_missing');
@@ -176,7 +213,11 @@ export class FakeGateway implements PaymentGateway, MockControls {
         refunds: [
           ...intent.refunds,
           {
-            id: idFrom('re', input.idempotencyKey),
+            // 期限を過ぎた鍵では、もう 1 件の返金になる
+            id: idFrom(
+              're',
+              `${input.idempotencyKey}#${intent.refunds.length}`,
+            ),
             refundId: input.refundId || null,
             amountMinor: input.amountMinor,
             status: account?.isBalanceShort ? 'pending' : 'succeeded',
@@ -187,6 +228,9 @@ export class FakeGateway implements PaymentGateway, MockControls {
 
   setBalanceShort: MockControls['setBalanceShort'] = (id, isBalanceShort) =>
     this.change<FakeAccount>(id, (account) => ({ ...account, isBalanceShort }));
+
+  setHidden: MockControls['setHidden'] = (id, isHidden) =>
+    this.change<FakeAccount>(id, (account) => ({ ...account, isHidden }));
 
   finishRefunds: MockControls['finishRefunds'] = (ref, status) =>
     this.changeIntent(ref, null, (intent) => {
@@ -204,14 +248,19 @@ export class FakeGateway implements PaymentGateway, MockControls {
       };
     });
 
-  detachCard: PaymentGateway['detachCard'] = async ({ paymentMethodId }) => {
+  detachCard: PaymentGateway['detachCard'] = async ({
+    accountId,
+    paymentMethodId,
+  }) => {
+    await this.mustSee(accountId);
     await this.change<FakeCard>(paymentMethodId, (card) => ({
       ...card,
       isDetached: true,
     }));
   };
 
-  retrieveDispute: PaymentGateway['retrieveDispute'] = async (_account, id) => {
+  retrieveDispute: PaymentGateway['retrieveDispute'] = async (account, id) => {
+    await this.mustSee(account);
     const dispute = await this.read<FakeDispute>(id);
     if (!dispute) throw new GatewayRejectedError('resource_missing');
     return dispute;
@@ -226,8 +275,12 @@ export class FakeGateway implements PaymentGateway, MockControls {
     return account;
   };
 
-  retrieveAccount: PaymentGateway['retrieveAccount'] = async (id) =>
-    (await this.read<FakeAccount>(id)) ?? accountIn('disconnected', id);
+  retrieveAccount: PaymentGateway['retrieveAccount'] = async (id) => {
+    const account = await this.read<FakeAccount>(id);
+    return account && !account.isHidden
+      ? account
+      : accountIn('disconnected', id);
+  };
 
   /** 本物の登録の画面は無いので、同じ画面へ戻す。状態は «お試し» の操作で動かす */
   createOnboardingLink: PaymentGateway['createOnboardingLink'] = (input) =>
@@ -297,56 +350,17 @@ export class FakeGateway implements PaymentGateway, MockControls {
     });
   };
 
-  private chargeCard(
-    ref: IntentRef,
-    paymentMethodId: string,
-    key: string,
-  ): Promise<GatewayIntent> {
-    return this.changeIntent(ref, `charge:${key}`, async (intent, tx) => {
-      // 本物と同じ。終わった支払いは、もう確定できない
-      if (!['requires_card', 'requires_action'].includes(intent.state)) {
-        throw new GatewayRejectedError('payment_intent_unexpected_state');
-      }
-      const card = await this.read<FakeCard>(paymentMethodId, tx);
-      if (!card || card.isDetached) {
-        throw new GatewayRejectedError('payment_method_not_attached');
-      }
-      const rule = TEST_CARD_RULES[card.testCard];
-      const attempts = card.attempts + 1;
-      await this.write(paymentMethodId, { ...card, attempts }, tx);
-      const shown = {
-        card: { brand: rule.brand, last4: rule.last4 },
-        paymentMethodId,
-      };
-      const isPaidNow =
-        !rule.declinesLater ||
-        (rule.declinesLater === 'insufficient_funds' && attempts > 1);
-      if (!isPaidNow) {
-        return {
-          ...shown,
-          state: 'requires_card',
-          failureCode: rule.declinesLater,
-        };
-      }
-      return {
-        ...shown,
-        state: 'succeeded',
-        capturedMinor: intent.amountMinor,
-        failureCode: null,
-        feeMinor: 0,
-      };
-    });
-  }
-
+  /** 期限の中の同じ鍵には、本物と同じく、作ったときの返事をそのまま返す */
   private async openIntent(
     prefix: string,
     key: string,
     fields: Pick<FakeIntent, 'accountId' | 'kind' | 'paymentId'> &
       Partial<FakeIntent>,
+    round = 0,
   ): Promise<GatewayIntent> {
-    const id = idFrom(prefix, key);
-    const existing = await this.read<FakeIntent>(id);
-    if (existing) return view(existing);
+    await this.mustSee(fields.accountId);
+    const openedMs = Date.now();
+    const id = idFrom(prefix, round === 0 ? key : `${key}#${round}`);
     const intent: FakeIntent = {
       type: 'intent',
       id,
@@ -364,10 +378,19 @@ export class FakeGateway implements PaymentGateway, MockControls {
       refunds: [],
       isManualCapture: false,
       testCard: null,
-      doneKeys: [],
+      openedMs,
+      doneKeys: {},
       ...fields,
     };
-    await this.write(id, intent);
+    const { count } = await this.transaction.db.provider_events.createMany({
+      data: [rowOf(id, intent)],
+      skipDuplicates: true,
+    });
+    if (count === 0) {
+      const existing = (await this.read<FakeIntent>(id))!;
+      const isKnownKey = openedMs - existing.openedMs < KEY_TTL_MS;
+      if (!isKnownKey) return this.openIntent(prefix, key, fields, round + 1);
+    }
     return view(intent);
   }
 
@@ -379,21 +402,32 @@ export class FakeGateway implements PaymentGateway, MockControls {
       tx: Prisma.TransactionClient,
     ) => Partial<FakeIntent> | Promise<Partial<FakeIntent>>,
   ): Promise<GatewayIntent> {
+    await this.mustSee(ref.accountId);
     return this.transaction.run(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM payments.provider_events WHERE id = ${rowId(ref.id)} FOR UPDATE`;
       const intent = await this.read<FakeIntent>(ref.id, tx);
       if (intent?.type !== 'intent' || intent.accountId !== ref.accountId) {
         throw new GatewayRejectedError('resource_missing');
       }
-      if (key && intent.doneKeys.includes(key)) return view(intent);
+      const now = Date.now();
+      const isDone =
+        key !== null && now - (intent.doneKeys[key] ?? -Infinity) < KEY_TTL_MS;
+      if (isDone) return view(intent);
       const next: FakeIntent = {
         ...intent,
         ...(await work(intent, tx)),
-        doneKeys: key ? [...intent.doneKeys, key] : intent.doneKeys,
+        doneKeys: { ...intent.doneKeys, ...(key ? { [key]: now } : {}) },
       };
       await this.write(ref.id, next, tx);
       return view(next);
     });
+  }
+
+  private async mustSee(accountId: string): Promise<void> {
+    const account = await this.read<FakeAccount>(accountId);
+    if (account?.isHidden) {
+      throw new GatewayAccountHiddenError('account_invalid');
+    }
   }
 
   private async change<T extends FakeObject>(id: string, work: (row: T) => T) {
@@ -418,23 +452,24 @@ export class FakeGateway implements PaymentGateway, MockControls {
     object: FakeObject,
     tx: Prisma.TransactionClient = this.transaction.db,
   ): Promise<void> {
-    const payload = object as unknown as Prisma.InputJsonObject;
+    const row = rowOf(id, object);
     await tx.provider_events.upsert({
-      where: { id: rowId(id) },
-      create: {
-        id: rowId(id),
-        provider: 'mock',
-        type: 'mock.object',
-        payload,
-        processed_at: new Date(),
-      },
-      update: { payload },
+      where: { id: row.id },
+      create: row,
+      update: { payload: row.payload },
       select: { id: true },
     });
   }
 }
 
 const rowId = (id: string) => `mock:${id}`;
+const rowOf = (id: string, object: FakeObject) => ({
+  id: rowId(id),
+  provider: 'mock',
+  type: 'mock.object',
+  payload: object as unknown as Prisma.InputJsonObject,
+  processed_at: new Date(),
+});
 const idFrom = (prefix: string, key: string) =>
   `${prefix}_mock_${createHash('sha256').update(key).digest('hex').slice(0, 24)}`;
 
@@ -444,6 +479,7 @@ function view(intent: FakeIntent): GatewayIntent {
     accountId: _accountId,
     isManualCapture: _isManualCapture,
     testCard: _testCard,
+    openedMs: _openedMs,
     doneKeys: _doneKeys,
     ...rest
   } = intent;

@@ -21,21 +21,16 @@ import { AppLoggerService } from '../../../core/logger/logger.service';
 import { GuestStores } from '../../guest-booking/guest-stores';
 import { textOf } from './booking-payments';
 import { askGateway } from './gateway/ask-gateway';
-import {
-  classifyFailure,
-  type GatewayIntent,
-  GatewayUnavailableError,
-} from './gateway/payment-gateway';
+import { classifyFailure, type GatewayIntent } from './gateway/payment-gateway';
 import { PaymentGateways } from './gateway/payment-gateways';
 import { toPolicy } from './payment-policies';
 import {
-  MAX_TRIES,
   type PaymentRecord,
   PaymentsStore,
   type ReservationMoney,
   visitOf,
 } from './payments.store';
-import { kindOf, Settlement, tagsOf } from './settlement.service';
+import { isClosed, kindOf, Settlement, tagsOf } from './settlement.service';
 
 export type GuestOrigin = { ip: string; userAgent: string | null };
 type Opened = { payment: PaymentRecord; money: ReservationMoney };
@@ -154,17 +149,16 @@ export class GuestPayService {
             // 席が決まってから確定する。決まらなければ、請求の跡を残さずに放せる
             isManualCapture: !isFee,
           });
-    for (let count = 0; count < MAX_TRIES; count++) {
-      const latest = await this.store.find({ id: payment.id });
-      if (latest?.status === 'cancelled' || latest?.status === 'failed') {
-        // 作っている間に、店が免除した・客が選び直した。払える状態を残さない
-        await gateway.cancel({ ...ref, id: intent.id });
-        throw conflict('PAYMENT_STATE_CHANGED');
-      }
-      if (!latest || latest.intentId) return intent;
-      if (await this.settlement.apply(latest, intent)) return intent;
+    const latest = await this.settlement.keepIntent(payment.id, intent);
+    if (isClosed(latest)) {
+      // 作っている間に、店が免除した・客が選び直した。払える状態を残さない
+      await gateway.cancel({ ...ref, id: intent.id });
+      throw conflict('PAYMENT_STATE_CHANGED');
     }
-    throw new GatewayUnavailableError('ROW_BUSY');
+    // 客に渡すのは、行に書いた番号の入力欄だけ。ほかの番号で払われると、受け取ったことが残らない
+    return latest.intentId === intent.id
+      ? intent
+      : gateway.retrieve({ ...ref, id: latest.intentId! });
   }
 
   private async agree(

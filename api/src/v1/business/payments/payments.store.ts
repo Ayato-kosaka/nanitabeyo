@@ -598,16 +598,16 @@ export class PaymentsStore {
 
   // ---- 決済会社へ頼むことの控え ----
 
-  /** 呼ぶ前に残す。途中で落ちても、見回りが拾ってやり直せる */
+  /** 呼ぶ前に残し、何回目かを返す。途中で落ちても、見回りが拾ってやり直せる */
   async noteOperation(
     paymentId: string,
     kind: 'create_intent' | 'capture' | 'cancel' | 'refund' | 'detach_card',
     key: string,
     options: { amountMinor?: number; requestedBy?: string | null } = {},
     tx: Tx = this.transaction.db,
-  ): Promise<void> {
+  ): Promise<number> {
     const now = Date.now();
-    await tx.operations.upsert({
+    const { attempts } = await tx.operations.upsert({
       where: { idempotency_key: key },
       create: {
         payment_id: paymentId,
@@ -625,8 +625,9 @@ export class PaymentsStore {
         next_attempt_at: new Date(now + RETRY_AFTER_MS),
         updated_at: new Date(now),
       },
-      select: { id: true },
+      select: { attempts: true },
     });
+    return attempts;
   }
 
   /** これから送る請求。送る前に止まっても、見回りが拾う */

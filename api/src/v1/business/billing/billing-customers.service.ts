@@ -13,7 +13,10 @@ import {
   notFound,
 } from '../../../core/business';
 import { askGateway } from '../payments/gateway/ask-gateway';
-import { GatewayRejectedError } from '../payments/gateway/payment-gateway';
+import {
+  GatewayAccountHiddenError,
+  GatewayRejectedError,
+} from '../payments/gateway/payment-gateway';
 import type { BillingGateway, CardSetup } from './gateway/billing-gateway';
 import { BillingGateways } from './gateway/billing-gateways';
 import { problemOf } from './billing-problem';
@@ -200,7 +203,10 @@ export class BillingCustomers {
     const { row } = await this.load(organizationId);
     const setup = await askGateway(() =>
       gateway.readCardSetup(setupId).catch((error: unknown) => {
-        if (error instanceof GatewayRejectedError) return null;
+        const isUnknownSetup =
+          error instanceof GatewayRejectedError ||
+          error instanceof GatewayAccountHiddenError;
+        if (isUnknownSetup) return null;
         throw error;
       }),
     );

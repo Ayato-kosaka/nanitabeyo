@@ -1,11 +1,11 @@
 import Stripe = require('stripe');
 import {
   type AccountSnapshot,
+  GatewayAccountHiddenError,
   type GatewayDispute,
   type GatewayIntent,
   GatewayRejectedError,
   GatewayUnavailableError,
-  type IntentRef,
   type IntentState,
   type PaymentGateway,
   type PaymentTags,
@@ -36,7 +36,7 @@ export const stripeClient = (secretKey: string, server: StripeServer = {}) =>
  *
  * 【設計】
  * - 自動の再試行は SDK に任せる（つながらない・500 のときだけ。idempotencyKey があるので二重にならない）。
- * - カードが断られたときの例外には、断られた支払いが付いてくる。それを «いまの姿» として返す。
+ * - カードが断られたときは例外になる。断られた支払いを取り直し、«いまの姿» として返す。
  *   例外の文は客の情報を含みうるので、記録するのは code だけ。
  */
 export class StripeGateway implements PaymentGateway {
@@ -91,36 +91,41 @@ export class StripeGateway implements PaymentGateway {
       return readPayment(intent);
     });
 
-  chargeSaved: PaymentGateway['chargeSaved'] = (input) =>
-    this.charge(input.accountId, () =>
-      this.stripe.paymentIntents.create(
+  createCharge: PaymentGateway['createCharge'] = (input) =>
+    guard(async () => {
+      const intent = await this.stripe.paymentIntents.create(
         {
           amount: input.amountMinor,
           currency: input.currency.toLowerCase(),
           customer: input.customerId,
-          payment_method: input.paymentMethodId,
           allowed_payment_method_types: CARD_ONLY,
-          off_session: true,
-          confirm: true,
           metadata: { ...metadataOf(input.tags), purpose: 'cancellation_fee' },
           expand: EXPAND_PAYMENT,
         },
         on(input.accountId, input.idempotencyKey),
-      ),
-    );
+      );
+      return readPayment(intent);
+    });
 
-  retryCharge: PaymentGateway['retryCharge'] = (input) =>
-    this.charge(input.accountId, () =>
-      this.stripe.paymentIntents.confirm(
-        input.id,
-        {
-          payment_method: input.paymentMethodId,
-          off_session: true,
-          expand: EXPAND_PAYMENT,
-        },
-        on(input.accountId, input.idempotencyKey),
-      ),
-    );
+  chargeSaved: PaymentGateway['chargeSaved'] = (input) =>
+    guard(async () => {
+      try {
+        const intent = await this.stripe.paymentIntents.confirm(
+          input.id,
+          {
+            payment_method: input.paymentMethodId,
+            off_session: true,
+            expand: EXPAND_PAYMENT,
+          },
+          on(input.accountId, input.idempotencyKey),
+        );
+        return readPayment(intent);
+      } catch (error) {
+        // カードが断られた。断られた理由は、支払いの «いまの姿» に付いている
+        if (!(error instanceof Stripe.errors.StripeCardError)) throw error;
+        return this.retrieve(input);
+      }
+    });
 
   retrieve: PaymentGateway['retrieve'] = (ref) =>
     guard(async () =>
@@ -310,24 +315,6 @@ export class StripeGateway implements PaymentGateway {
         on(accountId),
       );
     });
-
-  private async charge(
-    accountId: string,
-    call: () => Promise<Stripe.PaymentIntent>,
-  ): Promise<GatewayIntent> {
-    return guard(async () => {
-      try {
-        return readPayment(await call());
-      } catch (error) {
-        const failed = (error as { payment_intent?: { id?: string } })
-          .payment_intent?.id;
-        if (!(error instanceof Stripe.errors.StripeCardError) || !failed) {
-          throw error;
-        }
-        return this.retrieve({ accountId, kind: 'payment', id: failed });
-      }
-    });
-  }
 }
 
 const on = (accountId: string, idempotencyKey?: string) => ({
@@ -348,13 +335,20 @@ const isGone = (error: unknown) =>
     codeOf(error) ?? '',
   );
 
-/** 例外を 2 つに分ける。やり直せば通るものと、通らないもの。文は捨てる */
+/** 当社の鍵では、その口座に触れない。頼んだことが前に実行されていても、同じ答えになる */
+const isHidden = (error: InstanceType<typeof Stripe.errors.StripeError>) =>
+  error.statusCode === 401 ||
+  error.statusCode === 403 ||
+  error.code === 'account_invalid';
+
+/** 例外を «結果が分からない»（届かない・口座が見えない）と «実行しないと断られた» に分ける。文は捨てる */
 export async function guard<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
     if (!(error instanceof Stripe.errors.StripeError)) throw error;
     const code = codeOf(error) ?? error.type;
+    if (isHidden(error)) throw new GatewayAccountHiddenError(code);
     const status = error.statusCode ?? 0;
     const isTemporary =
       error instanceof Stripe.errors.StripeConnectionError ||

@@ -18,6 +18,7 @@ import {
 } from './payment-notices';
 import {
   classifyFailure,
+  GatewayAccountHiddenError,
   type GatewayIntent,
   GatewayRejectedError,
   GatewayUnavailableError,
@@ -58,7 +59,7 @@ const MAX_STEPS = 12;
 /** 店の残高が足りないなど、断られたことをもう一度頼むまでの間 */
 const REJECTED_RETRY_MS = 6 * 3_600_000;
 const PAYMENT_ACTOR: ActorContext = { kind: 'system', job: 'payment' };
-/** 請求の返事。intent が null なのは、支払いを作れずに断られたとき */
+/** 請求の返事。intent が null なのは、請求を受け付けてもらえなかったとき */
 type ChargeAnswer = { intent: GatewayIntent | null; code: string | null };
 type RefundTarget = Pick<PaymentRecord, 'id' | 'storeId' | 'reservationId'>;
 type FeeOptions = {
@@ -77,6 +78,10 @@ type FeeOptions = {
  * 【設計】客の画面・店の画面・決済会社の通知・台帳の変化・見回りの、どこからでも同じ `settle` を呼ぶ。
  * 読む → 決める（settlement.ts）→ 1 つだけする → 読み直す、を «することが無い» まで繰り返す。
  * 決済会社はトランザクションの外で呼び、同じことを 2 回頼んでも 1 回しか効かない鍵を付ける。
+ *
+ * お金が動く頼みの結果は «実行された»«断られた»«分からない» の 3 つに分ける。分からないもの（届かない・返事が来ない・
+ * 口座が見えない）は GatewayUnavailableError のまま投げ、失敗と書かず、客にも店にも頼まない。見回りが «いまの姿» を
+ * 取り直し、確かめられた後に続ける（#2363）。
  */
 @Injectable()
 export class Settlement {
@@ -199,77 +204,81 @@ export class Settlement {
       return attempts === null ? null : { fee: latest.fee, attempts };
     });
     if (!claim) return;
-    const answer = await this.askCharge(claim.fee, money.main, claim.attempts);
-    await this.noteCharge(claim.fee, answer, claim.attempts);
+    const { attempts } = claim;
+    const reply = await this.askCharge(claim.fee, money.main, attempts);
+    if (reply) await this.noteCharge(reply.fee, reply.answer, attempts);
   }
 
-  /** 預かったカードへの請求を頼む。断られても例外にせず、返事として返す */
+  /**
+   * 預かったカードへの請求を頼む。断られても例外にせず、返事として返す。ほかの処理が終わらせていれば null。
+   * 支払いを作り、番号を書き留めてから、お金を動かす。途中で止まると、作っただけの支払いが決済会社に残ることがあるが、
+   * 請求するのは行に番号を書いた 1 つだけなので、2 回受け取ることは無い
+   */
   private async askCharge(
     fee: PaymentRecord,
     main: PaymentRecord | null,
     attempts: number,
-  ): Promise<ChargeAnswer> {
+  ): Promise<{ fee: PaymentRecord; answer: ChargeAnswer } | null> {
+    const { customerId, paymentMethodId } = main ?? {};
+    if (!customerId || !paymentMethodId) {
+      return { fee, answer: { intent: null, code: 'payment_method_missing' } };
+    }
     const gateway = this.gateways.of(fee.provider);
+    if (!fee.intentId) {
+      try {
+        const intent = await gateway.createCharge({
+          accountId: fee.accountId,
+          tags: tagsOf(fee),
+          amountMinor: fee.amountMinor,
+          currency: fee.currency,
+          customerId,
+          idempotencyKey: chargeKey(fee),
+        });
+        fee = await this.keepIntent(fee.id, intent);
+      } catch (error) {
+        return { fee, answer: refusalOf(error) };
+      }
+      if (fee.status !== 'pending') return null;
+    }
+    const ref = {
+      accountId: fee.accountId,
+      kind: 'payment' as const,
+      id: fee.intentId!,
+    };
+    // 前の返事を受け取れなかっただけで、もう答えが出ていることがある
+    const current = await gateway.retrieve(ref);
+    const isAnswered =
+      current.state !== 'requires_card' ||
+      (attempts === 1 && current.failureCode !== null);
+    if (isAnswered) return { fee, answer: answerOf(current) };
     try {
-      if (!main?.customerId || !main.paymentMethodId) {
-        throw new GatewayRejectedError('payment_method_missing');
-      }
-      const { customerId, paymentMethodId } = main;
-      if (!fee.intentId) {
-        return answerOf(
-          await gateway.chargeSaved({
-            accountId: fee.accountId,
-            tags: tagsOf(fee),
-            amountMinor: fee.amountMinor,
-            currency: fee.currency,
-            customerId,
-            paymentMethodId,
-            idempotencyKey: chargeKey(fee),
-          }),
-        );
-      }
-      const ref = {
-        accountId: fee.accountId,
-        kind: 'payment' as const,
-        id: fee.intentId,
-      };
-      const current = await gateway.retrieve(ref);
-      // 前の返事を受け取れなかっただけで、もう通っていることがある。
-      // 1 回目の請求は支払いを作るのと同時に答えが出るので、番号があれば、いまの姿が返事になる
-      if (current.state !== 'requires_card' || attempts === 1) {
-        return answerOf(current);
-      }
-      return answerOf(
-        await gateway.retryCharge({
-          ...ref,
-          paymentMethodId,
-          idempotencyKey: `pay_${fee.id}:attempt:${attempts}`,
-        }),
-      );
+      const intent = await gateway.chargeSaved({
+        ...ref,
+        paymentMethodId,
+        idempotencyKey: `pay_${fee.id}:attempt:${attempts}`,
+      });
+      return { fee, answer: answerOf(intent) };
     } catch (error) {
-      if (!(error instanceof GatewayRejectedError)) throw error;
+      const refusal = refusalOf(error);
       // 断りの理由からは、客がまだ払えるかどうかが分からない（取り消した支払いも、試し直すと断られる）。
       // 終わった支払いなら、いまの姿を返事にする
-      const current = await this.lookAt(fee);
-      return current && isOver(current)
-        ? answerOf(current)
-        : { intent: null, code: error.reason };
+      const latest = await gateway.retrieve(ref);
+      return { fee, answer: isOver(latest) ? answerOf(latest) : refusal };
     }
   }
 
-  /** 決済会社の «いまの姿»。まだ支払いが無い・口座の接続が切れていて見えないなら null */
-  private async lookAt(record: PaymentRecord): Promise<GatewayIntent | null> {
-    if (!record.intentId) return null;
-    try {
-      return await this.gateways.of(record.provider).retrieve({
-        accountId: record.accountId,
-        kind: kindOf(record),
-        id: record.intentId,
-      });
-    } catch (error) {
-      if (!(error instanceof GatewayRejectedError)) throw error;
-      return null;
+  /**
+   * 作った支払いの番号を書き留め、いまの行を返す。先に別の番号が付いていれば、そちらを使う。終わった行には書かない。
+   * お金が動く入口（預かったカードへの請求・客の入力欄）は、この後にだけ開く。番号があれば、返事が届かなくても
+   * «いまの姿» を確かめられる
+   */
+  async keepIntent(id: string, intent: GatewayIntent): Promise<PaymentRecord> {
+    for (let count = 0; count < MAX_TRIES; count++) {
+      const record = (await this.store.find({ id }))!;
+      if (record.intentId || isClosed(record)) return record;
+      await this.apply(record, intent);
     }
+    throw new GatewayUnavailableError('ROW_BUSY');
   }
 
   /** 請求の返事を、次にすること・客への連絡と一緒に残す */
@@ -583,7 +592,18 @@ export class Settlement {
     if (failure && Date.now() < failure.atMs + REJECTED_RETRY_MS) return false;
     // 断られた鍵でもう一度呼ぶと、決済会社は同じ «断り» を返し続ける。間をあけて、新しい鍵で頼む
     const callKey = failure ? `${key}:${failure.count}` : key;
-    await this.store.noteOperation(record.id, kind, callKey, { amountMinor });
+    const attempts = await this.store.noteOperation(record.id, kind, callKey, {
+      amountMinor,
+    });
+    if (attempts > 1) {
+      // 前に頼んだ結果が分からない。もう済んでいれば、頼み直さない
+      const latest = (await this.refresh(record.id))!;
+      if (isDifferent(record, latest)) {
+        await this.store.finishOperation(callKey, { status: 'done' });
+        return true;
+      }
+      record = latest;
+    }
     const ref = {
       accountId: record.accountId,
       kind: kindOf(record),
@@ -649,7 +669,10 @@ export class Settlement {
         });
       } catch (error) {
         // 口座の接続が切れていると外せない。その口座からは、もう誰も請求できない
-        if (!(error instanceof GatewayRejectedError)) throw error;
+        const isGone =
+          error instanceof GatewayRejectedError ||
+          error instanceof GatewayAccountHiddenError;
+        if (!isGone) throw error;
       }
       await this.store.finishOperation(key, { status: 'done' });
     }
@@ -771,7 +794,7 @@ export class Settlement {
       code: reason,
     });
     // 店が決済会社の画面で先に返していても断られる。取り直してから、店に頼むかを決める
-    await this.refreshIfVisible(payment.id);
+    await this.refresh(payment.id);
     await this.commit(payment.storeId, async (tx) => {
       const isRefused = await this.store.refuseRefund(tx, refund.id);
       await this.store.finishOperation(
@@ -804,8 +827,9 @@ export class Settlement {
   }
 
   /**
-   * 番を取れたときだけ扱う。決済会社は鍵を 1 日ほどで忘れるので、先に «いまの姿» を取り直し、返っていないことを確かめる。
-   * 確かめた後、いまも返すことになっていれば同じ鍵で送り直し、なっていなければやめる。終わらせられなければ false
+   * 番を取れたときだけ扱う。決済会社は鍵を 1 日ほどで忘れるので、先に «いまの姿» を取り直し、返っていないことを確かめる
+   * （取り直せなければ例外のまま止まる。確かめられないまま送り直しても、やめても、合わせて 2 回返すことがある）。
+   * 確かめた後、いまも返すことになっていれば同じ鍵で送り直し、なっていなければやめる。ほかの処理が扱っていれば false
    */
   private async resumeRefund(
     payment: RefundTarget,
@@ -817,7 +841,7 @@ export class Settlement {
       return this.store.claimRefund(tx, payment.id, refund);
     });
     if (!isOurs) return false;
-    const isVisible = await this.refreshIfVisible(payment.id);
+    await this.refresh(payment.id);
     const next = await this.transaction.run(async (tx) => {
       await this.ledger.lockStore(tx, payment.storeId);
       const waiting = await this.store.waitingRefunds(payment.id, tx);
@@ -826,8 +850,6 @@ export class Settlement {
         return 'done' as const;
       }
       if (await this.isDue(tx, payment, refund)) return 'send' as const;
-      // 返っていないことを確かめられないまま «やめた» にすると、次の返金と合わせて 2 回返すことがある
-      if (!isVisible) return 'unknown' as const;
       await this.store.refuseRefund(tx, refund.id);
       await this.store.finishOperation(
         key,
@@ -837,7 +859,7 @@ export class Settlement {
       return 'done' as const;
     });
     if (next === 'send') await this.sendRefund(payment, refund);
-    return next !== 'unknown';
+    return true;
   }
 
   private async isDue(
@@ -846,17 +868,6 @@ export class Settlement {
     { dueKey }: WaitingRefund,
   ): Promise<boolean> {
     return isDueRefund(id, dueKey, (await this.store.load(reservationId, tx))!);
-  }
-
-  /** 取り直す。口座の接続が切れていて見えないなら、何も変えずに false */
-  private async refreshIfVisible(paymentId: string): Promise<boolean> {
-    try {
-      await this.refresh(paymentId);
-      return true;
-    } catch (error) {
-      if (!(error instanceof GatewayRejectedError)) throw error;
-      return false;
-    }
   }
 
   // ---- キャンセル料 ----
@@ -1088,6 +1099,9 @@ const LINK_EXPIRED = { status: 'failed', failure_code: 'link_expired' };
 const NOT_OWED = { status: 'cancelled', failure_code: SUPERSEDED };
 const isOpen = ({ status }: Pick<PaymentRecord, 'status'>) =>
   OPEN_STATUSES.includes(status);
+/** こちらでやめた・期限が切れた。この行では、もう払えない */
+export const isClosed = ({ status }: Pick<PaymentRecord, 'status'>) =>
+  status === 'cancelled' || status === 'failed';
 /** 決済会社の側で、もうカードの入力も試し直しも受け付けない */
 const isOver = ({ state }: GatewayIntent) =>
   state === 'succeeded' || state === 'processing' || state === 'cancelled';
@@ -1103,6 +1117,11 @@ const answerOf = (intent: GatewayIntent): ChargeAnswer => ({
   intent,
   code: intent.failureCode,
 });
+/** 断られたことだけを返事にする。結果が分からない失敗は、例外のまま */
+const refusalOf = (error: unknown): ChargeAnswer => {
+  if (!(error instanceof GatewayRejectedError)) throw error;
+  return { intent: null, code: error.reason };
+};
 /** キャンセル料を請求できる最後の時刻 */
 export const claimEndMs = (money: ReservationMoney) =>
   money.reservation.startMs + FEE_CLAIM_MS;
