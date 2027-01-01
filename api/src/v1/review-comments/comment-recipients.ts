@@ -3,7 +3,8 @@ import {
   type CommentNoticeKind,
 } from '@shared/domain/reviewComment';
 import { Prisma, type PrismaClient } from '../../../../shared/prisma/client';
-import { IS_SHOWN_COMMENT, isBlockedBetween } from './shown-comments';
+import { isBlockedBetween } from '../user-blocks/user-blocks';
+import { IS_SHOWN_COMMENT } from './shown-comments';
 
 type Db = Pick<PrismaClient, '$queryRaw'>;
 
@@ -13,6 +14,7 @@ type Db = Pick<PrismaClient, '$queryRaw'>;
  * 【設計】
  * - 1 人に 1 件だけを知らせる。両方に当たる人には「返信」として知らせる。
  * - 自分が書いたもの、退会した人、ブロックした相手のもの、表示されていないコメントは知らせない。相手は、送る直前に読む。
+ *   レビューの投稿者とブロックの関係にある人には、レビューごと表示していないため、返信も知らせない（#2402）。
  */
 export function findCommentRecipients(
   db: Db,
@@ -30,7 +32,8 @@ export function findCommentRecipients(
     JOIN users recipient ON recipient.id = told.user_id AND recipient.deleted_at IS NULL
     WHERE comment.id = ${commentId}::uuid AND ${IS_SHOWN_COMMENT}
       AND told.user_id <> comment.written_by
-      AND NOT ${isBlockedBetween(Prisma.sql`told.user_id`)}
+      AND NOT ${isBlockedBetween(Prisma.sql`told.user_id`, Prisma.sql`comment.user_id`)}
+      AND NOT ${isBlockedBetween(Prisma.sql`told.user_id`, Prisma.sql`review.user_id`)}
     ORDER BY told.user_id, told.priority`;
 }
 
@@ -58,5 +61,6 @@ export function findNotifiedComments(
     FROM dish_review_comments comment
     JOIN dish_reviews review ON review.id = comment.dish_review_id AND review.deleted_at IS NULL
     WHERE comment.id = ANY(${commentIds}::uuid[]) AND ${IS_SHOWN_COMMENT}
-      AND NOT ${isBlockedBetween(Prisma.sql`${userId}::uuid`)}`;
+      AND NOT ${isBlockedBetween(Prisma.sql`${userId}::uuid`, Prisma.sql`comment.user_id`)}
+      AND NOT ${isBlockedBetween(Prisma.sql`${userId}::uuid`, Prisma.sql`review.user_id`)}`;
 }

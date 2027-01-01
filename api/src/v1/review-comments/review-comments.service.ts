@@ -17,6 +17,8 @@ import { RemoteConfigService } from '../../core/remote-config/remote-config.serv
 import { PrismaService } from '../../prisma/prisma.service';
 import { STORE_NAME, storeNameOf } from '../business/stores/store-name';
 import { NOT_AUTHORED_BY_DELETED_USER } from '../dish-media/deleted-user-filter';
+import { whereReviewsExcept } from '../user-blocks/user-blocks';
+import { UserBlocks } from '../user-blocks/user-blocks.service';
 import { UsersAssembler } from '../users/users.assembler';
 import { commentNoticeKey, findCommentRecipients } from './comment-recipients';
 import { type CommentRow, isShownTo, readComments } from './shown-comments';
@@ -38,6 +40,7 @@ export class ReviewCommentsService {
     private readonly assembler: UsersAssembler,
     private readonly cloudTasks: CloudTasksService,
     private readonly logger: AppLoggerService,
+    private readonly blocks: UserBlocks,
   ) {}
 
   private get db() {
@@ -51,7 +54,7 @@ export class ReviewCommentsService {
   ): Promise<QueryDishReviewCommentsResponse> {
     if (!(await this.remoteConfig.areReviewCommentsPublic()))
       return { data: [], nextCursor: null };
-    await this.assertReview(reviewId);
+    await this.assertReview(reviewId, viewerId);
     const { rows, nextCursor } = await readComments(
       this.db,
       reviewId,
@@ -68,7 +71,7 @@ export class ReviewCommentsService {
   ): Promise<DishReviewComment> {
     if (!(await this.remoteConfig.areReviewCommentsPublic()))
       throw new NotFoundException('Review comments are not available');
-    await this.assertReview(reviewId);
+    await this.assertReview(reviewId, userId);
     const parentCommentId = input.parentCommentId ?? null;
     if (
       parentCommentId &&
@@ -134,12 +137,17 @@ export class ReviewCommentsService {
     return { id: commentId };
   }
 
-  private async assertReview(reviewId: string): Promise<void> {
+  /** #2402 ブロックの関係にある人のレビューは、削除されたレビューと同じ応答にする */
+  private async assertReview(
+    reviewId: string,
+    viewerId: string,
+  ): Promise<void> {
     const review = await this.db.dish_reviews.count({
       where: {
         id: reviewId,
         deleted_at: null,
         ...NOT_AUTHORED_BY_DELETED_USER,
+        ...whereReviewsExcept(await this.blocks.of(viewerId)),
       },
     });
     if (review === 0) throw new NotFoundException('Review not found');
