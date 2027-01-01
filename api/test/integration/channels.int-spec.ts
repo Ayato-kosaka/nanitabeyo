@@ -7,6 +7,7 @@ import type {
   PracticeSite,
   PracticeSiteInput,
 } from '@shared/contracts/channels';
+import type { InboxList } from '@shared/contracts/inbox';
 import { BusinessTransaction } from '../../src/core/business';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
@@ -226,6 +227,24 @@ describe('サイトから届いた予約', () => {
     expect(await reservations(nextDay(DATE))).toMatchObject([
       { externalId: 'S-1', status: 'confirmed' },
     ]);
+  });
+
+  // #2364 元の日に戻した時点では満席なので、卓の案内が 1 件出る。取り直した日で卓が決まれば、もう要らない
+  it('満席の日から別の日に取り直して卓が決まると、«空いている卓が無い» の案内は残らない', async () => {
+    const id = await connectionId();
+    const inbound = api.get(ChannelInboundService);
+    const openSeating = async () =>
+      (
+        await store.manager.call<InboxList>('get', store.path('/inbox'))
+      ).data.items.filter(({ kind }) => kind === 'overlap');
+    await inbound.receive(id, wire({ version: 1, adults: 4 }));
+    await inbound.receive(id, wire({ version: 2, state: 'CANCEL' }));
+    for (let i = 0; i < 2; i++) await book({ partySize: 4 });
+    const visit_at = new Date(store.at(18, 0, nextDay(DATE))).toISOString();
+    await inbound.receive(id, wire({ version: 3, adults: 4, visit_at }));
+    const [moved] = await reservations(nextDay(DATE));
+    expect(moved).toMatchObject({ externalId: 'S-1', isUnassigned: false });
+    expect(await openSeating()).toEqual([]);
   });
 
   it('店が日付を直した予約にも、サイトの人数の変更が入る', async () => {

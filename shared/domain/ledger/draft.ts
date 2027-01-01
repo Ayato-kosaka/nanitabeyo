@@ -78,6 +78,8 @@ export function isSame(a: unknown, b: unknown): boolean {
 }
 
 type RowMap = Record<string, unknown>;
+/** 卓の無い予約の知らせ（payload.code） */
+const UNSEATED: ReadonlySet<unknown> = new Set(["unassigned", "seated_without_table"]);
 
 export class Draft {
 	state: LedgerState;
@@ -87,6 +89,7 @@ export class Draft {
 	private readonly kinds = new Map<string, { kind: LedgerEventKind; actor?: LedgerActor }>();
 	private readonly notes = new Map<string, Record<string, FieldChange>>();
 	private readonly owned = new Set<string>();
+	private readonly reseated = new Set<string>();
 
 	constructor(
 		readonly original: LedgerState,
@@ -180,6 +183,7 @@ export class Draft {
 		else seats[reservationId] = rows;
 		const isUnassigned = isLive && rows.length === 0;
 		if (r.isUnassigned !== isUnassigned) this.update("reservations", reservationId, { isUnassigned });
+		this.reseated.add(reservationId);
 	}
 	/** ステータスが変わったあとに、卓を押さえる・空けるを合わせる */
 	refreshSeats(reservationId: string): void {
@@ -217,7 +221,22 @@ export class Draft {
 		});
 	}
 
+	/**
+	 * #2364 卓が決まった予約の «空いている卓が無い» の知らせを閉じる。卓を決める操作ごとに閉じると、書き忘れた操作
+	 * （日時の変更・元に戻す）の後に、済んだ知らせが残る。卓は決まったが重なっている知らせは、まだ対応が要るので残す
+	 */
+	private closeUnseated(): void {
+		for (const item of Object.values(this.state.inbox)) {
+			const { reservationId: id, payload } = item;
+			if (item.status !== "open" || item.kind !== "overlap" || !UNSEATED.has(payload.code)) continue;
+			const r = id && this.reseated.has(id) ? this.state.reservations[id] : undefined;
+			if (r && isOccupying(r.status) && tableIdsOf(this.state, r.id).length > 0) this.closeInbox(item.id);
+		}
+	}
+
 	finish(): { patch: PatchOp[]; events: LedgerEvent[]; state: LedgerState } {
+		// 途中で外して置き直す操作があるので、全部を終えた姿で見る
+		if (this.reseated.size > 0) this.closeUnseated();
 		const patch: PatchOp[] = [];
 		const events: LedgerEvent[] = [];
 		// 参照される側（予約）を先に書く

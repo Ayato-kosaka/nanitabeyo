@@ -229,6 +229,42 @@ test("提携サイトの予約は断らない。入らなければ未配置で�
 	assert.deepEqual([late.state.reservations.m.isUnassigned, late.warnings[0].code], [false, "outside_hours"]);
 });
 
+// #2364 卓が決まった後も «空いている卓が見つかりませんでした» が残ると、店の人は決まっている卓を選び直しに行く
+test("卓が無いことの知らせは、どの操作で卓が決まっても閉じる", () => {
+	const one = store({ tables: [table("T1", 1, 2)] });
+	const site = phone("m", "19:00", 2, { source: "site_controller", externalId: "ext-1" });
+	const change = (changes: object) => ({ type: "reservation.update", id: "m", changes }) as LedgerCommand;
+	const asked = (state: ReturnType<typeof store>) => openInbox(state).filter((item) => item.startsWith("overlap:"));
+	const undo = (state: ReturnType<typeof store>, { events }: ReturnType<typeof run>, partial = false) =>
+		run(state, { type: "batch.undo", batchId: events[0].batchId, partial }, staff({ batchEvents: events })).state;
+
+	// サイトが取り消した予約を満席の時刻に戻し、空いている時刻へ動かす
+	const full = play(one, [site, media()], [act("m", "cancel"), media()], phone("a", "19:00"), [
+		act("m", "restore"),
+		media(),
+	]);
+	assert.deepEqual(asked(full), ["overlap:unassigned"]);
+	const moved = run(full, change({ startMs: hm("21:00") }), media());
+	assert.deepEqual([tablesOf(moved.state, "m"), asked(moved.state)], [["T1"], []]);
+	// 動かした先も満席なら、知らせは残る
+	assert.ok(asked(run(full, change({ startMs: hm("19:30") }), media()).state).length > 0);
+	// 動かした操作を元に戻すと卓がまた無くなるので、知らせも戻る
+	assert.deepEqual(asked(undo(moved.state, moved)), ["overlap:unassigned"]);
+
+	// 卓を外した操作を、あとから元に戻す
+	const off = run(run(one, site, media()).state, { type: "seating.unassign", reservationId: "m" });
+	const waiting = play(off.state, phone("a", "19:00", 2, { tableIds: ["T1"] }), [
+		change({ startMs: hm("19:00"), partySize: 1 }),
+		media(),
+	]);
+	assert.deepEqual(asked(waiting), ["overlap:unassigned"]);
+	const back = undo(play(waiting, act("a", "cancel")), off);
+	assert.deepEqual([tablesOf(back, "m"), asked(back)], [["T1"], []]);
+	// 元の卓がもう埋まっていて戻せなければ、卓は無いまま。知らせも残る
+	const still = undo(waiting, off, true);
+	assert.deepEqual([tablesOf(still, "m"), asked(still)], [[], ["overlap:unassigned"]]);
+});
+
 test("提携サイトから来た予約は、ほかを動かして入るならそちらを動かす", () => {
 	const three = store({ tables: [table("T2", 1, 2), table("T4a", 1, 4), table("T4b", 1, 4)] });
 	const busy = play(
