@@ -1,11 +1,10 @@
 import type { MenuCatalog } from "@shared/contracts/menus";
 import { groupItems, type MenuItem } from "@shared/domain/menu";
-import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { cx } from "../../lib/cx";
 import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { useT } from "../../lib/i18n";
-import { Button, ConfirmDialog, SaveBar } from "../../ui";
+import { Badge, Button, ConfirmDialog, SaveBar } from "../../ui";
 import { AmountInput } from "./AmountInput";
 import type { MenuEditor } from "./api";
 import { listMessages } from "./listMessages";
@@ -25,9 +24,22 @@ import { stopAtInvalidAmount } from "./wholeNumber";
 
 /** 料理名と、価格の列。狭い幅では、料理名の下に価格を並べる */
 const ONE_PRICE = "grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-3 px-[18px] max-md:px-4";
-const TWO_PRICES = "grid grid-cols-2 items-center gap-x-3 px-[18px] max-md:px-4 md:grid-cols-[minmax(0,1fr)_9rem_9rem]";
+const TWO_PRICES = "grid grid-cols-2 items-center gap-x-3 px-[18px] max-md:px-4 md:grid-cols-[minmax(0,1fr)_10rem_10rem]";
 
-/** 価格だけを上から続けて入力する。価格の改定の日に、料理を 1 品ずつ開かずに済ませる */
+/** 変更した欄だけを持つ。変更していない欄には、現在の一覧の価格を使う */
+type PriceDraft = Partial<Record<StorePriceKey, number | null>>;
+/** 登録済みの価格と同じ値に戻した欄は、変更として残さない */
+function withEntry(draft: PriceDraft, item: MenuItem, key: StorePriceKey, amount: number | null): PriceDraft {
+	const { [key]: _before, ...rest } = draft;
+	return amount === item[key] ? rest : { ...rest, [key]: amount };
+}
+
+/**
+ * 価格だけを上から続けて入力する。価格の改定の日に、料理を 1 品ずつ開かずに済ませる。
+ *
+ * 【設計】保存するのは、変更した欄の価格だけとする。入力の途中で一覧を読み直すことがあり、変更していない価格まで保存すると、
+ * ほかの担当者が変更した価格を元の値に戻してしまう
+ */
 export function PriceTable({
 	catalog,
 	items,
@@ -41,22 +53,27 @@ export function PriceTable({
 }) {
 	const t = useT(listMessages);
 	const common = useT(menuMessages);
-	const [drafts, setDrafts] = useState<ReadonlyMap<string, EnteredPrices>>(new Map());
+	const [drafts, setDrafts] = useState<ReadonlyMap<string, PriceDraft>>(new Map());
 	/** 登録できない価格を入力したままの欄（AmountInput） */
 	const [invalidKeys, setInvalidKeys] = useState<readonly string[]>([]);
 	/** 変更を取り消した回数。欄に残した、登録できない価格の文字も消す */
 	const [resetCount, setResetCount] = useState(0);
 	const [hasTried, setHasTried] = useState(false);
 	const [isChecking, setIsChecking] = useState(false);
-	const draftOf = (item: MenuItem) => drafts.get(item.id) ?? enteredPrices(item);
-	const change = (item: MenuItem, part: Partial<EnteredPrices>) =>
-		setDrafts((current) =>
-			new Map(current).set(item.id, { ...(current.get(item.id) ?? enteredPrices(item)), ...part }),
-		);
+	/** ランチの価格を別に登録した料理が無い店舗で、ランチの価格の欄を表示したか */
+	const [isLunchOpen, setIsLunchOpen] = useState(false);
+	const hasLunchField = isLunchOpen || catalog.items.some((item) => servesBoth(item) && item.lunchPriceAmount !== null);
+	const draftOf = (item: MenuItem): EnteredPrices => ({ ...enteredPrices(item), ...drafts.get(item.id) });
+	const change = (item: MenuItem, key: StorePriceKey, amount: number | null) =>
+		setDrafts((current) => new Map(current).set(item.id, withEntry(current.get(item.id) ?? {}, item, key, amount)));
 	const edits = catalog.items.flatMap((item) => {
-		const set = savedPrices(draftOf(item));
-		const isSame = set.priceAmount === item.priceAmount && set.lunchPriceAmount === item.lunchPriceAmount;
-		return isSame ? [] : [{ item, set }];
+		if (Object.keys(drafts.get(item.id) ?? {}).length === 0) return [];
+		const { priceAmount, lunchPriceAmount } = savedPrices(draftOf(item));
+		const set: PriceDraft = {
+			...(priceAmount !== item.priceAmount && { priceAmount }),
+			...(lunchPriceAmount !== item.lunchPriceAmount && { lunchPriceAmount }),
+		};
+		return Object.keys(set).length === 0 ? [] : [{ item, set }];
 	});
 	/** ランチの価格を 0 円に変更した料理。お客様に 0 円と表示するため、保存の前に確認する */
 	const free = edits.filter(({ item }) => lunchCheckOf(item, draftOf(item)) === "zero");
@@ -77,14 +94,19 @@ export function PriceTable({
 		<div className="flex flex-col gap-4 [&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+16px)] max-md:[&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+72px+env(safe-area-inset-bottom))]">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<p className="text-body text-ink-3">{t("pricesHint")}</p>
-				<Button disabledReason={isDirty ? t("pricesUnsaved") : null} onClick={onDone}>
-					{t("pricesDone")}
-				</Button>
+				<div className="flex flex-wrap items-center gap-2">
+					{!hasLunchField && items.some(servesBoth) && (
+						<Button onClick={() => setIsLunchOpen(true)}>{t("pricesLunchOpen")}</Button>
+					)}
+					<Button disabledReason={isDirty ? t("pricesUnsaved") : null} onClick={onDone}>
+						{t("pricesDone")}
+					</Button>
+				</div>
 			</div>
 			{groupItems(catalog.sections, items).map((group) => {
 				if (group.items.length === 0) return null;
-				/** ランチの価格を別に登録した料理がある見出しだけ、価格を 2 列にし、列の名前を 1 回だけ示す */
-				const hasLunch = group.items.some((item) => servesBoth(item) && draftOf(item).hasLunchPrice);
+				/** ランチとディナーの両方に提供する料理がある見出しでは、価格を 2 列にし、列の名前を 1 回だけ示す */
+				const hasLunch = hasLunchField && group.items.some(servesBoth);
 				return (
 					<Panel
 						key={group.section?.id ?? "none"}
@@ -107,7 +129,7 @@ export function PriceTable({
 									draft={draftOf(item)}
 									hasLunch={hasLunch}
 									isLacking={hasTried && lacksDinnerPrice(draftOf(item))}
-									onChange={(part) => change(item, part)}
+									onChange={(key, amount) => change(item, key, amount)}
 									onInvalid={(key, isInvalid) =>
 										setInvalidKeys((current) => [
 											...current.filter((one) => one !== `${item.id}:${key}`),
@@ -161,13 +183,12 @@ function PriceRow({
 	hasLunch: boolean;
 	/** ランチの価格だけを入力し、ディナーの価格が無い */
 	isLacking: boolean;
-	onChange: (part: Partial<EnteredPrices>) => void;
+	onChange: (key: StorePriceKey, amount: number | null) => void;
 	onInvalid: (key: StorePriceKey, isInvalid: boolean) => void;
 }) {
 	const t = useT(listMessages);
 	const common = useT(menuMessages);
 	const errorId = useId();
-	const [isAdding, setIsAdding] = useState(false);
 	const isBoth = servesBoth(draft);
 	const mainKey = amountKeyOf(draft);
 	const isLunchOnly = !isBoth && draft.servingSlots[0] === "lunch";
@@ -175,23 +196,29 @@ function PriceRow({
 		<AmountInput
 			aria-label={`${item.name} ${label}`}
 			unit={common("yen")}
-			placeholder={key === mainKey ? (item.priceNote ?? undefined) : undefined}
+			placeholder={key === mainKey ? (item.priceNote ?? undefined) : t("pricesLunchSame")}
+			// 幅 390 の 2 列でも、«ディナーと同じ» の全文を表示する
+			className={key === mainKey ? undefined : "[&_input]:placeholder:text-sub"}
 			value={draft[key]}
-			autoFocus={isAdding && key === "lunchPriceAmount"}
 			aria-invalid={isLacking && key === "priceAmount"}
 			aria-describedby={isLacking && key === "priceAmount" ? errorId : undefined}
 			onChange={(amount, isInvalid) => {
-				onChange({ [key]: amount });
+				onChange(key, amount);
 				onInvalid(key, isInvalid);
 			}}
 		/>
 	);
 	const main = field(mainKey, common(!hasLunch ? "price" : isLunchOnly ? "priceLunch" : "priceDinner"));
-	const isCleared = isBoth && draft.hasLunchPrice && draft.lunchPriceAmount === null && item.lunchPriceAmount !== null;
 	return (
 		<li className={cx(hasLunch ? TWO_PRICES : ONE_PRICE, "gap-y-1 py-1.5")}>
 			<span className={cx("min-w-0 text-body font-semibold [overflow-wrap:anywhere]", hasLunch && "max-md:col-span-2")}>
 				{item.name}
+				{!item.isPublished && (
+					// 複製した料理は元の料理と名前が同じため、公開の状態で区別する
+					<span className="ml-2 inline-block">
+						<Badge>{t("listing_unpublished")}</Badge>
+					</span>
+				)}
 			</span>
 			{!hasLunch ? (
 				main
@@ -202,31 +229,13 @@ function PriceRow({
 				</>
 			) : (
 				<>
-					{!isBoth ? (
-						<span />
-					) : draft.hasLunchPrice ? (
-						field("lunchPriceAmount", common("priceLunch"))
-					) : (
-						<Button
-							variant="quiet"
-							className="justify-self-end !px-2.5"
-							icon={<Plus aria-hidden className="size-4" />}
-							aria-label={t("pricesAddLunch", { name: item.name })}
-							onClick={() => {
-								setIsAdding(true);
-								onChange({ hasLunchPrice: true });
-							}}>
-							{t("addShort")}
-						</Button>
-					)}
+					{isBoth ? field("lunchPriceAmount", common("priceLunch")) : <span />}
 					{main}
 				</>
 			)}
-			{(isLacking || isCleared) && (
-				<p
-					id={errorId}
-					className={cx("col-span-full text-right text-note", isLacking ? "font-semibold text-danger" : "text-ink-3")}>
-					{isLacking ? common("needPrice").split("\n")[0] : common("priceLunchHint")}
+			{isLacking && (
+				<p id={errorId} className="col-span-full text-right text-note font-semibold text-danger">
+					{common("needPrice").split("\n")[0]}
 				</p>
 			)}
 		</li>
