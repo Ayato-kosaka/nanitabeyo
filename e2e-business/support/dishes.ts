@@ -447,6 +447,7 @@ export class FakeDishes {
 					menuItemIds,
 					// 本人確認が完了していない店舗では、下書きに保存する
 					draftReason: this.catalog.canPublish ? null : "pending",
+					isGuestPost: false,
 				} satisfies StoreVideo);
 			}
 		}

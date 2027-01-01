@@ -28,7 +28,12 @@ import { SnsOembedService } from '../../src/v1/dish-media-imports/sns-oembed.ser
 import { StoreReportsService } from '../../src/v1/business/content/store-reports.service';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
-import { createTestCategories, newDishes, openShop } from './support/menu';
+import {
+  changeDish,
+  createTestCategories,
+  newDishes,
+  openShop,
+} from './support/menu';
 import {
   createTestRestaurant,
   passSecondFactor,
@@ -384,7 +389,7 @@ describe('動画を店舗ページに掲載する', () => {
 });
 
 describe('お客様の投稿の一覧', () => {
-  it('投稿者のいる投稿だけを新しい順に返す。料理に付けても、店舗が追加した投稿にはならない', async () => {
+  it('投稿者のいる投稿だけを新しい順に返す。料理に付けても、お客様の投稿のまま変わらない', async () => {
     const { store, restaurantId } = await linkedStore();
     const user = await createUser('ゲスト');
     const posts: string[] = [];
@@ -415,11 +420,6 @@ describe('お客様の投稿の一覧', () => {
     expect((await link(posts[0])).status).toBe(204);
     expect(await mediaOfDish(restaurantId, item)).toContain(posts[0]);
     expect((await list()).items).toHaveLength(3);
-    const { data } = await store.manager.call<VideoList>(
-      'get',
-      store.path('/videos'),
-    );
-    expect(data.videos).toEqual([]);
 
     // 店舗が追加した投稿は、お客様の投稿の一覧に含めない
     await addVideo(store, { url: newUrl(), menuItemIds: [item] });
@@ -430,6 +430,118 @@ describe('お客様の投稿の一覧', () => {
       user,
     );
     expect((await link(elsewhere)).status).toBe(404);
+  });
+});
+
+describe('店舗が料理を付けた、お客様の投稿', () => {
+  const videosOf = async (store: TestStore) =>
+    (await store.manager.call<VideoList>('get', store.path('/videos'))).data
+      .videos;
+  const link = (
+    store: TestStore,
+    item: string,
+    postId: string,
+    method: 'put' | 'delete' = 'put',
+  ) =>
+    store.manager.call(
+      method,
+      store.path(`/menu-items/${item}/posts/${postId}`),
+    );
+
+  it('店舗の一覧に、店舗が追加した投稿と区別して返す。関連付けを取り消すと一覧から外れ、お客様の投稿は残る', async () => {
+    const { store, restaurantId } = await linkedStore();
+    const [first, second] = await publishedDishes(store, ['鶏もも', '手羽']);
+    const post = await createPost(restaurantId, await createUser('ゲスト'));
+    await createPost(restaurantId, await createUser('別のゲスト'));
+    const added = await addVideo(store, {
+      url: newUrl(),
+      menuItemIds: [first],
+    });
+    expect(added.data.isGuestPost).toBe(false);
+    expect(await videosOf(store)).toMatchObject([{ id: added.data.id }]);
+
+    for (const item of [first, second])
+      expect((await link(store, item, post)).status).toBe(204);
+    const listed = await videosOf(store);
+    expect(listed).toMatchObject([
+      { id: added.data.id, isGuestPost: false },
+      { id: post, isGuestPost: true, draftReason: null },
+    ]);
+    expect(listed[1].menuItemIds.toSorted()).toEqual(
+      [first, second].toSorted(),
+    );
+
+    // 店舗が追加した投稿ではないため、削除と、PATCH による入れ替えはできない
+    for (const [method, body] of [
+      ['delete', undefined],
+      ['patch', { menuItemIds: [] }],
+    ] as const)
+      expect(
+        (await store.manager.call(method, store.path(`/videos/${post}`), body))
+          .status,
+      ).toBe(404);
+
+    expect((await link(store, second, post, 'delete')).status).toBe(204);
+    expect(await videosOf(store)).toMatchObject([
+      { id: added.data.id },
+      { id: post, menuItemIds: [first] },
+    ]);
+    expect((await link(store, first, post, 'delete')).status).toBe(204);
+    expect(await videosOf(store)).toMatchObject([{ id: added.data.id }]);
+    const { data: guests } = await store.manager.call<GuestPostPage>(
+      'get',
+      store.path('/videos/guest-posts'),
+    );
+    expect(guests.items.map(({ id }) => id)).toContain(post);
+  });
+
+  it('投稿者が選択した関連付け、削除した料理、退会した人の投稿は含めない', async () => {
+    const { store, restaurantId } = await linkedStore();
+    const [item, deleted] = await publishedDishes(store, ['鶏もも', '手羽']);
+    const [leaver, author, guest] = [
+      await createUser('退会する人'),
+      await createUser('投稿者'),
+      await createUser('ゲスト'),
+    ];
+    const byLeaver = await createPost(restaurantId, leaver);
+    const byAuthor = await createPost(restaurantId, author);
+    const ofDeleted = await createPost(restaurantId, guest);
+    await link(store, item, byLeaver);
+    await link(store, deleted, ofDeleted);
+    await api.db.restaurant_menu_item_media.create({
+      data: {
+        menu_item_id: item,
+        dish_media_id: byAuthor,
+        kind: 'author_post',
+        linked_by: author,
+      },
+    });
+    expect((await videosOf(store)).map(({ id }) => id).toSorted()).toEqual(
+      [byLeaver, ofDeleted].toSorted(),
+    );
+    await api.db.users.update({
+      where: { id: leaver },
+      data: { deleted_at: new Date() },
+    });
+    await changeDish(store, deleted, { isDeleted: true });
+    expect(await videosOf(store)).toEqual([]);
+  });
+
+  it('料理の種類を変えると、変えた料理の関連付けは返さない。種類を戻すと、関連付けも戻る', async () => {
+    const { store, restaurantId } = await linkedStore();
+    const [first, second] = await publishedDishes(store, ['鶏もも', '手羽']);
+    const post = await createPost(restaurantId, await createUser('ゲスト'));
+    for (const item of [first, second]) await link(store, item, post);
+    await changeDish(store, second, { dishCategoryId: 'Q2' });
+    expect(await videosOf(store)).toMatchObject([
+      { id: post, menuItemIds: [first] },
+    ]);
+    await changeDish(store, first, { dishCategoryId: 'Q2' });
+    expect(await videosOf(store)).toEqual([]);
+    await changeDish(store, first, { dishCategoryId: 'Q1' });
+    expect(await videosOf(store)).toMatchObject([
+      { id: post, menuItemIds: [first] },
+    ]);
   });
 });
 

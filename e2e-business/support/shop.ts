@@ -90,6 +90,7 @@ const videos = (count: number): VideoList => ({
 		menuItemIds: index % 4 === 1 ? [] : [idOf(3000 + (index % 3))],
 		draftReason:
 			index % 6 === 5 ? (["stopped", "by_author", "item_deleted"] as const)[Math.floor(index / 6) % 3]! : null,
+		isGuestPost: false,
 	})),
 	accounts:
 		count === 0

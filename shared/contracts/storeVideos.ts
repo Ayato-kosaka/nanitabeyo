@@ -49,13 +49,18 @@ export type GuestPost = {
  */
 export const VIDEO_DRAFT_REASONS = ["pending", "item_deleted", "no_category", "stopped", "by_author"] as const;
 export type VideoDraftReason = (typeof VIDEO_DRAFT_REASONS)[number];
-/** 店舗が追加した投稿 */
+/** 店舗が追加した投稿と、店舗が料理を付けたお客様の投稿 */
 export type StoreVideo = Omit<GuestPost, "dishCategoryId" | "addedMs"> & {
 	/** 下書きの投稿で、料理の種類が決まっていない場合は null */
 	dishCategoryId: string | null;
 	menuItemIds: readonly string[];
 	/** 登録済みの投稿は null。下書きの投稿は、お客様に表示しない */
 	draftReason: VideoDraftReason | null;
+	/**
+	 * お客様が先に登録した投稿。店舗は、料理との関連付け（`PUT`・`DELETE menu-items/:itemId/posts/:postId`）だけを変更できる。
+	 * `PATCH`・`DELETE videos/:videoId` の対象にしない
+	 */
+	isGuestPost: boolean;
 };
 /** `GET videos` */
 export type VideoList = {

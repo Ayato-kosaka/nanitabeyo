@@ -12,9 +12,9 @@ import { usePostPreview } from "./usePostPreview";
 import type { Videos } from "./useVideos";
 
 /** 追加の結果。お客様が先に登録した投稿は、お客様の投稿のまま変わらない（API の動作） */
-const addedText = ({ draftReason, menuItemIds }: StoreVideo, isListed: boolean) => {
+const addedText = ({ draftReason, isGuestPost, menuItemIds }: StoreVideo) => {
 	if (draftReason) return draftReason === "pending" ? "addedDraft" : "addedHeld";
-	if (isListed) return "added";
+	if (!isGuestPost) return "added";
 	return menuItemIds.length > 0 ? "addedGuestItems" : "addedGuest";
 };
 
@@ -56,7 +56,7 @@ export function AddPostSheet({
 			post.refuse(result.error);
 			return setPreview(null);
 		}
-		showToast({ message: t(addedText(result.data, videos.isListed(result.data.id))) });
+		showToast({ message: t(addedText(result.data)) });
 		onClose();
 	};
 	return (

@@ -15,7 +15,8 @@ import { TODAY } from "./test";
 const NOW_MS = Date.parse(`${TODAY}T19:10:00+09:00`);
 const DAY_MS = 86_400_000;
 
-export const DISH = { first: idOf(1000), hidden: idOf(1005), uncategorized: idOf(1007) };
+/** 刺身の盛り合わせ・本日の焼き魚・焼き鳥の盛り合わせ（非公開）・鯛の土鍋ご飯（種類が未設定） */
+export const DISH = { first: idOf(1000), grilled: idOf(1004), hidden: idOf(1005), uncategorized: idOf(1007) };
 export const videoOf = (n: number, values: Partial<StoreVideo> = {}): StoreVideo => ({
 	id: idOf(40_100 + n),
 	provider: "instagram",
@@ -26,8 +27,19 @@ export const videoOf = (n: number, values: Partial<StoreVideo> = {}): StoreVideo
 	playback: "playable",
 	menuItemIds: [],
 	draftReason: null,
+	isGuestPost: false,
 	...values,
 });
+export const guestPostOf = (n: number, values: Partial<GuestPost> = {}): GuestPost => {
+	const { menuItemIds: _items, draftReason: _reason, isGuestPost: _isGuest, ...shared } = videoOf(n, { url: null });
+	return {
+		...shared,
+		provider: null,
+		dishCategoryId: categoryOf("唐揚げ").id,
+		addedMs: NOW_MS - n * DAY_MS,
+		...values,
+	};
+};
 export const reviewOf = (n: number, values: Partial<Voice> = {}): Voice => ({
 	id: idOf(41_000 + n),
 	kind: "review",
@@ -77,6 +89,8 @@ export class FakeCare {
 	/** 2 ページ目のコメント。指定した口コミだけ、続きがあると返す */
 	nextComments: Record<string, VoiceComment[]> = {};
 	reports: StoreReport[] = [];
+	/** お客様が先に登録した投稿の URL。追加しても、お客様の投稿のまま変わらない */
+	guestUrls: string[] = [];
 	canPublish = true;
 	/** 返信を保存したとき、お客様に表示するか */
 	isReplyShown = true;
@@ -161,6 +175,7 @@ export class FakeCare {
 		const [, commentId] = path.match(/^\/voices\/comment\/([^/]+)\/replies$/) ?? [];
 		const [, removedId] = path.match(/^\/voices\/comment\/([^/]+)$/) ?? [];
 		const [, reportId] = path.match(/^\/voices\/reports\/([^/]+)\/answer$/) ?? [];
+		const [, itemId, postId] = path.match(/^\/menu-items\/([^/]+)\/posts\/([^/]+)$/) ?? [];
 		const [, flaggedId] = path.match(/^\/voices\/(?:review|post|comment)\/([^/]+)\/flag$/) ?? [];
 		if (path === "/page/visibility") {
 			const isPublished = body.isPublished === true;
@@ -170,8 +185,9 @@ export class FakeCare {
 		if (method === "POST" && path === "/videos") {
 			const { url, menuItemIds = [], dishCategoryId = null } = body as AddVideoInput;
 			const draftReason = this.canPublish ? null : "pending";
-			const video = videoOf(900 + this.videos.length, { url, menuItemIds, dishCategoryId, draftReason });
-			this.videos = [video, ...this.videos];
+			const isGuestPost = this.guestUrls.includes(url);
+			const video = videoOf(900 + this.videos.length, { url, menuItemIds, dishCategoryId, draftReason, isGuestPost });
+			if (!isGuestPost || menuItemIds.length > 0) this.videos = [video, ...this.videos];
 			return { data: video };
 		}
 		if (videoId && method === "PATCH") {
@@ -200,7 +216,16 @@ export class FakeCare {
 			this.accounts = [...this.accounts, account];
 			return { data: account };
 		}
-		if (/^\/menu-items\/[^/]+\/posts\/[^/]+$/.test(path)) return null;
+		if (itemId && postId) {
+			const known = this.videos.find(({ id }) => id === postId);
+			const guest = this.guestPosts.find(({ id }) => id === postId)!;
+			const others = (known?.menuItemIds ?? []).filter((id) => id !== itemId);
+			const menuItemIds = method === "PUT" ? [...others, itemId] : others;
+			const linked = { ...(known ?? { ...guest, draftReason: null, isGuestPost: true }), menuItemIds };
+			this.videos = this.videos.filter((video) => video !== known);
+			if (menuItemIds.length > 0) this.videos = [...this.videos, linked];
+			return null;
+		}
 		if (reviewId) {
 			const reply =
 				method === "DELETE"

@@ -3,7 +3,16 @@ import type { StoreCourse } from "@shared/contracts/courses";
 import { BUSINESS_PERMISSIONS, type BusinessPermission } from "@shared/domain/permissions";
 import { expectAccessible, expectTidy } from "../support/checks";
 import { shopData } from "../support/shop";
-import { commentOf, DISH, openCare, reportOf, reviewOf, videoOf, type FakeCare } from "../support/shopCare";
+import {
+	commentOf,
+	DISH,
+	guestPostOf,
+	openCare,
+	reportOf,
+	reviewOf,
+	videoOf,
+	type FakeCare,
+} from "../support/shopCare";
 import { openStore, STORE_ID } from "../support/store";
 import { openSetup } from "../support/storeSetup";
 import { expect, NETWORK_NOISE, test } from "../support/test";
@@ -156,19 +165,75 @@ test.describe("追加した投稿", () => {
 	});
 });
 
-test("お客様の投稿を料理に関連付け、関連付けた料理の名前で結果を示す", async ({ page }) => {
-	const { care, go } = await openShop(page);
-	const post = { ...videoOf(1), dishCategoryId: "Q1", addedMs: Date.now(), provider: null, url: null };
-	care.guestPosts = [post];
-	await go("/videos");
-	await page.getByRole("tab", { name: "お客様の投稿" }).click();
-	await button(page, /の投稿を料理に関連付ける$/).click();
-	const sheet = page.getByRole("dialog", { name: "料理に関連付ける" });
-	await expect(sheet.getByText(/料理の編集画面の「投稿」から取り消せます/)).toBeVisible();
-	await sheet.getByRole("checkbox", { name: /刺身の盛り合わせ/ }).click({ force: true });
-	await button(sheet, "料理に関連付ける").click();
-	await expect(toast(page, "投稿を「刺身の盛り合わせ」に関連付けました")).toBeVisible();
-	expect(care.received).toEqual([{ method: "PUT", path: `/menu-items/${DISH.first}/posts/${post.id}`, body: null }]);
+test.describe("お客様の投稿", () => {
+	const linkedSection = (page: Page) => section(page, "料理に関連付けたお客様の投稿");
+
+	test("料理に関連付けると、「追加した投稿」に区別して表示する。関連付けの変更と取り消しを行える", async ({ page }) => {
+		const { care, go } = await openShop(page);
+		const post = guestPostOf(1);
+		care.guestPosts = [post, guestPostOf(2)];
+		await go("/videos");
+		await page.getByRole("tab", { name: "お客様の投稿" }).click();
+		await button(page, /の投稿を料理に関連付ける$/)
+			.first()
+			.click();
+		const sheet = page.getByRole("dialog", { name: "料理に関連付ける" });
+		await expect(sheet.getByText(/「追加した投稿」にも表示され、そこから取り消せます/)).toBeVisible();
+		await sheet.getByRole("checkbox", { name: /刺身の盛り合わせ/ }).click({ force: true });
+		await button(sheet, "料理に関連付ける").click();
+		await expect(toast(page, "投稿を「刺身の盛り合わせ」に関連付けました")).toBeVisible();
+		await expect(page.getByText("関連付け済み: 刺身の盛り合わせ")).toHaveCount(1);
+
+		await page.getByRole("tab", { name: "追加した投稿" }).click();
+		await expect(linkedSection(page).getByText("1件", { exact: true })).toBeVisible();
+		await expect(section(page, "お客様に表示中の投稿")).toHaveCount(0);
+		await expectTidy(page);
+		await expectAccessible(page);
+		await button(linkedSection(page), "刺身の盛り合わせの投稿の関連付けを変更する").click();
+		const editor = page.getByRole("dialog", { name: "関連付けを変更" });
+		await expect(button(editor, "削除する")).toHaveCount(0);
+		await editor.getByRole("checkbox", { name: /本日の焼き魚/ }).click({ force: true });
+		await editor.getByRole("checkbox", { name: /刺身の盛り合わせ/ }).click({ force: true });
+		await button(editor, "保存する").click();
+		await expect(toast(page, "保存しました")).toBeVisible();
+
+		await button(linkedSection(page), /の投稿の関連付けを変更する$/).click();
+		await button(editor, "関連付けを取り消す").click();
+		await expect(toast(page, "関連付けを取り消しました。お客様の投稿としての表示は変わりません")).toBeVisible();
+		await expect(page.getByText("追加した投稿はありません")).toBeVisible();
+		expect(care.received.map(({ method, path }) => `${method} ${path}`)).toEqual([
+			`PUT /menu-items/${DISH.first}/posts/${post.id}`,
+			`PUT /menu-items/${DISH.grilled}/posts/${post.id}`,
+			`DELETE /menu-items/${DISH.first}/posts/${post.id}`,
+			`DELETE /menu-items/${DISH.grilled}/posts/${post.id}`,
+		]);
+	});
+
+	test("料理や店舗ページが非公開でも、お客様の投稿は、表示していない投稿に含めない", async ({ page }) => {
+		const { care, go } = await openShop(page);
+		care.videos = [videoOf(1, { isGuestPost: true, menuItemIds: [DISH.hidden] })];
+		care.page = { ...care.page, isPublished: false, isPublic: false };
+		await go("/videos");
+		await expect(linkedSection(page).getByText("1件", { exact: true })).toBeVisible();
+		await expect(linkedSection(page).getByText(/非公開にしても、投稿の表示は変わりません/)).toBeVisible();
+		await expect(held(page)).toHaveCount(0);
+	});
+
+	test("お客様が先に登録した投稿の URL を追加した場合は、表示する場所を案内する", async ({ page }) => {
+		const { care, go } = await openShop(page);
+		care.guestUrls = ["https://www.instagram.com/p/guest/"];
+		await go("/videos");
+		await button(page, "投稿を追加する").click();
+		const sheet = page.getByRole("dialog", { name: "投稿を追加" });
+		await sheet.getByLabel("投稿の URL").fill("https://www.instagram.com/p/guest/");
+		await button(sheet, "内容を確認する").click();
+		await sheet.getByRole("checkbox", { name: /刺身の盛り合わせ/ }).click({ force: true });
+		await button(sheet, "追加する").click();
+		await expect(
+			toast(page, /選択した料理に関連付けました。.*「料理に関連付けたお客様の投稿」に表示しています/),
+		).toBeVisible();
+		await expect(linkedSection(page).getByText("1件", { exact: true })).toBeVisible();
+	});
 });
 
 test.describe("口コミとコメント", () => {

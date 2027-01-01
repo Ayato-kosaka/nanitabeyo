@@ -107,6 +107,7 @@ type DraftVideo = {
  * - 登録した投稿は `dish_media.added_by_store_id`、運営者ではない間の投稿は店舗の下書きに置く（store-posts.ts）。
  *   一覧・変更・取り外しは、どちらも同じ操作で扱う。
  * - お客様が先に登録し、表示している投稿を店舗が追加した場合は、登録元を変えない。選択した料理との関連付けだけを加える。
+ *   一覧には、店舗が料理を付けたお客様の投稿（isGuestPost）として返す。
  * - 料理との関連付けの規則は、メニューの画面（item-posts.service.ts）と同じ関数を使う。
  */
 @Injectable()
@@ -122,23 +123,25 @@ export class VideosService {
 
   async list(store: StoreContext): Promise<VideoList> {
     const db = this.transaction.db;
-    const [rows, drafts, accounts, menuItems] = await Promise.all([
-      db.dish_media.findMany({
-        where: { added_by_store_id: store.storeId, deleted_at: null },
-        orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
-        select: { id: true },
-      }),
-      this.draftVideos(db, store),
-      this.accounts.list(store),
-      this.menuItems(store.storeId),
-    ]);
+    const [rows, guestPostIds, drafts, accounts, menuItems] = await Promise.all(
+      [
+        db.dish_media.findMany({
+          where: { added_by_store_id: store.storeId, deleted_at: null },
+          orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+          select: { id: true },
+        }),
+        this.linkedGuestPostIds(store.storeId),
+        this.draftVideos(db, store),
+        this.accounts.list(store),
+        this.menuItems(store.storeId),
+      ],
+    );
     return {
       videos: [
-        ...(await this.toVideos(
-          db,
-          store.storeId,
-          rows.map((row) => row.id),
-        )),
+        ...(await this.toVideos(db, store.storeId, [
+          ...rows.map((row) => row.id),
+          ...guestPostIds,
+        ])),
         ...(await this.toDraftVideos(db, drafts)),
       ],
       accounts,
@@ -392,6 +395,22 @@ export class VideosService {
     };
   }
 
+  /**
+   * 店舗が料理を付けた、お客様の投稿。投稿者が料理を選択した投稿は含めない。
+   * 料理の種類を変えると、関連付けの行だけが残り、料理には表示しない（menu-media.service.ts）。この場合も含めない
+   */
+  private async linkedGuestPostIds(storeId: string): Promise<string[]> {
+    const rows = await this.transaction.db.$queryRaw<{ id: string }[]>`
+      SELECT media.id FROM dish_media media
+      WHERE media.added_by_store_id IS NULL AND ${POSTED_BY_SOMEONE}
+        AND (media.id, media.dish_id) IN (
+          SELECT link.dish_media_id, item.dish_id FROM restaurant_menu_items item
+          JOIN restaurant_menu_item_media link ON link.menu_item_id = item.id AND link.kind = 'store_post'
+          WHERE item.owner_store_id = ${storeId}::uuid AND item.deleted_at IS NULL)
+      ORDER BY media.created_at DESC, media.id`;
+    return rows.map((row) => row.id);
+  }
+
   async posts(
     ids: readonly string[],
     tx: Tx = this.transaction.db,
@@ -554,6 +573,7 @@ export class VideosService {
       playback: 'unknown',
       menuItemIds: rows.flatMap((row) => row.itemId ?? []),
       draftReason: reason,
+      isGuestPost: false,
     }));
   }
 
@@ -662,24 +682,39 @@ export class VideosService {
     storeId: string,
     ids: readonly string[],
   ): Promise<StoreVideo[]> {
-    const [posts, links] = await Promise.all([
+    const [posts, guestPosts, links] = await Promise.all([
       this.posts(ids, tx),
+      tx.dish_media.findMany({
+        where: { id: { in: [...ids] }, added_by_store_id: null },
+        select: { id: true, dish_id: true },
+      }),
       tx.restaurant_menu_item_media.findMany({
         where: itemLinksOf(storeId, ids),
         orderBy: [{ created_at: 'asc' }, { menu_item_id: 'asc' }],
-        select: { menu_item_id: true, dish_media_id: true },
+        select: {
+          menu_item_id: true,
+          dish_media_id: true,
+          restaurant_menu_items: { select: { dish_id: true } },
+        },
       }),
     ]);
     return ids.flatMap((id) => {
       const post = posts.get(id);
       if (!post) return [];
       const { addedMs: _addedMs, ...shared } = post;
+      const guestPost = guestPosts.find((row) => row.id === id);
       return {
         ...shared,
         menuItemIds: links
-          .filter((link) => link.dish_media_id === id)
+          .filter(
+            (link) =>
+              link.dish_media_id === id &&
+              (!guestPost ||
+                link.restaurant_menu_items.dish_id === guestPost.dish_id),
+          )
           .map((link) => link.menu_item_id),
         draftReason: null,
+        isGuestPost: guestPost !== undefined,
       };
     });
   }

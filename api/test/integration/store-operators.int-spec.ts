@@ -1590,8 +1590,13 @@ describe('運営による掲載の停止と解除', () => {
     const { data: guest } = await importPost(shop, 'x-first');
     await addPost(shop, 'x-first', dish.id);
     expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', 'x-first']]);
-    // 店舗が追加した投稿の一覧には入らない（画面は、この場合に «お客様の投稿» に表示していることを案内する）
-    expect((await videosOf(shop)).videos).toEqual([]);
+    // 店舗の一覧には、料理を付けたお客様の投稿として入る（登録元は変わらない）
+    expect((await videosOf(shop)).videos).toMatchObject([
+      { id: guest.dishMediaId, menuItemIds: [dish.id], isGuestPost: true },
+    ]);
+    expect(await removePost(shop, guest.dishMediaId)).toMatchObject({
+      status: 404,
+    });
 
     // 逆に、店舗が追加して表示中の投稿は、利用者が登録しても、店舗が追加した投稿のまま
     const added = await addPost(shop, 'x-store', dish.id);
