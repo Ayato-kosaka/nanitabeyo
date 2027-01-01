@@ -6,6 +6,7 @@ import { useStore } from "../../lib/store";
 import { formatMinute, weekdayNames } from "../../lib/time";
 import { useToday } from "../../offline";
 import {
+	Badge,
 	Button,
 	Checkbox,
 	ChipGroup,
@@ -145,6 +146,10 @@ export function CourseSheet({
 							onChange={(event) => set({ description: event.target.value })}
 						/>
 					</Field>
+					<CourseDishes
+						names={course?.dishNames ?? null}
+						isStale={draft.name !== before.name || draft.description !== before.description}
+					/>
 					<div
 						role="group"
 						aria-label={t("partyRange")}
@@ -372,5 +377,39 @@ function Choices({
 			<ChipMultiGroup label={label} options={options} value={value} onChange={onChange} />
 			<p className="text-note text-ink-3">{hint}</p>
 		</div>
+	);
+}
+
+/** 予約の画面で、このコースを先に表示する料理。保存した名前と説明から、API が判定する（入力の途中の内容では判定しない） */
+function CourseDishes({
+	names,
+	isStale,
+}: {
+	/** null は、保存する前の新しいコース */
+	names: readonly string[] | null;
+	isStale: boolean;
+}) {
+	const t = useT(courseMessages);
+	return (
+		<section aria-label={t("dishes")} className="flex flex-col gap-1.5">
+			<h3 className="text-body font-semibold">{t("dishes")}</h3>
+			<p className="text-note text-ink-3">
+				{t(names === null ? "dishesBodyNew" : names.length > 0 ? "dishesBody" : "dishesBodyNone")}
+			</p>
+			{names !== null && names.length > 0 && (
+				<ul className="flex flex-wrap gap-1.5">
+					{names.map((name) => (
+						<li key={name} className="max-w-full">
+							<Badge>{name}</Badge>
+						</li>
+					))}
+				</ul>
+			)}
+			{names !== null && isStale && (
+				<p role="status" className="text-note font-semibold text-ink-2">
+					{t("dishesStale")}
+				</p>
+			)}
+		</section>
 	);
 }

@@ -58,6 +58,17 @@ export const courseMessages = defineMessages(
 		unit_group: "1組あたり",
 		description: "説明",
 		descriptionHint: "品数・飲み放題の内容など。お客様に表示されます。",
+		// 予約の画面で、このコースを先に表示する料理
+		dishes: "このコースを先に表示する料理",
+		dishesBody:
+			"次の料理から予約するお客様に、このコースを先に表示します。コース名と説明に書かれた料理から判定しています。",
+		dishesBodyNone:
+			"コース名と説明に、料理名がありません。説明に料理名を書くと、その料理から予約するお客様に先に表示します。",
+		dishesBodyNew:
+			"コース名と説明に料理名を書くと、その料理から予約するお客様に先に表示します。保存した時点で判定します。",
+		dishesStale: "保存済みの内容での判定です。変更した内容は、保存した後に判定します。",
+		dishesRow: "先に表示する料理: {names}",
+		dishesRowNone: "先に表示する料理: なし（説明に料理名を書くと、先に表示します）",
 		photos: "写真",
 		photoN: "写真 {n}",
 		photosHint: "5枚まで。1枚目が一覧に表示されます。",
@@ -165,6 +176,16 @@ export const courseMessages = defineMessages(
 		unit_group: "Per group",
 		description: "Description",
 		descriptionHint: "Number of dishes, what's in the drinks plan. Guests see this.",
+		dishes: "Dishes that show this course first",
+		dishesBody:
+			"Guests booking from these dishes see this course first. We find the dishes in the course name and description.",
+		dishesBodyNone:
+			"No dishes are named. Write a dish in the description to show this course first to guests booking from it.",
+		dishesBodyNew:
+			"Write a dish in the name or description to show this course first to guests booking from it. We check when you save.",
+		dishesStale: "This is for the saved text. Your changes are checked after you save.",
+		dishesRow: "Shown first for: {names}",
+		dishesRowNone: "Shown first for: none (write a dish in the description)",
 		photos: "Photos",
 		photoN: "Photo {n}",
 		photosHint: "Up to 5. The first one is used in lists.",

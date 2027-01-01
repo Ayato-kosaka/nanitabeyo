@@ -148,6 +148,12 @@ function CourseRow({
 				</button>
 				<span className="text-body">{priceText(course, t)}</span>
 				<span className="text-note text-ink-3">{courseFacts(course, t).join(" ／ ")}</span>
+				{/* お客様が選択できないコースは、予約の画面に表示しない */}
+				{course.isActive && course.isWebVisible && (
+					<span className="text-note [overflow-wrap:anywhere] text-ink-3">
+						{course.dishNames.length > 0 ? t("dishesRow", { names: course.dishNames.join("、") }) : t("dishesRowNone")}
+					</span>
+				)}
 				{(course.upcomingCount > 0 || !course.isWebVisible) && (
 					<span className="flex flex-wrap gap-1.5 pt-0.5">
 						{course.upcomingCount > 0 && <Badge>{t("upcoming", { n: course.upcomingCount })}</Badge>}
