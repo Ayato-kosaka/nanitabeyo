@@ -747,6 +747,74 @@ describe('結び付けの後に、担当者が顧客を替える', () => {
   });
 });
 
+// #2393 自動の結び付けが終わった後に、予約の電話番号を訂正する
+describe('結び付けの後に、予約の電話番号を訂正する', () => {
+  const RIGHT = '+819000000009';
+  const addCaller = (phoneE164: string, extra: object = {}) =>
+    addGuest({ name: '山田 花子', phoneE164, ...extra });
+
+  it('訂正した番号の顧客に結び付け直す。訂正を取り消すと、元の顧客に戻る', async () => {
+    const wrong = await addCaller(CALLER.guestPhoneE164);
+    const right = await addCaller(RIGHT);
+    const id = await book({ details: CALLER });
+    expect(await guestOf(id)).toBe(wrong.id);
+    const batchId = await change(id, { guestPhoneE164: RIGHT });
+    expect(await guestOf(id)).toBe(right.id);
+    expect((await detail(wrong.id)).data.allergies).toEqual([]);
+    expect((await detail(right.id)).data.allergies).toEqual(['えび']);
+
+    await save({ type: 'batch.undo', batchId });
+    expect(await guestOf(id)).toBe(wrong.id);
+    expect((await detail(right.id)).data.allergies).toEqual([]);
+  });
+
+  it.each([null, 'hanako@example.com'])(
+    '訂正した番号の顧客がいなければ登録する。訂正前の番号で自動で登録した顧客は残さない（メールアドレス: %s）',
+    async (guestEmail) => {
+      const id = await book({ details: { ...CALLER, guestEmail } });
+      const before = await guestOf(id);
+      await change(id, { guestPhoneE164: RIGHT });
+      const after = await guestOf(id);
+      expect(after).not.toBe(before);
+      const { items } = (await list()).data;
+      expect(items.map(({ id: guestId }) => guestId)).toEqual([after]);
+      const row = await api.db.guests.findUniqueOrThrow({
+        where: { id: after! },
+      });
+      expect([row.phone_e164, row.email]).toEqual([RIGHT, guestEmail]);
+    },
+  );
+
+  it('担当者が顧客を選択した予約は、訂正しても選択した顧客のままにする', async () => {
+    const chosen = await addCaller('+819011113333');
+    await addCaller(RIGHT);
+    const id = await book({ details: CALLER });
+    await change(id, { guestId: chosen.id });
+    await change(id, { guestPhoneE164: RIGHT });
+    expect(await guestOf(id)).toBe(chosen.id);
+  });
+
+  it('同じメールアドレスで、店舗が登録した顧客からは外さない', async () => {
+    const email = 'hanako@example.com';
+    const known = await addCaller(CALLER.guestPhoneE164, { email });
+    const id = await book({ details: { ...CALLER, guestEmail: email } });
+    await change(id, { guestPhoneE164: RIGHT });
+    expect(await guestOf(id)).toBe(known.id);
+  });
+
+  it('予約の番号を訂正していなければ、店舗が顧客の番号を変えても、結び付けを変えない', async () => {
+    const known = await addCaller(CALLER.guestPhoneE164);
+    const id = await book({ details: CALLER });
+    const { lockNo } = (await detail(known.id)).data;
+    await store.manager.call('patch', store.path(`/guests/${known.id}`), {
+      lockNo,
+      phoneE164: RIGHT,
+    });
+    await change(id, { allergies: ['えび', 'かに'] });
+    expect(await guestOf(id)).toBe(known.id);
+  });
+});
+
 describe('一覧と検索', () => {
   it('読み・異体字・下 4 桁・まとめた人の名前で見つかる', async () => {
     const guest = await addGuest({

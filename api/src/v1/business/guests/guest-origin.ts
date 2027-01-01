@@ -13,6 +13,27 @@ const uuids = (ids: readonly string[]) => sql`${[...ids]}::uuid[]`;
 /** 顧客の登録の記録（`guest.created`）に、店舗がアレルギーを入力したかを、項目の名前で残す欄 */
 export const FILLED = 'filled';
 
+/**
+ * 顧客を自動で決めた予約で、その後に変わった連絡先。担当者が顧客を選択した予約と、だれが決めたか分からない
+ * 予約は空
+ */
+export async function readCorrected(
+  tx: Tx,
+  reservationId: string,
+): Promise<('guestPhoneE164' | 'guestEmail')[]> {
+  const rows = await tx.$queryRaw<{ field: 'guestPhoneE164' | 'guestEmail' }[]>`
+    WITH linked AS (
+      SELECT e.id, e.actor_kind FROM booking.reservation_events e
+      WHERE e.reservation_id = ${reservationId}::uuid
+        AND (jsonb_exists(e.changes, 'guestId') OR e.changes #>> '{row,to,guestId}' IS NOT NULL)
+      ORDER BY e.id DESC LIMIT 1)
+    SELECT DISTINCT f.field FROM linked l
+      JOIN booking.reservation_events e ON e.reservation_id = ${reservationId}::uuid AND e.id > l.id
+      CROSS JOIN unnest(ARRAY['guestPhoneE164', 'guestEmail']) AS f(field)
+    WHERE l.actor_kind = 'system' AND jsonb_exists(e.changes, f.field)`;
+  return rows.map((row) => row.field);
+}
+
 /** この予約が以前に結び付いていた顧客。いまの顧客は含まない */
 export async function readLeft(
   tx: Tx,
@@ -30,7 +51,7 @@ export async function readLeft(
 /**
  * 自動で登録され、店舗が一度も編集しておらず、予約が残っていない顧客か。
  * お知らせに同意した顧客は、同意した連絡先の持ち主として残す（消すと、同意の記録を示せなくなる）
- * @param reservationId 別の顧客へ結び付けた予約。この予約は数えない
+ * @param reservationId 別の顧客へ結び付けた予約、またはこれから結び付ける予約。この予約は数えない
  */
 export async function isLeftover(
   tx: Tx,
