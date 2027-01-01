@@ -25,7 +25,7 @@ import {
 	type WalkInSeat,
 } from "./commands";
 import { decide, decideWith, type Decision, type LedgerContext } from "./decide";
-import { isSame, type Draft } from "./draft";
+import { AUTO_ASSIGN_ACTOR, isSame, type Draft } from "./draft";
 import { assignTables } from "./floor";
 import type { LedgerReasonCode } from "./reasons";
 import { DETAIL_FIELDS, actOnReservation, updateReservation } from "./reservation";
@@ -206,6 +206,11 @@ function mergeAssign(state: LedgerState, r: Reservation, command: SeatingAssign,
 		return nothing(state, ctx, "already_done");
 	}
 	const isBothMoved = seen !== undefined && key(seen) !== key(current);
+	if (isBothMoved && isOnlyAutoMoved(r, ctx)) {
+		// 選んだ卓が空いているときだけ採る。ほかの予約と重ねず、動かしもしない
+		const free = decideWith(state, ctx, (draft) => assignTables(draft, { ...command, onConflict: "reject" }));
+		if (free.ok) return settle(free, "fields_merged");
+	}
 	if (isBothMoved && !isMineLater(r, "seats", ctx)) {
 		return settle(
 			decideWith(state, ctx, (draft) => {
@@ -262,6 +267,16 @@ const touchesOf = (ctx: LedgerContext, r: Reservation, field: string) =>
  * 保存が届く前に結び付けが済んだだけで、担当者が選んだ顧客を捨ててしまう
  */
 const isAutoLink = ({ actor }: LedgerEvent) => actor.kind === "system" && actor.name === GUEST_LINK_JOB;
+
+/**
+ * #2393 卓を動かしたのが自動配席だけか。自動配席は、空いている卓から選んだ仮の置き場所で、だれかの選択ではない。
+ * 人の変更と同じに数えると、保存が届く前に自動配席が動いただけで、担当者が選んだ卓を捨ててしまう
+ */
+function isOnlyAutoMoved(r: Reservation, ctx: LedgerContext): boolean {
+	// 登録のときの卓は、担当者が画面で見た元の卓で、後からの変更ではない
+	const touched = touchesOf(ctx, r, "seats").filter((event) => !event.changes.row);
+	return touched.length > 0 && touched.every(({ actor }) => actor.kind === AUTO_ASSIGN_ACTOR.kind);
+}
 
 /** 同じ項目を直した 2 人のうち、こちらが後か */
 function isMineLater(r: Reservation, field: string, ctx: LedgerContext): boolean {

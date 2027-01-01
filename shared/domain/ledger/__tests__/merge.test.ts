@@ -339,6 +339,48 @@ test("席の移動: 同じ所なら何もしない・後の移動を採る・取
 	assert.equal(merge(gone, assign(["T2"], ["T1"]), replay("12:30")).line, "merged:not_needed");
 });
 
+test("自動配席だけが卓を動かしていたら、先に押した担当者の選択を採る。空いていなければ今の卓のまま知らせる (#2393)", () => {
+	const assign = (tableIds: string[], extra: object = {}): LedgerCommand => ({
+		type: "seating.assign",
+		reservationId: "a",
+		tableIds,
+		base: { lockNo: 0, values: { tableIds: ["T1"] } },
+		...extra,
+	});
+	// 4 名を T1 へ入れるために、2 名の a を自動で移す
+	const auto = other(base, "12:10", {
+		type: "seating.apply_plan",
+		moves: [{ reservationId: "a", from: ["T1"], to: ["T3"] }],
+	});
+	assert.deepEqual(
+		auto.history.map((event) => event.actor.kind),
+		["auto_assign"],
+	);
+	for (const time of ["12:05", "12:20"]) {
+		const ctx = replay(time, { history: auto.history });
+		const free = merge(auto.state, assign(["T4"]), ctx);
+		assert.deepEqual(
+			[free.line, tablesOf(free.state, "a"), openInbox(free.state), free.state.reservations.a.lockKind],
+			["merged:fields_merged", ["T4"], [], "table"],
+			time,
+		);
+	}
+	// 選んだ卓にほかの予約がいる。重ねて置くと決めていても、その予約は動かさず、重ねもしない
+	const taken = play(auto.state, phone("b", "19:00", 2, { tableIds: ["T4"] }));
+	for (const extra of [{}, { onConflict: "displace" }, { onConflict: "force" }]) {
+		const result = merge(taken, assign(["T4"], extra), replay("12:05", { history: auto.history }));
+		assert.deepEqual(
+			[result.line, tablesOf(result.state, "a"), tablesOf(result.state, "b")],
+			["conflict:field_conflict", ["T3"], ["T4"]],
+		);
+	}
+	// 自動配席の後に、ほかの担当者も動かしていたら、これまでどおり後の操作を採る
+	const person = other(auto.state, "12:15", { type: "seating.assign", reservationId: "a", tableIds: ["T2"] });
+	const both = [...auto.history, ...person.history];
+	const late = merge(person.state, assign(["T4"]), replay("12:05", { history: both }));
+	assert.deepEqual([late.line, tablesOf(late.state, "a")], ["conflict:field_conflict", ["T2"]]);
+});
+
 test("取り消された予約の日時の変更は当てず、メモだけを残して人に渡す", () => {
 	const cancelled = run(base, act("a", "cancel"), guest()).state;
 	const result = merge(

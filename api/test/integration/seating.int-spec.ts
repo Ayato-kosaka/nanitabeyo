@@ -182,6 +182,64 @@ describe('自動配席', () => {
     expect(await readRuns()).toEqual([]);
   });
 
+  // #2393 担当者が押した保存が届く前に、自動配席が同じ予約を動かす
+  describe.each([
+    ['すぐに届いた', 1],
+    ['切れていた端末から後で届いた', 60_000],
+  ])('自動配席より先に担当者が選んだ卓（保存は%s）', (_, lateMs) => {
+    const press = async (chosen: 't1' | 't2') => {
+      const [t1, t2, c1] = store.tableIds;
+      const small = await book(2, { tableIds: [t1], lockTable: false });
+      const big = await book(4);
+      const seen = (await store.readLedger()).reservations[small];
+      // 4 名を入れるために、2 名をカウンターへ移す
+      const late = await book(4);
+      expect(await tablesOf(small)).toEqual([c1]);
+      const moved = await api.db.reservation_events.findFirstOrThrow({
+        where: { reservation_id: small, actor_kind: 'auto_assign' },
+      });
+      await send({ type: 'reservation.action', id: big, action: 'cancel' });
+      const reply = await store.staff.call<MutationsResult>(
+        'post',
+        store.path('/mutations'),
+        store.mutation(
+          {
+            type: 'seating.assign',
+            reservationId: small,
+            tableIds: [{ t1, t2 }[chosen]],
+            base: { lockNo: seen.lockNo, values: { tableIds: [t1] } },
+          },
+          { occurredMs: moved.occurred_at.getTime() - lateMs },
+        ),
+      );
+      await settle();
+      expect(await tablesOf(late)).toEqual([t1]);
+      return {
+        outcome: reply.data.results[0].outcome,
+        tables: await tablesOf(small),
+        asked: await api.db.inbox_items.count({
+          where: { store_id: store.storeId, kind: 'offline_conflict' },
+        }),
+      };
+    };
+
+    it('空いていれば採用し、確認を求めない', async () => {
+      expect(await press('t2')).toEqual({
+        outcome: 'merged',
+        tables: [store.tableIds[1]],
+        asked: 0,
+      });
+    });
+
+    it('ほかの予約が使っていれば、今の卓のまま確認を求める', async () => {
+      expect(await press('t1')).toEqual({
+        outcome: 'conflict',
+        tables: [store.tableIds[2]],
+        asked: 1,
+      });
+    });
+  });
+
   it('同時に届いても、同じ組を 2 度は置かない', async () => {
     const first = await book();
     await book();
