@@ -3,7 +3,7 @@ import type { CourseList, StoreCourse } from "@shared/contracts/courses";
 import type { ItemPostCounts, ItemPosts } from "@shared/contracts/menus";
 import type { PhotoList, StorePhoto } from "@shared/contracts/storeMedia";
 import type { NewsList } from "@shared/contracts/storeNews";
-import type { GuestPostPage, VideoList } from "@shared/contracts/storeVideos";
+import type { GuestPostPage, SocialAccountList, VideoList } from "@shared/contracts/storeVideos";
 import type { StoreReportList, VoiceCommentPage, VoicePage, VoiceSummary } from "@shared/contracts/voices";
 import type { StoreImage } from "@shared/domain/storeImage";
 import { catalogOf, idOf, LONG_NAME } from "./dishes";
@@ -227,6 +227,19 @@ export function shopData(kind: string, path: string): unknown {
 			return photos(size(40));
 		case "/videos":
 			return videos(size(18));
+		case "/social-accounts":
+			return {
+				accounts:
+					size(1) === 0
+						? []
+						: [
+								{
+									platform: "instagram",
+									handle: "izakaya_mihon",
+									url: "https://www.instagram.com/izakaya_mihon/",
+								},
+							],
+			} satisfies SocialAccountList;
 		case "/videos/guest-posts":
 			return {
 				items: videos(size(12)).videos.map((video, index) => ({
