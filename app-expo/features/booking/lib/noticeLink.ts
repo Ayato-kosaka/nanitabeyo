@@ -5,6 +5,7 @@ import {
 	type GuestNoticeKind,
 	type ReminderReply,
 } from "@shared/domain/guestNotice";
+import { COMMENT_NOTICE } from "@shared/domain/reviewComment";
 import type { Href } from "expo-router";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -38,5 +39,12 @@ export function readNoticePush(
 		reply: REMINDER_REPLIES.find((reply) => reply === actionIdentifier) ?? null,
 	};
 }
+
+/** #2403 コメント・返信の通知の data から、コメントの ID を読む。コメントの通知でなければ null */
+export function readCommentPush(data: unknown): string | null {
+	const { type, commentId } = (data ?? {}) as { type?: unknown; commentId?: unknown };
+	return type === COMMENT_NOTICE ? idOf(commentId) : null;
+}
+
 export const readReply = (value: unknown): ReminderReply | null =>
 	REMINDER_REPLIES.find((reply) => reply === value) ?? null;

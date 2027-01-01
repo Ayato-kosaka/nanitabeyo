@@ -59,8 +59,14 @@ jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) =
 jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: () => null }));
 jest.mock("expo-router", () => ({
 	useRouter: () => ({ push: jest.fn() }),
+	useLocalSearchParams: () => ({}),
 	useFocusEffect: () => {},
 }));
+jest.mock("@/features/reviewComments/components/ReviewCommentsSheet", () => ({ ReviewCommentsSheet: () => null }));
+jest.mock("@/features/reviewComments/hooks/useCommentNotice", () => ({
+	useCommentNotice: () => ({ openCommentNotice: jest.fn(), sheetTarget: null, closeSheet: jest.fn() }),
+}));
+jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 jest.mock("@/hooks/useHaptics", () => ({ useHaptics: () => ({ lightImpact: jest.fn() }) }));
 jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP", isJapanese: true }) }));
 jest.mock("@/hooks/useScreenTrace", () => ({ useScreenTrace: () => {} }));

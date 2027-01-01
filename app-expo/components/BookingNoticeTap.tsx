@@ -4,7 +4,7 @@ import * as Notifications from "expo-notifications";
 import { useRootNavigationState, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
-import { noticeHref, readNoticePush } from "@/features/booking/lib/noticeLink";
+import { noticeHref, readCommentPush, readNoticePush } from "@/features/booking/lib/noticeLink";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
@@ -14,7 +14,8 @@ import i18n from "@/lib/i18n";
  *
  * 【設計】
  * - 返事のボタンはアプリを開いてから送る。閉じたまま送ると、失敗しても本人に伝える画面が無い
- * - 予約と報酬のほかの通知のタップには何もしない（これまでどおり、アプリが開くだけ）
+ * - 予約・報酬・コメントのほかの通知のタップには何もしない（これまでどおり、アプリが開くだけ）
+ * - #2403 コメントの通知は、お知らせの一覧から開く。投稿とレビューは、一覧の応答に入っている
  */
 export function BookingNoticeTap() {
 	return Platform.OS === "web" ? null : <NativeNoticeTap />;
@@ -52,6 +53,13 @@ function NativeNoticeTap() {
 			Notifications.clearLastNotificationResponse();
 			logFrontendEvent({ event_name: "reward_notice_opened", error_level: "log", payload: { kind } });
 			router.push({ pathname: "/[locale]/rewards", params: { locale } });
+			return;
+		}
+		const commentId = readCommentPush(content.data);
+		if (commentId) {
+			Notifications.clearLastNotificationResponse();
+			logFrontendEvent({ event_name: "comment_notice_opened", error_level: "log", payload: { commentId } });
+			router.push({ pathname: "/[locale]/(tabs)/notifications", params: { locale, commentId } });
 			return;
 		}
 		const push = readNoticePush(content.data, response.actionIdentifier);

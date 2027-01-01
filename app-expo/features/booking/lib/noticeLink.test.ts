@@ -1,4 +1,4 @@
-import { noticeHref, readNoticePush, readReply } from "./noticeLink";
+import { noticeHref, readCommentPush, readNoticePush, readReply } from "./noticeLink";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const STORE = "00000000-0000-4000-8000-000000000002";
@@ -38,5 +38,17 @@ describe("予約の通知から開く画面", () => {
 		expect(readNoticePush({ ...data, reservationId: "../settings" }, "visit")!.notice.reservationId).toBeNull();
 		expect(readReply("visit")).toBe("visit");
 		expect(readReply("other")).toBeNull();
+	});
+});
+
+describe("readCommentPush（#2403 コメント・返信のプッシュ通知）", () => {
+	it("コメントの通知の data から、コメントの ID を読む", () => {
+		expect(readCommentPush({ type: "dish_review_comments", commentId: ID })).toBe(ID);
+	});
+
+	it("ほかの通知と、形の違う ID では読まない", () => {
+		for (const other of [undefined, null, {}, { type: "booking", commentId: ID }])
+			expect(readCommentPush(other)).toBeNull();
+		expect(readCommentPush({ type: "dish_review_comments", commentId: "../settings" })).toBeNull();
 	});
 });

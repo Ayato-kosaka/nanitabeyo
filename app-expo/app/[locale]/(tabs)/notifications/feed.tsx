@@ -1,9 +1,12 @@
 import { useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import DishMediaFeed from "@/features/dishMedia/components/DishMediaFeed";
 import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { ReviewCommentsSheet } from "@/features/reviewComments/components/ReviewCommentsSheet";
 import i18n from "@/lib/i18n";
+import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 
 /*
 #1375（全画面のクラッシュ棚卸し）**壊れた URL で throw しない。**
@@ -30,7 +33,12 @@ import i18n from "@/lib/i18n";
 その前例に揃える。内部エラー文をユーザーに見せない、という判断もそちらと同じ。
 */
 export default function NotificationFeedScreen() {
-	const { idType } = useLocalSearchParams<{ idType?: string }>();
+	const { idType, commentId } = useLocalSearchParams<{ idType?: string; commentId?: string }>();
+	const reviewId = useDishMediaEntriesStore((state) => state.reviewIdsByKey["notification"]?.[0]);
+	const postId = useDishMediaEntriesStore((state) =>
+		reviewId ? state.reviewsByReviewId[reviewId]?.created_dish_media_id : null,
+	);
+	const [isCommentsOpen, setIsCommentsOpen] = useState(!!commentId);
 	const styles = useThemedStyles(createStyles);
 
 	if (idType !== "dish_media" && idType !== "dish_reviews") {
@@ -43,7 +51,21 @@ export default function NotificationFeedScreen() {
 		);
 	}
 
-	return <DishMediaFeed entriesKey="notification" idType={idType} />;
+	return (
+		<>
+			<DishMediaFeed entriesKey="notification" idType={idType} />
+			{/* #2403 コメントの通知から開いたときは、そのコメントの位置まで表示する */}
+			{commentId && reviewId ? (
+				<ReviewCommentsSheet
+					visible={isCommentsOpen}
+					reviewId={reviewId}
+					postId={postId}
+					focusCommentId={commentId}
+					onClose={() => setIsCommentsOpen(false)}
+				/>
+			) : null}
+		</>
+	);
 }
 
 const createStyles = (c: Palette) =>

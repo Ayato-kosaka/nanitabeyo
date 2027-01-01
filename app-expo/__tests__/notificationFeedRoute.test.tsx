@@ -23,12 +23,17 @@ jest.mock("@/features/dishMedia/components/DishMediaFeed", () => {
 		default: ({ idType }: { idType: string }) => ReactActual.createElement(RNView, { testID: `feed-${idType}` }),
 	};
 });
+jest.mock("@/features/reviewComments/components/ReviewCommentsSheet", () => {
+	const { View: RNView } = jest.requireActual("react-native");
+	return { ReviewCommentsSheet: (props: object) => <RNView testID="comments-sheet" {...props} /> };
+});
 jest.mock("@/contexts/ThemeProvider", () => ({
 	useThemedStyles: (factory: (c: Record<string, string>) => unknown) => factory({} as Record<string, string>),
 }));
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (k: string) => k } }));
 
 import NotificationFeedScreen from "@/app/[locale]/(tabs)/notifications/feed";
+import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 
 const render = async () => {
 	let tree!: ReturnType<typeof create>;
@@ -53,4 +58,20 @@ it.each([["dish_media"], ["dish_reviews"]])("正しい idType（%s）ではフ�
 	mockParams.current = { idType };
 	const tree = await render();
 	expect(has(tree, `feed-${idType}`)).toBe(true);
+});
+
+it("#2403 コメントのお知らせから開いたときだけ、そのコメントを開く。閉じると投稿に戻る", async () => {
+	useDishMediaEntriesStore.setState({
+		reviewIdsByKey: { notification: ["r1"] },
+		reviewsByReviewId: { r1: { id: "r1", created_dish_media_id: "p1" } } as never,
+	});
+	mockParams.current = { idType: "dish_reviews" };
+	expect(has(await render(), "comments-sheet")).toBe(false);
+
+	mockParams.current = { idType: "dish_reviews", commentId: "c1" };
+	const tree = await render();
+	const sheet = () => tree.root.findAll((n) => n.props?.testID === "comments-sheet")[0].props;
+	expect(sheet()).toMatchObject({ visible: true, reviewId: "r1", postId: "p1", focusCommentId: "c1" });
+	await act(async () => sheet().onClose());
+	expect(sheet().visible).toBe(false);
 });

@@ -49,9 +49,15 @@ jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: () => null
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
 	useRouter: () => ({ push: mockPush }),
+	useLocalSearchParams: () => ({}),
 	// フォーカス時の副作用（既読化 API 等）はこのテストの関心外なので発火させない
 	useFocusEffect: () => {},
 }));
+jest.mock("@/features/reviewComments/components/ReviewCommentsSheet", () => ({ ReviewCommentsSheet: () => null }));
+jest.mock("@/features/reviewComments/hooks/useCommentNotice", () => ({
+	useCommentNotice: () => ({ openCommentNotice: jest.fn(), sheetTarget: null, closeSheet: jest.fn() }),
+}));
+jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 jest.mock("@/hooks/useHaptics", () => ({ useHaptics: () => ({ lightImpact: jest.fn() }) }));
 jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP", isJapanese: true }) }));
 jest.mock("@/hooks/useScreenTrace", () => ({ useScreenTrace: () => {} }));
@@ -130,13 +136,9 @@ describe("#1513 通知一覧の墓標", () => {
 		// 行は残る（TouchableOpacity は合成要素とホストの 2 段に出るので数は見ない）
 		expect(findRows(renderer.root).length).toBeGreaterThan(0);
 		// 墓標が出る
-		expect(
-			renderer.root.findAllByProps({ testID: "notification-deleted-notif-1" }).length,
-		).toBeGreaterThan(0);
+		expect(renderer.root.findAllByProps({ testID: "notification-deleted-notif-1" }).length).toBeGreaterThan(0);
 		// 「跡地に別の絵」が入っていないこと：サムネイルの画像が出ていない
-		const thumbUris = renderer.root
-			.findAllByProps({ testID: "notification-image" })
-			.map((n) => n.props.source?.uri);
+		const thumbUris = renderer.root.findAllByProps({ testID: "notification-image" }).map((n) => n.props.source?.uri);
 		expect(thumbUris).not.toContain("https://example.com/thumb.jpg");
 	});
 

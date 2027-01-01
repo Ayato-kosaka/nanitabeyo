@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { RowDivider } from "@/components/Section";
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity } from "react-native";
@@ -9,13 +9,14 @@ import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity } fr
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import i18n from "@/lib/i18n";
-import { Heart, Bookmark, Vote } from "lucide-react-native";
+import { Heart, Bookmark, MessageCircle, Vote } from "lucide-react-native";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useNotifications } from "@/features/notifications/hooks/useNotifications";
 import { useMarkNotificationsRead } from "@/features/notifications/hooks/useMarkNotificationsRead";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import type { NotificationItem, NotificationResponse } from "@shared/api/v1/res";
 import { useAuth } from "@/contexts/AuthProvider";
+import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { isGuestUser } from "@/lib/authGuest";
 import { useFocusEffect } from "expo-router";
 import { useNotificationUnreadCount } from "@/features/notifications/hooks/useNotificationUnreadCount";
@@ -27,11 +28,15 @@ import { dateStringToTimestamp } from "@/lib/frontend-utils";
 import { DeletedMediaTombstone } from "@/components/DeletedMediaTombstone";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { FixedColors, type Palette } from "@/constants/Palette";
+import { UserAvatar } from "@/components/UserAvatar";
+import { ReviewCommentsSheet } from "@/features/reviewComments/components/ReviewCommentsSheet";
+import { useCommentNotice } from "@/features/reviewComments/hooks/useCommentNotice";
 import { BookingNoticeRow } from "@/features/booking/components/BookingNoticeRow";
 import { noticeHref } from "@/features/booking/lib/noticeLink";
 import { RewardNoticeRow } from "@/features/rewards/components/RewardNoticeRow";
 import { isRewardNoticeKind } from "@shared/domain/ads/notice";
 import { isGuestNoticeKind, RESERVATION_NOTICE } from "@shared/domain/guestNotice";
+import { COMMENT_NOTICE } from "@shared/domain/reviewComment";
 
 /**
  * 🔔 通知一覧画面
@@ -96,6 +101,9 @@ export default function NotificationsScreen() {
 		}, [user?.id, refreshNotifications, markAllAsRead, notificationUnreadCountRefresh]),
 	);
 
+	const { showSnackbar } = useSnackbar();
+	const { openCommentNotice, sheetTarget, closeSheet } = useCommentNotice();
+
 	// #通知機能 【仕様】通知タップ時の遷移処理
 	const handleNotificationPress = useCallback(
 		(notification: NotificationItem) => {
@@ -104,7 +112,9 @@ export default function NotificationsScreen() {
 			// #通知機能 【設計】target_table に基づいて遷移先を判定
 			const { target_table } = notification.notification;
 
-			if (target_table === "dish_media" && notification.dishMediaEntries !== undefined) {
+			if (target_table === COMMENT_NOTICE) {
+				openCommentNotice(notification);
+			} else if (target_table === "dish_media" && notification.dishMediaEntries !== undefined) {
 				// #通知機能 【仕様】dish_media の場合は DishMediaFeed へ遷移
 				const { upsertDishMediaEntries, updateMediaIdsByKey } = useDishMediaEntriesStore.getState();
 				const currentDishMedia = notification.dishMediaEntries;
@@ -138,8 +148,26 @@ export default function NotificationsScreen() {
 			}
 			// #通知機能 【設計】他の target_table は今後追加予定
 		},
-		[lightImpact, router, locale],
+		[lightImpact, openCommentNotice, router, locale],
 	);
+
+	// #2403 プッシュ通知から開いたとき。一覧を取り直し、その通知を選んだときと同じ動作をする
+	const { commentId } = useLocalSearchParams<{ commentId?: string }>();
+	const [loadedCommentId, setLoadedCommentId] = useState<string | null>(null);
+	useEffect(() => {
+		if (!commentId || isGuestUser(user)) return;
+		void refreshNotifications().then(() => setLoadedCommentId(commentId));
+	}, [commentId, refreshNotifications, user]);
+	useEffect(() => {
+		if (!loadedCommentId) return;
+		setLoadedCommentId(null);
+		router.setParams({ commentId: undefined });
+		const notice = notifications.items.find(
+			({ notification }) => notification.target_table === COMMENT_NOTICE && notification.target_id === loadedCommentId,
+		);
+		if (notice) openCommentNotice(notice);
+		else showSnackbar(i18n.t(notifications.error ? "Common.error" : "ReviewComments.unavailable"));
+	}, [loadedCommentId, notifications.error, notifications.items, openCommentNotice, router, showSnackbar]);
 
 	// #通知機能 【仕様】通知アイテムのアイコンを取得
 	const getNotificationIcon = (actionType: NotificationResponse["action_type"]) => {
@@ -153,6 +181,10 @@ export default function NotificationsScreen() {
 				return <Bookmark {...iconProps} fill={FixedColors.onFilled} />;
 			case "vote":
 				return <Vote {...iconProps} />;
+			case "comment":
+			case "store_reply":
+			case "reply":
+				return <MessageCircle {...iconProps} />;
 			default:
 				return <Heart {...iconProps} />;
 		}
@@ -168,6 +200,10 @@ export default function NotificationsScreen() {
 				return FixedColors.notificationSave;
 			case "vote":
 				return FixedColors.notificationVote;
+			case "comment":
+			case "store_reply":
+			case "reply":
+				return FixedColors.notificationComment;
 			default:
 				return FixedColors.notificationLike;
 		}
@@ -258,6 +294,8 @@ export default function NotificationsScreen() {
 			   実体が無く、押すと中身の無いフィードが開いてしまう。
 			*/
 			const isTargetDeleted = item.dishMediaEntries?.dish_media.deleted_at != null;
+			// #2403 コメントの通知は、写真が削除されていても、コメントを開くか、表示できない理由を伝える
+			const isDisabled = isTargetDeleted && target_table !== COMMENT_NOTICE;
 
 			return (
 				<TouchableOpacity
@@ -268,13 +306,18 @@ export default function NotificationsScreen() {
 					// （screens/NotificationsScreen.ts が「内容の検証が要るなら都度足すこと」と書いている通り）。
 					testID={`notification-item-${item.notification.action_type}`}
 					style={styles.notificationItem}
-					onPress={isTargetDeleted ? undefined : () => handleNotificationPress(item)}
-					disabled={isTargetDeleted}
+					onPress={isDisabled ? undefined : () => handleNotificationPress(item)}
+					disabled={isDisabled}
 					activeOpacity={0.7}>
 					{/* Left: Avatar with Action Icon */}
 					<View style={styles.avatarContainer}>
-						{firstActor ? (
+						{firstActor && (firstActor.avatarUrls?.sm || target_table !== COMMENT_NOTICE) ? (
 							<Image source={{ uri: avatar, cacheKey: getCacheKeyForImage(avatar) }} style={styles.avatar} />
+						) : firstActor || item.reviewComment?.storeName ? (
+							// #2403 画像の無い利用者と店舗は、コメントの画面と同じアイコンにする
+							<View style={styles.avatar}>
+								<UserAvatar size={48} isStore={!firstActor} />
+							</View>
 						) : (
 							// #1557 【設計】ゲストのアバターは ProfileHeader のゲスト表示と同じアプリアイコン
 							<Image source={require("@/assets/images/icon.webp")} style={styles.avatar} />
@@ -425,6 +468,7 @@ export default function NotificationsScreen() {
 					/>
 				)}
 			</View>
+			{sheetTarget ? <ReviewCommentsSheet visible {...sheetTarget} onClose={closeSheet} /> : null}
 		</SafeAreaView>
 	);
 }

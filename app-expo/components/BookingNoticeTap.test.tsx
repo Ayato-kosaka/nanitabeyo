@@ -64,3 +64,13 @@ it("いいねなど、予約ではない通知には何もしない", async () =
 	expect(mockPush).not.toHaveBeenCalled();
 	expect(mockClear).not.toHaveBeenCalled();
 });
+
+it("コメント・返信の通知では、そのコメントを指定してお知らせを開く（#2403）", async () => {
+	mockResponse = tap({ type: "dish_review_comments", commentId: ID });
+	await render();
+	await act(async () => screen.update(<BookingNoticeTap />));
+	expect(mockPush.mock.calls).toEqual([
+		[{ pathname: "/[locale]/(tabs)/notifications", params: { locale: "ja-JP", commentId: ID } }],
+	]);
+	expect(mockClear).toHaveBeenCalledTimes(1);
+});
