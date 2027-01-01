@@ -7,7 +7,15 @@ import { Button, ChipGroup, Field, Input } from "../../ui";
 import { AmountInput } from "./AmountInput";
 import { enterAmount, type ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
-import { amountKeyOf, lunchPriceOf, SERVE_CHOICES, servesBoth, shownPrices, type LunchCheck } from "./serving";
+import {
+	amountKeyOf,
+	lunchPriceOf,
+	SERVE_CHOICES,
+	servesBoth,
+	shownPrices,
+	type keptPriceOf,
+	type LunchCheck,
+} from "./serving";
 import { SLOT_CHOICES, slotChoiceOf } from "./slots";
 import { money } from "./text";
 
@@ -20,6 +28,7 @@ export function ServingField({
 	tax,
 	error,
 	lunchCheck,
+	kept,
 	onConfirmLunch,
 	onChange,
 }: {
@@ -28,6 +37,8 @@ export function ServingField({
 	error: string | null;
 	/** 確認が済んでいないランチの価格 */
 	lunchCheck: LunchCheck | null;
+	/** 提供しない時間帯に残る、登録済みの価格 */
+	kept: ReturnType<typeof keptPriceOf>;
 	onConfirmLunch: () => void;
 	onChange: (part: Partial<ItemDraft>) => void;
 }) {
@@ -68,7 +79,9 @@ export function ServingField({
 					className="grid! grid-cols-2 @min-[480px]:flex!"
 				/>
 				<p className="text-note text-ink-3">
-					{t(choice === "all" && lunch !== null && !isLeft ? "serveHint_allPrices" : `serveHint_${choice}`)}
+					{kept
+						? t(kept.slot === "dinner" ? "serveHint_lunchKept" : "serveHint_dinnerKept", { price: money(kept.amount) })
+						: t(choice === "all" && lunch !== null && !isLeft ? "serveHint_allPrices" : `serveHint_${choice}`)}
 				</p>
 			</div>
 			<div className="flex flex-wrap items-start gap-3">

@@ -78,44 +78,34 @@ describe("保存すると、お客様への表示から無くなるもの・変�
 		menuMessages.ja[key].replace(/\{(\w+)\}/g, (_, name: string) => vars[name] ?? "")) as Parameters<
 		typeof saveEffectText
 	>[2];
-	const shown = { listing: null, isListed: true, hasNote: false } as const;
-	const lunchErased = { kind: "erased", lunch: 580, price: null, next: 680 } as const;
-	const allErased = { kind: "erased", lunch: 580, price: 680, next: null } as const;
-	const lunchOnly = { kind: "limited", slot: "lunch", kept: { slot: "dinner", amount: 680 } } as const;
+	const shown = { listing: null, isListed: true } as const;
+	const lunchErased = { kind: "erased", lunch: 580, price: null } as const;
+	const allErased = { kind: "erased", lunch: 580, price: 680 } as const;
+	const lunchOnly = { kind: "limited", slot: "lunch" } as const;
 
-	it("削除される価格の名前と金額と、その後のお客様への表示を示す", () => {
-		expect(saveEffectText(lunchErased, shown, ja)).toBe(
-			"保存すると、ランチの価格（580円）が削除され、ランチも 680円になります",
-		);
-		expect(saveEffectText(allErased, shown, ja)).toBe(
-			"保存すると、価格（ランチ 580円・ディナー 680円）が削除され、「価格は店舗にご確認ください」と表示されます",
-		);
-		expect(saveEffectText({ ...allErased, lunch: null }, { ...shown, hasNote: true }, ja)).toBe(
-			"保存すると、価格（680円）が削除され、価格の補足だけが表示されます",
-		);
+	it("削除される価格の名前と金額を示す。両方の価格が無くなる場合は、名前だけを示す", () => {
+		expect(saveEffectText(lunchErased, shown, ja)).toBe("保存すると、ランチの価格（580円）が削除されます");
+		expect(saveEffectText({ ...allErased, lunch: null }, shown, ja)).toBe("保存すると、価格（680円）が削除されます");
+		expect(saveEffectText(allErased, shown, ja)).toBe("保存すると、ランチとディナーの価格が削除されます");
 	});
-	it("一方の時間帯だけに提供する場合は、お客様への表示と、残る価格を示す", () => {
-		expect(saveEffectText(lunchOnly, shown, ja)).toBe(
-			"保存すると、お客様には「ランチのみ」と表示されます。ディナーの価格（680円）の登録は残ります",
-		);
-		expect(saveEffectText({ ...lunchOnly, kept: null }, shown, ja)).toBe(
-			"保存すると、お客様には「ランチのみ」と表示されます",
-		);
+	it("一方の時間帯だけに提供する場合は、お客様への表示を示す", () => {
+		expect(saveEffectText(lunchOnly, shown, ja)).toBe("保存すると、お客様に「ランチのみ」と表示されます");
 	});
 	it("公開の状態が変わる場合は先に示し、価格の削除とは 1 文にまとめる", () => {
-		const unpublish = { listing: "unpublish", isListed: false, hasNote: false } as const;
+		const unpublish = { ...shown, listing: "unpublish", isListed: false } as const;
+		const publish = { ...shown, listing: "publish" } as const;
 		expect(saveEffectText(null, unpublish, ja)).toBe("保存すると非公開になります");
 		expect(saveEffectText(lunchOnly, unpublish, ja)).toBe("保存すると非公開になります");
 		expect(saveEffectText(lunchErased, unpublish, ja)).toBe(
 			"保存すると非公開になり、ランチの価格（580円）が削除されます",
 		);
-		expect(saveEffectText(null, { ...shown, listing: "publish" }, ja)).toBe("保存すると公開になります");
+		expect(saveEffectText(null, publish, ja)).toBe("保存すると公開になります");
+		expect(saveEffectText(lunchErased, publish, ja)).toBe("保存すると公開になり、ランチの価格が削除されます");
+		expect(saveEffectText(allErased, publish, ja)).toBe("保存すると公開になり、価格が削除されます");
 	});
 	it("お客様に表示していない料理では、お客様への表示を示さない", () => {
 		const hidden = { ...shown, isListed: false };
-		expect(saveEffectText(allErased, hidden, ja)).toBe(
-			"保存すると、価格（ランチ 580円・ディナー 680円）が削除されます",
-		);
+		expect(saveEffectText(allErased, hidden, ja)).toBe("保存すると、ランチとディナーの価格が削除されます");
 		expect(saveEffectText(lunchOnly, hidden, ja)).toBeNull();
 		expect(saveEffectText(null, shown, ja)).toBeNull();
 	});

@@ -17,17 +17,21 @@ import { backAtText, stockResultText, stockTexts } from "./text";
  *
  * 【設計】ボタンは 1 つにし、どの状態でも同じ名前・同じ位置に置く。状態によってボタンの名前と数が変わると、隣の操作の位置も
  * 変わり、押し間違いの原因になる。選択できる状態は、ボタンを押した後に、選択した後の結果とともにすべて並べる。
- * 状態は、保存済みの内容だけを示す（入力中の変更は、保存の帯で示す）。お客様に表示していない料理は、販売中と書かない（公開していると誤解される）。
+ * 狭い幅では、状態の文の長さと、戻る日の行の有無でボタンの位置が変わらないように、状態の行に 2 行分の高さを確保し、ボタンをその下の行に置く。
+ * 状態は、保存済みの内容だけを示す（入力中の変更は、保存の帯で示す）。お客様に表示していない料理は、販売状況によらず非公開の印を使う（公開していると誤解される）。
  */
 export function StockField({
 	item,
 	serviceDate,
+	canPublish,
 	editor,
 	isLocked,
 	children,
 }: {
 	item: MenuItem;
 	serviceDate: string;
+	/** 店舗の本人確認が完了しているか。完了するまで、公開中の料理もお客様に表示されない */
+	canPublish: boolean;
 	editor: MenuEditor;
 	/** 料理を保存している間は、販売状況の変更と、隣の操作を受け付けない */
 	isLocked: boolean;
@@ -43,26 +47,25 @@ export function StockField({
 	const isSoldOut = current !== "available";
 	const listing = listingOf(item, serviceDate);
 	const isListed = listing === "listed";
-	const shown = isListed || isSoldOut ? parts : [];
-	const Icon = isSoldOut ? CircleMinus : isListed ? CircleCheck : EyeOff;
+	const Icon = !isListed ? EyeOff : isSoldOut ? CircleMinus : CircleCheck;
+	const hint = isListed && canPublish ? "listed" : listing === "unpublished" ? "unpublished" : "notListed";
 	return (
 		// 題の横に収まらない幅では、どの状態でも題の下の行に置く（状態の文の長さで、ボタンの位置を変えない）
-		<div className="flex w-screen max-w-full flex-wrap items-center gap-x-2 gap-y-2 md:flex-nowrap md:items-start md:gap-x-3 lg:w-auto">
-			<div role="status" className="flex min-w-0 flex-auto items-center text-body md:min-h-tap md:flex-1">
+		<div className="flex w-screen max-w-full flex-col gap-2 md:flex-row md:items-start md:gap-3 lg:w-auto">
+			<div role="status" className="flex min-h-[42px] min-w-0 items-center text-body md:min-h-tap md:flex-1">
 				<div className="flex min-w-0 items-start gap-1.5">
 					<Icon
 						aria-hidden
-						className={cx("mt-px size-5 shrink-0", isSoldOut ? "text-danger" : isListed ? "text-ok" : "text-ink-3")}
+						className={cx("mt-px size-5 shrink-0", !isListed ? "text-ink-3" : isSoldOut ? "text-danger" : "text-ok")}
 					/>
 					<div className="min-w-0">
 						{/* 折り返す場合は、時間帯の区切りで折り返す */}
 						<p className="font-semibold [&>span]:inline-block">
-							{shown.length === 0 && list(`listing_${listing}`)}
-							{shown.map(({ text, isSoldOut: isMarked }, index) => (
+							{parts.map(({ text, isSoldOut: isMarked }, index) => (
 								<span key={text}>
 									{index === 0 && `${list(`listing_${listing}`)}${t("stateAnd")}`}
 									<span className={cx(isMarked && "font-bold text-danger")}>{text}</span>
-									{index < shown.length - 1 && t("slotAnd")}
+									{index < parts.length - 1 && t("slotAnd")}
 								</span>
 							))}
 						</p>
@@ -71,19 +74,19 @@ export function StockField({
 					</div>
 				</div>
 			</div>
-			<div inert={isLocked} className="ml-auto flex shrink-0 items-center gap-2">
+			<div inert={isLocked} className="flex shrink-0 items-center gap-2">
 				<Menu
 					label={t("stockChange")}
 					align="end"
 					trigger={
-						<Button className="max-md:px-3">
+						<Button className="max-md:flex-1">
 							{t("stockChange")}
 							<Triangle />
 						</Button>
 					}
 					groups={[
 						{
-							heading: t("stockHint"),
+							heading: t(`stockHint_${hint}`),
 							isChoice: true,
 							items: stockChoicesOf(item).map((choice) => {
 								const result = stockResultText(choice, item, backAt, t);

@@ -37,6 +37,7 @@ import { menuMessages } from "../../../features/menus/messages";
 import { Panel } from "../../../features/menus/Panel";
 import {
 	changedPricesOf,
+	keptPriceOf,
 	lunchCheckOf,
 	lunchPriceOf,
 	saveEffectOf,
@@ -44,11 +45,11 @@ import {
 } from "../../../features/menus/serving";
 import { ServingField } from "../../../features/menus/ServingField";
 import { SaveStatus } from "../../../features/menus/SaveStatus";
-import { PendingPosts, SnsPostButton } from "../../../features/menus/SnsPosts";
+import { PENDING_POSTS_ID, PendingPosts, SnsPostButton } from "../../../features/menus/SnsPosts";
 import { StockField } from "../../../features/menus/StockField";
 import { pricesText, saveEffectText, unsavedNames } from "../../../features/menus/text";
 import { readItemPostCounts } from "../../../features/menus/useItemPosts";
-import { failureAfter } from "../../../features/photos/failure";
+import { failureAfter, isCancelled } from "../../../features/photos/failure";
 import { failureMessages } from "../../../features/photos/messages";
 import { useWrite } from "../../../features/photos/useWrite";
 import { isApiError } from "../../../lib/api";
@@ -165,6 +166,8 @@ function DishForm({
 	const [posts, setPosts] = useState<readonly VideoPreview[]>([]);
 	/** 直前の保存で追加できなかった、SNS の投稿 */
 	const [failedPosts, setFailedPosts] = useState<readonly VideoPreview[]>([]);
+	/** 直前の保存に失敗した内容。次に入力または保存するまで、保存できていないことを帯に示す */
+	const [failed, setFailed] = useState<{ draft: ItemDraft; posts: readonly VideoPreview[] } | null>(null);
 	/** 編集を始めた時点の版。ほかの担当者の保存で一覧が新しくなっても、変えない */
 	const lockNo = useRef(item?.lockNo ?? 0);
 	const newId = useRef(crypto.randomUUID());
@@ -233,6 +236,8 @@ function DishForm({
 		top.current?.querySelector<HTMLElement>("[role=group]")?.focus({ preventScroll: true });
 	}, [isContinued]);
 
+	/** 確認の画面を閉じただけの場合は、失敗として示さない */
+	const markFailed = (error: unknown) => error !== null && !isCancelled(error) && setFailed({ draft, posts });
 	const leave = () => {
 		isLeaving.current = true;
 		void navigate(backTo.to);
@@ -276,9 +281,11 @@ function DishForm({
 			name: draft.name.trim(),
 			isPublished: draft.isPublished,
 		} as NewMenuItem;
-		const failed = t("addFailed", { name: row.name });
-		const result = await editor.addItems([row], ["MENU_VIDEO_INVALID"], failed);
-		if (!result.ok) return showVideoProblem(result.error);
+		const result = await editor.addItems([row], ["MENU_VIDEO_INVALID"], t("addFailed", { name: row.name }));
+		if (!result.ok) {
+			markFailed(result.error);
+			return showVideoProblem(result.error);
+		}
 		showToast({ message: t(draft.isPublished ? "added" : "addedDraft", { name: row.name }) });
 		await addPosts(newId.current, t("snsFailedAdded", { name: row.name }));
 		if (after === "next") onNext(draft);
@@ -291,7 +298,7 @@ function DishForm({
 		version = lockNo.current,
 	): Promise<void> => {
 		const name = draft.name.trim();
-		const failed = t("saveFailed", { name });
+		const failedText = t("saveFailed", { name });
 		let saved: MenuItem | undefined;
 		if (sent.length > 0) {
 			const from = sent.includes("category") ? current.dishCategory : null;
@@ -314,16 +321,21 @@ function DishForm({
 			};
 			const edit = { item: { ...current, lockNo: version }, set: changeOf(draft, sent) };
 			const quietCodes = ["EDITED_BY_OTHERS", "NOT_FOUND", "MENU_VIDEO_INVALID"];
-			const result = await editor.saveItems([edit], messageOf, quietCodes, failed);
+			const result = await editor.saveItems([edit], messageOf, quietCodes, failedText);
 			if (!result.ok) {
 				const code = isApiError(result.error) ? result.error.code : null;
-				if (code !== "EDITED_BY_OTHERS" && code !== "NOT_FOUND") return showVideoProblem(result.error);
+				if (code !== "EDITED_BY_OTHERS" && code !== "NOT_FOUND") {
+					markFailed(result.error);
+					return showVideoProblem(result.error);
+				}
 				const latest = await editor.latest(current.id);
 				// 削除された料理は、一覧の読み直しで «見つかりません» の表示に変わり、入力した内容は残らない
 				if (!latest) return showToast({ message: t("saveGone", { name }), tone: "failed", isMarked: true });
 				// 読み直しに失敗すると、送信した版と同じ料理が返る。同じ内容を繰り返し送信しない
-				if (code === "NOT_FOUND" || latest.lockNo === version)
-					return showToast({ message: failureAfter(failed, null, failure), tone: "failed", isMarked: true });
+				if (code === "NOT_FOUND" || latest.lockNo === version) {
+					markFailed(result.error);
+					return showToast({ message: failureAfter(failedText, null, failure), tone: "failed", isMarked: true });
+				}
 				const theirs = draftOf(latest);
 				const clashing = clashingFields(fields, changedFields(before, theirs));
 				// 別々の項目を変更しただけであれば、確認せずに両方を残す
@@ -341,11 +353,16 @@ function DishForm({
 			// 入力した投稿を残し、この画面から再度追加できるようにする。保存した項目は、変更として扱わない
 			setPosts(left);
 			setFailedPosts(left);
-			if (!saved) return;
-			lockNo.current = saved.lockNo;
-			const next = draftOf(saved);
-			setBefore(next);
-			setDraft(next);
+			const next = saved ? draftOf(saved) : draft;
+			setFailed({ draft: next, posts: left });
+			if (saved) {
+				lockNo.current = saved.lockNo;
+				setBefore(next);
+				setDraft(next);
+			}
+			// 失敗の通知が、追加できなかった投稿の一覧に重ならない位置まで移動する
+			setView("form");
+			requestAnimationFrame(() => document.getElementById(PENDING_POSTS_ID)?.scrollIntoView({ block: "center" }));
 			return;
 		}
 		// 投稿だけを追加した場合は、料理の保存の通知が無い。追加した投稿は元に戻せないため、«元に戻す» を付けない
@@ -354,6 +371,7 @@ function DishForm({
 	};
 	const run = async (after: After) => {
 		setIsSaving(true);
+		setFailed(null);
 		await (item ? save(item) : add(after));
 		setIsSaving(false);
 	};
@@ -394,6 +412,7 @@ function DishForm({
 			tax={catalog.tax}
 			serviceDate={catalog.serviceDate}
 			canPublish={catalog.canPublish}
+			hasPriceError={draft.invalidAmounts.length > 0}
 		/>
 	);
 	const isBusy = isSaving || waiting !== null;
@@ -404,10 +423,15 @@ function DishForm({
 			{
 				listing: listingChangeOf(before, draft, catalog),
 				isListed: catalog.canPublish && listingOf(draft, catalog.serviceDate) === "listed",
-				hasNote: draft.priceNote.trim() !== "",
 			},
 			t,
 		);
+	const hasFailed = failed?.draft === draft && failed.posts === posts;
+	const notice = hasFailed
+		? { text: t(item ? "notSaved" : "notAdded"), isFailure: true }
+		: effectText
+			? { text: effectText, isFailure: false }
+			: null;
 	/** 複製と削除。保存していない変更がある場合は、先に確認する */
 	const leaveBy = {
 		copy: async () => {
@@ -496,6 +520,7 @@ function DishForm({
 					tax={catalog.tax}
 					error={errorOf("price")}
 					lunchCheck={lunchCheck}
+					kept={item && keptPriceOf(readable)}
 					onConfirmLunch={() => setCheckedLunch(lunchPriceOf(draft))}
 					onChange={set}
 				/>
@@ -510,14 +535,19 @@ function DishForm({
 			isDemo={isDemo}
 			actions={
 				item && (
-					<StockField item={item} serviceDate={catalog.serviceDate} editor={editor} isLocked={isSaving}>
+					<StockField
+						item={item}
+						serviceDate={catalog.serviceDate}
+						canPublish={catalog.canPublish}
+						editor={editor}
+						isLocked={isSaving}>
 						{more}
 					</StockField>
 				)
 			}>
 			<div
 				ref={top}
-				className="@container [&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+16px)] max-md:[&_*]:scroll-mb-[calc(var(--action-bar-h,120px)+72px+env(safe-area-inset-bottom))]">
+				className="@container [&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+16px)] max-md:[&_*]:scroll-mb-[calc(var(--action-bar-h,145px)+72px+env(safe-area-inset-bottom))]">
 				{!catalog.canPublish && (
 					<div className="pb-4">
 						<Notice tone="warn" action={<LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>}>
@@ -614,12 +644,12 @@ function DishForm({
 			{(!item || isDirty || isBusy) && !conflict && (
 				<BottomBar
 					isRaised={item !== null}
-					className="flex-wrap items-center justify-end gap-2 max-md:gap-y-0.5 max-md:py-1.5!">
-					{(item || isBusy) && (
+					className="flex-wrap items-center justify-end gap-2 max-md:gap-y-1.5 max-md:py-1.5!">
+					{(item || isBusy || hasFailed) && (
 						<SaveStatus
 							busy={waiting ? t("waitMedia") : isSaving ? t("saving") : null}
-							effect={effectText}
-							names={unsavedNames(unsaved, changedPricesOf(before, readable, draft.invalidAmounts), t)}
+							notice={notice}
+							names={item ? unsavedNames(unsaved, changedPricesOf(before, readable, draft.invalidAmounts), t) : []}
 						/>
 					)}
 					{waiting ? (
@@ -631,7 +661,7 @@ function DishForm({
 							variant="quiet"
 							disabledReason={isSaving ? t("saving") : null}
 							hideReason
-							className="border border-transparent max-md:px-2"
+							className="border border-transparent max-md:flex-1"
 							onClick={() => {
 								setDraft(before);
 								setCheckedLunch(null);
@@ -646,7 +676,11 @@ function DishForm({
 							{t("registerNext")}
 						</Button>
 					)}
-					<Button variant="primary" isBusy={isBusy} onClick={() => submit("leave")}>
+					<Button
+						variant="primary"
+						isBusy={isBusy}
+						className={item ? "max-md:flex-1" : undefined}
+						onClick={() => submit("leave")}>
 						{t(item ? "save" : "register")}
 					</Button>
 				</BottomBar>
@@ -659,6 +693,7 @@ function DishForm({
 				body={t("unsavedBody")}
 				confirmLabel={t("discard")}
 				cancelLabel={t("stay")}
+				isPlain
 			/>
 			<ConfirmDialog
 				isOpen={leaving !== null}
@@ -671,6 +706,7 @@ function DishForm({
 				body={t(leaving === "copy" ? "copyUnsavedBody" : "removeUnsavedBody")}
 				confirmLabel={t(leaving === "copy" ? "copyAnyway" : "removeAnyway")}
 				cancelLabel={t("stay")}
+				isPlain={leaving === "copy"}
 			/>
 		</Page>
 	);

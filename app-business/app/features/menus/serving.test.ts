@@ -8,6 +8,7 @@ import {
 	lunchCheckOf,
 	lunchPriceOf,
 	optionSlotsOf,
+	keptPriceOf,
 	releasedSlotOf,
 	saveEffectOf,
 	savedPrices,
@@ -140,33 +141,30 @@ describe("保存すると、お客様への表示が変わるもの・無くな�
 		...enteredPrices(saved),
 		[amountKeyOf(enteredPrices(saved))]: null,
 	});
-	it("一方の時間帯だけに提供する場合は、その時間帯と、残る価格を示す", () => {
-		expect(saveEffectOf(both, entered(["lunch"], 680, 580))).toEqual({
-			kind: "limited",
-			slot: "lunch",
-			kept: { slot: "dinner", amount: 680 },
-		});
-		expect(saveEffectOf(both, entered(["dinner"], 680, 580))).toEqual({
-			kind: "limited",
-			slot: "dinner",
-			kept: { slot: "lunch", amount: 580 },
-		});
-		// 価格が 1 つの料理には、残る価格が無い
+	it("一方の時間帯だけに提供する場合は、その時間帯を示す", () => {
+		expect(saveEffectOf(both, entered(["lunch"], 680, 580))).toEqual({ kind: "limited", slot: "lunch" });
+		expect(saveEffectOf(both, entered(["dinner"], 680, 580))).toEqual({ kind: "limited", slot: "dinner" });
 		expect(saveEffectOf(of(["dinner"], 680, null), entered(["lunch"], 680, null))).toEqual({
 			kind: "limited",
 			slot: "lunch",
-			kept: null,
 		});
+	});
+	it("提供しない時間帯に残る価格は、価格を別に登録した料理だけにある。削除する場合は残らない", () => {
+		expect(keptPriceOf(entered(["lunch"], 680, 580))).toEqual({ slot: "dinner", amount: 680 });
+		expect(keptPriceOf(entered(["dinner"], 680, 580))).toEqual({ slot: "lunch", amount: 580 });
+		expect(keptPriceOf(entered([], 680, 580))).toBeNull();
+		expect(keptPriceOf(entered(["lunch"], 680, null))).toBeNull();
+		expect(keptPriceOf({ ...entered(["lunch"], 680, 580), lunchPriceAmount: null })).toBeNull();
 	});
 	it("提供する時間帯を増やす変更と、終日とランチとディナーの間の変更では示さない", () => {
 		expect(saveEffectOf(both, entered(["lunch", "dinner"], 700, 580))).toBeNull();
 		expect(saveEffectOf(of(["dinner"], 680, null), entered([], 680, null))).toBeNull();
 	});
-	it("ランチの価格を削除した場合と、空欄にした場合は、削除される価格と、代わりになる価格を示す", () => {
-		const erased = { kind: "erased", lunch: 580, price: null, next: 680 };
+	it("ランチの価格を削除した場合と、空欄にした場合は、削除される価格を示す", () => {
+		const erased = { kind: "erased", lunch: 580, price: null };
 		expect(saveEffectOf(both, entered([], 680, null))).toEqual(erased);
 		expect(saveEffectOf(both, { ...entered([], 680, 580), lunchPriceAmount: null })).toEqual(erased);
-		expect(saveEffectOf(both, entered([], 700, null))).toEqual({ ...erased, next: 700 });
+		expect(saveEffectOf(both, entered([], 700, null))).toEqual(erased);
 		// 金額の変更と、ディナーと同じ金額への変更では、価格は無くならない
 		expect(saveEffectOf(both, entered([], 680, 600))).toBeNull();
 		expect(saveEffectOf(both, entered([], 680, 680))).toBeNull();
@@ -179,11 +177,10 @@ describe("保存すると、お客様への表示が変わるもの・無くな�
 			kind: "erased",
 			lunch: 580,
 			price: 680,
-			next: null,
 		});
 		for (const servingSlots of ALL_SLOTS) {
 			const single = of(servingSlots, 680, null);
-			expect(saveEffectOf(single, clearedOf(single))).toEqual({ kind: "erased", lunch: null, price: 680, next: null });
+			expect(saveEffectOf(single, clearedOf(single))).toEqual({ kind: "erased", lunch: null, price: 680 });
 		}
 		// もともと価格が無い料理と、保存できない入力（ランチの価格だけ）では示さない
 		expect(saveEffectOf(of([], null, null), entered([], null, null))).toBeNull();
@@ -191,7 +188,7 @@ describe("保存すると、お客様への表示が変わるもの・無くな�
 	});
 	it("提供しなくなる時間帯の価格も削除される場合は、元の値が残らない価格の削除を示す", () => {
 		const cleared = { ...entered(["lunch"], 680, 580), lunchPriceAmount: null };
-		expect(saveEffectOf(both, cleared)).toEqual({ kind: "erased", lunch: 580, price: 680, next: null });
+		expect(saveEffectOf(both, cleared)).toEqual({ kind: "erased", lunch: 580, price: 680 });
 	});
 });
 

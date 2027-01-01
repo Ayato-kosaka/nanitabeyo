@@ -98,27 +98,33 @@ export function withoutHiddenPrices<T extends EnteredPrices>(item: T): T {
 
 /**
  * 保存すると、お客様への表示が変わる、または登録済みの価格が無くなるもの。保存の操作と並べて示す。該当が無い場合は null。
- * - erased: 登録済みの価格が削除される。lunch と price は削除される金額、next は保存した後の価格（null は、すべての価格が無い）。
- * - limited: 一方の時間帯だけに提供する。料理は slot の名前を付けて表示を続け、kept の価格は残る（再度提供するときに使用できる）。
+ * - erased: 登録済みの価格が削除される。lunch と price は削除される金額。
+ * - limited: 一方の時間帯だけに提供する。料理は slot の名前を付けて表示を続け、もう一方の価格は残る（keptPriceOf）。
  * 両方に該当する場合は、元の値が残らない erased を示す
  */
 export type SaveEffect =
-	| { kind: "erased"; lunch: number | null; price: number | null; next: number | null }
-	| { kind: "limited"; slot: ServingSlot; kept: { slot: ServingSlot; amount: number } | null };
+	| { kind: "erased"; lunch: number | null; price: number | null }
+	| { kind: "limited"; slot: ServingSlot };
 export function saveEffectOf(saved: Priced, item: EnteredPrices): SaveEffect | null {
 	// この状態では保存できず、理由を価格の欄に示す
 	if (lacksDinnerPrice(item)) return null;
 	const { priceAmount: price, lunchPriceAmount: lunch } = saved;
 	const next = savedPrices(item);
-	if (price !== null && next.priceAmount === null) return { kind: "erased", lunch, price, next: null };
+	if (price !== null && next.priceAmount === null) return { kind: "erased", lunch, price };
 	// ランチの価格を削除すると、ランチもディナーの価格になる
 	if (servesBoth(item) && lunch !== null && item.lunchPriceAmount === null && lunch !== next.priceAmount)
-		return { kind: "erased", lunch, price: null, next: next.priceAmount };
+		return { kind: "erased", lunch, price: null };
 	const after = servedSlots(item.servingSlots);
-	const left = servedSlots(saved.servingSlots).find((slot) => !after.includes(slot));
-	if (!left) return null;
-	const amount = next.lunchPriceAmount === null ? null : priceAt(next, left);
-	return { kind: "limited", slot: after[0], kept: amount === null ? null : { slot: left, amount } };
+	const isLimited = servedSlots(saved.servingSlots).some((slot) => !after.includes(slot));
+	return isLimited ? { kind: "limited", slot: after[0] } : null;
+}
+/** 一方の時間帯だけに提供する料理に残る、提供しない時間帯の価格。再度提供するときに使用できる。該当が無い場合は null */
+export function keptPriceOf(item: EnteredPrices): { slot: ServingSlot; amount: number } | null {
+	const kept = savedPrices(item);
+	const slot = SERVING_SLOTS.find((one) => !servedSlots(item.servingSlots).includes(one));
+	if (!slot || kept.lunchPriceAmount === null) return null;
+	const amount = priceAt(kept, slot);
+	return amount === null ? null : { slot, amount };
 }
 /**
  * 変更した価格の名前。ランチの価格を別に登録する料理は、どちらの価格かを区別する。

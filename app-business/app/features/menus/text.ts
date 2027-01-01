@@ -103,42 +103,25 @@ export function stockResultText(
 }
 
 /**
- * 保存すると、お客様への表示から無くなるもの・変わるものの 1 文。該当が無い場合は null。
- * 公開の状態が変わる場合は先に示す（影響が最も大きい）。isListed は保存した後にお客様に表示されるか、
- * hasNote は価格の補足（時価など）があるか
+ * 保存すると、お客様への表示から無くなるもの・変わるものの 1 文。該当が無い場合は null。幅 390 の帯の 1 行に収める。
+ * 公開の状態が変わる場合は先に示す（影響が最も大きい）。isListed は保存した後にお客様に表示されるか
  */
 export function saveEffectText(
 	effect: SaveEffect | null,
-	{ listing, isListed, hasNote }: { listing: ListingChange | null; isListed: boolean; hasNote: boolean },
+	{ listing, isListed }: { listing: ListingChange | null; isListed: boolean },
 	t: T,
 ): string | null {
-	if (effect?.kind === "erased") {
-		const list = erasedText(effect, t);
-		if (listing) return t(`effect_erased_${listing}`, { list });
-		if (!isListed) return t("effect_erased", { list });
-		if (effect.next !== null) return t("effect_erasedLunch", { list, price: money(effect.next) });
-		return t(hasNote ? "effect_erasedNote" : "effect_erasedAll", { list });
-	}
+	if (effect?.kind === "erased")
+		return t(listing ? `effect_erased_${listing}` : "effect_erased", erasedNames(effect, t));
 	if (listing) return t(`effect_${listing}`);
-	if (!effect || !isListed) return null;
-	const slot = t(`serve_${effect.slot}`);
-	const { kept } = effect;
-	if (!kept) return t("effect_limited", { slot });
-	return t("effect_limitedKept", {
-		slot,
-		price: t("namedPrice", {
-			name: t(kept.slot === "lunch" ? "priceLunch" : "priceDinner"),
-			price: money(kept.amount),
-		}),
-	});
+	return effect && isListed ? t("effect_limited", { slot: t(`serve_${effect.slot}`) }) : null;
 }
-/** 削除される価格の名前と金額 */
-const erasedText = ({ lunch, price }: Extract<SaveEffect, { kind: "erased" }>, t: T): string =>
-	lunch === null
-		? t("namedPrice", { name: t("price"), price: money(price ?? 0) })
-		: price === null
-			? t("namedPrice", { name: t("priceLunch"), price: money(lunch) })
-			: t("namedPrice", { name: t("price"), price: t("priceBoth", { lunch: money(lunch), price: money(price) }) });
+/** 削除される価格。list は金額を含む名前、name は名前だけ */
+function erasedNames({ lunch, price }: Extract<SaveEffect, { kind: "erased" }>, t: T): { list: string; name: string } {
+	if (lunch !== null && price !== null) return { list: t("bothPrices"), name: t("price") };
+	const name = t(lunch === null ? "price" : "priceLunch");
+	return { list: t("namedPrice", { name, price: money(lunch ?? price ?? 0) }), name };
+}
 
 /** 変更した項目を画面に示す名前と順。狭い幅では後ろの名前を件数にまとめるため、お客様への影響が大きい項目を先に置く */
 const FIELD_LABELS = {

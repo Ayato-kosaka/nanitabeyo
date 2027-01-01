@@ -184,6 +184,7 @@ export function ConfirmDialog({
 	confirmLabel,
 	cancelLabel,
 	isDanger = true,
+	isPlain = false,
 	isBusy,
 }: {
 	isOpen: boolean;
@@ -195,6 +196,8 @@ export function ConfirmDialog({
 	/** 操作を行わずに閉じるボタン。省略すると «戻る» */
 	cancelLabel?: string;
 	isDanger?: boolean;
+	/** 削除でも、画面の主な操作でもない場合。標準のボタンで示す */
+	isPlain?: boolean;
 	isBusy?: boolean;
 }) {
 	const t = useT(uiMessages);
@@ -216,7 +219,10 @@ export function ConfirmDialog({
 						<AlertDialog.Cancel asChild>
 							<Button>{cancelLabel ?? t("back")}</Button>
 						</AlertDialog.Cancel>
-						<Button variant={isDanger ? "danger" : "primary"} isBusy={isBusy} onClick={onConfirm}>
+						<Button
+							variant={isPlain ? "secondary" : isDanger ? "danger" : "primary"}
+							isBusy={isBusy}
+							onClick={onConfirm}>
 							{confirmLabel}
 						</Button>
 					</div>

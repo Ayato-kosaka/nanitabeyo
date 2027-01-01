@@ -40,12 +40,11 @@ export function CategoryMove({
 		? list([
 				[mediaCount, "moveMedia"],
 				[counts.addedPosts, "moveAdded"],
-			]).join(t("moveAnd"))
+			]).join(t("movedAnd"))
 		: "";
 	// お客様の投稿が表示されなくなることが最も大きい影響のため、先頭に置く
 	const lines = [
-		kept && t("categoryStays", { from: from.name, list: kept }),
-		// 「食べたい」に保存した点数（savedMedia）は示さない。保存した写真・動画は残り、変わるのは、ここに示す種類だけである
+		kept && t(counts?.guestPosts ? "categoryStays" : "categoryStaysReviews", { from: from.name, list: kept }),
 		moved && t("categoryMoves", { to: to.name, list: moved }),
 	].filter(Boolean);
 	return (

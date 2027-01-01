@@ -89,6 +89,8 @@ export function SnsPostButton({ onAdd }: { onAdd: (post: VideoPreview) => void }
 	);
 }
 
+/** 追加できなかった投稿を示すときの、移動先 */
+export const PENDING_POSTS_ID = "dish-pending-posts";
 /** 保存時に追加する投稿。hasFailed は、すべてが直前の保存で追加できなかった投稿の場合 */
 export function PendingPosts({
 	posts,
@@ -111,7 +113,7 @@ export function PendingPosts({
 	if (posts.length === 0) return null;
 	const title = t(hasFailed ? "snsFailed" : "snsPending");
 	return (
-		<section aria-label={title} className="flex flex-col gap-2 border-t border-line pt-3">
+		<section id={PENDING_POSTS_ID} aria-label={title} className="flex flex-col gap-2 border-t border-line pt-3">
 			<h3 className={cx("text-note font-semibold", hasFailed && "text-danger")}>{title}</h3>
 			<ul ref={list} className="flex flex-col gap-2">
 				{posts.map((post) => (
