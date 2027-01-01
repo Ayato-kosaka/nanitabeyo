@@ -1200,7 +1200,7 @@ describe('ほかの店舗への複製と、表の出力', () => {
         .split('\r\n')
         .map((line) => line.split(','));
       const at = (name: string) => row[head.indexOf(name)];
-      expect([at('価格'), at('昼の価格')]).toEqual(['800', '650']);
+      expect([at('価格'), at('ランチの価格')]).toEqual(['800', '650']);
     }
   });
 });

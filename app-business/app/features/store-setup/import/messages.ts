@@ -272,7 +272,7 @@ export const noteMessages = defineMessages<Exclude<NoteCode, HoursNote>>({
 	price_invalid: "価格として読み取れません",
 	price_missing: "価格がありません",
 	price_tax_differs: "税区分がほかの行と異なります",
-	lunch_price_alone: "昼の価格だけが書かれています",
+	lunch_price_alone: "ランチの価格だけが書かれています",
 	price_to_sizes: "サイズ別の価格に分けました",
 	status_unknown: "予約ステータスを判定できません",
 	status_tentative: "仮予約です。来店前の予約として登録します",
