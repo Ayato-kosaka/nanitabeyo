@@ -554,6 +554,7 @@ function DishForm({
 								{item && <ItemPosts item={item} categoryId={draft.dishCategory?.id ?? null} />}
 							</div>
 							<div
+								data-side-preview
 								className={cx(
 									"min-w-0 @min-[800px]:sticky @min-[800px]:top-4",
 									view === "form" && "@max-[800px]:hidden",

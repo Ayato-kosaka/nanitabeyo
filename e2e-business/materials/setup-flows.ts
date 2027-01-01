@@ -221,7 +221,7 @@ const dishNew: Flow = {
 				wait: page.getByRole("button", { name: "3点目の操作" }),
 			});
 			scene.hold(1.6);
-			await scene.still("先頭の写真が一覧の表紙になる。並び順と表示範囲は変更できる。");
+			await scene.still("先頭の写真がメニューの表紙になる。並び順と表示範囲は変更できる。");
 			scene.say("料理名を入力し、候補から料理の種類を選択します");
 			await scene.type(name, "鶏の唐揚げ");
 			const decide = button(page, "「唐揚げ」に決定する");

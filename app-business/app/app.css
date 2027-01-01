@@ -343,6 +343,19 @@
 	:root:has(aside[data-side-panel]) & {
 		right: var(--spacing-panel);
 	}
+	/* 右に見本を並べる画面（料理の登録・編集）。入力の列の右端にそろえ、見本の文と、欄の左端の名前に重ねない */
+	@media (width >= 912px) {
+		:root:has([data-side-preview]) & {
+			right: calc(max(var(--spacing-gutter), (100vw - var(--spacing-rail) - 1160px) / 2) + 400px);
+			justify-content: flex-end;
+		}
+	}
+	/* 左の移動を開いているとき。通知は移動の枠の外にあるため、幅をここで合わせる */
+	@media (width >= 1280px) {
+		:root:has([data-side-preview]):has([data-rail="open"]) & {
+			--spacing-rail: var(--spacing-rail-open);
+		}
+	}
 }
 
 @media print {

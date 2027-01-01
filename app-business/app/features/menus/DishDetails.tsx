@@ -53,7 +53,9 @@ export function DishDetails({
 		.filter(({ name }) => name.trim() !== "")
 		.map(({ name, priceDelta, servingSlot }) => {
 			const delta = priceDelta ?? 0;
-			const option = delta === 0 ? name : `${name} ${delta > 0 ? "+" : "−"}${money(Math.abs(delta))}`;
+			// 全角のかっこの後ろは、空けなくても離れて見える
+			const space = name.endsWith("）") ? "" : " ";
+			const option = delta === 0 ? name : `${name}${space}${delta > 0 ? "+" : "−"}${money(Math.abs(delta))}`;
 			// 提供しない時間帯の追加が残っている場合も、どの時間帯のものかを示す
 			return servingSlot ? t("optionIn", { option, slot: t(`serve_${servingSlot}`) }) : option;
 		});
@@ -69,10 +71,8 @@ export function DishDetails({
 	const labels = [draft.isSignature && t("signature"), ...draft.labels.map((label) => t(`label_${label}`))].filter(
 		Boolean,
 	);
-	const period = [
-		(draft.listedFrom !== null || draft.listedUntil !== null) && periodText(draft, t),
-		draft.serveFromMinute !== null && serveTimeText(draft, t),
-	].filter(Boolean);
+	const hours = draft.serveFromMinute !== null && serveTimeText(draft, t);
+	const hasPeriod = draft.listedFrom !== null || draft.listedUntil !== null;
 	const rows = (
 		<>
 			<Disclosure
@@ -89,8 +89,9 @@ export function DishDetails({
 					/>
 				</Field>
 				<div id={SECTION_FIELD_ID}>
-					<Field label={t("section")} hint={t("sectionHint")} className="sm:max-w-96">
+					<Field label={t("section")} hint={t("sectionHint")}>
 						<Select
+							className="sm:max-w-96"
 							options={[
 								{ value: NO_SECTION, label: t("noSection") },
 								...sections.map(({ id, name }) => ({ value: id, label: name })),
@@ -144,7 +145,7 @@ export function DishDetails({
 					onChange={(options) => onChange({ options })}
 				/>
 			</Disclosure>
-			<Disclosure title={t("periodAndHours")} summary={period.join(SEPARATOR)}>
+			<Disclosure title={t("periodAndHours")} summary={[periodText(draft, t), hours].filter(Boolean).join(SEPARATOR)}>
 				<PeriodField value={draft} today={serviceDate} error={errorOf("period")} onChange={onChange} />
 				<ServeTimeField
 					from={draft.serveFromMinute}
@@ -174,13 +175,15 @@ export function DishDetails({
 			/>
 		</>
 	);
+	/** 設定した内容。長い説明は末尾に置き、ほかの内容が省略されないようにする */
 	const set = [
 		section && t("sectionIs", { name: section.name }),
-		draft.description.trim() !== "" && t("description"),
 		...prices,
-		options.length > 0 && t("options"),
-		...period,
+		...options,
+		hasPeriod && periodText(draft, t),
+		hours,
 		...labels,
+		draft.description.trim(),
 	].filter(Boolean);
 	// アレルギーの «未確認» は、設定を省略してよい項目と見分けられるように、常に先頭に示す
 	const summary = [`${t("allergy")}: ${allergy}`, ...set].join(SEPARATOR);

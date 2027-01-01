@@ -180,8 +180,10 @@ export function MediaField({
 					</p>
 				)}
 				{sns}
-				<p className="text-note text-ink-3">
-					{t("mediaHint")}
+				<p className="text-note text-ink-3 md:[&>span]:inline-block">
+					{/* 折り返す場合は、文の区切りで折り返す */}
+					<span>{t("mediaHint")}</span>
+					<span>{t("mediaVideo")}</span>
 					<br />
 					{t("mediaUse")}
 				</p>
