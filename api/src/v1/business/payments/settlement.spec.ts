@@ -298,6 +298,18 @@ describe('予約の状態 × お金の状態', () => {
       plan({ status: 'no_show' }, {}, { nowMs: START + 31 * DAY }),
     ).toEqual({ paymentStatus: 'released', step: { do: 'release_card' } });
   });
+
+  it('請求の結果が分からないまま、同意した日数を過ぎたら、もう送らずにやめる', () => {
+    const fee = { status: 'pending', nextAttemptMs: START } as const;
+    const at = (nowMs: number) =>
+      plan({ status: 'no_show' }, {}, { nowMs, fee }).step;
+    expect(at(START + 30 * DAY)).toEqual({ do: 'retry_fee' });
+    expect(at(START + 30 * DAY + 1)).toEqual({
+      do: 'cancel_fee',
+      isFinal: true,
+    });
+  });
+
   it('前払いの取り消し: 無料なら全額、期限の後は決まりの額を残して返す', () => {
     const refund = (reservation: Partial<ReservationFacts>) =>
       plan(reservation, captured).step;

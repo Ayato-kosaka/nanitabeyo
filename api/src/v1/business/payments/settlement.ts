@@ -324,7 +324,12 @@ function planCardSaved(facts: SettlementFacts, stay: Stay): SettlementPlan {
       ? stay('fee_failed', { do: 'cancel_fee', isFinal: true })
       : stay('fee_pending');
   }
+  const isPastClaim = nowMs > r.startMs + FEE_CLAIM_MS;
   if (fee?.status === 'pending') {
+    // 結果が分からないまま、同意の文に書いた日数を過ぎた。つながるようになっても、もうカードへは送らない
+    if (isPastClaim) {
+      return stay('fee_failed', { do: 'cancel_fee', isFinal: true });
+    }
     // 予約が戻って請求をやめる途中で止まり、また «来なかった» になった。やめ切って、もう一度店に決めてもらう
     if (fee.nextAttemptMs === null) {
       return stay('fee_pending', { do: 'cancel_fee', isFinal: false });
@@ -333,7 +338,7 @@ function planCardSaved(facts: SettlementFacts, stay: Stay): SettlementPlan {
     return stay('fee_pending', isTime ? { do: 'retry_fee' } : null);
   }
   // 同意の文に書いた日数を過ぎたら、もう請求しない。カードも外す
-  if (nowMs > r.startMs + FEE_CLAIM_MS) {
+  if (isPastClaim) {
     return stay(fee?.status === 'failed' ? 'fee_failed' : 'released', {
       do: 'release_card',
     });
