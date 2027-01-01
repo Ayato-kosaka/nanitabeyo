@@ -133,20 +133,29 @@ export function lunchCheckOf(saved: Priced | null, item: Priced): LunchCheck | n
 type Stock = Pick<MenuItem, "stock" | "soldOutSlots">;
 /** 販売状況の選択肢。lunch と dinner は、その時間帯だけの本日売り切れ */
 export type StockChoice = StockState | ServingSlot;
-export type SoldOutChoice = (typeof SOLD_OUT_CHOICES)[number];
-/** 売り切れにする操作の選択肢。画面に並べる順 */
-export const SOLD_OUT_CHOICES = ["today", "lunch", "dinner", "until_back"] as const satisfies readonly StockChoice[];
-/** その時間帯だけの売り切れは、ランチとディナーの両方に提供する料理だけで選択できる */
+/** 画面に並べる順。その時間帯だけの売り切れは、ランチとディナーの両方に提供する料理だけで選択できる */
+const STOCK_CHOICES = ["available", "today", "lunch", "dinner", "until_back"] as const satisfies readonly StockChoice[];
 export const stockChoicesOf = (item: Served): readonly StockChoice[] =>
-	servesBoth(item) ? ["available", ...SOLD_OUT_CHOICES] : STOCK_STATES;
-/** 売り切れにする操作。needsSave は、入力中の時間帯を保存すると選択できるもの */
-export const soldOutChoicesOf = (saved: Served, entered: Served): { choice: SoldOutChoice; needsSave: boolean }[] =>
-	SOLD_OUT_CHOICES.flatMap((choice) => {
+	servesBoth(item) ? STOCK_CHOICES : STOCK_STATES;
+/** 販売状況を変更する操作の選択肢。needsSave は、入力中の時間帯を保存すると選択できるもの */
+export const stockMenuOf = (saved: Served, entered: Served): { choice: StockChoice; needsSave: boolean }[] =>
+	STOCK_CHOICES.flatMap((choice) => {
 		const needsSave = !stockChoicesOf(saved).includes(choice);
 		return needsSave && !servesBoth(entered) ? [] : [{ choice, needsSave }];
 	});
 export const stockChoiceOf = ({ stock, soldOutSlots }: Stock): StockChoice =>
 	stock === "available" ? (soldOutSlots[0] ?? stock) : stock;
+/** 変更できなかった後の販売状況。複数の料理の状態が異なる場合は mixed */
+export type StockStill = "available" | "soldOut" | ServingSlot | "mixed";
+export function stockStillOf(items: readonly Stock[]): StockStill {
+	const states = new Set(
+		items.map((item) => {
+			const choice = stockChoiceOf(item);
+			return choice === "today" || choice === "until_back" ? "soldOut" : choice;
+		}),
+	);
+	return states.size === 1 ? [...states][0] : "mixed";
+}
 
 /** 日付は比較にだけ使うため、固定の値でよい */
 const DAY = "2000-01-01";

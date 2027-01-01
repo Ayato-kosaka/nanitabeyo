@@ -6,7 +6,7 @@ import { getLocale, type Translate } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { addDays, formatDateShort, formatMinute, joinDateTime } from "../../lib/time";
 import type { menuMessages } from "./messages";
-import { shownPrices, stockChoiceOf } from "./serving";
+import { shownPrices, stockChoiceOf, type StockChoice } from "./serving";
 import { slotChoiceOf } from "./slots";
 
 export const money = (amount: number, currency = "JPY") => formatMoney(amount, currency, getLocale());
@@ -42,15 +42,23 @@ export function pricesText(item: Parameters<typeof shownPrices>[0], t: T): strin
 	return lunch === null ? text(amount) : t("priceBoth", { price: text(amount), lunch: text(lunch) });
 }
 /**
- * 本日売り切れが販売中に戻る日。«明日» は、店舗の現地の日付で翌日に当たる場合だけ付ける。
- * 営業日が変わる前の深夜（12/25 の 1 時。営業日は 12/24）では、戻る日は «本日» になる
+ * 本日売り切れが販売中に戻る時点。営業日が変わる時刻（店舗の設定）に、API が次の営業日として扱う。
+ * 「明日」は、店舗の現地の日付で翌日に当たる場合だけ付ける。営業日が変わる前の深夜（12/25 の 1 時。営業日は 12/24）では、「本日」になる
  */
-export function backDayText(serviceDate: string, nowMs: number, timeZone: string, t: T): string {
-	const day = addDays(serviceDate, 1);
-	const date = formatDateShort(day, getLocale());
+export function backAtText(
+	serviceDate: string,
+	nowMs: number,
+	{ timeZone, dayEndHour }: { timeZone: string; dayEndHour: number },
+	t: T,
+): string {
+	const back = addDays(serviceDate, 1);
+	const date = formatDateShort(back, getLocale());
 	const { serviceDate: calendarDate } = toServiceTime(new Date(nowMs), timeZone, 24);
-	if (day === calendarDate) return t("dayToday", { date });
-	return day === addDays(calendarDate, 1) ? t("dayTomorrow", { date }) : date;
+	const isTomorrow = back === addDays(calendarDate, 1);
+	const day = back === calendarDate ? t("dayToday", { date }) : isTomorrow ? t("dayTomorrow", { date }) : date;
+	// 24 時を超える分が、戻る日の時刻になる（29 は 5:00）
+	const hour = dayEndHour - 24;
+	return t(hour >= 4 && hour < 12 ? "backAtMorning" : "backAt", { day, time: formatMinute(hour * 60) });
 }
 /**
  * 販売状況の文。parts は時間帯ごとの状態、until は販売中に戻る時点。
@@ -58,7 +66,7 @@ export function backDayText(serviceDate: string, nowMs: number, timeZone: string
  */
 export function stockTexts(
 	item: Parameters<typeof stockChoiceOf>[0],
-	backDay: string,
+	backAt: string,
 	t: T,
 ): { parts: readonly { text: string; isSoldOut: boolean }[]; until: string | null } {
 	const choice = stockChoiceOf(item);
@@ -69,18 +77,17 @@ export function stockTexts(
 				text: t(slot === choice ? `soldOutNow_${slot}` : `onSaleNow_${slot}`),
 				isSoldOut: slot === choice,
 			})),
-			until: t(`soldOutBack_${choice}`, { date: backDay }),
+			until: t(`soldOutBack_${choice}`, { at: backAt }),
 		};
 	return {
 		parts: [{ text: t(`soldOutNow_${choice}`), isSoldOut: true }],
-		until: choice === "until_back" ? t("soldOutStays") : t("soldOutBack", { date: backDay }),
+		until: choice === "until_back" ? t("soldOutStays") : t("soldOutBack", { at: backAt }),
 	};
 }
-/** 掲載する期間 */
-export function periodText({ listedFrom, listedUntil }: Pick<MenuItem, "listedFrom" | "listedUntil">, t: T): string {
-	const from = listedFrom && formatDateShort(listedFrom, getLocale());
-	const until = listedUntil && formatDateShort(listedUntil, getLocale());
-	if (from && until) return t("range_both", { from, until });
-	if (from) return t("range_from", { from });
-	return until ? t("range_until", { until }) : t("periodAlways");
-}
+/** 販売状況の選択肢に添える、選択した後の結果。販売中は、名前だけで結果が分かるため添えない */
+export const stockResultText = (choice: StockChoice, backAt: string, t: T): string | undefined =>
+	choice === "available"
+		? undefined
+		: choice === "until_back"
+			? t("soldOutStays")
+			: t(`stockResult_${choice}`, { at: backAt });

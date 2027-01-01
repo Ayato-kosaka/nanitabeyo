@@ -10,11 +10,12 @@ import {
 	savedPrices,
 	servesBoth,
 	shownPrices,
-	soldOutChoicesOf,
 	stockAfter,
 	stockAfterAll,
 	stockChoiceOf,
 	stockChoicesOf,
+	stockMenuOf,
+	stockStillOf,
 	stockStepsTo,
 	withAmount,
 	withoutHiddenPrices,
@@ -201,14 +202,14 @@ describe("売り切れ", () => {
 	});
 	it("入力中の時間帯を保存すると選択できる操作を、保存の前から区別して示す", () => {
 		const choices = (saved: MenuItem["servingSlots"], now: MenuItem["servingSlots"]) =>
-			soldOutChoicesOf({ servingSlots: saved }, { servingSlots: now }).map(({ choice, needsSave }) =>
+			stockMenuOf({ servingSlots: saved }, { servingSlots: now }).map(({ choice, needsSave }) =>
 				needsSave ? `${choice}*` : choice,
 			);
-		expect(choices([], [])).toEqual(["today", "lunch", "dinner", "until_back"]);
-		expect(choices(["dinner"], ["dinner"])).toEqual(["today", "until_back"]);
-		expect(choices(["dinner"], [])).toEqual(["today", "lunch*", "dinner*", "until_back"]);
+		expect(choices([], [])).toEqual(["available", "today", "lunch", "dinner", "until_back"]);
+		expect(choices(["dinner"], ["dinner"])).toEqual(["available", "today", "until_back"]);
+		expect(choices(["dinner"], [])).toEqual(["available", "today", "lunch*", "dinner*", "until_back"]);
 		// 販売状況は保存済みの内容に対する操作のため、入力中の変更では選択肢を減らさない
-		expect(choices([], ["dinner"])).toEqual(["today", "lunch", "dinner", "until_back"]);
+		expect(choices([], ["dinner"])).toEqual(["available", "today", "lunch", "dinner", "until_back"]);
 	});
 	it("ランチだけの売り切れは、ディナーを販売中のままとする", () => {
 		expect(states.map(({ stock, soldOutSlots }) => [stock, soldOutSlots])).toEqual([
@@ -240,5 +241,16 @@ describe("売り切れ", () => {
 	it("片方の時間帯だけを提供する料理は、本日売り切れにすると、その時間帯が売り切れになる", () => {
 		const lunchOnly = { ...item, servingSlots: ["lunch"] as const };
 		expect(stockAfter(lunchOnly, { state: "today", slot: null })).toEqual({ stock: "today", soldOutSlots: ["lunch"] });
+	});
+	it("変更できなかった後の状態は、一方の時間帯だけの売り切れを区別する。状態が異なる料理が混ざる場合は示さない", () => {
+		expect(states.map((state) => stockStillOf([state]))).toEqual([
+			"available",
+			"soldOut",
+			"lunch",
+			"dinner",
+			"soldOut",
+		]);
+		expect(stockStillOf([states[1], states[4]])).toBe("soldOut");
+		expect(stockStillOf([states[0], states[2]])).toBe("mixed");
 	});
 });

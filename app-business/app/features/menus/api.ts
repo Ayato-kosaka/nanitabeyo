@@ -14,7 +14,7 @@ import { showToast } from "../../ui";
 import { useWrite } from "../photos/useWrite";
 import { DEMO_CATALOG } from "./demo";
 import { menuMessages } from "./messages";
-import { stockAfterAll, stockChoiceOf, stockStepsTo, type StockChoice, type StockStep } from "./serving";
+import { stockAfterAll, stockChoiceOf, stockStepsTo, stockStillOf, type StockChoice, type StockStep } from "./serving";
 
 /** 料理と見出しを編集できるか。共用の端末では売り切れだけとする（変更のたびに店長の番号が必要になるため） */
 export function useMenuAccess() {
@@ -145,13 +145,13 @@ export function useMenuEditor() {
 					const key = JSON.stringify(steps);
 					groups.set(key, { steps, itemIds: [...(groups.get(key)?.itemIds ?? []), id] });
 				}
-				/** できなかった操作と、現在の販売状況。複数の料理の状態が異なる場合は、状態を書かない */
+				/** できなかった操作と、現在の販売状況。一方の時間帯だけの操作と状態は、その時間帯の名前を付ける */
 				const failedText = (step: StockStep, isStarted: boolean): string => {
 					const name = nameOf(items, t);
 					if (isStarted) return t("stockFailed_partly", { name });
-					const states = new Set(items.map((item) => (stockChoiceOf(item) === "available" ? "available" : "soldOut")));
-					const state = states.size === 1 ? t(`stockStill_${[...states][0]}`) : t("stockStill_mixed");
-					return t(step.state === "available" ? "stockFailed_available" : "stockFailed_soldOut", { name, state });
+					const state = t(`stockStill_${stockStillOf(items)}`);
+					if (step.state === "available") return t("stockFailed_available", { name, state });
+					return t(step.slot ? `stockFailed_${step.slot}` : "stockFailed_soldOut", { name, state });
 				};
 				let isStarted = false;
 				for (const { steps, itemIds } of groups.values()) {

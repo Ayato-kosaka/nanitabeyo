@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
@@ -5,7 +6,7 @@ import { cx } from "../lib/cx";
 export type MenuItem = {
 	key: string;
 	label: string;
-	description?: string;
+	description?: ReactNode;
 	icon?: ReactNode;
 	onSelect: () => void;
 	isDanger?: boolean;
@@ -31,7 +32,12 @@ export function Menu({
 	/** ボタン 1 つ。asChild で包むので、見た目はそのまま */
 	trigger: ReactNode;
 	label: string;
-	groups: readonly { heading?: string; items: readonly MenuItem[] }[];
+	groups: readonly {
+		heading?: string;
+		/** 1 つを選択する組。選択中の項目（isChecked）の先頭にチェックを表示し、読み上げにも選択中であることを伝える */
+		isChoice?: boolean;
+		items: readonly MenuItem[];
+	}[];
 	align?: "start" | "end";
 	side?: "bottom" | "right" | "top";
 }) {
@@ -51,7 +57,9 @@ export function Menu({
 							key={group.heading ?? index}
 							className={cx(index > 0 && "mt-1.5 border-t border-line pt-1.5")}>
 							{group.heading && (
-								<DropdownMenu.Label className="px-4 py-1.5 text-sub font-semibold text-ink-3">
+								// 選択の組の説明は文になるため、狭い幅では句読点とかっこの位置で折り返す
+								<DropdownMenu.Label
+									className={cx("px-4 py-1.5 text-sub font-semibold text-ink-3", group.isChoice && "break-keep")}>
 									{group.heading}
 								</DropdownMenu.Label>
 							)}
@@ -60,12 +68,16 @@ export function Menu({
 									key={item.key}
 									disabled={item.disabledReason !== undefined}
 									onSelect={item.onSelect}
+									{...(group.isChoice && { role: "menuitemradio", "aria-checked": Boolean(item.isChecked) })}
 									className={cx(
 										"flex min-h-tap cursor-pointer items-center gap-3 px-4 py-2 text-body outline-none",
 										"data-highlighted:bg-surface-2 data-disabled:text-ink-3",
 										item.isDanger && "text-danger",
 										item.isChecked && "font-bold",
 									)}>
+									{group.isChoice && (
+										<Check aria-hidden className={cx("size-5 shrink-0 text-pick", !item.isChecked && "invisible")} />
+									)}
 									{item.icon}
 									<span className="flex flex-1 flex-col">
 										{item.label}
@@ -75,7 +87,7 @@ export function Menu({
 											</span>
 										)}
 									</span>
-									{item.isChecked && <span aria-hidden className="size-2 rounded-full bg-pick" />}
+									{item.isChecked && !group.isChoice && <span aria-hidden className="size-2 rounded-full bg-pick" />}
 								</DropdownMenu.Item>
 							))}
 						</DropdownMenu.Group>

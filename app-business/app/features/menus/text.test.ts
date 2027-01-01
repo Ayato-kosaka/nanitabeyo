@@ -1,25 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { backDayText, stockTexts } from "./text";
+import { backAtText, stockResultText, stockTexts } from "./text";
 
-const t = ((key: string, { date }: { date: string }) => `${key}:${date}`) as unknown as Parameters<
-	typeof backDayText
->[3];
-const textAt = (serviceDate: string, now: string) => backDayText(serviceDate, Date.parse(now), "Asia/Tokyo", t);
+const t = ((key: string, vars: Record<string, string>) =>
+	`${key}(${Object.values(vars).join(" ")})`) as unknown as Parameters<typeof backAtText>[3];
+const textAt = (serviceDate: string, now: string, dayEndHour = 29) =>
+	backAtText(serviceDate, Date.parse(now), { timeZone: "Asia/Tokyo", dayEndHour }, t);
 
-describe("本日売り切れが販売中に戻る日", () => {
-	it("営業中は、翌日を «明日» と示す", () => {
-		expect(textAt("2026-12-24", "2026-12-24T19:10:00+09:00")).toBe("dayTomorrow:12/25（金）");
+describe("本日売り切れが販売中に戻る時点", () => {
+	it("営業中は、翌日を「明日」と示し、店舗が設定した営業日の切り替えの時刻を添える", () => {
+		expect(textAt("2026-12-24", "2026-12-24T19:10:00+09:00")).toBe("backAtMorning(dayTomorrow(12/25（金）) 5:00)");
+		expect(textAt("2026-12-24", "2026-12-24T19:10:00+09:00", 30)).toContain("6:00");
+	});
+	it("切り替えが朝ではない店舗では、時刻だけを添える", () => {
+		expect(textAt("2026-12-24", "2026-12-24T19:10:00+09:00", 24)).toBe("backAt(dayTomorrow(12/25（金）) 0:00)");
+		expect(textAt("2026-12-24", "2026-12-24T19:10:00+09:00", 36)).toBe("backAt(dayTomorrow(12/25（金）) 12:00)");
 	});
 	it("日付が変わり、営業日が変わる前の深夜は、«本日» と示す", () => {
-		expect(textAt("2026-12-24", "2026-12-25T01:30:00+09:00")).toBe("dayToday:12/25（金）");
+		expect(textAt("2026-12-24", "2026-12-25T01:30:00+09:00")).toBe("backAtMorning(dayToday(12/25（金）) 5:00)");
 	});
 	it("画面を開いたまま日がたった場合は、日付だけを示す", () => {
-		expect(textAt("2026-12-24", "2026-12-27T10:00:00+09:00")).toBe("12/25（金）");
+		expect(textAt("2026-12-24", "2026-12-27T10:00:00+09:00")).toBe("backAtMorning(12/25（金） 5:00)");
 	});
 });
 
 describe("販売状況の文", () => {
-	const t = ((key: string, vars?: { date?: string }) => (vars?.date ? `${key}:${vars.date}` : key)) as Parameters<
+	const t = ((key: string, vars?: { at?: string }) => (vars?.at ? `${key}:${vars.at}` : key)) as Parameters<
 		typeof stockTexts
 	>[2];
 	const textsOf = (stock: "available" | "today" | "until_back", soldOutSlots: ("lunch" | "dinner")[] = []) => {
@@ -40,5 +45,17 @@ describe("販売状況の文", () => {
 		expect(textsOf("today", ["lunch", "dinner"])).toEqual([["[soldOutNow_today]"], "soldOutBack:12/25"]);
 		expect(textsOf("until_back")).toEqual([["[soldOutNow_until_back]"], "soldOutStays"]);
 		expect(textsOf("available")).toEqual([["stockNow_available"], null]);
+	});
+	it("選択肢には、選択した後の結果を添える。販売中は、名前だけで結果が分かるため添えない", () => {
+		const results = (["available", "today", "lunch", "dinner", "until_back"] as const).map((choice) =>
+			stockResultText(choice, "12/25", t),
+		);
+		expect(results).toEqual([
+			undefined,
+			"stockResult_today:12/25",
+			"stockResult_lunch:12/25",
+			"stockResult_dinner:12/25",
+			"soldOutStays",
+		]);
 	});
 });
