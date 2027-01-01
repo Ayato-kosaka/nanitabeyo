@@ -1,16 +1,17 @@
-import { listingOf, type MenuItem } from "@shared/domain/menu";
+import { listingOf, type MenuItem, type ServingSlot } from "@shared/domain/menu";
 import { CircleCheck, CircleMinus, EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../offline";
-import { Button, Menu, Triangle } from "../../ui";
+import { Button, Triangle } from "../../ui";
 import type { MenuEditor } from "./api";
 import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
-import { stockChoiceOf, stockChoicesOf } from "./serving";
-import { backAtText, stockResultText, stockTexts } from "./text";
+import { pauseOf, stockChoiceOf } from "./serving";
+import { StockMenu } from "./StockMenu";
+import { backAtText, stockTexts } from "./text";
 
 /**
  * 公開と販売の状態の 1 行と、販売状況を変更する操作。営業中に最も急ぐ操作のため、選択した時点で反映する。
@@ -24,6 +25,7 @@ export function StockField({
 	item,
 	serviceDate,
 	canPublish,
+	pausedSlots,
 	editor,
 	isLocked,
 	children,
@@ -32,6 +34,8 @@ export function StockField({
 	serviceDate: string;
 	/** 店舗の本人確認が完了しているか。完了するまで、公開中の料理もお客様に表示されない */
 	canPublish: boolean;
+	/** メニュー全体の提供を停止している時間帯 */
+	pausedSlots: readonly ServingSlot[];
 	editor: MenuEditor;
 	/** 料理を保存している間は、販売状況の変更と、隣の操作を受け付けない */
 	isLocked: boolean;
@@ -42,13 +46,13 @@ export function StockField({
 	const list = useT(listMessages);
 	const { store } = useStore();
 	const backAt = backAtText(serviceDate, useNow(), store, t);
-	const { parts, until } = stockTexts(item, backAt, t);
+	const pause = pauseOf(item, pausedSlots);
+	const { parts, until } = stockTexts(item, backAt, t, pause);
 	const current = stockChoiceOf(item);
 	const isSoldOut = current !== "available";
 	const listing = listingOf(item, serviceDate);
-	const isListed = listing === "listed";
+	const isListed = listing === "listed" && !pause.isWhole;
 	const Icon = !isListed ? EyeOff : isSoldOut ? CircleMinus : CircleCheck;
-	const hint = isListed && canPublish ? "listed" : listing === "unpublished" ? "unpublished" : "notListed";
 	return (
 		// 題の横に収まらない幅では、どの状態でも題の下の行に置く（状態の文の長さで、ボタンの位置を変えない）
 		<div className="flex w-screen max-w-full flex-col gap-2 md:flex-row md:items-start md:gap-3 lg:w-auto">
@@ -75,44 +79,19 @@ export function StockField({
 				</div>
 			</div>
 			<div inert={isLocked} className="flex shrink-0 items-center gap-2">
-				<Menu
-					label={t("stockChange")}
-					align="end"
+				<StockMenu
+					items={[item]}
+					context={{ serviceDate, canPublish, pausedSlots, backAt }}
 					trigger={
 						<Button className="max-md:flex-1">
 							{t("stockChange")}
 							<Triangle />
 						</Button>
 					}
-					groups={[
-						{
-							heading: t(`stockHint_${hint}`),
-							isChoice: true,
-							items: stockChoicesOf(item).map((choice) => {
-								const result = stockResultText(choice, item, backAt, t);
-								return {
-									key: choice,
-									label: t(`stockSet_${choice}`),
-									description: result && <Phrases text={result} />,
-									isChecked: choice === current,
-									onSelect: () => {
-										if (choice !== current) void editor.setStock([item], choice);
-									},
-								};
-							}),
-						},
-					]}
+					onSelect={(targets, choice) => void editor.setStock(targets, choice)}
 				/>
 				{children}
 			</div>
 		</div>
 	);
 }
-
-/** 改行の文字を、折り返してよい位置として扱う。幅が足りる場合は 1 行に続ける */
-const Phrases = ({ text }: { text: string }) =>
-	text.split("\n").map((phrase) => (
-		<span key={phrase} className="inline-block">
-			{phrase}
-		</span>
-	));

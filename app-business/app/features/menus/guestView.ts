@@ -2,10 +2,10 @@
 import type { Translate } from "../../lib/i18n";
 import type { GuestDish, GuestPrice } from "@shared/domain/dishCards";
 import { toGuestDish } from "@shared/domain/dishCards";
-import type { MenuItem, TaxToday } from "@shared/domain/menu";
+import type { MenuItem, ServingSlot, TaxToday } from "@shared/domain/menu";
 import { priceDeltaOf, type ItemDraft } from "./itemDraft";
 import type { menuMessages } from "./messages";
-import { savedPrices } from "./serving";
+import { pauseOf, savedPrices } from "./serving";
 import { money } from "./text";
 
 type T = Translate<keyof (typeof menuMessages)["ja"]>;
@@ -15,7 +15,19 @@ const MAX_NOTE = 12;
 
 export function guestDishOf(
 	draft: ItemDraft,
-	{ tax, item, language }: { tax: TaxToday; /** 登録済みの料理 */ item: MenuItem | null; language: string },
+	{
+		tax,
+		item,
+		language,
+		pausedSlots = [],
+	}: {
+		tax: TaxToday;
+		/** 登録済みの料理 */
+		item: MenuItem | null;
+		language: string;
+		/** メニュー全体の提供を停止している時間帯。この時間帯の価格は、お客様に表示されない */
+		pausedSlots?: readonly ServingSlot[];
+	},
 ): GuestDish {
 	const { media: _media, hasLunchPrice: _has, options, priceNote, description, ...values } = draft;
 	return toGuestDish(
@@ -37,7 +49,8 @@ export function guestDishOf(
 			lockNo: 0,
 			dishCategory: draft.dishCategory ?? { id: "", name: "" },
 		},
-		{ tax, language },
+		// すべての時間帯が停止中の料理は、お客様に表示されない。見本には登録した内容を示し、理由を見本の上に書く
+		{ tax, language, pausedSlots: pauseOf(draft, pausedSlots).isWhole ? [] : pausedSlots },
 	);
 }
 

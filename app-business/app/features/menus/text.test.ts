@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { menuMessages } from "./messages";
-import { backAtText, optionText, saveEffectText, stockResultText, stockTexts, unsavedNames } from "./text";
+import { pauseOf } from "./serving";
+import { backAtText, optionText, saveEffectText, stockName, stockResultText, stockTexts, unsavedNames } from "./text";
 
 const t = ((key: string, vars: Record<string, string>) =>
 	`${key}(${Object.values(vars).join(" ")})`) as unknown as Parameters<typeof backAtText>[3];
@@ -50,6 +51,32 @@ describe("販売状況の文", () => {
 		expect(textsOf("today", ["lunch", "dinner"])).toEqual([["[soldOutNow_today]"], "soldOutBack:12/25"]);
 		expect(textsOf("until_back")).toEqual([["[soldOutNow_until_back]"], "soldOutStays"]);
 		expect(textsOf("available")).toEqual([["stockNow_available"], null]);
+	});
+	it("一方の時間帯の提供を停止している間は、停止中であることと、もう一方の販売状況を示す", () => {
+		const pausedOf = (slots: ("lunch" | "dinner")[], item: Parameters<typeof stockTexts>[0], served = slots) => {
+			const { parts, until } = stockTexts(item, "12/25", t, pauseOf({ servingSlots: served }, slots));
+			return [parts.map(({ text, isSoldOut }) => (isSoldOut ? `[${text}]` : text)), until];
+		};
+		const onSale = { stock: "available", soldOutSlots: [] } as const;
+		expect(pausedOf(["lunch"], onSale, [])).toEqual([["pausedNow_lunch", "onSaleNow_dinner"], null]);
+		expect(pausedOf(["lunch"], { stock: "today", soldOutSlots: [] }, [])).toEqual([
+			["pausedNow_lunch", "[soldOutNow_dinner]"],
+			"soldOutBack_dinner:12/25",
+		]);
+		// 停止中の時間帯だけの売り切れは、もう一方の販売状況に影響しない
+		expect(pausedOf(["lunch"], { stock: "available", soldOutSlots: ["lunch"] }, [])).toEqual([
+			["pausedNow_lunch", "onSaleNow_dinner"],
+			null,
+		]);
+		expect(pausedOf(["dinner"], { stock: "until_back", soldOutSlots: [] }, [])[1]).toBe("soldOutStays");
+		// 提供する時間帯がすべて停止中の料理は、お客様に表示されない
+		expect(pausedOf(["lunch"], onSale)).toEqual([["pausedNow_lunch"], "pausedUntil"]);
+		expect(pausedOf(["lunch", "dinner"], onSale, [])).toEqual([["pausedNow_both"], "pausedUntil"]);
+	});
+	it("一覧の行では、販売状況を 1 つの短い文で示し、ランチだけの売り切れを「販売中」と示さない", () => {
+		expect(stockName({ stock: "available", soldOutSlots: [] }, t)).toBe("stockNow_available");
+		expect(stockName({ stock: "available", soldOutSlots: ["lunch"] }, t)).toBe("soldOutNow_lunch");
+		expect(stockName({ stock: "until_back", soldOutSlots: [] }, t)).toBe("soldOutNow_until_back");
 	});
 	it("選択肢には、選択した後の結果を添える。販売中は、名前だけで結果が分かるため添えない", () => {
 		const resultsOf = (item: Parameters<typeof stockResultText>[1]) =>

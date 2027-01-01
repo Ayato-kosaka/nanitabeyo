@@ -1,8 +1,10 @@
 import type { MenuCatalog } from "@shared/contracts/menus";
+import { EXPORT_PERMISSIONS } from "@shared/contracts/exports";
 import { groupItems, type MenuItem, type MenuSection } from "@shared/domain/menu";
 import { MoreHorizontal } from "lucide-react";
-import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { ExportDialog } from "../../../features/exports/ExportDialog";
 import { useMenuAccess, useMenuCatalog, useMenuEditor } from "../../../features/menus/api";
 import { BulkBar } from "../../../features/menus/BulkBar";
 import { BulkTranslateDialog } from "../../../features/menus/BulkTranslateDialog";
@@ -12,17 +14,20 @@ import { columnsOf, DishRow, type RowActions } from "../../../features/menus/Dis
 import { ListCounts } from "../../../features/menus/ListCounts";
 import { ListFilters } from "../../../features/menus/ListFilters";
 import { listMessages } from "../../../features/menus/listMessages";
-import { keepListPlace, restoreListPlace } from "../../../features/menus/listPlace";
+import { keepListPlace, restoreListPlace, showRow } from "../../../features/menus/listPlace";
 import { menuMessages } from "../../../features/menus/messages";
 import { PANEL } from "../../../features/menus/Panel";
+import { PausedNotice } from "../../../features/menus/PausedNotice";
 import { PriceTable } from "../../../features/menus/PriceTable";
 import { ReorderList } from "../../../features/menus/ReorderList";
 import { SectionDialog } from "../../../features/menus/SectionDialog";
-import { matchesSearch, searchKey } from "../../../features/menus/text";
+import type { StockContext } from "../../../features/menus/StockMenu";
+import { backAtText, matchesSearch, searchKey } from "../../../features/menus/text";
 import { LINK_ACCENT } from "../../../features/menus/tone";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
+import { useNow } from "../../../offline";
 import {
 	Button,
 	EmptyState,
@@ -38,7 +43,9 @@ import {
 } from "../../../ui";
 
 type Mode = "list" | "reorder" | "prices";
-type Panel = { kind: "section"; section: MenuSection | null } | { kind: "translate" | "deleted" };
+type Panel = { kind: "section"; section: MenuSection | null } | { kind: "translate" | "deleted" | "export" };
+/** 直前に登録・保存・複製した料理の行を示す時間 */
+const MARK_MS = 6000;
 
 /** 料理の一覧。見出しごとに並べ、検索・絞り込み・一括の操作・並べ替えを 1 画面で行う */
 export default function MenusScreen() {
@@ -67,17 +74,23 @@ export default function MenusScreen() {
 function Dishes({ catalog }: { catalog: MenuCatalog }) {
 	const t = useT(listMessages);
 	const common = useT(menuMessages);
-	const { store } = useStore();
+	const { store, can } = useStore();
 	const navigate = useNavigate();
 	const location = useLocation();
 	const { canEdit, canMarkSoldOut, isDemo } = useMenuAccess();
 	const editor = useMenuEditor();
-	const { sections, items, serviceDate } = catalog;
+	const { sections, items, serviceDate, canPublish, pausedSlots } = catalog;
+	const backAt = backAtText(serviceDate, useNow(), store, common);
+	const context = useMemo<StockContext>(
+		() => ({ serviceDate, canPublish, pausedSlots, backAt }),
+		[serviceDate, canPublish, pausedSlots, backAt],
+	);
 	const [params, setParams] = useSearchParams();
 	const [mode, setMode] = useState<Mode>("list");
 	const [panel, setPanel] = useState<Panel | null>(null);
 	const [isSelecting, setIsSelecting] = useState(false);
 	const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+	const [markedId, setMarkedId] = useState<string | null>(null);
 
 	// 絞り込みと検索は URL に置く。編集画面から戻ったときと、再読み込みの後も同じ表示になる
 	const rawFilters = params.get("filter");
@@ -102,13 +115,21 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 	);
 	const groups = useMemo(() => groupItems(sections, shown), [sections, shown]);
 	const isNarrowed = filters.length > 0 || key !== "";
+	/** 営業日が変わると自動で販売中に戻る料理があるか。戻る時点は同じため、行ごとには繰り返さない */
+	const hasTodayStock = shown.some(({ stock, soldOutSlots }) => stock !== "until_back" && soldOutSlots.length > 0);
 	const chosen = items.filter((item) => selected.has(item.id));
 
 	const { search } = location;
 	useLayoutEffect(() => {
-		restoreListPlace(store.id, search);
+		setMarkedId(restoreListPlace(store.id, search));
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- 画面を開いた時の 1 回だけ
 	}, []);
+	useEffect(() => {
+		if (!markedId) return;
+		showRow(markedId);
+		const timer = setTimeout(() => setMarkedId(null), MARK_MS);
+		return () => clearTimeout(timer);
+	}, [markedId]);
 
 	const base = `/app/${store.id}/menus`;
 	const go = (path: string) => {
@@ -124,7 +145,7 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 				if (!next.delete(id)) next.add(id);
 				return next;
 			}),
-		stock: (item, state) => void editor.setStock([item], state),
+		stock: (item, choice) => void editor.setStock([item], choice),
 		publish: (item) => {
 			// 料理の種類が未確定のままでは公開できない。決定する画面を開く
 			if (!item.isPublished && !item.dishCategory) {
@@ -135,18 +156,25 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 			void editor.saveItems([{ item, set: { isPublished: !item.isPublished } }], message);
 		},
 		copy: (item) =>
-			void editor
-				.copyItem(item)
-				.then((copied) => copied && showToast({ message: common("copied", { name: item.name }) })),
+			void editor.copyItem(item).then((copied) => {
+				if (!copied) return;
+				showToast({ message: common("copied", { name: item.name }) });
+				setMarkedId(copied.id);
+			}),
 		remove: (item) =>
-			void editor.saveItems([{ item, set: { isDeleted: true } }], common("itemRemoved", { name: item.name })),
+			void editor.saveItems(
+				[{ item, set: { isDeleted: true } }],
+				common("itemRemoved", { name: item.name }),
+				undefined,
+				common("removeFailed", { name: item.name }),
+			),
 	};
 	const latest = useRef(handlers);
 	latest.current = handlers;
 	const [actions] = useState<RowActions>(() => ({
 		open: (item) => latest.current.open(item),
 		toggle: (id) => latest.current.toggle(id),
-		stock: (item, state) => latest.current.stock(item, state),
+		stock: (item, choice) => latest.current.stock(item, choice),
 		publish: (item) => latest.current.publish(item),
 		copy: (item) => latest.current.copy(item),
 		remove: (item) => latest.current.remove(item),
@@ -182,6 +210,9 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 			items: [
 				...(items.length > 0
 					? [{ key: "translate", label: t("bulkTranslate"), onSelect: () => setPanel({ kind: "translate" }) }]
+					: []),
+				...(items.length > 0 && can(EXPORT_PERMISSIONS.menus)
+					? [{ key: "export", label: t("exportItems"), onSelect: () => setPanel({ kind: "export" }) }]
 					: []),
 				{ key: "deleted", label: t("deletedItems"), onSelect: () => setPanel({ kind: "deleted" }) },
 			],
@@ -228,11 +259,12 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 				))
 			}>
 			<div className={cx("@container flex flex-col gap-4", chosen.length > 0 && "pb-16")}>
-				{!catalog.canPublish && canEdit && (
+				{!canPublish && canEdit && (
 					<Notice tone="warn" action={<LinkButton to={`/app/${store.id}/verify`}>{common("toVerify")}</LinkButton>}>
 						{common("notVerified")}
 					</Notice>
 				)}
+				<PausedNotice pausedSlots={pausedSlots} />
 				{mode === "reorder" ? (
 					<>
 						<p className="text-body text-ink-3">{t("reorderHint")}</p>
@@ -278,10 +310,13 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 									)
 								}
 							/>
-							{isNarrowed && shown.length > 0 && (
-								<p role="status" className="border-b border-line px-[18px] py-2 text-note text-ink-3 max-md:px-4">
-									{t("matched", { n: shown.length })}
-								</p>
+							{shown.length > 0 && (isNarrowed || hasTodayStock) && (
+								<div className="flex flex-wrap gap-x-4 gap-y-0.5 border-b border-line px-[18px] py-2 text-note text-ink-3 max-md:px-4">
+									<p role="status" className="empty:hidden">
+										{isNarrowed && t("matched", { n: shown.length })}
+									</p>
+									{hasTodayStock && <p>{t("stockBack", { at: backAt })}</p>}
+								</div>
 							)}
 							{shown.length > 0 && (
 								<div
@@ -344,11 +379,12 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 															<DishRow
 																key={item.id}
 																item={item}
-																serviceDate={serviceDate}
+																context={context}
 																canEdit={canEdit}
 																canMarkSoldOut={canMarkSoldOut}
 																isSelecting={isSelecting}
 																isSelected={selected.has(item.id)}
+																isMarked={item.id === markedId}
 																actions={actions}
 															/>
 														))}
@@ -366,7 +402,7 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 				<BulkBar
 					items={chosen}
 					sections={sections}
-					serviceDate={serviceDate}
+					context={context}
 					editor={editor}
 					onClear={clearSelection}
 					onDone={clearSelection}
@@ -383,6 +419,9 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 				<BulkTranslateDialog catalog={catalog} editor={editor} onClose={() => setPanel(null)} />
 			)}
 			{panel?.kind === "deleted" && <DeletedItemsSheet editor={editor} onClose={() => setPanel(null)} />}
+			{panel?.kind === "export" && (
+				<ExportDialog kind="menus" period={null} hasPeriod={false} isPersonal={false} onClose={() => setPanel(null)} />
+			)}
 		</Page>
 	);
 }

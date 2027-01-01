@@ -1,11 +1,20 @@
 import type { MenuItemChange } from "@shared/contracts/menus";
-import { changePrice, changeStorePrices, type MenuItem, type PriceChange } from "@shared/domain/menu";
+import {
+	changePrice,
+	changeStorePrices,
+	priceAt,
+	SERVING_SLOTS,
+	type MenuItem,
+	type PriceChange,
+	type ServingSlot,
+} from "@shared/domain/menu";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { Button, ChipGroup, Dialog, Field, List, Select } from "../../ui";
 import { AmountInput } from "./AmountInput";
 import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
+import { shownPrices } from "./serving";
 import { money } from "./text";
 import { stopAtInvalidAmount } from "./wholeNumber";
 
@@ -64,6 +73,15 @@ export function PriceChangeDialog({
 	const changing = items.filter((item) =>
 		Object.entries(changeOf(item)).some(([key, next]) => next !== item[key as keyof MenuItem]),
 	);
+	/** 変更の前後の価格。ランチの価格を別に登録している料理では、ランチとディナーの両方を示す */
+	const changesOf = (item: MenuItem): { slot: ServingSlot | null; before: number | null; after: number | null }[] => {
+		const next = { ...item, ...changeOf(item) };
+		if (field !== "priceAmount") return [{ slot: null, before: item[field], after: next[field] }];
+		if (shownPrices(item).lunch === null)
+			return [{ slot: null, before: shownPrices(item).amount, after: shownPrices(next).amount }];
+		return SERVING_SLOTS.map((slot) => ({ slot, before: priceAt(item, slot), after: priceAt(next, slot) }));
+	};
+	const withLunch = changing.filter((item) => changesOf(item).length > 1).length;
 	const skipped = how === "set" ? 0 : items.filter((item) => item[field] === null).length;
 	return (
 		<Dialog
@@ -114,13 +132,19 @@ export function PriceChangeDialog({
 			{changing.length > 0 && (
 				<section className="flex flex-col gap-1">
 					<h3 className="text-body font-semibold">{t("priceAfter")}</h3>
+					{withLunch > 0 && <p className="text-note text-ink-2">{t("priceWithLunch", { n: withLunch })}</p>}
 					<List>
 						{changing.slice(0, SHOWN).map((item) => (
-							<li key={item.id} className="flex min-h-10 items-center justify-between gap-3 py-1.5 text-body">
-								<span className="min-w-0 truncate">{item.name}</span>
-								<span className="shrink-0 tabular-nums">
-									<span className="text-ink-3">{item[field] === null ? common("noPrice") : money(item[field])} → </span>
-									<strong>{money(changeOf(item)[field] ?? 0)}</strong>
+							<li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-body">
+								<span className="min-w-0 flex-1 basis-32 [overflow-wrap:anywhere]">{item.name}</span>
+								<span className="flex shrink-0 flex-col items-end tabular-nums">
+									{changesOf(item).map(({ slot, before, after }) => (
+										<span key={slot}>
+											{slot && <span className="text-note text-ink-3">{common(`slot_${slot}`)} </span>}
+											<span className="text-ink-3">{before === null ? common("noPrice") : money(before)} → </span>
+											<strong>{money(after ?? 0)}</strong>
+										</span>
+									))}
 								</span>
 							</li>
 						))}

@@ -28,6 +28,13 @@ describe("料理の一覧の絞り込み", () => {
 		expect(matches({ servingSlots: [] }, "lunch")).toBe(false);
 		expect(matches({ servingSlots: ["lunch", "dinner"] }, "lunch", "dinner")).toBe(true);
 	});
+	it("売り切れには、ランチだけ・ディナーだけの売り切れを含める", () => {
+		expect(matches({ stock: "available", soldOutSlots: [] }, "soldOut")).toBe(false);
+		expect(matches({ stock: "available", soldOutSlots: ["lunch"] }, "soldOut")).toBe(true);
+		expect(matches({ stock: "until_back", soldOutSlots: [] }, "soldOut")).toBe(true);
+		const items = [dish({ soldOutSlots: ["dinner"] }), dish({ stock: "today" }), dish()];
+		expect(items.filter((item) => matchesFilters(item, ["soldOut"], TODAY))).toHaveLength(2);
+	});
 	it("動画だけの料理は «写真なし» に含める", () => {
 		expect(matches({ media: [video] }, "noPhoto")).toBe(true);
 		expect(matches({ media: [photo, video] }, "noPhoto")).toBe(false);

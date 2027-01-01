@@ -1,5 +1,5 @@
 import type { MenuItemChange } from "@shared/contracts/menus";
-import { MENU_LABELS, STOCK_STATES, type MenuItem, type MenuSection } from "@shared/domain/menu";
+import { MENU_LABELS, type MenuItem, type MenuSection } from "@shared/domain/menu";
 import { ChevronUp, X } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
@@ -10,13 +10,16 @@ import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
 import { PeriodDialog } from "./PeriodDialog";
 import { PriceChangeDialog } from "./PriceChangeDialog";
-import { SLOT_CHOICES, SLOT_KEYS } from "./slots";
+import { lunchCheckOf, SERVE_CHOICES } from "./serving";
+import { SLOT_CHOICES, type SlotChoice } from "./slots";
+import { SlotsDialog } from "./SlotsDialog";
+import { StockMenu, type StockContext } from "./StockMenu";
 
 /** 選択した料理の一括の操作。どの操作も、直後の «元に戻す» で変更前の状態に戻せる */
 export function BulkBar({
 	items,
 	sections,
-	serviceDate,
+	context,
 	editor,
 	onClear,
 	onDone,
@@ -24,7 +27,7 @@ export function BulkBar({
 }: {
 	items: readonly MenuItem[];
 	sections: readonly MenuSection[];
-	serviceDate: string;
+	context: StockContext;
 	editor: MenuEditor;
 	/** 選択を解除する */
 	onClear: () => void;
@@ -34,7 +37,7 @@ export function BulkBar({
 }) {
 	const t = useT(listMessages);
 	const common = useT(menuMessages);
-	const [dialog, setDialog] = useState<"price" | "period" | "publish" | null>(null);
+	const [dialog, setDialog] = useState<"price" | "period" | "publish" | { slot: SlotChoice } | null>(null);
 	const apply = (
 		setOf: (item: MenuItem) => MenuItemChange,
 		message = t("bulkDone", { n: items.length }),
@@ -46,6 +49,14 @@ export function BulkBar({
 				message,
 			)
 			.then((result) => result.ok && onDone());
+	/** 提供する時間帯を変更すると、以前のランチの価格をお客様に表示する料理。変更する前に、価格を選択する */
+	const leftLunchOf = (slot: SlotChoice) =>
+		items.filter((item) => lunchCheckOf(item, { ...item, servingSlots: SLOT_CHOICES[slot] }) !== null);
+	const setSlots = (slot: SlotChoice, dropped: readonly MenuItem[] = []) =>
+		apply((item) => ({
+			servingSlots: [...SLOT_CHOICES[slot]],
+			...(dropped.includes(item) && { priceAmount: item.priceAmount, lunchPriceAmount: null }),
+		}));
 	/** 料理の種類が未確定の料理は公開できない。対象から除き、除いた数を確認で示す */
 	const ready = items.filter((item) => item.dishCategory !== null);
 	const skipped = items.length - ready.length;
@@ -91,23 +102,15 @@ export function BulkBar({
 							},
 						]}
 					/>
-					<Menu
-						label={t("bulkStock")}
+					<StockMenu
+						items={items}
+						context={context}
 						side="top"
-						align="end"
 						trigger={<Button icon={<ChevronUp aria-hidden className="size-4" />}>{t("bulkStock")}</Button>}
-						groups={[
-							{
-								items: STOCK_STATES.map((state) => ({
-									key: state,
-									label: state === "available" ? t("stockAvailable") : common(`stock_${state}`),
-									onSelect: () => {
-										void editor.setStock(items, state);
-										onDone();
-									},
-								})),
-							},
-						]}
+						onSelect={(targets, choice) => {
+							void editor.setStock(targets, choice);
+							onDone();
+						}}
 					/>
 					<Menu
 						label={t("bulkMore")}
@@ -117,10 +120,10 @@ export function BulkBar({
 						groups={[
 							{
 								heading: t("bulkSlots"),
-								items: SLOT_KEYS.map((slot) => ({
+								items: SERVE_CHOICES.map((slot) => ({
 									key: slot,
-									label: common(`slot_${slot}`),
-									onSelect: () => apply(() => ({ servingSlots: [...SLOT_CHOICES[slot]] })),
+									label: common(`serve_${slot}`),
+									onSelect: () => (leftLunchOf(slot).length > 0 ? setDialog({ slot }) : setSlots(slot)),
 								})),
 							},
 							{
@@ -161,10 +164,17 @@ export function BulkBar({
 			{dialog === "price" && (
 				<PriceChangeDialog items={items} onClose={() => setDialog(null)} onApply={(setOf) => apply(setOf)} />
 			)}
+			{typeof dialog === "object" && dialog && (
+				<SlotsDialog
+					items={leftLunchOf(dialog.slot)}
+					onClose={() => setDialog(null)}
+					onApply={(choice) => setSlots(dialog.slot, choice === "drop" ? leftLunchOf(dialog.slot) : [])}
+				/>
+			)}
 			{dialog === "period" && (
 				<PeriodDialog
 					items={items}
-					today={serviceDate}
+					today={context.serviceDate}
 					onClose={() => setDialog(null)}
 					onApply={(period) => apply(() => period, t("periodDone", { n: items.length }))}
 				/>

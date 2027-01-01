@@ -30,6 +30,17 @@ export const servesBoth = ({ servingSlots }: Served): boolean => servedSlots(ser
 const servesLunch = ({ servingSlots }: Served): boolean => servedSlots(servingSlots).includes("lunch");
 
 /**
+ * 料理を提供する時間帯のうち、店舗がメニュー全体の提供を停止しているもの。
+ * isWhole: 提供する時間帯がすべて停止中で、料理がお客様に表示されない
+ */
+export type Pause = { slots: readonly ServingSlot[]; isWhole: boolean };
+export function pauseOf({ servingSlots }: Served, pausedSlots: readonly ServingSlot[]): Pause {
+	const served = servedSlots(servingSlots);
+	const slots = served.filter((slot) => pausedSlots.includes(slot));
+	return { slots, isWhole: slots.length === served.length };
+}
+
+/**
  * サイズ・追加を選択できる時間帯の選択肢と、現在の値。null は、選択肢を表示しない（料理と同じ時間帯だけになる）。
  * 時間帯を限定しない値は、料理を提供する時間帯の名前（終日など）で示す
  */
@@ -165,8 +176,11 @@ type Stock = Pick<MenuItem, "stock" | "soldOutSlots">;
 export type StockChoice = StockState | ServingSlot;
 /** 画面に並べる順。その時間帯だけの売り切れは、ランチとディナーの両方に提供する料理だけで選択できる */
 const STOCK_CHOICES = ["available", "today", "lunch", "dinner", "until_back"] as const satisfies readonly StockChoice[];
-export const stockChoicesOf = (item: Served): readonly StockChoice[] =>
-	servesBoth(item) ? STOCK_CHOICES : STOCK_STATES;
+export const stockChoicesOf = (items: readonly Served[]): readonly StockChoice[] =>
+	items.some(servesBoth) ? STOCK_CHOICES : STOCK_STATES;
+/** 選択した販売状況にする料理。一方の時間帯だけに提供する料理は、時間帯ごとの売り切れの対象から除く */
+export const stockTargetsOf = <T extends Served>(choice: StockChoice, items: readonly T[]): readonly T[] =>
+	choice === "lunch" || choice === "dinner" ? items.filter(servesBoth) : items;
 export const stockChoiceOf = ({ stock, soldOutSlots }: Stock): StockChoice =>
 	stock === "available" ? (soldOutSlots[0] ?? stock) : stock;
 /** 変更できなかった後の販売状況。複数の料理の状態が異なる場合は mixed */
@@ -182,7 +196,7 @@ export function stockStillOf(items: readonly Stock[]): StockStill {
 }
 
 const otherSlot = (slot: ServingSlot): ServingSlot => (slot === "lunch" ? "dinner" : "lunch");
-const isSoldOutIn = ({ stock, soldOutSlots }: Stock, slot: ServingSlot): boolean =>
+export const isSoldOutIn = ({ stock, soldOutSlots }: Stock, slot: ServingSlot): boolean =>
 	stock !== "available" || soldOutSlots.includes(slot);
 /** 一方の時間帯だけの売り切れを選択すると、販売中に戻る時間帯。null は、販売中に戻る時間帯が無い */
 export function releasedSlotOf(choice: StockChoice, item: Stock): ServingSlot | null {

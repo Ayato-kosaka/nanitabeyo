@@ -20,6 +20,22 @@ describe("お客様への表示の価格", () => {
 		expect(text({ priceNote: "2 名様から、前日までに要予約" })).toBe("previewConditions");
 		expect(text({})).toBe("previewAskPrice");
 	});
+	it("メニュー全体の提供を停止している時間帯の価格を表示しない。表示されない料理では、登録した内容を示す", () => {
+		const draft: ItemDraft = {
+			...emptyDraft(null),
+			name: "唐揚げ",
+			priceAmount: 680,
+			lunchPriceAmount: 580,
+			hasLunchPrice: true,
+		};
+		const shown = (pausedSlots: readonly ("lunch" | "dinner")[], part: Partial<ItemDraft> = {}) =>
+			priceText(guestDishOf({ ...draft, ...part }, { tax, item: null, language: "ja", pausedSlots }).price, t);
+		expect(shown(["lunch"])).toContain("680");
+		expect(shown(["lunch"])).not.toContain("580");
+		expect(shown(["dinner"])).toContain("580");
+		expect(shown(["dinner"])).not.toContain("680");
+		expect(shown(["lunch"], { servingSlots: ["lunch"] })).toContain("580");
+	});
 	it("ランチの価格が異なる料理は両方を、ランチのみ・ディナーのみの料理はその時間帯の価格だけを表示する", () => {
 		const ja = ((key: string, vars?: { price?: string }) => `${key}:${vars?.price ?? ""}`) as typeof t;
 		const priceOf = (part: Partial<ItemDraft>) => {

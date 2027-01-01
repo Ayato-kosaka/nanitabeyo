@@ -67,6 +67,7 @@ export const DEMO_CATALOG: MenuCatalog = {
 	items,
 	tax: { standard: 1000, food: 800 },
 	serviceDate: "2000-01-01",
+	pausedSlots: [],
 	canPublish: true,
 	isLinked: true,
 };

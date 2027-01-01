@@ -91,7 +91,8 @@ export const exportKindMessages = defineMessages<KindKey>(
 		guests: "顧客一覧",
 		guests_body: "会社に登録されているすべての顧客です。氏名、連絡先、来店回数、顧客メモを含みます。",
 		menus: "料理",
-		menus_body: "料理名、見出し、価格、アレルギー表示です。編集したファイルは、データの取り込みで登録できます。",
+		menus_body:
+			"料理名、見出し、ランチとディナーの価格、アレルギー表示です。編集したファイルは、料理の一覧の「まとめて登録する」で登録できます。",
 		analytics: "日別の実績",
 		analytics_body: "営業日ごとの予約、来店、キャンセル、お断り、なに食べよでの表示回数です。",
 	},
@@ -103,7 +104,8 @@ export const exportKindMessages = defineMessages<KindKey>(
 		guests: "Guests",
 		guests_body: "All guests registered with your company, including contacts, visit counts and notes.",
 		menus: "Dishes",
-		menus_body: "Dish names, headings, prices and allergens. You can edit the file and import it again.",
+		menus_body:
+			"Dish names, headings, lunch and dinner prices, and allergens. You can edit the file and add it again from “Add several at once” in Dishes.",
 		analytics: "Daily results",
 		analytics_body: "Reservations, visits, cancellations, turn-aways and なに食べよ views for each business day.",
 	},

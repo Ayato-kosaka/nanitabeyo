@@ -5,6 +5,7 @@
  * 両方に含めるが、店舗の一覧では «ランチの料理をまとめて非公開にする» のような一括の操作の対象を選ぶために使う。
  */
 import { listingOf, type MenuItem } from "@shared/domain/menu";
+import { stockChoiceOf } from "./serving";
 
 /** 絞り込みの条件。複数を指定した場合は、すべてに一致する料理を抽出する */
 export const FILTERS = {
@@ -12,7 +13,8 @@ export const FILTERS = {
 	dinner: (item) => item.servingSlots.includes("dinner"),
 	unpublished: (item) => !item.isPublished,
 	noPhoto: (item) => !item.media.some(({ kind }) => kind === "photo"),
-	soldOut: (item) => item.stock !== "available",
+	// ランチだけ・ディナーだけの売り切れを含める
+	soldOut: (item) => stockChoiceOf(item) !== "available",
 	uncategorized: (item) => item.dishCategory === null,
 	unpriced: (item) => item.priceAmount === null && !item.priceNote,
 	unchecked: (item) => item.allergenStatus === "unchecked",

@@ -8,7 +8,16 @@ import { addDays, formatDateShort, formatMinute, joinDateTime } from "../../lib/
 import type { DraftField } from "./itemDraft";
 import type { ListingChange } from "./listing";
 import type { menuMessages } from "./messages";
-import { releasedSlotOf, servesBoth, shownPrices, stockChoiceOf, type SaveEffect, type StockChoice } from "./serving";
+import {
+	isSoldOutIn,
+	releasedSlotOf,
+	servesBoth,
+	shownPrices,
+	stockChoiceOf,
+	type Pause,
+	type SaveEffect,
+	type StockChoice,
+} from "./serving";
 import { slotChoiceOf } from "./slots";
 
 export const money = (amount: number, currency = "JPY") => formatMoney(amount, currency, getLocale());
@@ -77,8 +86,24 @@ export function stockTexts(
 	item: Parameters<typeof stockChoiceOf>[0],
 	backAt: string,
 	t: T,
+	/** 店舗がメニュー全体の提供を停止している時間帯 */
+	pause: Pause = { slots: [], isWhole: false },
 ): { parts: readonly { text: string; isSoldOut: boolean }[]; until: string | null } {
 	const choice = stockChoiceOf(item);
+	if (pause.isWhole) return { parts: [{ text: pausedText(pause, t), isSoldOut: false }], until: t("pausedUntil") };
+	if (pause.slots.length > 0) {
+		// 一方の時間帯だけが停止中の場合は、もう一方の販売状況を示す
+		const [open] = SERVING_SLOTS.filter((slot) => !pause.slots.includes(slot));
+		const isSoldOut = isSoldOutIn(item, open);
+		const back = choice === "until_back" ? t("soldOutStays") : t(`soldOutBack_${open}`, { at: backAt });
+		return {
+			parts: SERVING_SLOTS.map((slot) => ({
+				text: slot !== open ? pausedText(pause, t) : t(isSoldOut ? `soldOutNow_${open}` : `onSaleNow_${open}`),
+				isSoldOut: slot === open && isSoldOut,
+			})),
+			until: isSoldOut ? back : null,
+		};
+	}
 	if (choice === "available") return { parts: [{ text: t("stockNow_available"), isSoldOut: false }], until: null };
 	if (choice === "lunch" || choice === "dinner")
 		return {
@@ -93,6 +118,14 @@ export function stockTexts(
 		until: choice === "until_back" ? t("soldOutStays") : t("soldOutBack", { at: backAt }),
 	};
 }
+/** 店舗がメニュー全体の提供を停止していることの文 */
+export const pausedText = ({ slots }: Pause, t: T): string =>
+	slots.length === 2 ? t("pausedNow_both") : t(`pausedNow_${slots[0]}`);
+/** 一覧の行での販売状況。選択肢と同じ区分を、1 つの短い文で示す */
+export const stockName = (item: Parameters<typeof stockChoiceOf>[0], t: T): string => {
+	const choice = stockChoiceOf(item);
+	return choice === "available" ? t("stockNow_available") : t(`soldOutNow_${choice}`);
+};
 /**
  * 販売状況の選択肢に添える、選択した後の結果。現在の状態から変わる内容を示すため、一方の時間帯だけの売り切れでは、
  * もう一方が販売中に戻るのか、販売中のままかを区別する。販売中は、名前だけで結果が分かるため添えない

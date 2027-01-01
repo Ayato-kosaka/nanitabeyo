@@ -32,10 +32,11 @@ import {
 } from "../../../features/menus/itemDraft";
 import { ItemPosts } from "../../../features/menus/ItemPosts";
 import { listingChangeOf } from "../../../features/menus/listing";
-import { listSearch } from "../../../features/menus/listPlace";
+import { keepSavedItem, listSearch } from "../../../features/menus/listPlace";
 import { MediaField } from "../../../features/menus/MediaField";
 import { menuMessages } from "../../../features/menus/messages";
 import { Panel } from "../../../features/menus/Panel";
+import { PausedNotice } from "../../../features/menus/PausedNotice";
 import {
 	changedPricesOf,
 	keptPriceOf,
@@ -334,8 +335,9 @@ function DishForm({
 		}
 		showToast({ message: t(draft.isPublished ? "added" : "addedDraft", { name: row.name }) });
 		await addPosts(newId.current, t("snsFailedAdded", { name: row.name }));
-		if (after === "next") onNext(draft);
-		else leave();
+		if (after === "next") return onNext(draft);
+		keepSavedItem(store.id, newId.current);
+		leave();
 	};
 	/** 変更した項目を保存する。sent は送信する項目、version は変更の元になった版 */
 	const save = async (
@@ -413,6 +415,7 @@ function DishForm({
 		}
 		// 投稿だけを追加した場合は、料理の保存の通知が無い。追加した投稿は元に戻せないため、«元に戻す» を付けない
 		if (!saved) showToast({ message: t(hasDraft ? "snsDraft" : "saved", { name: savedName }) });
+		keepSavedItem(store.id, current.id);
 		leave();
 	};
 	const run = async (after: After) => {
@@ -458,6 +461,7 @@ function DishForm({
 			tax={catalog.tax}
 			serviceDate={catalog.serviceDate}
 			canPublish={catalog.canPublish}
+			pausedSlots={catalog.pausedSlots}
 			hasPriceError={hasPriceProblem}
 		/>
 	);
@@ -585,6 +589,7 @@ function DishForm({
 						item={item}
 						serviceDate={catalog.serviceDate}
 						canPublish={catalog.canPublish}
+						pausedSlots={catalog.pausedSlots}
 						editor={editor}
 						isLocked={isSaving}>
 						{more}
@@ -599,6 +604,11 @@ function DishForm({
 						<Notice tone="warn" action={<LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>}>
 							{t("notVerified")}
 						</Notice>
+					</div>
+				)}
+				{catalog.pausedSlots.length > 0 && (
+					<div className="pb-4">
+						<PausedNotice pausedSlots={catalog.pausedSlots} />
 					</div>
 				)}
 				{/* 広い幅では入力と表示を並べるため、切り替えのタブを表示しない */}

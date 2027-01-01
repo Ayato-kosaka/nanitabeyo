@@ -8,6 +8,7 @@ import {
 	lunchCheckOf,
 	lunchPriceOf,
 	optionSlotsOf,
+	pauseOf,
 	keptPriceOf,
 	releasedSlotOf,
 	saveEffectOf,
@@ -23,6 +24,7 @@ import {
 	stockFailureOf,
 	stockStillOf,
 	stockStepsTo,
+	stockTargetsOf,
 	withoutHiddenPrices,
 	type EnteredPrices,
 } from "./serving";
@@ -260,15 +262,15 @@ describe("ランチの価格の確認", () => {
 describe("売り切れ", () => {
 	const item = { servingSlots: [], stock: "available", soldOutSlots: [] } as const;
 	/** 選択肢の 5 つの状態 */
-	const states = stockChoicesOf(item).map((choice) => ({
+	const states = stockChoicesOf([item]).map((choice) => ({
 		...item,
 		...stockAfterAll(item, stockStepsTo(choice, item)),
 	}));
 
 	it("ランチだけ・ディナーだけの売り切れは、ランチとディナーの両方に提供する料理だけで選択できる", () => {
-		expect(stockChoicesOf(item)).toEqual(["available", "today", "lunch", "dinner", "until_back"]);
+		expect(stockChoicesOf([item])).toEqual(["available", "today", "lunch", "dinner", "until_back"]);
 		for (const slot of SERVING_SLOTS)
-			expect(stockChoicesOf({ servingSlots: [slot] })).toEqual(["available", "today", "until_back"]);
+			expect(stockChoicesOf([{ servingSlots: [slot] }])).toEqual(["available", "today", "until_back"]);
 	});
 	it("ランチだけの売り切れは、ディナーを販売中のままとする", () => {
 		expect(states.map(({ stock, soldOutSlots }) => [stock, soldOutSlots])).toEqual([
@@ -281,7 +283,7 @@ describe("売り切れ", () => {
 	});
 	it("どの状態からでも、選択した販売状況になる。«元に戻す» では、変更前の状態に戻る", () => {
 		for (const before of states)
-			for (const choice of stockChoicesOf(item)) {
+			for (const choice of stockChoicesOf([item])) {
 				const after = { ...item, ...stockAfterAll(before, stockStepsTo(choice, before)) };
 				expect([stockChoiceOf(before), choice, stockChoiceOf(after)]).toEqual([stockChoiceOf(before), choice, choice]);
 				expect(stockAfterAll(after, stockStepsTo(stockChoiceOf(before), after))).toEqual({
@@ -338,6 +340,14 @@ describe("売り切れ", () => {
 		expect(stockDoneOf("lunch", [dinnerOut, onSale])).toBe("lunch");
 		expect(stockDoneOf("lunch", [dinnerOut, today])).toBe("lunchInstead");
 	});
+	it("複数の料理では、両方の時間帯に提供する料理が 1 品でもあれば、時間帯ごとの売り切れを選択できる。一方だけの料理は対象から除く", () => {
+		const both = { servingSlots: [] } as const;
+		const lunch = { servingSlots: ["lunch"] } as const;
+		expect(stockChoicesOf([both, lunch])).toEqual(["available", "today", "lunch", "dinner", "until_back"]);
+		expect(stockChoicesOf([lunch])).toEqual(["available", "today", "until_back"]);
+		expect(stockTargetsOf("lunch", [both, lunch])).toEqual([both]);
+		expect(stockTargetsOf("today", [both, lunch])).toEqual([both, lunch]);
+	});
 	it("変更できなかった場合は、選択した内容と変更前の状態から、できなかった操作と現在の状態を示す", () => {
 		const failureOf = (choice: Parameters<typeof stockFailureOf>[0], ...items: typeof states) => {
 			const { failed, still } = stockFailureOf(choice, items);
@@ -357,5 +367,15 @@ describe("売り切れ", () => {
 		expect(failureOf("until_back", today)).toBe("change/soldOut");
 		expect(failureOf("today", untilBack)).toBe("change/soldOut");
 		expect(failureOf("today", onSale, lunchOut)).toBe("soldOut/mixed");
+	});
+});
+
+describe("メニュー全体の提供の停止", () => {
+	it("料理を提供する時間帯だけを数え、すべて停止中の料理を区別する", () => {
+		expect(pauseOf({ servingSlots: [] }, [])).toEqual({ slots: [], isWhole: false });
+		expect(pauseOf({ servingSlots: [] }, ["lunch"])).toEqual({ slots: ["lunch"], isWhole: false });
+		expect(pauseOf({ servingSlots: ["lunch"] }, ["lunch"])).toEqual({ slots: ["lunch"], isWhole: true });
+		expect(pauseOf({ servingSlots: ["dinner"] }, ["lunch"])).toEqual({ slots: [], isWhole: false });
+		expect(pauseOf({ servingSlots: ["lunch", "dinner"] }, ["lunch", "dinner"]).isWhole).toBe(true);
 	});
 });

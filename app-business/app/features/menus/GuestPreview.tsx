@@ -1,6 +1,6 @@
 import { ALLERGEN_WORDS } from "@shared/domain/import/allergens";
 import type { GuestDish } from "@shared/domain/dishCards";
-import { MENU_LANGUAGES, type MenuItem, type TaxToday } from "@shared/domain/menu";
+import { MENU_LANGUAGES, type MenuItem, type ServingSlot, type TaxToday } from "@shared/domain/menu";
 import {
 	Bookmark,
 	CalendarCheck,
@@ -26,6 +26,7 @@ import type { DraftMedia, ItemDraft } from "./itemDraft";
 import { listingNote } from "./listing";
 import { menuMessages } from "./messages";
 import { Panel } from "./Panel";
+import { pauseOf } from "./serving";
 import { slotChoiceOf } from "./slots";
 import { money, optionText } from "./text";
 
@@ -49,6 +50,7 @@ export function GuestPreview({
 	tax,
 	serviceDate,
 	canPublish,
+	pausedSlots,
 	hasPriceError,
 }: {
 	draft: ItemDraft;
@@ -60,6 +62,8 @@ export function GuestPreview({
 	serviceDate: string;
 	/** 店舗の本人確認が完了しているか */
 	canPublish: boolean;
+	/** メニュー全体の提供を停止している時間帯 */
+	pausedSlots: readonly ServingSlot[];
 	/** 価格に誤り・未入力・未選択があるか。見本には、保存済みの価格を表示している（previewOf） */
 	hasPriceError: boolean;
 }) {
@@ -69,10 +73,12 @@ export function GuestPreview({
 	const [index, setIndex] = useState(0);
 	const languages = MENU_LANGUAGES.filter((code) => draft.translations[code]?.name);
 	const shownLanguage = languages.some((code) => code === language) ? language : "ja";
-	const dish = guestDishOf(draft, { tax, item, language: shownLanguage });
+	const dish = guestDishOf(draft, { tax, item, language: shownLanguage, pausedSlots });
 	const media = draft.media.filter((one) => one.url ?? one.source ?? one.video?.source);
 	const current = media[Math.min(index, media.length - 1)];
-	const note = listingNote(draft, { saved, serviceDate, canPublish }, t);
+	const note =
+		listingNote(draft, { saved, serviceDate, canPublish }, t) ??
+		(pauseOf(draft, pausedSlots).isWhole ? t("previewPaused") : null);
 	return (
 		<Panel
 			title={t("preview")}
