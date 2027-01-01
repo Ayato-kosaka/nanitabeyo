@@ -9,7 +9,7 @@
  * - 登録した料理には価格、登録していない種類には評価を付ける。1 枚に両方を付けない。
  * - 店舗の価格は、店舗が登録した写真・動画だけに付ける。投稿には、店舗が追加したものを含めて付けない
  *   （写っている料理が、店舗の登録した料理と同じとは限らないため）。
- * - 価格と売り切れは、店舗が提供を止めている時間帯（pausedSlots）を除いて決める。
+ * - 価格・売り切れ・サイズと追加は、店舗が提供を止めている時間帯（pausedSlots）を除いて決める。
  */
 import {
 	type AllergenStatus,
@@ -94,12 +94,15 @@ export function toGuestDish(
 ): GuestDish {
 	const served = servedSlots(item.servingSlots, pausedSlots);
 	const soldOutSlots = item.soldOutSlots.filter((slot) => served.includes(slot));
-	const options = item.options.map((option) => ({
-		...option,
-		// サイズ・追加の差額も、料理の価格と同じ税の扱いで表示する
-		priceDelta:
-			Math.sign(option.priceDelta) * (guestPrice(Math.abs(option.priceDelta), item, "store", tax) as number) || 0,
-	}));
+	const options = item.options
+		// 止めている時間帯だけで選べるものは、料理・価格と同じく表示しない
+		.filter(({ servingSlot }) => servingSlot === null || !pausedSlots.includes(servingSlot))
+		.map((option) => ({
+			...option,
+			// サイズ・追加の差額も、料理の価格と同じ税の扱いで表示する
+			priceDelta:
+				Math.sign(option.priceDelta) * (guestPrice(Math.abs(option.priceDelta), item, "store", tax) as number) || 0,
+		}));
 	const priceIn = (slot: ServingSlot): { amount: number | null; isFrom: boolean } => {
 		const amount = guestPrice(priceAt(item, slot), item, "store", tax);
 		if (amount === null) return { amount, isFrom: false };

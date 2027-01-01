@@ -226,6 +226,23 @@ test("昼と夜の価格: 異なる場合だけ両方を返す。昼だけの料
 	});
 });
 
+test("店舗が昼の提供を止めている間は、昼だけで選べるサイズ・追加を表示しない。価格の計算にも使わない", () => {
+	const option = (name: string, kind: "size" | "addition", servingSlot: ServingSlot | null) => ({
+		kind,
+		name,
+		priceDelta: kind === "size" ? -100 : 150,
+		servingSlot,
+	});
+	const options = [option("小盛", "size", "lunch"), option("ご飯セット", "addition", "lunch"), option("レモン", "addition", null)];
+	const shown = (pausedSlots: readonly ServingSlot[]) => {
+		const dish = toGuestDish(item({ options }), { tax: TAX, pausedSlots });
+		return [dish.options.map(({ name }) => name), dish.price.amount, dish.price.lunch];
+	};
+	assert.deepEqual(shown([]), [["小盛", "ご飯セット", "レモン"], 680, { amount: 580, isFrom: true }]);
+	assert.deepEqual(shown(["lunch"]), [["レモン"], 680, null]);
+	assert.deepEqual(shown(["dinner"]), [["小盛", "ご飯セット", "レモン"], 580, null]);
+});
+
 test("売り切れ: 昼だけの売り切れでは、料理を売り切れとして表示しない。昼だけの料理は売り切れになる", () => {
 	const sold = (extra: Partial<MenuItem>, pausedSlots: readonly ServingSlot[] = []) => {
 		const shown = toGuestDish(item(extra as Partial<Categorized>), { tax: TAX, pausedSlots });
