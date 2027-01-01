@@ -25,7 +25,7 @@ export class ChannelNotices {
     private readonly writer: LedgerWriter,
   ) {}
 
-  /** `occasion` が同じあいだは、確認済みにされたあとに出し直さない */
+  /** `occasion` が同じあいだは、確認済みにされたあとに出し直さない。始まった時刻を含めて渡す */
   async raise(
     { id: connectionId, store_id: storeId }: Connection,
     code: ChannelNoticeCode,

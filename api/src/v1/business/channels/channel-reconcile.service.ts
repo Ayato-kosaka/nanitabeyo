@@ -113,7 +113,8 @@ export class ChannelReconcileService {
       unsure,
       (id) => this.inbound.isBehind(row, id),
     );
-    const before = storedCheckOf(row.config)?.resentIds ?? [];
+    const last = storedCheckOf(row.config);
+    const before = last?.resentIds ?? [];
     // 前の照合で送り直しても変わらなかったものは、もう送らずに人に見せる
     const resent = unsent.filter((item) => !before.includes(item.externalId));
     const rest = [
@@ -138,8 +139,11 @@ export class ChannelReconcileService {
       mismatches: rest.slice(0, SHOWN),
       resentIds: unsent.map((item) => item.externalId),
     };
+    // 不一致が無い状態から、不一致が見つかった照合の時刻。続いている間は変わらない
+    const mismatchSinceMs =
+      (last?.mismatchCount && mismatchSinceOf(row.config)) || checkedMs;
     await this.transaction.db.$executeRaw`
-      UPDATE booking.channel_connections SET config = config || ${JSON.stringify({ check })}::jsonb
+      UPDATE booking.channel_connections SET config = config || ${JSON.stringify({ check, mismatchSinceMs })}::jsonb
       WHERE id = ${row.id}::uuid`;
     if (rest.length === 0) {
       await this.notices.clear(row, 'channel_mismatch');
@@ -148,7 +152,11 @@ export class ChannelReconcileService {
       await this.notices.raise(
         row,
         'channel_mismatch',
-        rest.map(({ kind, externalId }) => [kind, externalId]),
+        // 一度無くなった後に同じ不一致が起きたら、前の知らせとは別に出す
+        [
+          mismatchSinceMs,
+          rest.map(({ kind, externalId }) => [kind, externalId]),
+        ],
         { siteCount, ledgerCount, mismatchCount },
       );
     }
@@ -319,6 +327,8 @@ async function compare(
 
 const storedCheckOf = (config: unknown): StoredCheck | null =>
   (config as { check?: StoredCheck } | null)?.check ?? null;
+const mismatchSinceOf = (config: unknown) =>
+  (config as { mismatchSinceMs?: number } | null)?.mismatchSinceMs;
 /** 画面に出す直近の照合 */
 export function lastCheckOf(config: unknown): ChannelCheck | null {
   const stored = storedCheckOf(config);

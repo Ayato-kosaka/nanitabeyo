@@ -722,6 +722,28 @@ describe('予約の照合', () => {
       await expectNotice('done');
     });
 
+    it('決まって閉じた後に、同じ予約でもう一度決められなくなれば、受信箱に出し直す', async () => {
+      const cancelAndRestore = async () => {
+        await byGuest('change');
+        await press('cancel');
+        await settle();
+        await press('restore');
+        expect(await check()).toMatchObject(extra());
+      };
+      await cancelAndRestore();
+      await settle();
+      await age();
+      await check();
+      await expectNotice('done');
+      await cancelAndRestore();
+      await expectNotice('done', 'open');
+      // 店の人が確認済みにしたら、続いている間は出し直さない
+      const [, { id }] = await inboxOf('channel_mismatch');
+      await submit({ type: 'inbox.resolve', id });
+      expect(await check()).toMatchObject(extra());
+      await expectNotice('done', 'done');
+    });
+
     it('取り逃しが無ければ、戻したことが届くまでの間の «取り消し済み» は受信箱に出さない', async () => {
       await press('cancel');
       await settle();
