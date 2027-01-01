@@ -78,6 +78,7 @@ export const voiceMessages = defineMessages(
 		// 口コミに付いたコメント
 		openComments: "お客様のコメントを表示する",
 		openCommentsN: "お客様のコメント {n}件",
+		openReplies: "お客様のコメントと返信を表示する",
 		commentsTitle: "お客様のコメントと返信",
 		commentsEmpty: "コメントはありません。",
 		inReplyTo: "{name}への返信",
@@ -225,6 +226,7 @@ export const voiceMessages = defineMessages(
 		removeReplyBodyHidden: "This can't be undone.",
 		openComments: "Show guests' comments",
 		openCommentsN: "Guests' comments ({n})",
+		openReplies: "Show comments and replies",
 		commentsTitle: "Comments and replies",
 		commentsEmpty: "No comments.",
 		inReplyTo: "Reply to {name}",

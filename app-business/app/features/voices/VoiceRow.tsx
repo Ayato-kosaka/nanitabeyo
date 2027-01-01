@@ -34,6 +34,8 @@ export function Stars({ rating }: { rating: number }) {
  *
  * 【設計】一覧の応答にはコメントの件数が無いため、画面に近づいた口コミのコメントを読み、お客様のコメントがある口コミにだけ
  * 入口を示す。読み込めなかった場合は、無いとは示さず、開いて確認できる入口を示す。
+ * お客様のコメントが削除されても、それに対する店舗の返信は残り、お客様に表示される。返信だけが残った場合と、最初のページに
+ * お客様のコメントが無く続きがある場合も、件数を書かずに入口を示す。口コミへの直接の返信は、この行に表示しているため数えない。
  */
 export function VoiceRow({
 	voice,
@@ -55,13 +57,17 @@ export function VoiceRow({
 	const comments = useVoiceComments(voice.id, isReview && isNear);
 	const first = comments.data?.pages[0];
 	const count = first?.items.filter((comment) => !comment.isStore).length ?? 0;
+	const hasMore = first !== undefined && first.nextCursor !== null;
+	const hasReply = first?.items.some((comment) => comment.isStore && comment.replyToId !== null) ?? false;
 	// 2 ページ目以降を読むまで、全体の件数は分からない
 	const entry =
 		count > 0
-			? t(first?.nextCursor ? "openComments" : "openCommentsN", { n: count })
-			: comments.error && !comments.data
-				? t("openComments")
-				: null;
+			? t(hasMore ? "openComments" : "openCommentsN", { n: count })
+			: hasReply || hasMore
+				? t("openReplies")
+				: comments.error && !comments.data
+					? t("openComments")
+					: null;
 	return (
 		<li ref={ref} className="flex flex-col gap-3 py-4">
 			<div className="flex gap-3">

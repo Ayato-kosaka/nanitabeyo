@@ -232,6 +232,38 @@ test.describe("口コミとコメント", () => {
 		]);
 	});
 
+	test("お客様のコメントが削除された後も、コメントへの店舗の返信を表示し、削除できる", async ({ page }) => {
+		const { care, go } = await openShop(page);
+		const direct = commentOf(1, { isStore: true, authorName: null, body: "ありがとうございます。" });
+		const left = commentOf(2, {
+			isStore: true,
+			authorName: null,
+			replyToId: commentOf(9).id,
+			body: "8 名様までご利用いただけます。",
+		});
+		care.voices = [review, reviewOf(2), reviewOf(3)];
+		// 1 件目は口コミへの返信だけで、一覧に表示済み。3 件目は、続きのページだけにお客様のコメントがある
+		care.comments = { [review.id]: [direct], [reviewOf(2).id]: [left] };
+		care.nextComments = { [reviewOf(3).id]: [commentOf(5)] };
+		await go("/voices");
+		const entries = button(page, "お客様のコメントと返信を表示する");
+		await expect(entries.first()).toBeVisible();
+		// コメントは、画面に近づいた口コミから順に読み込む
+		await page.getByText("見本の利用者 3", { exact: true }).scrollIntoViewIfNeeded();
+		await expect(entries).toHaveCount(2);
+		await expect(button(page, /^お客様のコメント \d/)).toHaveCount(0);
+		await entries.first().click();
+		const sheet = page.getByRole("dialog", { name: "お客様のコメントと返信" });
+		await expect(sheet.getByText(left.body)).toBeVisible();
+		await button(sheet, "返信を削除する").click();
+		await button(
+			page.getByRole("dialog", { name: /返信を削除しますか/ }).or(page.getByRole("alertdialog")),
+			"返信を削除する",
+		).click();
+		await expect(toast(page, "返信を削除しました")).toBeVisible();
+		expect(care.received.map(({ method, path }) => `${method} ${path}`)).toEqual([`DELETE /voices/comment/${left.id}`]);
+	});
+
 	test("コメントを読み込めなかった口コミには、無いとは示さず、開いて確認できる入口を示す", async ({ page, guard }) => {
 		guard.allow(NETWORK_NOISE);
 		const { care, go } = await openShop(page);

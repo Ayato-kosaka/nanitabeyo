@@ -74,6 +74,8 @@ export class FakeCare {
 	voices: Voice[] = [];
 	/** 口コミの ID ごとのコメント。古い順 */
 	comments: Record<string, VoiceComment[]> = {};
+	/** 2 ページ目のコメント。指定した口コミだけ、続きがあると返す */
+	nextComments: Record<string, VoiceComment[]> = {};
 	reports: StoreReport[] = [];
 	canPublish = true;
 	/** 返信を保存したとき、お客様に表示するか */
@@ -98,15 +100,19 @@ export class FakeCare {
 			const { status, code, details = {} } = refused;
 			return route.fulfill({ status, json: { success: false, data: null, code, errorCode: code, details } });
 		}
-		const answer = isWrite ? this.write(request.method(), path, body ?? {}, search) : this.read(path);
+		const answer = isWrite ? this.write(request.method(), path, body ?? {}, search) : this.read(path, search);
 		if (answer === undefined) return route.fallback();
 		if (answer === null) return route.fulfill({ status: 204 });
 		return route.fulfill({ json: { success: true, data: answer.data } });
 	}
 
-	private read(path: string): { data: unknown } | undefined {
+	private read(path: string, search: string): { data: unknown } | undefined {
 		const [, reviewId] = path.match(/^\/voices\/review\/([^/]+)\/comments$/) ?? [];
-		if (reviewId) return { data: { items: this.comments[reviewId] ?? [], nextCursor: null } };
+		if (reviewId) {
+			const isNext = new URLSearchParams(search).has("cursor");
+			const rows = (isNext ? this.nextComments : this.comments)[reviewId] ?? [];
+			return { data: { items: rows, nextCursor: !isNext && this.nextComments[reviewId] ? "next" : null } };
+		}
 		switch (path) {
 			case "/page":
 				return { data: this.page };
