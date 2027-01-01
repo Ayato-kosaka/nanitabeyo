@@ -25,6 +25,7 @@ import { AppLoggerService } from '../../core/logger/logger.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DishMediaRepository } from './dish-media.repository';
 import type { SearchDishMediaDto } from '@shared/v1/dto';
+import { noUserBlocks } from '../../../test/no-user-blocks';
 
 const SQL_DIR = join(__dirname, '../../../../scripts/db-checks/sql');
 const NAME = 'dish_media_search';
@@ -51,6 +52,7 @@ const build = async (p: Probe): Promise<Prisma.Sql> => {
     {} as unknown as PrismaService,
     { debug: jest.fn(), warn: jest.fn() } as unknown as AppLoggerService,
     { get: jest.fn() } as never,
+    noUserBlocks,
   );
   await repo.findDishMediaIds(
     { $queryRaw: queryRaw } as unknown as Prisma.TransactionClient,

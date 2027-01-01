@@ -30,8 +30,9 @@ export class StoreDishesController {
     @Param('id', ParseUUIDPipe) id: string,
     @ZodQuery(restaurantDishesInput)
     query: z.output<typeof restaurantDishesInput>,
+    @CurrentUser() user: RequestUser,
   ): Promise<RestaurantDishes> {
-    return this.dishes.list(id, toQuery(query));
+    return this.dishes.list(id, toQuery(query, user.id));
   }
 
   @Get(':cardId/media')
@@ -41,16 +42,19 @@ export class StoreDishesController {
     @ZodQuery(dishCardMediaInput) query: z.output<typeof dishCardMediaInput>,
     @CurrentUser() user: RequestUser,
   ): Promise<DishCardMedia> {
-    return this.dishes.media(
-      id,
-      cardId,
-      { ...toQuery(query), cursor: query.cursor, limit: query.limit },
-      user.id,
-    );
+    return this.dishes.media(id, cardId, {
+      ...toQuery(query, user.id),
+      cursor: query.cursor,
+      limit: query.limit,
+    });
   }
 }
 
-const toQuery = (query: z.output<typeof restaurantDishesInput>) => ({
+const toQuery = (
+  query: z.output<typeof restaurantDishesInput>,
+  viewerId: string,
+) => ({
+  viewerId,
   language: languageOf(query),
   selectedCategoryId: query.dishCategoryId ?? null,
 });

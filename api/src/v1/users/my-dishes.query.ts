@@ -17,6 +17,7 @@ import type {
 import { parseMyDishFeatureKey } from '@shared/v1/dto';
 import { MY_DISH_MAP_PINS_LIMIT } from '@shared/v1/res';
 import { IS_LISTED_OR_POST_OF_DM } from '../dish-media/store-media';
+import { exceptPostsBy } from '../user-blocks/user-blocks';
 
 /**
  * 候補行（UNION ALL の各枝）が公開する列名。
@@ -640,6 +641,8 @@ export function buildMyDishesPageQuery(
   userId: string,
   dto: QueryMyDishesDto,
   cursor: MyDishCursor | null,
+  /** #2402 ブロックの関係にある利用者。行は残し、代表の写真の候補からだけ除く（写真の内容は一覧の組み立てで除く） */
+  blockedIds: readonly string[] = [],
 ): Prisma.Sql | null {
   const limit = dto.limit ?? 42;
   const sort: MyDishSort = dto.sort ?? '-occurredAt';
@@ -742,6 +745,7 @@ export function buildMyDishesPageQuery(
     WHERE dm2.dish_id = p.dish_id
       AND dm2.deleted_at IS NULL
       AND dm2.owner_store_id IS NULL -- #2247 店舗の写真を、利用者の記録の代表にしない
+      ${exceptPostsBy(blockedIds, Prisma.sql`dm2`)}
     ORDER BY dm2.created_at DESC, dm2.id DESC
     LIMIT 1
   ) fb ON p.own_media_id IS NULL
@@ -815,6 +819,8 @@ export function myDishMapPinsCellSizeDegrees(dto: {
 export function buildMyDishMapPinsQuery(
   userId: string,
   dto: QueryMyDishesDto,
+  /** #2402 ブロックの関係にある利用者。ピンと件数は残し、写真だけを出さない */
+  blockedIds: readonly string[] = [],
 ): Prisma.Sql | null {
   // #1397: `restaurantId` は一覧（Sheet）専用のフィルタ。map-pins では無視する
   // （1 店舗のピンを 1 つ返しても意味が無い。共有 DTO に片側だけの必須／禁止を
@@ -908,10 +914,11 @@ export function buildMyDishMapPinsQuery(
     WHERE dm3.dish_id = top.dish_id
       AND dm3.deleted_at IS NULL
       AND dm3.owner_store_id IS NULL
+      ${exceptPostsBy(blockedIds, Prisma.sql`dm3`)}
     ORDER BY dm3.created_at DESC, dm3.id DESC
     LIMIT 1
   ) fb ON top.own_media_id IS NULL
-  LEFT JOIN dish_media dm ON dm.id = COALESCE(om.id, fb.id)
+  LEFT JOIN dish_media dm ON dm.id = COALESCE(om.id, fb.id) ${exceptPostsBy(blockedIds)}
   LEFT JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
   ORDER BY p.latest_occurred_at DESC
 `;

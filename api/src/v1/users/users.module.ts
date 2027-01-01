@@ -16,6 +16,7 @@ import { DishCategoriesModule } from '../dish-categories/dish-categories.module'
 import { RestaurantsModule } from '../restaurants/restaurants.module';
 import { DishCategoryGroupVotesModule } from '../dish-category-group-votes/dish-category-group-votes.module';
 import { IdentityModule } from '../business/identity/identity.module';
+import { UserBlocksModule } from '../user-blocks/user-blocks.module';
 import { SupabaseAdminModule } from '../../core/supabase-admin/supabase-admin.module';
 
 @Module({
@@ -29,6 +30,7 @@ import { SupabaseAdminModule } from '../../core/supabase-admin/supabase-admin.mo
     DishCategoriesModule,
     RestaurantsModule,
     DishCategoryGroupVotesModule,
+    UserBlocksModule,
     // #1511 アカウント削除で Supabase Auth のユーザーを物理削除するため
     SupabaseAdminModule,
     // #2194 店舗向けの所属を先に片付けるため（唯一のオーナーの退会は断る）

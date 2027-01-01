@@ -22,6 +22,7 @@ import {
   DishCategoryGroupVoteSearchContext,
 } from '@shared/v1/res';
 import { findUnlistedStoreMediaIds } from '../dish-media/store-media';
+import { wherePostsExcept } from '../user-blocks/user-blocks';
 import { pickWinnerCandidate } from './dish-category-group-votes.ranking';
 import {
   formatCompositeCursor,
@@ -124,6 +125,8 @@ export class DishCategoryGroupVotesRepository {
   async findDetailByShareToken(
     db: PrismaExecutor,
     shareToken: string,
+    /** #2402 見る人とブロックの関係にある利用者。保存した候補は変えず、読むときにだけ、その人の投稿を除く */
+    blockedIds: readonly string[] = [],
   ): Promise<DishCategoryGroupVoteDetailRecord | null> {
     const session = (await db.dish_category_group_vote_sessions.findUnique({
       where: { share_token: shareToken },
@@ -162,7 +165,7 @@ export class DishCategoryGroupVotesRepository {
     // 過去に保存された dish_media_ids は migration で書き換えず、**読み出し時に落とす**。
     // dish_media_search_status は保存時のまま返す（'found' のまま 0 件になり得る）。
     // 状態を読み出し側で作り替えると、固定済みの検索結果という契約が崩れる
-    await this.dropDeletedDishMediaIds(db, candidates);
+    await this.dropDeletedDishMediaIds(db, candidates, blockedIds);
 
     const participants =
       (await db.dish_category_group_vote_participants.findMany({
@@ -229,11 +232,16 @@ export class DishCategoryGroupVotesRepository {
   async filterLiveDishMediaIds(
     db: PrismaExecutor,
     dishMediaIds: string[],
+    blockedIds: readonly string[] = [],
   ): Promise<string[]> {
     if (dishMediaIds.length === 0) return [];
 
     const rows = await db.dish_media.findMany({
-      where: { id: { in: [...new Set(dishMediaIds)] }, deleted_at: null },
+      where: {
+        id: { in: [...new Set(dishMediaIds)] },
+        deleted_at: null,
+        ...wherePostsExcept(blockedIds),
+      },
       select: { id: true, owner_store_id: true },
     });
     const unlisted = await findUnlistedStoreMediaIds(db, rows);
@@ -254,11 +262,14 @@ export class DishCategoryGroupVotesRepository {
   private async dropDeletedDishMediaIds(
     db: PrismaExecutor,
     candidates: PrismaDishCategoryGroupVoteCandidates[],
+    blockedIds: readonly string[] = [],
   ): Promise<void> {
     const allIds = candidates.flatMap((candidate) => candidate.dish_media_ids);
     if (allIds.length === 0) return;
 
-    const live = new Set(await this.filterLiveDishMediaIds(db, allIds));
+    const live = new Set(
+      await this.filterLiveDishMediaIds(db, allIds, blockedIds),
+    );
     for (const candidate of candidates) {
       if (candidate.dish_media_ids.some((id) => !live.has(id))) {
         candidate.dish_media_ids = candidate.dish_media_ids.filter((id) =>

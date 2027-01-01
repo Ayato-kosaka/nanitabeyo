@@ -7,6 +7,7 @@ import { ContentReportsModule } from '../../content-reports/content-reports.modu
 import { DishMediaModule } from '../../dish-media/dish-media.module';
 import { DishMediaImportsModule } from '../../dish-media-imports/dish-media-imports.module';
 import { ReviewCommentsModule } from '../../review-comments/review-comments.module';
+import { UserBlocksModule } from '../../user-blocks/user-blocks.module';
 import { PostDisclosuresModule } from '../ads/post-disclosures.module';
 import { MenusModule } from '../menus/menus.module';
 import { ItemPostsController } from './item-posts.controller';
@@ -40,6 +41,7 @@ import { VoicesService } from './voices.service';
     ContentReportsModule,
     RemoteConfigModule,
     ReviewCommentsModule,
+    UserBlocksModule,
   ],
   controllers: [
     StorePagesController,

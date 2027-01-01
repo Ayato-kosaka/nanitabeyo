@@ -14,6 +14,7 @@ import { PrismaModule } from '../../prisma/prisma.module';
 import { LoggerModule } from '../../core/logger/logger.module';
 import { AuthModule } from '../../core/auth/auth.module';
 import { CloudTasksModule } from '../../core/cloud-tasks/cloud-tasks.module';
+import { UserBlocksModule } from '../user-blocks/user-blocks.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { CloudTasksModule } from '../../core/cloud-tasks/cloud-tasks.module';
     LoggerModule,
     AuthModule,
     CloudTasksModule, // Cloud Tasks サービス
+    UserBlocksModule, // #2402 候補の投稿から、ブロックの関係にある人の投稿を除く
   ],
   controllers: [DishCategoryGroupVotesController],
   providers: [

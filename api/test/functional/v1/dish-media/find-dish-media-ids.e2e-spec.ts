@@ -17,6 +17,7 @@ import { ClsModule } from 'nestjs-cls';
 import { DishMediaRepository } from '../../../../src/v1/dish-media/dish-media.repository';
 import { PrismaService } from '../../../../src/prisma/prisma.service';
 import { AppLoggerService } from '../../../../src/core/logger/logger.service';
+import { UserBlocks } from '../../../../src/v1/user-blocks/user-blocks.service';
 
 maybeDescribe(
   'DishMediaRepository.findDishMediaIds (functional, real DB)',
@@ -57,7 +58,12 @@ maybeDescribe(
     beforeAll(async () => {
       moduleRef = await Test.createTestingModule({
         imports: [ClsModule.forRoot({ global: true })],
-        providers: [DishMediaRepository, PrismaService, AppLoggerService],
+        providers: [
+          DishMediaRepository,
+          PrismaService,
+          AppLoggerService,
+          UserBlocks,
+        ],
       }).compile();
 
       prisma = moduleRef.get(PrismaService);

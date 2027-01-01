@@ -85,7 +85,7 @@ export class RestaurantsController {
     @CurrentUser() user?: RequestUser,
   ): Promise<QueryRestaurantsResponse> {
     // 座標周辺のレストラン検索と入札状況を取得
-    return this.restaurantsService.searchRestaurants(query);
+    return this.restaurantsService.searchRestaurants(query, user?.id);
   }
 
   /* ------------------------------------------------------------------ */
@@ -102,7 +102,7 @@ export class RestaurantsController {
     @CurrentUser() user?: RequestUser,
   ): Promise<CreateRestaurantResponse> {
     // Google Place Details API からレストラン情報を取得して作成
-    return this.restaurantsService.createRestaurant(dto);
+    return this.restaurantsService.createRestaurant(dto, user?.id);
   }
 
   /* ------------------------------------------------------------------ */
@@ -149,7 +149,10 @@ export class RestaurantsController {
     @CurrentUser() user?: RequestUser,
   ): Promise<QueryRestaurantsByGooglePlaceIdResponse | null> {
     // Google Place ID でレストランを検索
-    return this.restaurantsService.getRestaurantByGooglePlaceId(query);
+    return this.restaurantsService.getRestaurantByGooglePlaceId(
+      query,
+      user?.id,
+    );
   }
 
   /* ------------------------------------------------------------------ */
@@ -167,7 +170,7 @@ export class RestaurantsController {
     @CurrentUser() user?: RequestUser,
   ): Promise<GetRestaurantByIdResponse> {
     // #644 【設計】restaurant.id でレストラン詳細と統計情報を取得
-    return this.restaurantsService.getRestaurantById(params.id);
+    return this.restaurantsService.getRestaurantById(params.id, user?.id);
   }
 
   /* ------------------------------------------------------------------ */

@@ -29,6 +29,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { CloudTasksService } from '../../core/cloud-tasks/cloud-tasks.service';
 import type { UpdateDishCategoryGroupVoteCandidateDishMediaDto } from '@shared/v1/dto';
+import { NO_USER_BLOCKS } from '../../../test/no-user-blocks';
 
 const SESSION_ID = 'session-uuid';
 const CANDIDATE_ID = 'candidate-uuid';
@@ -114,6 +115,7 @@ describe('DishCategoryGroupVotesService#updateCandidateDishMedia #1513', () => {
           provide: CloudTasksService,
           useValue: { enqueueNotification: jest.fn() },
         },
+        NO_USER_BLOCKS,
       ],
     }).compile();
 

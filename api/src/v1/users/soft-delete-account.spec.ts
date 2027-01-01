@@ -1,4 +1,5 @@
 import { UsersRepository } from './users.repository';
+import { noUserBlocks } from '../../../test/no-user-blocks';
 
 /**
  * #1599 退会処理の `like_total` 引き直しが N+1 だった件。
@@ -68,6 +69,7 @@ function buildRepository(tx: Tx): UsersRepository {
       warn: jest.fn(),
       error: jest.fn(),
     } as never,
+    noUserBlocks,
   );
 }
 

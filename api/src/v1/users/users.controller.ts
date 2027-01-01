@@ -173,11 +173,13 @@ export class UsersController {
   async getUserDishReviews(
     @Param() params: UserIdParamsDto,
     @Query() query: QueryUserDishReviewsDto,
+    @CurrentUser() viewer: RequestUser,
     @Res({ passthrough: true }) res: Response,
   ): Promise<QueryUserDishReviewsResponse> {
     const { data, nextCursor } = await this.usersService.getUserDishReviews(
       params.id,
       query,
+      viewer.id,
     );
 
     return { data, nextCursor };

@@ -37,6 +37,8 @@ import { AppLoggerService } from '../../core/logger/logger.service';
 import { TranscoderService } from '../../core/transcoder/transcoder.service';
 import { CloudTasksService } from '../../core/cloud-tasks/cloud-tasks.service';
 import { ClsService } from 'nestjs-cls';
+import { RemoteConfigService } from '../../core/remote-config/remote-config.service';
+import { noUserBlocks } from '../../../test/no-user-blocks';
 
 const DISH_MEDIA_ID = 'dish-media-uuid';
 const OWNER_ID = 'owner-uuid';
@@ -86,6 +88,10 @@ describe('DishMediaService #1513 投稿の削除', () => {
         { provide: ClsService, useValue: { get: jest.fn() } },
         { provide: PostDisclosures, useValue: {} },
         { provide: OutboxDispatcher, useValue: { kick: jest.fn() } },
+        {
+          provide: RemoteConfigService,
+          useValue: { areReviewCommentsPublic: async () => false },
+        },
       ],
     }).compile();
 
@@ -188,7 +194,12 @@ describe('DishMediaRepository #1513 softDeleteDishMediaWithReviews', () => {
       dish_reviews: { findFirst, updateMany: reviewUpdateMany },
       dish_media: { updateMany: mediaUpdateMany },
     };
-    const repo = new DishMediaRepository({} as never, {} as never, {} as never);
+    const repo = new DishMediaRepository(
+      {} as never,
+      {} as never,
+      {} as never,
+      noUserBlocks,
+    );
     return { repo, tx, findFirst, reviewUpdateMany, mediaUpdateMany };
   };
 
