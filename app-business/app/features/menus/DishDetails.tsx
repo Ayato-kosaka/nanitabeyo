@@ -75,12 +75,7 @@ export function DishDetails({
 	const hasPeriod = draft.listedFrom !== null || draft.listedUntil !== null;
 	const rows = (
 		<>
-			<Disclosure
-				title={t("descriptionAndSection")}
-				isOpen
-				summary={[draft.description.trim(), section && t("sectionIs", { name: section.name })]
-					.filter(Boolean)
-					.join(SEPARATOR)}>
+			<div className="flex flex-col gap-5 py-5">
 				<Field label={t("description")} hint={t("descriptionHint")}>
 					<Textarea
 						value={draft.description}
@@ -101,7 +96,7 @@ export function DishDetails({
 						/>
 					</Field>
 				</div>
-			</Disclosure>
+			</div>
 			<Disclosure title={t("allergy")} summary={allergy}>
 				<AllergyField
 					draft={draft}
@@ -182,8 +177,8 @@ export function DishDetails({
 		...options,
 		hasPeriod && periodText(draft, t),
 		hours,
-		...labels,
-		draft.description.trim(),
+		labels.length > 0 && t("labelsAre", { list: labels.join("・") }),
+		draft.description.trim() !== "" && t("descriptionIs", { text: draft.description.trim() }),
 	].filter(Boolean);
 	return (
 		<details
@@ -202,7 +197,7 @@ export function DishDetails({
 				</span>
 				<ChevronDown aria-hidden className="size-5 shrink-0 text-ink-3 group-open/all:rotate-180" />
 			</summary>
-			<div className="border-t border-line px-[18px] max-md:px-4 [&>details:first-child]:border-t-0">{rows}</div>
+			<div className="border-t border-line px-[18px] max-md:px-4">{rows}</div>
 		</details>
 	);
 }

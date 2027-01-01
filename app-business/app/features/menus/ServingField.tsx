@@ -115,9 +115,17 @@ export function ServingField({
 					</BesideField>
 				)}
 				{isInvalid && (
-					<p id={errorId} className="basis-full text-note font-semibold text-danger">
-						{error}
+					// 誤りの内容だけを赤で示し、時価の場合の案内とは区別する
+					<p id={errorId} className="basis-full text-note text-ink-2">
+						{error.split("\n").map((part, index) => (
+							<span key={part} className={cx(index === 0 && "block font-semibold text-danger")}>
+								{part}
+							</span>
+						))}
 					</p>
+				)}
+				{!isInvalid && hasLunchField && lunch === null && (
+					<p className="-mt-1 basis-full text-note text-ink-3">{t("priceLunchHint")}</p>
 				)}
 				{hasLunchField && (
 					<div className="-my-2 basis-full">
@@ -131,7 +139,6 @@ export function ServingField({
 					</div>
 				)}
 				<div className="-mt-1 flex basis-full flex-col gap-2 text-note text-ink-3 empty:hidden">
-					{!isInvalid && hasLunchField && lunch === null && <p>{t("priceLunchHint")}</p>}
 					{lunchCheck && (
 						<LunchQuestion
 							draft={draft}
@@ -173,7 +180,7 @@ const BesideField = ({ className, children }: { className?: string; children: Re
 	</div>
 );
 
-/** ランチの価格の確認。確認が必要な理由と、選択した結果の価格を示す */
+/** ランチの価格の確認。確認が必要な理由と、選択した結果の価格を示す。選択するまで保存できないため、補足の説明の枠と区別する（Notice の warn と同じ色） */
 function LunchQuestion({
 	draft,
 	check,
@@ -203,7 +210,7 @@ function LunchQuestion({
 			tabIndex={-1}
 			data-invalid={hasError}
 			aria-describedby={bodyId}
-			className="flex flex-col gap-2 rounded-m bg-surface-2 px-3.5 py-3 outline-none">
+			className="flex flex-col gap-2 rounded-m border border-caution-line bg-warn-tint px-3.5 py-3 outline-none">
 			<p
 				role={hasError ? "alert" : undefined}
 				className={cx("text-body font-bold", hasError ? "text-danger" : "text-ink")}>

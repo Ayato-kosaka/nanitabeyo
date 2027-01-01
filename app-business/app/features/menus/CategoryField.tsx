@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { apiFetch, storePath } from "../../lib/api";
+import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { Badge, Button, Combobox, Field, useDebounced } from "../../ui";
@@ -168,7 +169,12 @@ export function CategoryField({
 								setText("");
 							}}
 						/>
-						<p role="status" className="text-note text-ink-2 empty:hidden">
+						<p
+							role="status"
+							className={cx(
+								"text-note empty:hidden",
+								searchState === "failed" ? "font-semibold text-danger" : "text-ink-2",
+							)}>
 							{searchState === "searching" && !choices.data?.length && t("categorySearching")}
 							{searchState === "failed" && t("categorySearchFailed")}
 							{searchState === "empty" && (
