@@ -8,7 +8,10 @@ import type {
 import { BusinessTransaction } from '../../src/core/business';
 import { OutboxDispatcher } from '../../src/core/ledger';
 import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
-import { linkOf } from '../../src/v1/business/channels/channel-links.service';
+import {
+  ChannelLinks,
+  linkOf,
+} from '../../src/v1/business/channels/channel-links.service';
 import {
   ChannelOutboundService,
   DOWN_NOTICE_MS,
@@ -1370,6 +1373,66 @@ describe('通信の停止', () => {
       ]);
     },
   );
+
+  /** #2393 席とコースの一覧は、接続したときと、再開したときに読む */
+  describe.each(['接続', '再開'])('席とコースの一覧の更新（%s）', (when) => {
+    const setStatus = (status: string) =>
+      store.owner.call('put', store.path('/channels/site-controller/status'), {
+        status,
+      });
+    const update = async () => {
+      if (when === '再開') {
+        await setStatus('paused');
+        await setStatus('active');
+        return;
+      }
+      await setStatus('disconnected');
+      await store.owner.call('post', store.path('/channels/site-controller'), {
+        adapter: 'practice',
+      });
+    };
+    /** 一覧の更新の直後の記録。続く在庫の送信が成功すると、通信の記録は消える */
+    const failures = () => jest.spyOn(api.get(ChannelLinks), 'noteFailure');
+    const countMappings = async () =>
+      api.db.channel_mappings.count({
+        where: { connection_id: (await connection()).id },
+      });
+    beforeEach(() =>
+      api.db.channel_mappings.deleteMany({
+        where: { channel_connections: { store_id: store.storeId } },
+      }),
+    );
+
+    it('台帳の側で保存できなくても、«つながっていません» にせず、次の更新で保存する', async () => {
+      const failed = failures();
+      const save = jest
+        .spyOn(api.get(ChannelLinks), 'saveCatalog')
+        .mockRejectedValueOnce(new Error('DB'));
+      await update();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(failed).not.toHaveBeenCalled();
+      expect(await connection()).toMatchObject({
+        status: 'active',
+        lastError: null,
+        downSinceMs: null,
+      });
+      expect(await countMappings()).toBe(0);
+      await update();
+      expect(await countMappings()).toBeGreaterThan(0);
+    });
+
+    it('サイトから読めなければ、通信の失敗として残す', async () => {
+      const failed = failures();
+      jest
+        .spyOn(api.get(PracticeSiteAdapter), 'catalog')
+        .mockRejectedValueOnce(new Error('down'));
+      await update();
+      expect(failed).toHaveBeenCalledWith(
+        (await connection()).id,
+        'unreachable',
+      );
+    });
+  });
 
   it('連携を解除すると、知らせも閉じる', async () => {
     await act({ type: 'outage', isDown: true });

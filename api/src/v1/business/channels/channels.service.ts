@@ -27,6 +27,7 @@ import {
   ChannelReconcileService,
   lastCheckOf,
 } from './channel-reconcile.service';
+import type { SiteCatalog } from './site-controller.adapter';
 
 type PageInput = { cursor?: string; limit: number };
 
@@ -76,16 +77,32 @@ export class ChannelsService {
       return created;
     });
     // 在庫には相手の席の番号が要るので、対応表が先
-    try {
-      await this.links.saveCatalog(
-        linkOf(row),
-        await adapter.catalog(linkOf(row)),
-      );
-    } catch {
-      await this.links.noteFailure(row.id, 'unreachable');
-    }
+    await this.refreshCatalog(row);
     await this.syncAll(row);
     await this.carryOver(row);
+  }
+
+  /**
+   * サイトの席とコースの一覧を、対応表に写す。
+   * #2393 通信の失敗だけを接続に残す。画面の «つながっていません» はこれを見る。台帳の側で保存できなかったときは、
+   * 接続は済んでいるので断らず、次の更新で保存する
+   */
+  private async refreshCatalog(row: channel_connections): Promise<void> {
+    let catalog: SiteCatalog;
+    try {
+      catalog = await this.links.adapterOf(row).catalog(linkOf(row));
+    } catch {
+      await this.links.noteFailure(row.id, 'unreachable');
+      return;
+    }
+    try {
+      await this.links.saveCatalog(linkOf(row), catalog);
+    } catch (error) {
+      this.logger.error('ChannelCatalogNotSaved', 'refreshCatalog', {
+        connectionId: row.id,
+        name: (error as Error).name,
+      });
+    }
   }
 
   /**
@@ -124,17 +141,7 @@ export class ChannelsService {
     if (status === 'disconnected') {
       await this.notices.clear(row, 'channel_mismatch');
     }
-    if (status === 'active') {
-      try {
-        const adapter = this.links.adapterOf(row);
-        await this.links.saveCatalog(
-          linkOf(row),
-          await adapter.catalog(linkOf(row)),
-        );
-      } catch {
-        await this.links.noteFailure(row.id, 'unreachable');
-      }
-    }
+    if (status === 'active') await this.refreshCatalog(row);
     await this.syncAll(row);
   }
 
