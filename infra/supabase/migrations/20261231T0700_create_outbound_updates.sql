@@ -4,6 +4,7 @@
 -- ==============================================================================
 -- 【理由】サイトの通知は、届いた店舗の変更を載せて戻る。お客様がサイトで変えた項目は、通知の直前にサイトが
 --   持っていた内容と比べないと決められない。店舗の変更を、いつ・どの内容で届けたかの記録が要る。
+--   サイトの一覧の「取り消し済み」も、店舗の取り消しが届いた結果か、お客様の取り消しかを、この記録で見分ける。
 -- 【既存の表を使わない理由】
 -- - booking.outbox: 1 行を何度も送り、次の変更が積まれると中身が置き換わる。1 回ごとの内容と時刻を残せない。
 -- - booking.reservation_events: 予約の版 1 つに 1 件で、件数から版を数えている。版の変わらない送信を混ぜられない。
@@ -23,6 +24,8 @@ CREATE TABLE IF NOT EXISTS booking.outbound_updates (
   external_id    text NOT NULL,
   -- 送った内容の、予約の版（reservations.lock_no）。サイトは古い版を捨てる
   version        integer NOT NULL,
+  -- 送った時点の reservations.status
+  status         text NOT NULL,
   start_at       timestamptz NOT NULL,
   party_size     integer NOT NULL,
   -- 受信した通知の時刻（inbound_events.received_at）と比べる。どちらも DB の時計で記録する
@@ -38,6 +41,6 @@ GRANT USAGE, SELECT ON SEQUENCE booking.outbound_updates_id_seq TO app_api_rw;
 
 CREATE INDEX IF NOT EXISTS idx_booking_outbound_updates_external ON booking.outbound_updates (connection_id, external_id);
 
-COMMENT ON TABLE booking.outbound_updates IS '外部の予約サイトへ送った、店舗の変更 1 回分の内容と、届いた時刻。次の通知で、お客様がサイトで変えた項目を見分ける';
+COMMENT ON TABLE booking.outbound_updates IS '外部の予約サイトへ送った、店舗の変更 1 回分の内容と、届いた時刻。サイトの側の変更が、お客様によるものかを見分ける';
 
 RESET lock_timeout;

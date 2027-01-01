@@ -480,9 +480,9 @@ erDiagram
     uuid connection_id FK "接続 ID"
     text external_id "外部の予約番号"
     integer version "予約の版"
+    text status "予約の状態"
     timestamptz start_at "来店日時"
     integer party_size "人数"
-    timestamptz sent_at "送信の開始日時"
   }
   booking_connection_keys["接続の API キー（booking.connection_keys）"] {
     uuid api_key_id PK, FK "API キー ID"
