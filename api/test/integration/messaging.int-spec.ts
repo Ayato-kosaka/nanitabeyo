@@ -329,6 +329,21 @@ describe('支払いのお願いとキャンセル料', () => {
       { messageKind: 'payment_request', reason: 'no_contact' },
     ]);
   });
+
+  it('連絡先が無くても、知らせる前に免除した支払いでは、電話を頼まない', async () => {
+    const { id } = await book({ details: { guestName: '名前だけ' } });
+    const paymentId = await pay(id, 'cancelled');
+    await announce((tx, notices) =>
+      notices.askToPay(tx, target(id), paymentId),
+    );
+    await settle();
+    expect(await kinds()).toContain('payment_request');
+    expect(
+      await api.db.inbox_items.count({
+        where: { store_id: store.storeId, kind: 'delivery_failed' },
+      }),
+    ).toBe(0);
+  });
 });
 
 describe('前日の確認', () => {

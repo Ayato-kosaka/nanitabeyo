@@ -23,6 +23,7 @@ import {
 import { env } from '../../../core/config/env';
 import { buildRestaurantProfile } from '../../restaurants/restaurant-profile';
 import { payUrl } from '../payments/payment-notices';
+import { OPEN_STATUSES } from '../payments/settlement';
 
 export type MessageStore = {
   storeId: string;
@@ -146,7 +147,7 @@ export class MessageComposer {
     });
     const isAsking = kind === 'payment_request';
     if (!payment) return null;
-    if (isAsking && !AWAITING_GUEST.includes(payment.status)) return null;
+    if (isAsking && !OPEN_STATUSES.includes(payment.status)) return null;
     const subject = await this.ofReservation(payment.ref_id);
     if (!subject) return null;
     const amount = formatMoney(
@@ -239,9 +240,6 @@ export class MessageComposer {
     return token;
   }
 }
-
-/** お客様の手続きを待っている支払い */
-const AWAITING_GUEST: readonly string[] = ['pending', 'requires_action'];
 
 /** 行き先が決まっていない環境では送らない。«こちらから変更できます» の下が空のメールを届けない */
 export function linkOf(token: string): string {

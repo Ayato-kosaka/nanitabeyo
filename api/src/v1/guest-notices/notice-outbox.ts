@@ -15,6 +15,8 @@ export type GuestNoticePayload = {
   waitlistId: string | null;
   /** 客への連絡（booking.messages）から作るとき、その行。来店後のお願いには無い */
   messageId: string | null;
+  /** 支払いのお願いのとき、その支払い */
+  paymentId: string | null;
 };
 
 /**
@@ -32,6 +34,7 @@ export async function queueGuestNotice(
     kind: string;
     reservationId?: string | null;
     waitlistId?: string | null;
+    paymentId?: string | null;
   },
 ): Promise<void> {
   const { id, storeId, kind } = message;
@@ -52,6 +55,7 @@ export async function queueGuestNotice(
     reservationId,
     waitlistId: message.waitlistId ?? null,
     messageId: id,
+    paymentId: message.paymentId ?? null,
   };
   await enqueueOutbox(tx, storeId, [{ topic: GUEST_NOTICE_TOPIC, payload }]);
 }

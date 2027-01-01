@@ -20,6 +20,7 @@ import {
 } from '../../../core/ledger';
 import { env } from '../../../core/config/env';
 import { queueGuestNotice } from '../../guest-notices/notice-outbox';
+import { OPEN_STATUSES } from '../payments/settlement';
 import {
   digestOf,
   isOurGuest,
@@ -209,7 +210,7 @@ export class MessageDeliveryService implements OnModuleInit {
     const queued = await this.transaction.run(async (tx) => {
       const payment = await tx.payments.findUnique({
         where: { id: paymentId },
-        select: { ref_id: true },
+        select: { ref_id: true, status: true },
       });
       const row = payment && (await readContents(tx, payment.ref_id));
       if (!row) return null;
@@ -226,11 +227,14 @@ export class MessageDeliveryService implements OnModuleInit {
         language: row.guest_language,
         dedupeKey: `payment:${paymentId}:${kind}`,
       });
-      return id && { id, storeId: row.store_id, contact };
+      const isAwaited =
+        kind === 'payment_request' && OPEN_STATUSES.includes(payment.status);
+      return id && { id, storeId: row.store_id, contact, isAwaited };
     });
     if (!queued) return;
     if (chooseChannel(queued.contact)) this.dispatcher.kick();
-    else if (kind === 'payment_request') {
+    // 知らせる前に免除した・払われた支払いのことで、店の人に電話させない
+    else if (queued.isAwaited) {
       await this.askToCall(queued.storeId, queued.id, 'no_contact');
     }
   }

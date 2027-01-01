@@ -26,6 +26,7 @@ import { PaymentJobs } from '../../src/v1/business/payments/payment-jobs.service
 import { PaymentNotices } from '../../src/v1/business/payments/payment-notices';
 import { PaymentsStore } from '../../src/v1/business/payments/payments.store';
 import { Settlement } from '../../src/v1/business/payments/settlement.service';
+import { NotificationsService } from '../../src/v1/notifications/notifications.service';
 import { type Caller, startTestApi, type TestApi } from './support/api';
 import {
   createTestStore,
@@ -2177,6 +2178,56 @@ describe('処理が重なったとき・途中で止まったとき', () => {
         });
       },
     );
+
+    it.each([
+      ['免除しなければ、アプリへ 1 回だけ送る', false, ['payment_request']],
+      ['配信の前に免除したら、アプリへ送らない', true, []],
+    ] as const)('支払いの依頼は、%s', async (_name, isWaived, sent) => {
+      const booking = await book(shop, 'charge_declined');
+      const userId = randomUUID();
+      await api.db.users.create({
+        data: {
+          id: userId,
+          username: `u_${userId.slice(0, 8)}`,
+          preferred_locale: 'ja-JP',
+        },
+      });
+      await api.db.reservations.update({
+        where: { id: booking.id },
+        data: { created_by_kind: 'guest', created_by_id: userId },
+      });
+      // 来店の前の取り消し。過ぎた予約のお知らせは、もともと送らない
+      travelTo(shop.at(12));
+      await act(shop, booking.id, 'cancel', { cancelledBy: 'guest' });
+      await drain();
+      jest.restoreAllMocks();
+      const push = jest
+        .spyOn(NotificationsService.prototype, 'sendPushNotification')
+        .mockResolvedValue();
+      // 配信が遅れている
+      const kick = jest
+        .spyOn(api.get(OutboxDispatcher), 'kick')
+        .mockImplementation(() => undefined);
+      await shop.manager.call('post', feePath(shop, booking.id), {
+        action: 'charge',
+        amountMinor: 1000,
+      });
+      const fee = await feeOf(booking.id);
+      expect(await noticesOf(fee.id)).toEqual(['payment_request']);
+      if (isWaived) {
+        expect(await waive(shop, booking.id)).toMatchObject({ status: 200 });
+      }
+      kick.mockRestore();
+      for (let count = 0; count < 4; count++) await drain();
+      const notices = await api.db.notifications.findMany({
+        where: { target_id: booking.id, action_type: 'payment_request' },
+      });
+      expect(notices.map((row) => row.action_type)).toEqual(sent);
+      const pushed = push.mock.calls.map(
+        ([, message]) => (message.data as { kind: string }).kind,
+      );
+      expect(pushed.filter((kind) => kind === 'payment_request')).toEqual(sent);
+    });
 
     it('リンクの期限切れを処理する間に免除したら、免除のまま残す', async () => {
       const booking = await book(shop, 'charge_declined');
