@@ -301,6 +301,7 @@ export class LedgerWriter {
         ...targets,
         ...(await this.ledger.readOverlapMates(tx, storeId, targets)),
       ],
+      inboxTargetsOf(command, batchEvents),
     );
     const ctx = await this.contextOf(tx, input, command, before, batchEvents);
     const reconciled = input.judge
@@ -536,6 +537,19 @@ export class LedgerWriter {
     });
     return { ...stored, outcome: result.outcome, isRepeat: false };
   }
+}
+
+/** この操作が閉じる・戻す受信箱の項目 */
+function inboxTargetsOf(
+  command: LedgerCommand,
+  batchEvents: readonly LedgerEvent[] = [],
+): string[] {
+  if (command.type === 'inbox.resolve' || command.type === 'inbox.reopen') {
+    return [command.id];
+  }
+  return batchEvents.flatMap((event) =>
+    event.entity === 'inbox' ? [event.entityId] : [],
+  );
 }
 
 const deviceIdOf = (actor: ActorContext) =>

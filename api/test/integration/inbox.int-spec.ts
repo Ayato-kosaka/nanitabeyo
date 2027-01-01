@@ -309,82 +309,82 @@ describe('予約をまとめる途中で、店舗が予約を変更する', () =
 });
 
 // #2393 予約を変更した操作と同じトランザクションで、解消した案内を閉じる
-describe.each([['', 0]])(
-  '%s席の重複・ブロックした卓の案内は、解消した操作で閉じる',
-  (_, newer) => {
-    const NEXT = addDays(DATE, 1);
-    /** この店舗の «未対応» の案内。埋めた分は除く */
-    const openCodes = async () =>
-      (
-        await api.db.inbox_items.findMany({
-          where: {
-            store_id: store.storeId,
-            status: 'open',
-            kind: { in: ['overlap', 'duplicate'] },
-          },
-          select: { payload: true },
-        })
-      ).map(({ payload }) => (payload as { code: string }).code);
-    const fill = () =>
-      api.db.inbox_items.createMany({
-        data: Array.from({ length: newer }, (_, index) => ({
+describe.each([
+  ['', 0],
+  ['未対応の案内が新しい順に 500 件を超えていても、', 500],
+])('%s席の重複・ブロックした卓の案内は、解消した操作で閉じる', (_, newer) => {
+  const NEXT = addDays(DATE, 1);
+  /** この店舗の «未対応» の案内。埋めた分は除く */
+  const openCodes = async () =>
+    (
+      await api.db.inbox_items.findMany({
+        where: {
           store_id: store.storeId,
-          kind: 'web_guard',
-          payload: { code: 'filler' },
-          created_at: new Date(Date.now() + 1_000 + index),
-        })),
-      });
-    /** T1 に 2 件を重ねる。案内は、開始の遅い `late` に付く */
-    const overlap = async () => {
-      const tableIds = [store.tableIds[0]];
-      const early = store.newReservation({ tableIds });
-      const late = store.newReservation({
-        startMs: store.at(18, 30),
-        tableIds,
-        onConflict: 'force',
-      });
-      await submit(early);
-      await submit(late);
-      expect(await openCodes()).toEqual(['overlapped']);
-      await fill();
-      return { early: early.id, late: late.id };
-    };
-    const block = async () => {
-      const booked = store.newReservation({ tableIds: [store.tableIds[0]] });
-      await submit(booked);
-      await submit({
-        type: 'block.add',
-        blocks: [
-          {
-            id: randomUUID(),
-            tableId: store.tableIds[0],
-            startMs: store.at(17, 30),
-            endMs: store.at(20),
-          },
-        ],
-        onConflict: 'force',
-      });
-      expect(await openCodes()).toEqual(['table_blocked']);
-      await fill();
-      return booked.id;
-    };
-    const move = (id: string, startMs: number, serviceDate = DATE) =>
-      submit(
-        { type: 'reservation.update', id, changes: { startMs } },
-        serviceDate,
-      );
-    const end = (id: string, action: 'cancel' | 'delete' | 'leave') =>
-      submit({
-        type: 'reservation.action',
-        id,
-        action,
-        ...(action === 'cancel' && { cancelledBy: 'guest' }),
-      });
-    const DAY = 24 * 60 * 60_000;
+          status: 'open',
+          kind: { in: ['overlap', 'duplicate'] },
+        },
+        select: { payload: true },
+      })
+    ).map(({ payload }) => (payload as { code: string }).code);
+  const fill = () =>
+    api.db.inbox_items.createMany({
+      data: Array.from({ length: newer }, (_, index) => ({
+        store_id: store.storeId,
+        kind: 'web_guard',
+        payload: { code: 'filler' },
+        created_at: new Date(Date.now() + 1_000 + index),
+      })),
+    });
+  /** T1 に 2 件を重ねる。案内は、開始の遅い `late` に付く */
+  const overlap = async () => {
+    const tableIds = [store.tableIds[0]];
+    const early = store.newReservation({ tableIds });
+    const late = store.newReservation({
+      startMs: store.at(18, 30),
+      tableIds,
+      onConflict: 'force',
+    });
+    await submit(early);
+    await submit(late);
+    expect(await openCodes()).toEqual(['overlapped']);
+    await fill();
+    return { early: early.id, late: late.id };
+  };
+  const block = async () => {
+    const booked = store.newReservation({ tableIds: [store.tableIds[0]] });
+    await submit(booked);
+    await submit({
+      type: 'block.add',
+      blocks: [
+        {
+          id: randomUUID(),
+          tableId: store.tableIds[0],
+          startMs: store.at(17, 30),
+          endMs: store.at(20),
+        },
+      ],
+      onConflict: 'force',
+    });
+    expect(await openCodes()).toEqual(['table_blocked']);
+    await fill();
+    return booked.id;
+  };
+  const move = (id: string, startMs: number, serviceDate = DATE) =>
+    submit(
+      { type: 'reservation.update', id, changes: { startMs } },
+      serviceDate,
+    );
+  const end = (id: string, action: 'cancel' | 'delete' | 'leave') =>
+    submit({
+      type: 'reservation.action',
+      id,
+      action,
+      ...(action === 'cancel' && { cancelledBy: 'guest' }),
+    });
+  const DAY = 24 * 60 * 60_000;
 
-    it.each<
-      [string, (ids: { early: string; late: string }) => Promise<unknown>]
-    >([
+  it.each<[string, (ids: { early: string; late: string }) => Promise<unknown>]>(
+    [
       [
         '後の予約を空いている時刻へ移す',
         ({ late }) => move(late, store.at(21)),
@@ -414,46 +414,46 @@ describe.each([['', 0]])(
           await end(early, 'leave');
         },
       ],
-    ])('席の重複: %s', async (_, settle) => {
-      await settle(await overlap());
-      expect(await openCodes()).toEqual([]);
-    });
+    ],
+  )('席の重複: %s', async (_, settle) => {
+    await settle(await overlap());
+    expect(await openCodes()).toEqual([]);
+  });
 
-    it('席の重複: 相手の 1 件を別の日へ移しても、ほかの相手と重なったままなら残す', async () => {
-      const { early, late } = await overlap();
-      const third = store.newReservation({
-        startMs: store.at(19),
-        tableIds: [store.tableIds[0]],
-        onConflict: 'force',
-      });
-      await submit(third);
-      await move(early, store.at(18) + DAY, NEXT);
-      const left = await api.db.inbox_items.findMany({
-        where: { store_id: store.storeId, status: 'open', kind: 'overlap' },
-      });
-      expect(left.map((item) => item.reservation_id)).toEqual([third.id]);
-      await end(late, 'delete');
-      expect(await openCodes()).toEqual([]);
+  it('席の重複: 相手の 1 件を別の日へ移しても、ほかの相手と重なったままなら残す', async () => {
+    const { early, late } = await overlap();
+    const third = store.newReservation({
+      startMs: store.at(19),
+      tableIds: [store.tableIds[0]],
+      onConflict: 'force',
     });
+    await submit(third);
+    await move(early, store.at(18) + DAY, NEXT);
+    const left = await api.db.inbox_items.findMany({
+      where: { store_id: store.storeId, status: 'open', kind: 'overlap' },
+    });
+    expect(left.map((item) => item.reservation_id)).toEqual([third.id]);
+    await end(late, 'delete');
+    expect(await openCodes()).toEqual([]);
+  });
 
-    it.each<[string, (id: string) => Promise<unknown>]>([
-      ['空いている時刻へ移す', (id) => move(id, store.at(20, 30))],
-      ['別の日へ移す', (id) => move(id, store.at(18) + DAY, NEXT)],
-      ['削除する', (id) => end(id, 'delete')],
-    ])('ブロックした卓: 予約を%s', async (_, settle) => {
-      await settle(await block());
-      expect(await openCodes()).toEqual([]);
-    });
+  it.each<[string, (id: string) => Promise<unknown>]>([
+    ['空いている時刻へ移す', (id) => move(id, store.at(20, 30))],
+    ['別の日へ移す', (id) => move(id, store.at(18) + DAY, NEXT)],
+    ['削除する', (id) => end(id, 'delete')],
+  ])('ブロックした卓: 予約を%s', async (_, settle) => {
+    await settle(await block());
+    expect(await openCodes()).toEqual([]);
+  });
 
-    it('「確認済みにする」で閉じ、元に戻せる', async () => {
-      await overlap();
-      const { id } = await api.db.inbox_items.findFirstOrThrow({
-        where: { store_id: store.storeId, kind: 'overlap' },
-      });
-      const batchId = await submit({ type: 'inbox.resolve', id });
-      expect(await openCodes()).toEqual([]);
-      await submit({ type: 'batch.undo', batchId });
-      expect(await openCodes()).toEqual(['overlapped']);
+  it('「確認済みにする」で閉じ、元に戻せる', async () => {
+    await overlap();
+    const { id } = await api.db.inbox_items.findFirstOrThrow({
+      where: { store_id: store.storeId, kind: 'overlap' },
     });
-  },
-);
+    const batchId = await submit({ type: 'inbox.resolve', id });
+    expect(await openCodes()).toEqual([]);
+    await submit({ type: 'batch.undo', batchId });
+    expect(await openCodes()).toEqual(['overlapped']);
+  });
+});
