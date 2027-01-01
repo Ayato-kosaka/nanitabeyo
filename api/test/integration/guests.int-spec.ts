@@ -550,6 +550,203 @@ describe('結び付けの途中で、店が予約と顧客を直す', () => {
   );
 });
 
+/** 画面からの 1 回の保存。返す ID で元に戻せる */
+const save = async (command: Parameters<TestStore['mutation']>[0]) => {
+  const body = store.mutation(command);
+  const reply = await store.staff.call('post', store.path('/mutations'), body);
+  expect(reply.data.results[0].reason).toBeNull();
+  await settle();
+  return body.mutations[0].mutationId;
+};
+const change = (id: string, changes: ReservationChanges) =>
+  save({ type: 'reservation.update', id, changes });
+const namesOf = async () =>
+  (await list()).data.items.map(({ name, allergies }) => [name, allergies]);
+const CALLER = {
+  guestName: '山田 花子',
+  guestPhoneE164: '+819000000000',
+  allergies: ['えび'],
+};
+
+// #2393 自動の結び付けが終わった後に、担当者が別の顧客へ替える
+describe('結び付けの後に、担当者が顧客を替える', () => {
+  const other = () =>
+    addGuest({ name: '見本 一郎', phoneE164: '+819011113333' });
+
+  it('自動で登録した顧客は、一覧にも重複の候補にも残らない。元に戻すと、予約の内容で登録し直す', async () => {
+    const chosen = await other();
+    const id = await book({ details: CALLER });
+    const caller = await guestOf(id);
+    const batchId = await change(id, { guestId: chosen.id });
+    expect(await namesOf()).toEqual([['見本 一郎', ['えび']]]);
+    expect((await detail(caller!)).status).toBe(404);
+
+    await save({ type: 'batch.undo', batchId });
+    expect(await namesOf()).toEqual(
+      expect.arrayContaining([
+        ['山田 花子', ['えび']],
+        ['見本 一郎', []],
+      ]),
+    );
+    const again = await guestOf(id);
+    expect([null, chosen.id]).not.toContain(again);
+    expect((await detail(again!)).data).toMatchObject({ name: '山田 花子' });
+  });
+
+  it('予約で聞いたアレルギーを、元の顧客から外す。店舗が登録した内容と、ほかの予約で聞いた内容は残す', async () => {
+    const caller = await addGuest({
+      name: '山田 花子',
+      phoneE164: '+819000000000',
+      note: '常連',
+    });
+    const chosen = await other();
+    const stays = await book({
+      startMs: store.at(17),
+      details: { ...CALLER, allergies: ['かに'] },
+    });
+    const id = await book({
+      startMs: store.at(20),
+      details: { ...CALLER, allergies: ['えび', 'かに'] },
+    });
+    expect(await guestOf(id)).toBe(caller.id);
+    // 顧客を替える保存で、予約のアレルギーも直す
+    await change(id, { guestId: chosen.id, allergies: ['そば'] });
+    expect(await guestOf(stays)).toBe(caller.id);
+    expect((await detail(caller.id)).data).toMatchObject({
+      allergies: ['かに'],
+      note: '常連',
+    });
+    expect((await detail(chosen.id)).data.allergies).toEqual(['そば']);
+  });
+
+  it.each<[string, () => Promise<string>]>([
+    [
+      '店舗が顧客を登録したときに入れた',
+      async () =>
+        (
+          await addGuest({
+            name: '山田 花子',
+            phoneE164: '+819000000000',
+            allergies: ['えび'],
+          })
+        ).id,
+    ],
+    [
+      '記録の無い時期に店舗が登録した',
+      async () => {
+        const { id } = await addGuest({
+          name: '山田 花子',
+          phoneE164: '+819000000000',
+        });
+        const copy = randomUUID();
+        // 操作の履歴は消せないため、登録の記録に項目の無い顧客を、同じ内容で作る
+        const { organization_id } = await api.db.guests.findUniqueOrThrow({
+          where: { id },
+        });
+        await api.db.guests.delete({ where: { id } });
+        await api.db.guests.create({
+          data: {
+            id: copy,
+            organization_id,
+            name: '山田 花子',
+            phone_e164: '+819000000000',
+          },
+        });
+        await api.db.audit_logs.create({
+          data: {
+            organization_id,
+            store_id: store.storeId,
+            actor_kind: 'staff',
+            action: 'guest.created',
+            target_type: 'guest',
+            target_id: copy,
+          },
+        });
+        return copy;
+      },
+    ],
+  ])('%s顧客のアレルギーは、外さない', async (_, add) => {
+    const callerId = await add();
+    const chosen = await other();
+    const id = await book({ details: CALLER });
+    expect(await guestOf(id)).toBe(callerId);
+    await change(id, { guestId: chosen.id });
+    expect((await detail(callerId)).data.allergies).toEqual(['えび']);
+  });
+
+  it('自動で登録した顧客を店舗が編集していたら残す。店舗が保存したアレルギーも残す', async () => {
+    const chosen = await other();
+    const ids = [
+      await book({ startMs: store.at(17), details: CALLER }),
+      await book({
+        startMs: store.at(20),
+        details: { ...CALLER, guestName: '佐藤 次郎' },
+      }),
+    ];
+    const [noted, confirmed] = await Promise.all(ids.map(guestOf));
+    const edit = async (guestId: string, input: object) => {
+      const { lockNo } = (await detail(guestId)).data;
+      const saved = await store.manager.call(
+        'patch',
+        store.path(`/guests/${guestId}`),
+        { lockNo, ...input },
+      );
+      expect(saved.status).toBe(200);
+    };
+    await edit(noted!, { note: '窓側が好み' });
+    await edit(confirmed!, { allergies: ['えび'] });
+    for (const id of ids) await change(id, { guestId: chosen.id });
+    expect((await detail(noted!)).data).toMatchObject({
+      note: '窓側が好み',
+      allergies: [],
+    });
+    expect((await detail(confirmed!)).data.allergies).toEqual(['えび']);
+  });
+
+  it('ほかの予約がある顧客は残す', async () => {
+    const chosen = await other();
+    const first = await book({ startMs: store.at(17), details: CALLER });
+    const second = await book({ startMs: store.at(20), details: CALLER });
+    const caller = await guestOf(first);
+    expect(await guestOf(second)).toBe(caller);
+    await change(second, { guestId: chosen.id });
+    expect((await detail(caller!)).data.allergies).toEqual(['えび']);
+    await change(first, { guestId: chosen.id });
+    expect((await detail(caller!)).status).toBe(404);
+  });
+
+  it('お知らせの同意は、同意した連絡先の顧客に残し、替えた先の顧客へ移さない', async () => {
+    const chosen = await other();
+    const command = store.newReservation({
+      details: { ...CALLER, guestEmail: 'hanako@example.com' },
+    });
+    await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(command),
+    );
+    await api.db.guest_consents.create({
+      data: {
+        store_id: store.storeId,
+        reservation_id: command.id,
+        kind: 'marketing',
+        version: '1',
+        is_granted: true,
+        channel: 'web',
+      },
+    });
+    await api.get(GuestLinkerService).link(command.id);
+    await settle();
+    const caller = await guestOf(command.id);
+    await change(command.id, { guestId: chosen.id });
+    expect((await detail(caller!)).data).toMatchObject({
+      marketingOptIn: true,
+      allergies: [],
+    });
+    expect((await detail(chosen.id)).data.marketingOptIn).toBe(false);
+  });
+});
+
 describe('一覧と検索', () => {
   it('読み・異体字・下 4 桁・まとめた人の名前で見つかる', async () => {
     const guest = await addGuest({
