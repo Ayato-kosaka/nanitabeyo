@@ -367,7 +367,7 @@ function Posts({
 							<tr key={post.dishMediaId} className="hover-fine:bg-quiet">
 								<td>
 									<span className="flex items-center gap-3">
-										<span className="w-5 text-right text-ink-3">{index + 1}</span>
+										<span className="w-5 shrink-0 text-right text-ink-3">{index + 1}</span>
 										<Photo dish={post} className="h-16 w-12 rounded-s" />
 										<span className="min-w-0 whitespace-normal">
 											{name(post)}

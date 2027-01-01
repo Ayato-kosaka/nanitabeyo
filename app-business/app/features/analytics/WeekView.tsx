@@ -375,7 +375,12 @@ function Dishes({ dishes, advice }: { dishes: readonly WeekDish[]; advice: WeekA
 						<li key={dish.dishMediaId} className="min-w-0 max-md:w-[132px] max-md:shrink-0">
 							<DishCard to={posts}>
 								<Photo dish={dish} className="aspect-3/4 w-full rounded-m" isLarge />
-								<strong className="mt-2 block truncate text-data">{dish.dishName ?? t("video")}</strong>
+								{/* 料理の名前が 1 行に収まらない場合も、表示回数と予約の位置をほかの料理とそろえる */}
+								<span className="mt-2 mb-auto">
+									<strong className="line-clamp-2 text-data [overflow-wrap:anywhere]">
+										{dish.dishName ?? t("video")}
+									</strong>
+								</span>
 								<span className="flex justify-between text-sub leading-5 text-ink-2">
 									{t("views")}
 									<span>{dish.impressions === null ? t("few") : figures.text("times", dish.impressions)}</span>
@@ -403,9 +408,9 @@ function Dishes({ dishes, advice }: { dishes: readonly WeekDish[]; advice: WeekA
 }
 const DishCard = ({ to, children }: { to: string | null; children: ReactNode }) =>
 	to ? (
-		<Link to={to} className="block rounded-m">
+		<Link to={to} className="flex h-full flex-col rounded-m">
 			{children}
 		</Link>
 	) : (
-		<div>{children}</div>
+		<div className="flex h-full flex-col">{children}</div>
 	);
