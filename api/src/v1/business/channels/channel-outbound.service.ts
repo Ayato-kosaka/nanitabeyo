@@ -187,7 +187,7 @@ export class ChannelOutboundService implements OnModuleInit {
     return entries;
   }
 
-  /** 送れたか・送れなかったかを接続に残す。画面の «つながっていません» はこれを見る */
+  /** 送れたことを接続に残す。送れなかったことは `reach` が残す */
   private async track(
     { connectionId }: OutboxMessage,
     push: (row: channel_connections) => Promise<void>,
@@ -197,14 +197,25 @@ export class ChannelOutboundService implements OnModuleInit {
       where: { id: connectionId ?? '' },
     });
     if (!row) return;
-    try {
-      await push(row);
-    } catch (error) {
-      await this.links.noteFailure(row.id, 'unreachable');
-      throw error;
-    }
+    await push(row);
     await this.links.noteSuccess(row);
     if (row.status === 'error') await this.recover(row);
+  }
+
+  /**
+   * サイトとの通信 1 回。失敗を接続に残す。画面の «つながっていません» はこれを見る。
+   * DB の失敗（数え直し・送信の記録）は通信の失敗ではないので、ここに含めない。待ち行列が後でやり直す
+   */
+  private async reach(
+    { id }: channel_connections,
+    send: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await send();
+    } catch (error) {
+      await this.links.noteFailure(id, 'unreachable');
+      throw error;
+    }
   }
 
   /** つながり直した。途中であきらめたものも送り直す */
@@ -273,7 +284,7 @@ export class ChannelOutboundService implements OnModuleInit {
       const days = isOpen
         ? await this.count(row.store_id, dates, seq, externalIds)
         : dates.map((day) => closedInventory(day, seq));
-      await adapter.pushInventory(linkOf(row), days);
+      await this.reach(row, () => adapter.pushInventory(linkOf(row), days));
     }
     if (!isAll) return;
     const calendarDate = toServiceTime(new Date(), timeZone, 24).serviceDate;
@@ -348,7 +359,7 @@ export class ChannelOutboundService implements OnModuleInit {
     };
     const adapter = this.links.adapterOf(row);
     await this.recordSent(row.id, update, () =>
-      adapter.pushStatus(linkOf(row), update),
+      this.reach(row, () => adapter.pushStatus(linkOf(row), update)),
     );
   }
 

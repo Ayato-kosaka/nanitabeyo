@@ -5,6 +5,7 @@ import type {
   PracticeSite,
   PracticeSiteInput,
 } from '@shared/contracts/channels';
+import { BusinessTransaction } from '../../src/core/business';
 import { OutboxDispatcher } from '../../src/core/ledger';
 import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
 import { linkOf } from '../../src/v1/business/channels/channel-links.service';
@@ -1087,6 +1088,8 @@ describe('予約の照合', () => {
 });
 
 describe('通信の停止', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   const sweep = () => api.get(ChannelOutboundService).sweep();
   /** 停止が始まった時刻と、最後に失敗した時刻を前へずらす */
   const shift = (ms: number) =>
@@ -1125,6 +1128,55 @@ describe('通信の停止', () => {
     });
     expect(await inboxOf('channel_down')).toMatchObject([{ status: 'done' }]);
   });
+
+  it.each(['送る前', '届いた後'])(
+    '送信の記録が DB の側で失敗しても、«つながっていません» にせず、後で送り直す（%sの記録）',
+    async (when) => {
+      const booking = await book();
+      await submit({
+        type: 'reservation.update',
+        id: booking.reservationId!,
+        changes: { partySize: 4 },
+        override: '電話で聞いた',
+      });
+      const { db } = api.get(BusinessTransaction);
+      const query = when === '送る前' ? '$queryRaw' : '$executeRaw';
+      const original = db[query].bind(db) as (...args: unknown[]) => unknown;
+      const failing = jest.fn(() => Promise.reject(new Error('DB')));
+      const spy = jest
+        .spyOn(db, query)
+        .mockImplementation((...args: unknown[]) =>
+          String(args[0]).includes(
+            when === '送る前'
+              ? 'INSERT INTO booking.outbound_updates'
+              : 'UPDATE booking.outbound_updates',
+          )
+            ? (failing() as never)
+            : (original(...args) as never),
+        );
+      await api.db
+        .$executeRaw`UPDATE booking.outbox SET next_attempt_at = now() WHERE status = 'pending' AND store_id = ${store.storeId}::uuid`;
+      await api.get(OutboxDispatcher).drain();
+      expect(failing).toHaveBeenCalledTimes(1);
+      expect(await connection()).toMatchObject({
+        status: 'active',
+        lastError: null,
+        downSinceMs: null,
+        waitingOutbound: 1,
+      });
+      spy.mockRestore();
+      await settle();
+      expect(await connection()).toMatchObject({
+        status: 'active',
+        waitingOutbound: 0,
+      });
+      await age();
+      expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
+      expect((await act({ type: 'outage', isDown: false })).bookings).toEqual([
+        expect.objectContaining({ partySize: 4 }),
+      ]);
+    },
+  );
 
   it('連携を解除すると、知らせも閉じる', async () => {
     await act({ type: 'outage', isDown: true });
