@@ -57,6 +57,8 @@ it("確認するまでは保存しない。題名に相手の名前を入れ、�
 	expect(mockInsertReaction).not.toHaveBeenCalled();
 	mockShowDialog.mockClear();
 	expect(confirm(null).title).toBe("UserBlock.titleWithoutName");
+	mockShowDialog.mockClear();
+	expect(confirm("unknown").title).toBe("UserBlock.titleWithoutName");
 });
 
 it("確認すると、利用者へのブロックとして 1 回だけ保存し、一覧から除く", async () => {
@@ -91,6 +93,7 @@ it("「元に戻す」は API で取り消し、一覧に戻す", async () => {
 		expect.objectContaining({ method: "DELETE" }),
 	);
 	expect(mockShow).toHaveBeenCalledWith("u1");
+	expect(mockShowSnackbar).toHaveBeenLastCalledWith("Settings.blockedUsers.unblocked");
 });
 
 it("取り消しに失敗したら、一覧に戻さずに失敗を伝える", async () => {

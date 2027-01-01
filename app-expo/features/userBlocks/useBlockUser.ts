@@ -13,6 +13,8 @@ import type { UnblockUserResponse } from "@shared/api/v1/res";
 
 /** 取り消しを受け付ける時間。料理カテゴリのブロックと同じ */
 export const UNDO_DURATION_MS = 10_000;
+/** 表示名の無い利用者に、投稿の API が入れる値。名前として表示しない */
+const UNNAMED = "unknown";
 
 type Target = {
 	userId: string;
@@ -56,7 +58,12 @@ export function useBlockUser() {
 			showSnackbar(i18n.t("UserBlock.done"), {
 				action: {
 					label: i18n.t("Common.undo"),
-					onPress: () => void unblockUser(userId).catch(() => showSnackbar(i18n.t("Common.error"))),
+					// 後ろの投稿は次へ進んだままなので、取り消せたことを文で伝える
+					onPress: () =>
+						void unblockUser(userId).then(
+							() => showSnackbar(i18n.t("Settings.blockedUsers.unblocked")),
+							() => showSnackbar(i18n.t("Common.error")),
+						),
 				},
 				duration: UNDO_DURATION_MS,
 			}),
@@ -73,7 +80,7 @@ export function useBlockUser() {
 				logFrontendEvent({ event_name: "user_blocked", error_level: "log", payload: { userId } });
 			};
 			showDialog(i18n.t("UserBlock.message"), {
-				title: name ? i18n.t("UserBlock.title", { name }) : i18n.t("UserBlock.titleWithoutName"),
+				title: name && name !== UNNAMED ? i18n.t("UserBlock.title", { name }) : i18n.t("UserBlock.titleWithoutName"),
 				okLabel: i18n.t("UserBlock.confirm"),
 				cancelLabel: i18n.t("Common.cancel"),
 				errorMessage: i18n.t("Common.error"),

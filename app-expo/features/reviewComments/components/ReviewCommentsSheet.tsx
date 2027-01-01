@@ -320,7 +320,9 @@ function CommentsPanel({
 							if (rest < LOAD_MORE_WITHIN && !list.isComplete && !list.error) void loadMore();
 						}}
 						testID="review-comments-list">
-						{review ? <CommentedReview review={review} onMore={isOwnReview ? null : openReviewMenu} /> : null}
+						{review && !isReviewGone ? (
+							<CommentedReview review={review} onMore={isOwnReview ? null : openReviewMenu} />
+						) : null}
 						{rows.map((row) =>
 							row.kind === "missing" ? (
 								<MissingComment key={`missing-${row.id}`} />

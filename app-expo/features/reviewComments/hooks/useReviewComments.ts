@@ -96,7 +96,8 @@ export function useReviewComments(reviewId: string) {
 				method: "POST",
 				requestPayload: input,
 			});
-			syncCount(reviewId, (count) => count + 1);
+			// 1 回目が届いた後に応答だけ失われ、読み込み直してから再送した場合は、もう件数に入っている
+			if (!latest.current.comments.some(({ id }) => id === created.id)) syncCount(reviewId, (count) => count + 1);
 			// 自分のコメントは一番新しい。間を飛ばして表示しないよう、先に残りを読み込む
 			while (latest.current.cursor !== null && (await loadMore()));
 			update({ comments: mergeComments(latest.current.comments, [created]) });

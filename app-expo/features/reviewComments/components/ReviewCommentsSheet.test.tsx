@@ -205,10 +205,11 @@ describe("読み込み", () => {
 		expect(shownIds()).toEqual(["c1", "c2", "c3"]);
 	});
 
-	it("レビューが表示できなくなっていたら、入力も再試行も出さない", async () => {
+	it("レビューが表示できなくなっていたら、レビューの本文も、入力も、再試行も出さない", async () => {
 		mockCallBackend.mockRejectedValue({ status: 404 });
 		await render();
 		expect(find("review-comments-error")).toBeDefined();
+		expect(find("review-comments-target")).toBeUndefined();
 		expect(find("review-comments-retry")).toBeUndefined();
 		expect(find("review-comment-input")).toBeUndefined();
 	});
@@ -272,6 +273,21 @@ describe("送信", () => {
 		const [first, second] = posts();
 		expect(second).toEqual(first);
 		expect(find("review-comment-send-error")).toBeUndefined();
+	});
+
+	it("届いた後に応答だけ失われたコメントを、読み込み直してから再送しても、件数を 2 回加えない", async () => {
+		sendFailures = [networkError];
+		await render();
+		await type("届いている");
+		await press("review-comment-send");
+		saved = [...saved, comment(59, { id: posts()[0].id as string, body: "届いている", isMine: true })];
+		close();
+		await render();
+		expect(commentCount()).toBe(4);
+		await press("review-comment-resend");
+		await press("review-comment-send");
+		expect(commentCount()).toBe(4);
+		expect(shownIds()).toHaveLength(4);
 	});
 
 	it("失敗した後に本文を変えたら、別の ID で送信する", async () => {
