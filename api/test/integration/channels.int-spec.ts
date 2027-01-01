@@ -781,6 +781,25 @@ describe('店の修正とサイトの変更が重なる', () => {
     expect(await inboxOf('changed')).toHaveLength(1);
   });
 
+  it('断られた直後に店が人数を直して受け付けられるようになったら、決め直して反映する', async () => {
+    await receive({ version: 1, adults: 2 });
+    await correct({ partySize: 1 });
+    onNextWrite((write) => async (input) => {
+      const refused = await write(input);
+      expect(refused.outcome).toBe('rejected');
+      await correct({ partySize: 3 });
+      return refused;
+    });
+    await receive({ version: 2, adults: 0, children: 2, memo: '窓側で' });
+    expect(await find()).toMatchObject({
+      party_size: 3,
+      child_count: 2,
+      guest_request: '窓側で',
+    });
+    expect(await results()).toEqual(['processed', 'processed']);
+    expect(await inboxOf('channel_rejected')).toEqual([]);
+  });
+
   it('来店なしの予約に届いた変更は «取り込み済み» にせず、受信箱に 1 回だけ出す', async () => {
     await receive({ version: 1, adults: 2 });
     await api.db
@@ -1132,6 +1151,7 @@ const wire = (extra: {
   version?: number;
   state?: string;
   adults?: number;
+  children?: number;
   visit_at?: string;
   memo?: string;
   plans?: { code: string; name: string; count: number }[];

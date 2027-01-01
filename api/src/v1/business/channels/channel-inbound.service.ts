@@ -63,6 +63,8 @@ type Operation = {
   /** 台帳に入れる姿。この通知より新しい姿が先に入っていれば（isOld）、その新しい姿 */
   booking: ChannelBooking;
   isOld: boolean;
+  /** 決めたときの予約の版。これから作る予約は null */
+  lockNo: number | null;
 };
 /** 次に要る操作。または、もう要る操作が無いときの結果 */
 type Step = Operation | ChannelReceipt;
@@ -202,7 +204,10 @@ export class ChannelInboundService implements OnModuleInit {
     dateOf: (operation: Operation) => string,
   ): Promise<ChannelReceipt | null> {
     const serviceDate = dateOf(planned);
-    const applied: { receipt: ChannelReceipt | null } = { receipt: null };
+    const applied: {
+      receipt: ChannelReceipt | null;
+      lockNo: Operation['lockNo'];
+    } = { receipt: null, lockNo: planned.lockNo };
     const result = await this.writer.write({
       storeId: connection.store_id,
       // 済んだかどうかは、通知の行の記録で見分ける
@@ -228,6 +233,7 @@ export class ChannelInboundService implements OnModuleInit {
           dateOf(step) === serviceDate;
         // 読み込んだ日や予約が違う。何も書かずに、決め直す
         if (!isPlanned) return reconcileAll(state, [], ctx);
+        applied.lockNo = step.lockNo;
         const reconciled = reconcile(state, step.command, ctx);
         // 取り消しを戻した後には、内容の変更が残っていることがある
         const isLast =
@@ -246,7 +252,7 @@ export class ChannelInboundService implements OnModuleInit {
     if (result.outcome !== 'rejected') return applied.receipt;
     // 予約を作る直前に、別の通知が作った
     if (result.code === 'already_exists') return null;
-    return this.refuse(connection, row, result.code);
+    return this.refuse(connection, row, result.code, applied.lockNo);
   }
 
   /** 書くものが無い通知の結果を残す。決めてから記録するまでの間に、書くものができていれば null */
@@ -262,15 +268,21 @@ export class ChannelInboundService implements OnModuleInit {
     });
   }
 
-  /** 台帳が受け付けなかった。結果の記録と受信箱の知らせを、一緒に残す */
+  /**
+   * 台帳が受け付けなかった。結果の記録と受信箱の知らせを、一緒に残す。
+   * 断られた後に予約が変わっていれば、もう受け付けられるかもしれないので null（決め直す）
+   */
   private async refuse(
     connection: channel_connections,
     row: inbound_events,
     code: string,
+    lockNo: Operation['lockNo'],
   ): Promise<ChannelReceipt | null> {
     const { receipt, seq } = await this.transaction.run(async (tx) => {
       const step = await this.lockedStep(tx, connection, row);
-      if (!('command' in step)) return { receipt: null, seq: null };
+      if (!('command' in step) || step.lockNo !== lockNo) {
+        return { receipt: null, seq: null };
+      }
       const receipt = receiptOf(step, REFUSED);
       await this.record(tx, row.id, receipt);
       const { booking } = step;
@@ -360,9 +372,9 @@ export class ChannelInboundService implements OnModuleInit {
         courses,
         details: detailsOf(wish),
       };
-      return { command, atMs: startMs, booking, isOld };
+      return { command, atMs: startMs, booking, isOld, lockNo: null };
     }
-    const { id, status } = target;
+    const { id, status, lock_no: lockNo } = target;
     // 日時を動かさない操作は、予約がいまある日の台帳に当てる。サイトの日とは違うことがある
     const atMs = target.start_at.getTime();
     if (booking.status === 'cancelled') {
@@ -378,6 +390,7 @@ export class ChannelInboundService implements OnModuleInit {
             atMs,
             booking,
             isOld,
+            lockNo,
           };
     }
     if (status === 'cancelled') {
@@ -390,6 +403,7 @@ export class ChannelInboundService implements OnModuleInit {
         atMs,
         booking,
         isOld,
+        lockNo,
       };
     }
     const toNotice = (item: Seen): Notice => ({
@@ -413,6 +427,7 @@ export class ChannelInboundService implements OnModuleInit {
       atMs: changes.startMs ?? atMs,
       booking,
       isOld,
+      lockNo,
     };
   }
 
