@@ -1,5 +1,5 @@
 import { nfkc, toKatakana } from "@shared/domain/import/text";
-import { SERVING_SLOTS, type MenuItem, type ServingSlot } from "@shared/domain/menu";
+import { SERVING_SLOTS, type MenuItem, type MenuOption, type ServingSlot } from "@shared/domain/menu";
 import { formatMoney } from "@shared/domain/paymentPolicy";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import { getLocale, type Translate } from "../../lib/i18n";
@@ -42,6 +42,13 @@ export function pricesText(item: Parameters<typeof shownPrices>[0], t: T): strin
 	const { amount, lunch } = shownPrices(item);
 	const text = (value: number | null) => (value === null ? t("noPrice") : money(value));
 	return lunch === null ? text(amount) : t("priceBoth", { price: text(amount), lunch: text(lunch) });
+}
+/** サイズ・追加の名前と、料理の価格との差。時間帯を限定したものは、提供しない時間帯のものが残っている場合も、どの時間帯かを示す */
+export function optionText({ name, priceDelta, servingSlot }: Omit<MenuOption, "kind">, t: T): string {
+	// 全角のかっこの後ろは、空けなくても離れて見える
+	const space = name.endsWith("）") ? "" : " ";
+	const delta = priceDelta === 0 ? "" : `${space}${priceDelta > 0 ? "+" : "−"}${money(Math.abs(priceDelta))}`;
+	return servingSlot ? t("optionIn", { option: name + delta, slot: t(`serve_${servingSlot}`) }) : name + delta;
 }
 /**
  * 本日売り切れが販売中に戻る時点。営業日が変わる時刻（店舗の設定）に、API が次の営業日として扱う。

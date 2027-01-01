@@ -27,7 +27,7 @@ import { listingNote } from "./listing";
 import { menuMessages } from "./messages";
 import { Panel } from "./Panel";
 import { slotChoiceOf } from "./slots";
-import { money } from "./text";
+import { money, optionText } from "./text";
 
 /** 写真の上の文字。写真を暗くせず、文字の影だけで読めるようにする（一般向けの一覧と同じ） */
 const ON_PHOTO =
@@ -60,7 +60,7 @@ export function GuestPreview({
 	serviceDate: string;
 	/** 店舗の本人確認が完了しているか */
 	canPublish: boolean;
-	/** 登録できない価格を入力したままか。見本には、保存済みの価格を表示している */
+	/** 価格に誤り・未入力・未選択があるか。見本には、保存済みの価格を表示している（previewOf） */
 	hasPriceError: boolean;
 }) {
 	const t = useT(menuMessages);
@@ -352,7 +352,7 @@ const Action = ({ label, children }: { label: string; children: ReactNode }) => 
 	</span>
 );
 
-/** 画面の中に収まらない内容（価格の補足・持ち帰りの価格・アレルギー）。金額が無い料理の補足は、価格の位置に表示している */
+/** 画面の中に収まらない内容（価格の補足・サイズと追加・持ち帰りの価格・アレルギー）。金額が無い料理の補足は、価格の位置に表示している */
 function Details({ dish }: { dish: GuestDish }) {
 	const t = useT(menuMessages);
 	const names = (codes: readonly string[]) =>
@@ -360,6 +360,8 @@ function Details({ dish }: { dish: GuestDish }) {
 	const { status, contains, mayContain } = dish.allergens;
 	const lines = [
 		dish.price.amount !== null && dish.price.note,
+		dish.options.length > 0 &&
+			t("previewOptions", { list: dish.options.map((option) => optionText(option, t)).join(t("unsavedAnd")) }),
 		dish.takeoutPrice !== null && t("previewTakeout", { price: money(dish.takeoutPrice) }),
 		dish.deliveryPrice !== null && t("previewDelivery", { price: money(dish.deliveryPrice) }),
 		status === "unchecked" && t("previewAskAllergy"),

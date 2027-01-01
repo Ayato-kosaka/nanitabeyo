@@ -21,6 +21,7 @@ import {
 	emptyDraft,
 	isSending,
 	needsCategory,
+	previewOf,
 	problemsOf,
 	readableOf,
 	withFields,
@@ -74,6 +75,8 @@ import {
 	SkeletonRows,
 	Switch,
 	Tabs,
+	withdrawToast,
+	type ToastInput,
 } from "../../../ui";
 
 /** 料理の登録（menus/new）と編集（menus/:itemId）。同じ画面を使い、入力の順と表示を一致させる */
@@ -133,6 +136,14 @@ export default function DishScreen() {
 type Conflict = { theirs: ItemDraft; lockNo: number; fields: DraftField[] };
 /** 登録・保存した後の動作 */
 type After = "leave" | "next";
+type Entered = {
+	draft: ItemDraft;
+	posts: readonly VideoPreview[];
+	checkedLunch: number | null;
+	hasTried: boolean;
+};
+/** 取り消した変更と、元に戻す操作。次に入力するか画面を離れるまで有効 */
+type Discarded = { entered: Entered; action: NonNullable<ToastInput["action"]> };
 /** 保存していない変更がある間に選択した、画面を離れる操作 */
 type Leaving = "copy" | "remove";
 
@@ -176,6 +187,7 @@ function DishForm({
 	const [checkedLunch, setCheckedLunch] = useState<number | null>(null);
 	/** 変更を取り消した回数。入力欄の開閉も最初の状態に戻す */
 	const [resetCount, setResetCount] = useState(0);
+	const discarded = useRef<Discarded | null>(null);
 	const [conflict, setConflict] = useState<Conflict | null>(null);
 	/** 「自分の内容で保存する」を選択した回数 */
 	const [keptCount, setKeptCount] = useState(0);
@@ -186,6 +198,35 @@ function DishForm({
 	const [isSaving, setIsSaving] = useState(false);
 	const isLeaving = useRef(false);
 	const top = useRef<HTMLDivElement>(null);
+
+	const forgetDiscarded = () => {
+		if (discarded.current) withdrawToast(discarded.current.action);
+		discarded.current = null;
+	};
+	const enter = (entered: Entered) => {
+		setDraft(entered.draft);
+		setPosts(entered.posts);
+		setCheckedLunch(entered.checkedLunch);
+		setHasTried(entered.hasTried);
+		setResetCount((count) => count + 1);
+	};
+	const discard = () => {
+		const undo = () => {
+			const last = discarded.current;
+			discarded.current = null;
+			if (last) enter(last.entered);
+		};
+		const action = { label: t("undo"), onPress: undo };
+		enter({ draft: before, posts: [], checkedLunch: null, hasTried: false });
+		discarded.current = { entered: { draft, posts, checkedLunch, hasTried }, action };
+		showToast({ message: t("discarded"), action });
+	};
+	/** 写真・動画の変更と、送信の結果。取り消した後に終わった送信も、元に戻したときに使えるように受け取る */
+	const setMedia = (update: (media: ItemDraft["media"]) => ItemDraft["media"]) => {
+		const apply = (one: ItemDraft): ItemDraft => ({ ...one, media: update(one.media) });
+		setDraft(apply);
+		if (discarded.current) discarded.current.entered.draft = apply(discarded.current.entered.draft);
+	};
 
 	const set = (part: Partial<ItemDraft>) => setDraft((current) => withoutHiddenInvalidAmounts({ ...current, ...part }));
 	/** 登録できない金額を入力したままの欄を、保存済みの価格に置き換えた内容。入力欄のほかは、すべてこの内容で判定・表示する */
@@ -229,6 +270,11 @@ function DishForm({
 		addEventListener("beforeunload", warn);
 		return () => removeEventListener("beforeunload", warn);
 	}, [isDirty]);
+	// 取り消した後に入力した内容を、«元に戻す» で上書きしない。画面を離れた後に、動作しない «元に戻す» を残さない
+	useEffect(() => {
+		if (isDirty) forgetDiscarded();
+	}, [isDirty]);
+	useEffect(() => forgetDiscarded, []);
 	// 続けて登録する場合は、先頭の «写真・動画» から始める
 	useEffect(() => {
 		if (!isContinued) return;
@@ -402,17 +448,17 @@ function DishForm({
 		const status = one.video && item?.media.find(({ id }) => id === one.key)?.video?.status;
 		return status ? { ...one, video: { ...one.video!, status } } : one;
 	});
-	// 以前のランチの価格を使用するかを選択するまでは、入力欄と同じく、見本にも以前の価格を表示しない
-	const undecided = lunchCheck === "left" ? { lunchPriceAmount: null, hasLunchPrice: false } : {};
+	/** 店内の価格に誤り・未入力・未選択がある間は、見本に保存済みの価格を表示する */
+	const hasPriceProblem = problems.price !== undefined || invalidFields.includes("price");
 	const preview = (
 		<GuestPreview
-			draft={{ ...readable, media, ...undecided }}
+			draft={{ ...previewOf(readable, before, { hasPriceProblem, isNew: !item }), media }}
 			item={item}
 			saved={item && before}
 			tax={catalog.tax}
 			serviceDate={catalog.serviceDate}
 			canPublish={catalog.canPublish}
-			hasPriceError={draft.invalidAmounts.length > 0}
+			hasPriceError={hasPriceProblem || invalidFields.length > 0}
 		/>
 	);
 	const isBusy = isSaving || waiting !== null;
@@ -602,7 +648,7 @@ function DishForm({
 								<MediaField
 									media={media}
 									error={errorOf("media")}
-									onChange={(update) => setDraft((current) => ({ ...current, media: update(current.media) }))}
+									onChange={setMedia}
 									snsButton={
 										<SnsPostButton
 											onAdd={(post) => setPosts((current) => [...current.filter(({ url }) => url !== post.url), post])}
@@ -649,7 +695,11 @@ function DishForm({
 						<SaveStatus
 							busy={waiting ? t("waitMedia") : isSaving ? t("saving") : null}
 							notice={notice}
-							names={item ? unsavedNames(unsaved, changedPricesOf(before, readable, draft.invalidAmounts), t) : []}
+							names={
+								item
+									? unsavedNames(unsaved, changedPricesOf(before, readable, Object.keys(draft.invalidAmounts)), t)
+									: []
+							}
 						/>
 					)}
 					{waiting ? (
@@ -662,13 +712,7 @@ function DishForm({
 							disabledReason={isSaving ? t("saving") : null}
 							hideReason
 							className="border border-transparent max-md:flex-1"
-							onClick={() => {
-								setDraft(before);
-								setCheckedLunch(null);
-								setResetCount((count) => count + 1);
-								setPosts([]);
-								setHasTried(false);
-							}}>
+							onClick={discard}>
 							{t("discardChanges")}
 						</Button>
 					) : (

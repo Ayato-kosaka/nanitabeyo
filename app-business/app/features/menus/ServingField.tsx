@@ -49,9 +49,9 @@ export function ServingField({
 	const isBoth = servesBoth(draft);
 	const { amount, lunch } = shownPrices(draft);
 	const amountKey = amountKeyOf(draft);
-	const hasInvalidAmount = draft.invalidAmounts.length > 0;
+	const hasInvalidAmount = Object.keys(draft.invalidAmounts).length > 0;
 	// 登録できない金額を入力したままの欄には、AmountInput が理由を示す
-	const isInvalid = error !== null && !lunchCheck && !draft.invalidAmounts.includes(amountKey);
+	const isInvalid = error !== null && !lunchCheck && draft.invalidAmounts[amountKey] === undefined;
 	/** 誤りの内容と、時価の場合の案内 */
 	const [reason, guide] = (error ?? "").split("\n");
 	// 以前のランチの価格は、店舗が選択するまで、決定した価格のように表示しない
@@ -91,6 +91,7 @@ export function ServingField({
 						<AmountInput
 							unit={t("yen")}
 							value={lunch}
+							invalidText={draft.invalidAmounts.lunchPriceAmount}
 							autoFocus={isAdding && lunch === null}
 							onChange={(...entered) => onChange(enterAmount(draft, "lunchPriceAmount", ...entered))}
 						/>
@@ -101,6 +102,7 @@ export function ServingField({
 						<AmountInput
 							unit={t("yen")}
 							value={amount}
+							invalidText={draft.invalidAmounts[amountKey]}
 							aria-invalid={isInvalid}
 							aria-describedby={isInvalid ? `${errorId} ${guideId}` : undefined}
 							onChange={(...entered) => onChange(enterAmount(draft, amountKey, ...entered))}

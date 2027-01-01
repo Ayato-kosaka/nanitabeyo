@@ -105,32 +105,43 @@ export type ItemDraft = Pick<
 	hasLunchPrice: boolean;
 	media: readonly DraftMedia[];
 	options: readonly DraftOption[];
-	/** 登録できない金額（小数・負の符号・上限を超える桁数）を入力したままの価格の欄（AmountInput）。修正するまで、値は入力を始める前のままとする */
-	invalidAmounts: readonly AmountKey[];
+	/** 登録できない金額を入力したままの価格の欄（AmountInput）と、入力した文字。修正するまで、値は入力を始める前のままとする */
+	invalidAmounts: Readonly<Partial<Record<AmountKey, string>>>;
 };
 export type AmountKey = StorePriceKey | "takeoutPriceAmount" | "deliveryPriceAmount";
 export type DraftOption = Omit<MenuOption, "priceDelta"> & {
 	/** 行を削除しても、ほかの行の入力途中の文字が移らないようにするための名前。送信しない */
 	key: string;
-	/** null は «サイズ・追加の行を追加したが、差額が未入力» */
-	priceDelta: number | null;
-	/** 差額に、登録できない金額を入力したまま */
-	isAmountInvalid: boolean;
+	/** 差額の大きさ。null は «サイズ・追加の行を追加したが、差額が未入力» */
+	amount: number | null;
+	/** 減算か。金額の符号から求めると、金額が空欄・0 円の間に選択が失われ、値引きが加算として登録される */
+	isReduction: boolean;
+	/** 差額に、登録できない金額を入力したままの文字 */
+	invalidAmount: string | null;
 };
+/** 料理の価格との差。減算は負の値 */
+export const priceDeltaOf = ({ amount, isReduction }: Pick<DraftOption, "amount" | "isReduction">): number =>
+	amount ? (isReduction ? -amount : amount) : 0;
+const optionDraftOf = ({ priceDelta, ...option }: MenuOption): DraftOption => ({
+	...blankOption(),
+	...option,
+	amount: Math.abs(priceDelta),
+	isReduction: priceDelta < 0,
+});
 export const blankOption = (): DraftOption => ({
 	key: crypto.randomUUID(),
 	kind: "size",
 	name: "",
-	priceDelta: null,
+	amount: null,
+	isReduction: false,
 	servingSlot: null,
-	isAmountInvalid: false,
+	invalidAmount: null,
 });
 
 /** 何も入力していない行。保存の対象から除く */
-const isBlankOption = ({ name, priceDelta }: DraftOption) => name.trim() === "" && priceDelta === null;
+const isBlankOption = ({ name, amount }: DraftOption) => name.trim() === "" && amount === null;
 /** 金額だけを入力した行。通知なしに除かず、名前を入力するまで保存しない */
-export const lacksOptionName = (option: DraftOption): boolean =>
-	option.name.trim() === "" && option.priceDelta !== null;
+export const lacksOptionName = (option: DraftOption): boolean => option.name.trim() === "" && option.amount !== null;
 
 /** 続けて登録する場合に、直前の料理から引き継ぐ項目 */
 type Carried = Pick<ItemDraft, "priceIncludesTax" | "isAlcohol" | "servingSlots" | "isPublished">;
@@ -161,7 +172,7 @@ export const emptyDraft = (sectionId: string | null, like?: Carried): ItemDraft 
 	translations: {},
 	dishCategory: null,
 	options: [],
-	invalidAmounts: [],
+	invalidAmounts: {},
 });
 
 export const draftOf = (item: MenuItem): ItemDraft => ({
@@ -190,8 +201,8 @@ export const draftOf = (item: MenuItem): ItemDraft => ({
 	serveUntilMinute: item.serveUntilMinute,
 	translations: item.translations,
 	dishCategory: item.dishCategory,
-	options: item.options.map((option) => ({ ...blankOption(), ...option })),
-	invalidAmounts: [],
+	options: item.options.map(optionDraftOf),
+	invalidAmounts: {},
 });
 
 /** 送信する形。片方だけでは意味が決まらない項目（アレルギー・提供の時刻・掲載期間）は組で持つ */
@@ -215,11 +226,11 @@ const toChange = (draft: ItemDraft) => ({
 	options: {
 		options: draft.options
 			.filter((option) => !isBlankOption(option))
-			.map(({ kind, name, priceDelta, servingSlot }) => ({
-				kind,
-				name: name.trim(),
-				priceDelta: priceDelta ?? 0,
-				servingSlot,
+			.map((option) => ({
+				kind: option.kind,
+				name: option.name.trim(),
+				priceDelta: priceDeltaOf(option),
+				servingSlot: option.servingSlot,
 			})),
 	},
 	takeoutPrice: { takeoutPriceAmount: draft.takeoutPriceAmount },
@@ -244,26 +255,31 @@ export function changeOf(draft: ItemDraft, fields: readonly DraftField[]): MenuI
 
 // ---- 登録できない金額を入力したままの価格 ----
 
-/** 価格の入力。isInvalid は、登録できない金額を入力したままの状態（AmountInput の onChange） */
+const keysOf = (invalidAmounts: ItemDraft["invalidAmounts"]) => Object.keys(invalidAmounts) as AmountKey[];
+/** 価格の入力。isInvalid は、登録できない金額を入力したままの状態。text は入力した文字（AmountInput の onChange） */
 export const enterAmount = (
 	{ invalidAmounts }: Pick<ItemDraft, "invalidAmounts">,
 	key: AmountKey,
 	value: number | null,
 	isInvalid: boolean,
-): Partial<ItemDraft> => ({
-	[key]: value,
-	invalidAmounts: [...invalidAmounts.filter((one) => one !== key), ...(isInvalid ? [key] : [])],
-});
+	text: string,
+): Partial<ItemDraft> => {
+	const { [key]: _old, ...rest } = invalidAmounts;
+	return { [key]: value, invalidAmounts: isInvalid ? { ...rest, [key]: text } : rest };
+};
 /** 提供する時間帯の変更などで欄が無くなると、入力途中の文字も消える。その欄を、登録できない金額を入力したままとして扱わない */
 export function withoutHiddenInvalidAmounts(draft: ItemDraft): ItemDraft {
 	const shown: readonly AmountKey[] = [...shownPriceKeys(draft), "takeoutPriceAmount", "deliveryPriceAmount"];
-	const invalidAmounts = draft.invalidAmounts.filter((key) => shown.includes(key));
-	return invalidAmounts.length === draft.invalidAmounts.length ? draft : { ...draft, invalidAmounts };
+	const invalidAmounts = Object.fromEntries(
+		Object.entries(draft.invalidAmounts).filter(([key]) => shown.includes(key as AmountKey)),
+	);
+	const isSame = keysOf(invalidAmounts).length === keysOf(draft.invalidAmounts).length;
+	return isSame ? draft : { ...draft, invalidAmounts };
 }
-/** 登録できない金額を入力したままの欄を、保存済みの価格に置き換えた内容。お客様への表示の見本と、保存の前の説明に使う */
+/** 登録できない金額を入力したままの欄を、保存済みの価格に置き換えた内容。保存の前の説明と、誤りの判定に使う */
 export const readableOf = (draft: ItemDraft, saved: ItemDraft): ItemDraft => ({
 	...draft,
-	...Object.fromEntries(draft.invalidAmounts.map((key) => [key, saved[key]])),
+	...Object.fromEntries(keysOf(draft.invalidAmounts).map((key) => [key, saved[key]])),
 });
 const FIELD_OF = {
 	priceAmount: "price",
@@ -277,8 +293,8 @@ export const invalidAmountFieldsOf = ({
 	options,
 }: Pick<ItemDraft, "invalidAmounts" | "options">): DraftField[] => [
 	...new Set([
-		...invalidAmounts.map((key) => FIELD_OF[key]),
-		...(options.some((option) => option.isAmountInvalid) ? (["options"] as const) : []),
+		...keysOf(invalidAmounts).map((key) => FIELD_OF[key]),
+		...(options.some(({ invalidAmount }) => invalidAmount !== null) ? (["options"] as const) : []),
 	]),
 ];
 
@@ -310,6 +326,26 @@ export const withFields = (base: ItemDraft, draft: ItemDraft, fields: readonly D
 	...base,
 	...Object.fromEntries(fields.flatMap((field) => FIELD_KEYS[field].map((key) => [key, draft[key]]))),
 });
+
+/** 見本に価格として表示する項目。税の区分と補足によって、同じ金額でも表示が変わる */
+const SHOWN_PRICES: readonly DraftField[] = ["price", "priceTax", "priceNote", "takeoutPrice", "deliveryPrice"];
+/**
+ * お客様への表示の見本の内容。店内の価格に誤り・未入力・未選択がある間は、価格の全体を保存済みの内容にする
+ * （一方の時間帯だけを置き換えると、どこにも登録されない組み合わせになる）。価格と 1 組の時間帯も同じとする。
+ * サイズ・追加の金額に誤りがある間は、サイズ・追加を保存済みの内容にする。
+ * 登録前（isNew）は保存済みの内容が無いため、価格を表示せず、時間帯は入力した内容のままとする
+ */
+export function previewOf(
+	readable: ItemDraft,
+	saved: ItemDraft,
+	{ hasPriceProblem, isNew }: { hasPriceProblem: boolean; isNew: boolean },
+): ItemDraft {
+	const hasOptionProblem = invalidAmountFieldsOf(readable).includes("options");
+	return withFields(readable, saved, [
+		...(hasPriceProblem ? [...SHOWN_PRICES, ...(isNew ? [] : (["slots"] as const))] : []),
+		...(hasOptionProblem ? (["options"] as const) : []),
+	]);
+}
 
 /**
  * 1 組で意味が決まる項目。時間帯を変えると、どの時間帯の価格かが変わるため、片方ずつ別の担当者の値にしない。

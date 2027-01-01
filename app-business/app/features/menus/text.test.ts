@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { menuMessages } from "./messages";
-import { backAtText, saveEffectText, stockResultText, stockTexts, unsavedNames } from "./text";
+import { backAtText, optionText, saveEffectText, stockResultText, stockTexts, unsavedNames } from "./text";
 
 const t = ((key: string, vars: Record<string, string>) =>
 	`${key}(${Object.values(vars).join(" ")})`) as unknown as Parameters<typeof backAtText>[3];
@@ -77,6 +77,19 @@ describe("保存すると、お客様への表示から無くなるもの・変�
 	const ja = ((key: keyof typeof menuMessages.ja, vars: Record<string, string> = {}) =>
 		menuMessages.ja[key].replace(/\{(\w+)\}/g, (_, name: string) => vars[name] ?? "")) as Parameters<
 		typeof saveEffectText
+describe("サイズ・追加の名前と金額", () => {
+	const t = ((key: string, vars: Record<string, string> = {}) =>
+		key === "optionIn" ? `${vars.option}（${vars.slot}）` : key) as Parameters<typeof optionText>[1];
+	it("加算と減算を符号で示し、差額が無い場合は名前だけとする", () => {
+		expect(optionText({ name: "大盛り", priceDelta: 300, servingSlot: null }, t)).toBe("大盛り +300円");
+		expect(optionText({ name: "小（3 個）", priceDelta: -100, servingSlot: null }, t)).toBe("小（3 個）−100円");
+		expect(optionText({ name: "レモン", priceDelta: 0, servingSlot: null }, t)).toBe("レモン");
+	});
+	it("時間帯を限定したものは、その時間帯を添える", () => {
+		expect(optionText({ name: "ご飯", priceDelta: 150, servingSlot: "lunch" }, t)).toBe("ご飯 +150円（serve_lunch）");
+	});
+});
+
 	>[2];
 	const shown = { listing: null, isListed: true } as const;
 	const lunchErased = { kind: "erased", lunch: 580, price: null } as const;

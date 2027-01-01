@@ -7,13 +7,13 @@ import { Checkbox, ChipMultiGroup, Field, Select, Textarea } from "../../ui";
 import { AllergyField } from "./AllergyField";
 import { AmountInput } from "./AmountInput";
 import { Disclosure } from "./Disclosure";
-import { enterAmount, type DraftField, type ItemDraft } from "./itemDraft";
+import { enterAmount, priceDeltaOf, type DraftField, type ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { OptionsField } from "./OptionsField";
 import { PANEL } from "./Panel";
 import { PeriodField } from "./PeriodField";
 import { ServeTimeField } from "./ServeTimeField";
-import { money, periodText, serveTimeText } from "./text";
+import { money, optionText, periodText, serveTimeText } from "./text";
 import { TranslationsField } from "./TranslationsField";
 
 const NO_SECTION = "none";
@@ -51,14 +51,7 @@ export function DishDetails({
 			: t(`allergy_${draft.allergenStatus}`);
 	const options = draft.options
 		.filter(({ name }) => name.trim() !== "")
-		.map(({ name, priceDelta, servingSlot }) => {
-			const delta = priceDelta ?? 0;
-			// 全角のかっこの後ろは、空けなくても離れて見える
-			const space = name.endsWith("）") ? "" : " ";
-			const option = delta === 0 ? name : `${name}${space}${delta > 0 ? "+" : "−"}${money(Math.abs(delta))}`;
-			// 提供しない時間帯の追加が残っている場合も、どの時間帯のものかを示す
-			return servingSlot ? t("optionIn", { option, slot: t(`serve_${servingSlot}`) }) : option;
-		});
+		.map((option) => optionText({ ...option, priceDelta: priceDeltaOf(option) }, t));
 	const served = servedSlots(draft.servingSlots);
 	const hasUnserved = draft.options.some(
 		({ name, servingSlot }) => name.trim() !== "" && servingSlot !== null && !served.includes(servingSlot),
@@ -111,6 +104,7 @@ export function DishDetails({
 						<AmountInput
 							unit={t("yen")}
 							value={draft.takeoutPriceAmount}
+							invalidText={draft.invalidAmounts.takeoutPriceAmount}
 							onChange={(...entered) => onChange(enterAmount(draft, "takeoutPriceAmount", ...entered))}
 						/>
 					</Field>
@@ -118,6 +112,7 @@ export function DishDetails({
 						<AmountInput
 							unit={t("yen")}
 							value={draft.deliveryPriceAmount}
+							invalidText={draft.invalidAmounts.deliveryPriceAmount}
 							onChange={(...entered) => onChange(enterAmount(draft, "deliveryPriceAmount", ...entered))}
 						/>
 					</Field>

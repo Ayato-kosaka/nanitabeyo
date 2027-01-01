@@ -25,4 +25,4 @@ export { Slider } from "./Slider";
 export { Stepper } from "./Stepper";
 export { LinkTabs, Tabs, type TabItem } from "./Tabs";
 export { Table, type Column, type Sort } from "./Table";
-export { Toaster, dismissToast, showToast, type ToastInput } from "./toast";
+export { Toaster, dismissToast, showToast, withdrawToast, type ToastInput } from "./toast";

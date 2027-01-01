@@ -29,6 +29,9 @@ export function showToast(input: ToastInput): void {
 	store.set({ ...input, id: nextId++ });
 }
 export const dismissToast = () => store.set(null);
+/** «元に戻す» の対象が無くなったときに、その通知だけを消す。後から出た別の通知は残す */
+export const withdrawToast = (action: NonNullable<ToastInput["action"]>) =>
+	store.set((current) => (current?.action === action ? null : current));
 
 export function Toaster() {
 	const t = useT(uiMessages);

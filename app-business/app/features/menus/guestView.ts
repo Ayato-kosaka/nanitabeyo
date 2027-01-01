@@ -3,7 +3,7 @@ import type { Translate } from "../../lib/i18n";
 import type { GuestDish, GuestPrice } from "@shared/domain/dishCards";
 import { toGuestDish } from "@shared/domain/dishCards";
 import type { MenuItem, TaxToday } from "@shared/domain/menu";
-import type { ItemDraft } from "./itemDraft";
+import { priceDeltaOf, type ItemDraft } from "./itemDraft";
 import type { menuMessages } from "./messages";
 import { savedPrices } from "./serving";
 import { money } from "./text";
@@ -32,7 +32,7 @@ export function guestDishOf(
 			soldOutSlots: item?.soldOutSlots ?? [],
 			options: options
 				.filter((option) => option.name.trim() !== "")
-				.map((option) => ({ ...option, priceDelta: option.priceDelta ?? 0 })),
+				.map((option) => ({ ...option, priceDelta: priceDeltaOf(option) })),
 			sortOrder: 0,
 			lockNo: 0,
 			dishCategory: draft.dishCategory ?? { id: "", name: "" },

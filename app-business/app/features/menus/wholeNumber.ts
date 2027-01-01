@@ -2,12 +2,13 @@ import { focusFirst } from "../../lib/focusInvalid";
 
 /** 金額の上限 */
 export const MAX_AMOUNT = 9_999_999;
-/** 金額として登録できない理由。decimal: 小数 / format: 負の符号や「500〜800」のような範囲 / tooLarge: 上限を超える */
+/** 金額として登録できない理由。decimal: 小数 / format: 数字のほかの文字（負の符号、「500〜800」、「12、5」など） / tooLarge: 上限を超える */
 export type AmountProblem = "decimal" | "format" | "tooLarge";
 
-/** 日本語の入力では、小数点が句点（。）に、負の符号が長音（ー）になることがある */
+/** 書き方の違いとして取り除く文字。桁区切りのコンマ・空白・欄の単位だけとする（「12、5」の読点を取り除くと 125 になる） */
+const IGNORED = { amount: /[,\s円¥]/g, rate: /[,\s%]/g } as const;
+/** 日本語の入力では、小数点が句点（。）になることがある */
 const DECIMAL_POINT = /[.。]/;
-const SIGN_OR_RANGE = /[-−‐–—ー~〜▲△]/;
 
 /**
  * 整数の欄に入力した文字の読み取り。text は欄に残す文字。
@@ -16,12 +17,13 @@ const SIGN_OR_RANGE = /[-−‐–—ー~〜▲△]/;
 export function wholeNumberOf(
 	text: string,
 	max = MAX_AMOUNT,
+	kind: keyof typeof IGNORED = "amount",
 ): { text: string; value: number | null; problem: AmountProblem | null } {
-	const digits = text.replace(/\D/g, "");
+	const digits = text.replace(IGNORED[kind], "");
 	const value = digits === "" ? null : Number(digits);
-	const problem = DECIMAL_POINT.test(text)
+	const problem = DECIMAL_POINT.test(digits)
 		? "decimal"
-		: SIGN_OR_RANGE.test(text)
+		: /\D/.test(digits)
 			? "format"
 			: value !== null && value > max
 				? "tooLarge"

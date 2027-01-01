@@ -9,7 +9,7 @@ import { blankOption, lacksOptionName, type DraftOption } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { optionSlotsOf } from "./serving";
 
-/** サイズ（大盛り・小）と追加（味玉・チーズ）。金額は «料理の価格との差» で持つ */
+/** サイズ（大盛り・小）と追加（味玉・チーズ）。金額は «料理の価格との差» で、加算か減算かとは別に持つ */
 export function OptionsField({
 	options,
 	servingSlots,
@@ -31,7 +31,6 @@ export function OptionsField({
 			<p className="text-note text-ink-3">{t("optionsHint")}</p>
 			{options.map((row, index) => {
 				const nameOf = (label: string) => t("optionN", { label, n: index + 1 });
-				const isLower = (row.priceDelta ?? 0) < 0;
 				const served = optionSlotsOf(servingSlots, row.servingSlot);
 				const isNameless = error !== null && lacksOptionName(row);
 				const errorId = `${row.key}-error`;
@@ -66,7 +65,8 @@ export function OptionsField({
 							</IconButton>
 						</div>
 						{isNameless && (
-							<p id={errorId} className="-mt-1 basis-full text-note font-semibold text-danger">
+							// 左の «種類» の幅を空け、名前の欄の左端にそろえる
+							<p id={errorId} className="-mt-1 basis-full pl-30 text-note font-semibold text-danger">
 								{error}
 							</p>
 						)}
@@ -79,19 +79,18 @@ export function OptionsField({
 										{ value: "up", label: t("optionUp") },
 										{ value: "down", label: t("optionDown") },
 									]}
-									value={isLower ? "down" : "up"}
-									onChange={(sign) =>
-										update(index, { priceDelta: Math.abs(row.priceDelta ?? 0) * (sign === "down" ? -1 : 1) })
-									}
+									value={row.isReduction ? "down" : "up"}
+									onChange={(sign) => update(index, { isReduction: sign === "down" })}
 								/>
 								<AmountInput
 									aria-label={nameOf(t("optionDelta"))}
 									kind="amount"
 									unit={t("yen")}
 									className="w-32"
-									value={row.priceDelta === null ? null : Math.abs(row.priceDelta)}
-									onChange={(amount, isAmountInvalid) =>
-										update(index, { priceDelta: amount === null ? null : isLower ? -amount : amount, isAmountInvalid })
+									value={row.amount}
+									invalidText={row.invalidAmount}
+									onChange={(amount, isInvalid, text) =>
+										update(index, { amount, invalidAmount: isInvalid ? text : null })
 									}
 								/>
 							</div>

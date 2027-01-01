@@ -12,6 +12,8 @@ import {
 	draftOf,
 	emptyDraft,
 	enterAmount,
+	previewOf,
+	priceDeltaOf,
 	problemsOf,
 	readableOf,
 	withFields,
@@ -169,14 +171,14 @@ describe("登録できない金額を入力したままの価格", () => {
 		...[key, value, isInvalid]: [Parameters<typeof enterAmount>[1], number | null, boolean]
 	) => ({
 		...draft,
-		...enterAmount(draft, key, value, isInvalid),
+		...enterAmount(draft, key, value, isInvalid, isInvalid ? "58.5" : String(value)),
 	});
 
 	it("登録できる金額に修正するまで、その項目を保存できないものとして扱う", () => {
 		const wrong = enter(enter(saved, "lunchPriceAmount", 580, true), "takeoutPriceAmount", 650, true);
 		expect(invalidAmountFieldsOf(wrong)).toEqual(["price", "takeoutPrice"]);
 		expect(invalidAmountFieldsOf(enter(wrong, "lunchPriceAmount", 600, false))).toEqual(["takeoutPrice"]);
-		expect(invalidAmountFieldsOf({ ...saved, options: [{ ...blankOption(), isAmountInvalid: true }] })).toEqual([
+		expect(invalidAmountFieldsOf({ ...saved, options: [{ ...blankOption(), invalidAmount: "58.5" }] })).toEqual([
 			"options",
 		]);
 		expect(invalidAmountFieldsOf(saved)).toEqual([]);
@@ -189,24 +191,93 @@ describe("登録できない金額を入力したままの価格", () => {
 	it("時間帯の変更やランチの価格の削除で欄が無くなると、保存を止めない", () => {
 		const wrong = enter(enter(saved, "lunchPriceAmount", 580, true), "priceAmount", 680, true);
 		expect(withoutHiddenInvalidAmounts(wrong)).toBe(wrong);
-		expect(withoutHiddenInvalidAmounts({ ...wrong, servingSlots: ["lunch"] }).invalidAmounts).toEqual([
-			"lunchPriceAmount",
-		]);
-		expect(withoutHiddenInvalidAmounts({ ...wrong, servingSlots: ["dinner"] }).invalidAmounts).toEqual(["priceAmount"]);
+		expect(withoutHiddenInvalidAmounts({ ...wrong, servingSlots: ["lunch"] }).invalidAmounts).toEqual({
+			lunchPriceAmount: "58.5",
+		});
+		expect(withoutHiddenInvalidAmounts({ ...wrong, servingSlots: ["dinner"] }).invalidAmounts).toEqual({
+			priceAmount: "58.5",
+		});
 		const removed = { ...wrong, lunchPriceAmount: null, hasLunchPrice: false };
-		expect(withoutHiddenInvalidAmounts(removed).invalidAmounts).toEqual(["priceAmount"]);
+		expect(withoutHiddenInvalidAmounts(removed).invalidAmounts).toEqual({ priceAmount: "58.5" });
 	});
 	it("サイズ・追加の行の、画面だけで使う値と、何も入力していない行を送信しない", () => {
-		const options = [{ ...blankOption(), name: "大盛り", priceDelta: 300 }, blankOption()];
+		const options = [{ ...blankOption(), name: "大盛り", amount: 300 }, blankOption()];
 		expect(changeOf({ ...saved, options }, ["options"])).toEqual({
 			options: [{ kind: "size", name: "大盛り", priceDelta: 300, servingSlot: null }],
 		});
 	});
 });
 
+describe("サイズ・追加の減算", () => {
+	const less = { ...item, options: [{ kind: "size", name: "小", priceDelta: -100, servingSlot: null }] } as MenuItem;
+	const deltaOf = (option: Partial<ReturnType<typeof blankOption>>) => priceDeltaOf({ ...blankOption(), ...option });
+	it("金額が空欄・0 円の間も、減算の選択を保つ", () => {
+		// 減算を先に選択してから入力する
+		expect(deltaOf({ isReduction: true })).toBe(0);
+		expect(deltaOf({ isReduction: true, amount: 100 })).toBe(-100);
+		// 登録済みの減算の金額を消すか、0 円にしてから入力し直す
+		const [saved] = draftOf(less).options;
+		expect(saved).toMatchObject({ amount: 100, isReduction: true });
+		for (const amount of [null, 0]) {
+			const passed = { ...saved, amount };
+			expect(Object.is(priceDeltaOf(passed), 0)).toBe(true);
+			expect(priceDeltaOf({ ...passed, amount: 150 })).toBe(-150);
+		}
+	});
+	it("登録済みの減算は、変更しなければ送信しない", () => {
+		expect(changedFields(draftOf(less), draftOf(less))).toEqual([]);
+	});
+	it("金額が無いまま減算を選択しただけでは、変更として扱わない", () => {
+		const free = draftOf({ ...less, options: [{ ...less.options[0], priceDelta: 0 }] });
+		const chosen = { ...free, options: [{ ...free.options[0], isReduction: true }] };
+		expect(changedFields(free, chosen)).toEqual([]);
+	});
+});
+
+describe("価格に誤り・未入力・未選択がある間の、お客様への表示の見本", () => {
+	const saved = draftOf({ ...item, servingSlots: ["dinner"], lunchPriceAmount: null, takeoutPriceAmount: 650 });
+	const entered: typeof saved = {
+		...saved,
+		name: "若鶏の唐揚げ",
+		servingSlots: [],
+		priceAmount: null,
+		lunchPriceAmount: 580,
+		hasLunchPrice: true,
+		priceIncludesTax: !saved.priceIncludesTax,
+		takeoutPriceAmount: 700,
+	};
+	it("価格の全体と提供する時間帯を保存済みの内容にし、ほかの項目は入力した内容を表示する", () => {
+		expect(previewOf(entered, saved, { hasPriceProblem: true, isNew: false })).toEqual({
+			...saved,
+			name: "若鶏の唐揚げ",
+		});
+	});
+	it("登録前の料理では価格を表示せず、時間帯は入力した内容のままとする", () => {
+		const blank = emptyDraft(null);
+		const shown = previewOf({ ...entered, servingSlots: ["lunch"] }, blank, { hasPriceProblem: true, isNew: true });
+		expect(shown).toMatchObject({
+			name: "若鶏の唐揚げ",
+			servingSlots: ["lunch"],
+			priceAmount: null,
+			lunchPriceAmount: null,
+			takeoutPriceAmount: null,
+		});
+	});
+	it("サイズ・追加の金額だけに誤りがある場合は、サイズ・追加だけを保存済みの内容にする", () => {
+		const options = [{ ...blankOption(), name: "大盛り", amount: 300, invalidAmount: "30.5" }];
+		expect(previewOf({ ...entered, options }, saved, { hasPriceProblem: false, isNew: false })).toEqual({
+			...entered,
+			options: saved.options,
+		});
+	});
+	it("誤りが無い場合は、入力した内容をそのまま表示する", () => {
+		expect(previewOf(entered, saved, { hasPriceProblem: false, isNew: false })).toEqual(entered);
+	});
+});
+
 describe("名前が無く、金額だけを入力したサイズ・追加", () => {
 	const saved = draftOf({ ...item, options: [] });
-	const nameless = { ...saved, options: [{ ...blankOption(), priceDelta: 100 }] };
+	const nameless = { ...saved, options: [{ ...blankOption(), amount: 100 }] };
 	it("通知なしに除かず、保存していない変更として扱い、名前を入力するまで保存しない", () => {
 		expect(changedFields(saved, nameless)).toEqual(["options"]);
 		expect(problemsOf(nameless).options).toBe("needOptionName");
