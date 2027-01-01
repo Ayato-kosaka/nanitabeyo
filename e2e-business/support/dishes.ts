@@ -1,5 +1,6 @@
 import type {
 	CreateItemsInput,
+	DeletedItem,
 	DishCategoryChoice,
 	ItemPosts,
 	LayoutInput,
@@ -203,7 +204,7 @@ export class FakeDishes {
 	/** 受け取った書き込み。読み取りは含めない */
 	readonly received: { method: string; path: string; body: unknown }[] = [];
 	/** 次の 1 回の書き込みを失敗させる */
-	private failure: { pattern: RegExp; failure: Failure } | null = null;
+	private failure: { pattern: RegExp; failure: Failure; body: object } | null = null;
 	posts: { linked: LinkedPost[]; candidates: GuestPost[] } = {
 		linked: [{ ...guestPost(1), linkedBy: "author", linkedMs: NOW_MS - DAY_MS }],
 		candidates: [guestPost(2), guestPost(3)],
@@ -217,8 +218,9 @@ export class FakeDishes {
 	constructor(count: number) {
 		this.catalog = catalogOf(count);
 	}
-	failOnce(pattern: RegExp, failure: Failure): void {
-		this.failure = { pattern, failure };
+	/** body を渡すと、その値を含む書き込みだけを失敗させる */
+	failOnce(pattern: RegExp, failure: Failure, { body = {} }: { body?: object } = {}): void {
+		this.failure = { pattern, failure, body };
 	}
 	/** ほかの担当者が料理を変更したことにする */
 	editByOthers(id: string, set: Partial<MenuItem>): void {
@@ -258,7 +260,9 @@ export class FakeDishes {
 		const fail = (status: number, code: string, details: object = {}) =>
 			route.fulfill({ status, json: { success: false, data: null, code, errorCode: code, details } });
 		if (method !== "GET") {
-			if (this.failure?.pattern.test(`${method} ${path}`)) {
+			const isIncluded = (part: object) =>
+				Object.entries(part).every(([key, value]) => (body as Record<string, unknown> | null)?.[key] === value);
+			if (this.failure?.pattern.test(`${method} ${path}`) && isIncluded(this.failure.body)) {
 				const { failure } = this.failure;
 				this.failure = null;
 				if (failure === "cut") return route.abort("internetdisconnected");
@@ -325,7 +329,7 @@ export class FakeDishes {
 			case "POST /menu-items/copy": {
 				const [{ sourceId, id }] = (body as { items: [{ sourceId: string; id: string }] }).items;
 				const source = this.catalog.items.find((item) => item.id === sourceId)!;
-				const copy = { ...source, id, name: `${source.name}（複製）`, isPublished: false, lockNo: 0 };
+				const copy = { ...source, id, isPublished: false, lockNo: 0 };
 				this.catalog = { ...this.catalog, items: [...this.catalog.items, copy] };
 				return ok({ items: [copy] });
 			}
@@ -343,7 +347,7 @@ export class FakeDishes {
 				return ok(null);
 			}
 			case "GET /menu-items/deleted":
-				return ok({ items: this.deleted.map(({ id, name }) => ({ id, name, deletedMs: NOW_MS })) });
+				return ok(this.deleted.map(({ id, name }) => ({ id, name, deletedMs: NOW_MS })) satisfies DeletedItem[]);
 			case "POST /menu-sections": {
 				const { id, name } = body as { id: string; name: string };
 				if (this.catalog.sections.some((section) => section.name === name)) return fail(409, "SECTION_NAME_TAKEN");
