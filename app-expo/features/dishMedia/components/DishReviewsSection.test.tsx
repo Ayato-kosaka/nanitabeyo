@@ -92,11 +92,11 @@ const review = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 });
 
-const render = () => {
+const render = (props: Partial<React.ComponentProps<typeof DishReviewsSection>> = {}) => {
 	let renderer!: ReactTestRenderer;
 	act(() => {
 		renderer = TestRenderer.create(
-			<DishReviewsSection id="dish-media-1" idType="dish_media" paddingRight={0} carouselRef={undefined} />,
+			<DishReviewsSection id="dish-media-1" idType="dish_media" paddingRight={0} carouselRef={undefined} {...props} />,
 		);
 	});
 	return renderer;
@@ -236,7 +236,21 @@ describe("#2403 コメントの入口", () => {
 		mockCommentsFlag = "true";
 		const renderer = render();
 		expect(text(renderer, "some")).toContain("ReviewComments.entryCount:3");
-		expect(text(renderer, "none")).toContain("ReviewComments.entry\"");
+		expect(text(renderer, "none")).toContain('ReviewComments.entry"');
+	});
+
+	it("店舗の提案のカードには、公開の後も入口を出さない（重ねる文字を増やさない）", () => {
+		mockCommentsFlag = "true";
+		const renderer = render({ showReviewComments: false });
+		expect(findByTestID(renderer, "review-comments-open-some")).toBeUndefined();
+	});
+
+	it("投稿者名と同じ行に置き、レビューの欄の高さを増やさない", () => {
+		mockCommentsFlag = "true";
+		const renderer = render();
+		const header = findByTestID(renderer, "review-header-some");
+		expect(header.findAll((node) => node.props?.testID === "review-comments-open-some")).not.toHaveLength(0);
+		expect(header.findAll((node) => node.props?.children === "たべあるき太郎")).not.toHaveLength(0);
 	});
 
 	it("押したレビューのコメントを開き、閉じられる", () => {

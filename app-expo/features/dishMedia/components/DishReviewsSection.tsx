@@ -32,10 +32,18 @@ interface DishReviewsSectionProps {
 	idType: IdType;
 	paddingRight: number;
 	carouselRef: React.RefObject<any> | undefined;
+	/** #2403 コメントの入口を出すか。店舗の提案のカードでは、重ねる文字を増やさないため false。既定 true */
+	showReviewComments?: boolean;
 }
 
 // コメントの表示のみを担当。状態変更は親側のコールバックに委譲
-export function DishReviewsSection({ id, idType, paddingRight, carouselRef }: DishReviewsSectionProps) {
+export function DishReviewsSection({
+	id,
+	idType,
+	paddingRight,
+	carouselRef,
+	showReviewComments = true,
+}: DishReviewsSectionProps) {
 	const { callBackend } = useAPICall();
 	const { logFrontendEvent } = useLogger();
 	const { lightImpact } = useHaptics();
@@ -74,12 +82,6 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef }: Di
 	useEffect(() => {
 		scrollViewRef.current?.scrollToEnd({ animated: false });
 	}, [reviews.length]);
-	// #2403 行の高さは、文字の読み込みの後に変わる。最新のレビューの「コメント」が下に隠れないよう、
-	// 触れるまでは下端に合わせ続ける
-	const isPinnedToEndRef = useRef(true);
-	const handleContentSizeChange = () => {
-		if (isPinnedToEndRef.current) scrollViewRef.current?.scrollToEnd({ animated: false });
-	};
 
 	// State to track expanded characters count for each comment
 	const [commentExpandedChars, setCommentExpandedChars] = useState(
@@ -99,7 +101,6 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef }: Di
 		const remoteConfig = getRemoteConfig();
 		const charUnitIncrement = parseInt(remoteConfig?.v1_dish_comment_review_show_number!, 10);
 
-		isPinnedToEndRef.current = false;
 		setCommentExpandedChars((prev) => ({
 			...prev,
 			[reviewId]: (prev[reviewId] ?? charUnitIncrement) + charUnitIncrement,
@@ -218,7 +219,7 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef }: Di
 	const handleReportSheetClose = () => setReportTarget(null);
 
 	// #2403 コメントの画面も、通報と同じく 1 つだけ描く
-	const areCommentsPublic = getRemoteConfig()?.v1_review_comments_enabled === "true";
+	const hasCommentsEntry = showReviewComments && getRemoteConfig()?.v1_review_comments_enabled === "true";
 	const [commentsTarget, setCommentsTarget] = useState<{ reviewId: string; postId: string | null } | null>(null);
 	const [isCommentsOpen, setIsCommentsOpen] = useState(false);
 	const handleCommentsPress = (reviewId: string, postId: string | null) => {
@@ -233,10 +234,6 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef }: Di
 			<ScrollView
 				ref={scrollViewRef}
 				style={[styles.commentsContainer, { paddingRight }]}
-				onContentSizeChange={areCommentsPublic ? handleContentSizeChange : undefined}
-				onScrollBeginDrag={() => {
-					isPinnedToEndRef.current = false;
-				}}
 				showsVerticalScrollIndicator={false}
 				nestedScrollEnabled={Platform.OS === "android"}
 				simultaneousHandlers={carouselRef}>
@@ -257,14 +254,43 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef }: Di
 					const commentCount = review.commentCount ?? 0;
 
 					return (
-						<View key={review.id} style={[styles.commentItem, areCommentsPublic && styles.commentItemWithEntry]}>
-							<View style={styles.commentHeader}>
-								<Text style={styles.commentUsername}>{review.username}</Text>
+						<View key={review.id} style={styles.commentItem}>
+							<View
+								style={[styles.commentHeader, hasCommentsEntry && styles.commentHeaderWithEntry]}
+								testID={`review-header-${review.id}`}>
+								<Text
+									style={[styles.commentUsername, hasCommentsEntry && styles.commentUsernameWithEntry]}
+									numberOfLines={hasCommentsEntry ? 1 : undefined}>
+									{review.username}
+								</Text>
 								{/* #956 【仕様】投稿者が付けた星をコメントごとに表示する。
 								    色はデフォルトの金だと動画の上で悪目立ちするため、
 								    タイムスタンプと同じ `onMediaMuted` に合わせる */}
 								<Stars rating={review.rating} size={11} color={FixedColors.onMediaMuted} />
-								<Text style={styles.commentTimestamp}>{dateStringToTimestamp(review.created_at)}</Text>
+								<Text
+									style={[styles.commentTimestamp, hasCommentsEntry && styles.commentTimestampWithEntry]}
+									numberOfLines={hasCommentsEntry ? 1 : undefined}>
+									{dateStringToTimestamp(review.created_at)}
+								</Text>
+								{hasCommentsEntry && (
+									<TouchableOpacity
+										style={styles.commentsEntry}
+										testID={`review-comments-open-${review.id}`}
+										onPress={() =>
+											handleCommentsPress(review.id, idType === "dish_media" ? id : review.created_dish_media_id)
+										}
+										accessibilityRole="button"
+										accessibilityLabel={i18n.t("ReviewComments.accessibility.open", {
+											name: review.username,
+											count: commentCount,
+										})}>
+										<Text style={styles.commentsEntryText}>
+											{commentCount > 0
+												? i18n.t("ReviewComments.entryCount", { count: commentCount })
+												: i18n.t("ReviewComments.entry")}
+										</Text>
+									</TouchableOpacity>
+								)}
 							</View>
 							<View style={styles.commentContent}>
 								<View style={styles.commentTextContainer}>
@@ -281,28 +307,8 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef }: Di
 											</TouchableOpacity>
 										)}
 									</Text>
-									{areCommentsPublic && (
-										<TouchableOpacity
-											style={styles.commentsEntry}
-											testID={`review-comments-open-${review.id}`}
-											onPress={() =>
-												handleCommentsPress(review.id, idType === "dish_media" ? id : review.created_dish_media_id)
-											}
-											hitSlop={{ top: 6, left: 16, right: 16 }}
-											accessibilityRole="button"
-											accessibilityLabel={i18n.t("ReviewComments.accessibility.open", {
-												name: review.username,
-												count: commentCount,
-											})}>
-											<Text style={styles.commentsEntryText}>
-												{commentCount > 0
-													? i18n.t("ReviewComments.entryCount", { count: commentCount })
-													: i18n.t("ReviewComments.entry")}
-											</Text>
-										</TouchableOpacity>
-									)}
 								</View>
-								<View style={[styles.commentActions, areCommentsPublic && styles.commentActionsWithEntry]}>
+								<View style={styles.commentActions}>
 									<TouchableOpacity
 										style={styles.commentLikeButton}
 										testID={`review-action-like-${review.id}`}
@@ -380,19 +386,15 @@ const styles = StyleSheet.create({
 	commentItem: {
 		marginBottom: 12,
 	},
-	// 入口が下の余白を持つ。行の間隔は、入口が無いときと同じになる
-	commentItemWithEntry: {
-		marginBottom: 0,
-	},
-	// 入口の分だけ上がると、右の列のラベルに重なる。下に揃え、入口が無いときと同じ位置に保つ
-	commentActionsWithEntry: {
-		alignSelf: "flex-end",
-		marginBottom: 12,
-	},
 	commentHeader: {
 		flexDirection: "row",
 		alignItems: "center",
 		marginBottom: 4,
+	},
+	// zIndex: 入口の押せる範囲を、下の本文より前にする。marginEnd: 入口の文字が、右の列のラベルに接しないようにする
+	commentHeaderWithEntry: {
+		zIndex: 1,
+		marginEnd: 14,
 	},
 	commentUsername: {
 		fontSize: 14,
@@ -400,6 +402,14 @@ const styles = StyleSheet.create({
 		color: FixedColors.onMedia,
 		marginRight: 8,
 		letterSpacing: 0.1,
+	},
+	// 幅が足りないときは、名前を先に省略する。名前が下限まで縮んでも足りない言語だけ、日付の末尾も省略する
+	commentUsernameWithEntry: {
+		flexShrink: 1_000_000,
+		minWidth: 26,
+	},
+	commentTimestampWithEntry: {
+		flexShrink: 1,
 	},
 	commentTimestamp: {
 		fontSize: 12,
@@ -421,16 +431,18 @@ const styles = StyleSheet.create({
 		lineHeight: 20,
 		fontWeight: "400",
 	},
-	// 文字 20 + 上 6 + 下 12 = 38。上の hitSlop 6 を足して 44 にする
+	// 文字 16 + 上下 14 で、押せる高さは 44。同じ大きさの負の余白で、行の高さを増やさない
+	// （増やすと、上のレビューが文字の途中で切れる）
 	commentsEntry: {
-		alignSelf: "flex-start",
-		minWidth: 44,
-		paddingTop: 6,
-		paddingBottom: 12,
+		flexShrink: 0,
+		paddingVertical: 14,
+		marginVertical: -14,
+		paddingHorizontal: 12,
+		marginEnd: -12,
 	},
 	commentsEntryText: {
-		fontSize: 13,
-		lineHeight: 20,
+		fontSize: 12,
+		lineHeight: 16,
 		fontWeight: "600",
 		color: FixedColors.onMedia,
 		...mediaTextShadow,

@@ -454,6 +454,8 @@ export default function DishMediaMap({
 						// 探している段階で記録する人は居ない（オーナー判断）。記録の入口は
 						// my-dishes（保存後の棚）と店舗フィード側にある
 						showRecordEaten={false}
+						// #2403 カードに重ねる文字は、店舗名・価格帯・口コミ・特典まで。コメントは投稿の画面で読み書きする
+						showReviewComments={false}
 						couponTitles={couponTitles}
 					/>
 				</ErrorBoundary>

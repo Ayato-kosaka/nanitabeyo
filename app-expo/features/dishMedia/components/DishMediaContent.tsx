@@ -51,6 +51,8 @@ interface DishMediaContentProps {
 	backgroundImageState: DishMediaBackgroundImageState;
 	/** #1375 「食べたを記録」を出すか（検索動線の DishMediaMap では false）。既定 true */
 	showRecordEaten?: boolean;
+	/** #2403 レビューに、コメントの入口を出すか（店舗の提案のカードを描く DishMediaMap では false）。既定 true */
+	showReviewComments?: boolean;
 	/**
 	 * #1375（5 巡目・性能レビュー B-2）**動画プレイヤーを実体化してよいセルか。**
 	 *
@@ -80,6 +82,7 @@ export default function DishMediaContent({
 	displayIndex,
 	backgroundImageState,
 	showRecordEaten,
+	showReviewComments,
 	isNearActive = true,
 	couponTitles,
 }: DishMediaContentProps) {
@@ -439,6 +442,7 @@ export default function DishMediaContent({
 				idType={idType}
 				paddingRight={Math.max(16, rightActionsWidth + insets.right + 8)}
 				carouselRef={carouselRef}
+				showReviewComments={showReviewComments}
 			/>
 
 			{/* Action Buttons */}

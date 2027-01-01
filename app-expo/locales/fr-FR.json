@@ -1825,7 +1825,7 @@
 	"ReviewComments": {
 		"title": "Commentaires",
 		"entry": "Commenter",
-		"entryCount": "Commentaires ({{count}})",
+		"entryCount": "Comm. ({{count}})",
 		"empty": "Aucun commentaire pour le moment",
 		"unavailable": "Ce commentaire n’est pas disponible",
 		"reviewGone": "Cet avis n’est plus disponible",
