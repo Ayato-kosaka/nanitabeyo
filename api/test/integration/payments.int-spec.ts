@@ -1682,7 +1682,7 @@ describe('処理が重なったとき・途中で止まったとき', () => {
     return { open, opened };
   };
   type Calls = 'chargeSaved' | 'createPayment' | 'refund';
-  type Reads = 'retrieveDispute';
+  type Reads = 'retrieveDispute' | 'retrieveAccount' | 'setPayoutSchedule';
   /** 決済会社は 1 回目の頼みを処理したが、返事だけがまだ届かない */
   function holdReply<T = { id: string }>(method: Calls | Reads) {
     const { fake } = api.get(PaymentGateways);
@@ -2244,6 +2244,52 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       travelTo(start + 80 * HOUR);
       await jobs.hourly();
       expect(calls).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('4. 店舗の決済の口座', () => {
+    const changed = (own: Shop) =>
+      notify('accounts', {
+        id: `evt_${randomUUID()}`,
+        type: 'v2.core.account[requirements].updated',
+        livemode: false,
+        related_object: { id: own.accountId, type: 'v2.core.account' },
+      });
+    const accountOf = (own: Shop) =>
+      api.db.accounts.findFirstOrThrow({
+        where: { provider_account_id: own.accountId },
+      });
+
+    it('古い姿を読んだ処理が遅れて書いても、停止した口座を «利用できる» に戻さない', async () => {
+      const own = await openShop();
+      const held = holdReply('retrieveAccount');
+      const slow = changed(own);
+      await held.reached();
+      await api
+        .get(PaymentGateways)
+        .fake.setAccountState(own.accountId, 'restricted');
+      await changed(own);
+      const stopped = { onboarding_status: 'restricted', can_charge: false };
+      expect(await accountOf(own)).toMatchObject(stopped);
+      held.release();
+      await slow;
+      expect(await accountOf(own)).toMatchObject(stopped);
+    });
+
+    it('入金の間隔を 2 人が同時に変えても、画面の値と決済会社の設定が一致する', async () => {
+      const own = await openShop();
+      const path = `/v1/business/organizations/${own.organizationId}/payment-account`;
+      const held = holdReply<void>('setPayoutSchedule');
+      const slow = own.owner.call('patch', path, { payoutSchedule: 'weekly' });
+      await held.reached();
+      const fast = await own.owner.call('patch', path, {
+        payoutSchedule: 'monthly',
+      });
+      expect(fast.status).toBe(200);
+      held.release();
+      expect((await slow).status).toBe(200);
+      const last = held.calls.mock.calls.at(-1)![1];
+      expect((await accountOf(own)).payout_schedule).toBe(last);
     });
   });
 
