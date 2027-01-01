@@ -40,7 +40,7 @@ const STORE_ID = "00000000-0000-4000-8000-0000000000b1";
 const COURSE_ID = "00000000-0000-4000-8000-0000000000c1";
 const POLICY_ID = "00000000-0000-4000-8000-0000000000d1";
 const TOKEN = `nbm_${"e".repeat(43)}`;
-const USER_ID = "00000000-0000-4000-8000-0000000000f1";
+export const USER_ID = "00000000-0000-4000-8000-0000000000f1";
 const RESERVATION_ID = "00000000-0000-4000-8000-0000000000e1";
 const ZONE = "Asia/Tokyo";
 const HOUR = 3_600_000;
@@ -393,7 +393,7 @@ export async function mockNotices(page: Page, storeName = STORE_NAME): Promise<v
 }
 
 /** ログイン済みにする。予約は、会員登録をしていない利用者（匿名）でもできる */
-async function mockSignIn(page: Page, isAnonymous = true): Promise<void> {
+export async function mockSignIn(page: Page, isAnonymous = true): Promise<void> {
 	const now = Math.floor(Date.now() / 1000);
 	const user = {
 		id: USER_ID,

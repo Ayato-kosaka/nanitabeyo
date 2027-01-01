@@ -38,6 +38,7 @@ describe("設定項目（匿名ユーザー）", () => {
 	//   2. 以下の項目が表示されることを検証:
 	//      - ご意見・不具合(settings-feedback) / レビューを書く(settings-leave-review、ネイティブのみ)
 	//      - ブロック済みの料理カテゴリ(settings-blocked-dish-categories)
+	//      - ブロックした利用者(settings-blocked-users)
 	//      - 端末設定(settings-device-settings) / なに食べよについて(settings-about)
 	//   ⚠️ #1583 で規約 4 行・応援する・バージョンは «なに食べよについて»、
 	//      表示テーマは «端末設定» へ移った
@@ -58,6 +59,7 @@ describe("設定項目（匿名ユーザー）", () => {
 		//    移設に追随できておらず 25 秒待って落ちていた。あちらの有無は下の
 		//    «なに食べよについて» のテストが見ている。
 		await settingsScreen.expectRowVisible(settingsScreen.blockedDishCategoriesItem);
+		await settingsScreen.expectRowVisible(settingsScreen.blockedUsersItem);
 		// #1583 下 2 行は初期表示で画面外にいるので、見えるところまで運んでから確かめる
 		await settingsScreen.expectRowVisible(settingsScreen.deviceSettingsItem);
 		await settingsScreen.expectRowVisible(settingsScreen.aboutItem);

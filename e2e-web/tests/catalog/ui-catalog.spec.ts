@@ -316,6 +316,9 @@ test.describe("UI カタログ（匿名） @catalog", () => {
 
 		await gotoScreen(appPage, "profile-blocked-dish-categories");
 		await captureScreen(appPage, "profile-blocked-dish-categories", { settleMs: 2_000 });
+
+		await gotoScreen(appPage, "profile-blocked-users");
+		await captureScreen(appPage, "profile-blocked-users", { settleMs: 2_000 });
 	});
 
 	// ─ 直リンクのみで到達する画面 ─

@@ -29,6 +29,8 @@ export class SettingsPage {
 	readonly copyrightItem: Locator;
 	/** ブロック済みの料理トピック行 */
 	readonly blockedDishCategoriesItem: Locator;
+	/** #2403 ブロックした利用者行 */
+	readonly blockedUsersItem: Locator;
 	/** 表示言語行（#1508） */
 	readonly languageItem: Locator;
 	/**
@@ -137,6 +139,7 @@ export class SettingsPage {
 		this.privacyItem = page.getByTestId("settings-privacy");
 		this.copyrightItem = page.getByTestId("settings-copyright");
 		this.blockedDishCategoriesItem = page.getByTestId("settings-blocked-dish-categories");
+		this.blockedUsersItem = page.getByTestId("settings-blocked-users");
 		this.languageItem = page.getByTestId("settings-language");
 		this.deviceSettingsItem = page.getByTestId("settings-device-settings");
 		// #1583 マイページ → なに食べよについて の行

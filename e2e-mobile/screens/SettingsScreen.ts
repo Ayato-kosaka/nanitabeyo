@@ -50,6 +50,8 @@ export class SettingsScreen {
 	 * #1132 で文言は「料理トピック」→「料理カテゴリ」へ変わったが、testID は据え置かれている。
 	 */
 	readonly blockedDishCategoriesItem = by.id("settings-blocked-dish-categories");
+	/** #2403 ブロックした利用者行 */
+	readonly blockedUsersItem = by.id("settings-blocked-users");
 	/** 表示言語行（#1508） */
 	readonly languageItem = by.id("settings-language");
 

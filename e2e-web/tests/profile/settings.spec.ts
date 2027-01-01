@@ -16,6 +16,7 @@ test.describe("設定項目(匿名ユーザー)", () => {
 	//   1. appPage で起動し、/ja-JP/profile へ遷移する（#1402 以前は /ja-JP/profile/settings）
 	//   2. 以下の項目が表示されることを検証:
 	//      - ブロック済みの料理カテゴリ(settings-blocked-dish-categories) ← #1553 で「トピック」から改称
+	//      - ブロックした利用者(settings-blocked-users) ← #2403 で追加
 	//      - 端末設定(settings-device-settings) ← #1504 で追加
 	//      - なに食べよについて(settings-about) ← #1583 で追加
 	//   3. #1583 で «なに食べよについて» / «端末設定» へ移した行が、
@@ -27,6 +28,7 @@ test.describe("設定項目(匿名ユーザー)", () => {
 		await settingsPage.expectLoaded();
 
 		await expect(settingsPage.blockedDishCategoriesItem).toBeVisible();
+		await expect(settingsPage.blockedUsersItem).toBeVisible();
 		await expect(settingsPage.deviceSettingsItem).toBeVisible();
 		await expect(settingsPage.aboutItem).toBeVisible();
 

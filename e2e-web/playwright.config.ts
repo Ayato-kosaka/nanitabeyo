@@ -175,7 +175,7 @@ export default defineConfig({
 				/tests\/config\//,
 				/tests\/catalog\//,
 				/tests\/harness\//,
-				/tests\/booking\//,
+				/tests\/(booking|comments)\//,
 			],
 			dependencies: ["anon-setup"],
 		},
@@ -191,12 +191,12 @@ export default defineConfig({
 			testMatch: /tests\/harness\//,
 		},
 
-		// ── 予約（#2194） ───────────────────────────────────────────────
+		// ── 予約（#2194）と、レビューへのコメント（#2403） ─────────────────
 		// API もログインも差し替えるので、匿名セッションにも dev の DB にも依存しない。dist だけが要る
 		{
 			name: "booking",
 			use: { ...devices["Desktop Chrome"] },
-			testMatch: /tests\/booking\//,
+			testMatch: /tests\/(booking|comments)\//,
 		},
 
 		// ── デスクトップ（ログイン済みユーザー） ─────────────────────────

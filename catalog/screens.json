@@ -600,6 +600,27 @@
 			"to": ["設定（戻る）"]
 		},
 		{
+			"id": "profile-blocked-users",
+			"name": "ブロックした利用者",
+			"route": "/[locale]/profile/blocked-users",
+			"url": "/ja-JP/profile/blocked-users",
+			"platforms": {
+				"web": {
+					"capture": "auto",
+					"session": "anon"
+				},
+				"mobile": {
+					"capture": "auto",
+					"session": "anon"
+				}
+			},
+			"state": "ブロックが 0 件のときは空状態（EmptyState）",
+			"description": "ブロックした利用者の一覧。ここからブロックを取り消せる。",
+			"from": ["設定"],
+			"to": ["設定（戻る）"]
+		},
+
+		{
 			"id": "not-found",
 			"name": "NotFound（404）",
 			"route": "/[locale]/+not-found",
@@ -1558,6 +1579,11 @@
 			"from": "profile-guest",
 			"to": "profile-blocked-dish-categories",
 			"label": "ブロック済みトピック"
+		},
+		{
+			"from": "profile-guest",
+			"to": "profile-blocked-users",
+			"label": "ブロックした利用者"
 		},
 		{
 			"from": "profile-authenticated",
