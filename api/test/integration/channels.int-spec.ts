@@ -1220,6 +1220,11 @@ describe('店の変更がサイトへ届いた後の通知', () => {
 
   describe('送信の結果が分からない', () => {
     const push = () => jest.spyOn(api.get(PracticeSiteAdapter), 'pushStatus');
+    // 送信が失敗した後は、続く在庫の送信が成功した時点で、待っている店の変更もすぐに送り直す。
+    // 客の変更と同時に進むと結果が決まらないので、settle を呼ぶまで送らない
+    beforeEach(() => {
+      jest.spyOn(api.get(OutboxDispatcher), 'kick').mockReturnValue();
+    });
 
     it('届いた後に返事が失われても、次の通知を客の変更と取り違えない', async () => {
       const adapter = api.get(PracticeSiteAdapter);
