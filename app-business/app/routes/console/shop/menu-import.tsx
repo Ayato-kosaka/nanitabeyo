@@ -10,7 +10,7 @@ import { RegisterSettings } from "../../../features/menus/reading/RegisterSettin
 import { ReviewTable } from "../../../features/menus/reading/ReviewTable";
 import { SourceInput } from "../../../features/menus/reading/SourceInput";
 import { useReading, type Reading } from "../../../features/menus/reading/useReading";
-import { stopAtDecimals } from "../../../features/menus/wholeNumber";
+import { stopAtInvalidAmount } from "../../../features/menus/wholeNumber";
 import { focusFirstInvalid } from "../../../lib/focusInvalid";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
@@ -132,7 +132,7 @@ function Review({ reading, catalog }: { reading: Reading; catalog: MenuCatalog }
 	};
 	const apply = async () => {
 		if (nameless > 0) return focusFirstInvalid("main");
-		if (stopAtDecimals()) return;
+		if (stopAtInvalidAmount()) return;
 		setIsApplying(true);
 		const isDone = await register();
 		setIsApplying(false);

@@ -8,7 +8,7 @@ import type { MenuEditor } from "./api";
 import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
 import { Panel } from "./Panel";
-import { stopAtDecimals } from "./wholeNumber";
+import { stopAtInvalidAmount } from "./wholeNumber";
 
 /** 価格だけを上から続けて入力する。価格の改定の日に、料理を 1 品ずつ開かずに済ませる */
 export function PriceTable({
@@ -25,17 +25,17 @@ export function PriceTable({
 	const t = useT(listMessages);
 	const common = useT(menuMessages);
 	const [prices, setPrices] = useState<ReadonlyMap<string, number | null>>(new Map());
-	/** 小数を入力したままの料理（AmountInput） */
-	const [decimals, setDecimals] = useState<readonly string[]>([]);
-	/** 変更を取り消した回数。欄に残した、小数を入力したままの文字も消す */
+	/** 登録できない価格を入力したままの料理（AmountInput） */
+	const [invalidIds, setInvalidIds] = useState<readonly string[]>([]);
+	/** 変更を取り消した回数。欄に残した、登録できない価格の文字も消す */
 	const [resetCount, setResetCount] = useState(0);
 	const edits = catalog.items.flatMap((item) => {
 		const priceAmount = prices.get(item.id);
 		return priceAmount === undefined || priceAmount === item.priceAmount ? [] : [{ item, set: { priceAmount } }];
 	});
-	const isDirty = edits.length > 0 || decimals.length > 0;
+	const isDirty = edits.length > 0 || invalidIds.length > 0;
 	const save = async () => {
-		if (stopAtDecimals()) return;
+		if (stopAtInvalidAmount()) return;
 		const result = await editor.saveItems(edits, t("pricesSaved", { n: edits.length }));
 		if (result.ok) onDone();
 	};
@@ -65,9 +65,9 @@ export function PriceTable({
 											className="w-36 shrink-0"
 											placeholder={item.priceNote ?? undefined}
 											value={prices.has(item.id) ? (prices.get(item.id) ?? null) : item.priceAmount}
-											onChange={(price, hasDecimals) => {
+											onChange={(price, isInvalid) => {
 												setPrices(new Map(prices).set(item.id, price));
-												setDecimals([...decimals.filter((id) => id !== item.id), ...(hasDecimals ? [item.id] : [])]);
+												setInvalidIds([...invalidIds.filter((id) => id !== item.id), ...(isInvalid ? [item.id] : [])]);
 											}}
 										/>
 									</li>
@@ -82,7 +82,7 @@ export function PriceTable({
 				onSave={() => void save()}
 				onDiscard={() => {
 					setPrices(new Map());
-					setDecimals([]);
+					setInvalidIds([]);
 					setResetCount((count) => count + 1);
 				}}
 			/>

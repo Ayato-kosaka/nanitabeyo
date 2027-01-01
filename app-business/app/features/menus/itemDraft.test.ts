@@ -8,14 +8,14 @@ import {
 	changeOf,
 	blankOption,
 	clashingFields,
-	decimalFieldsOf,
+	invalidAmountFieldsOf,
 	draftOf,
 	emptyDraft,
 	enterAmount,
 	problemsOf,
 	readableOf,
 	withFields,
-	withoutHiddenDecimals,
+	withoutHiddenInvalidAmounts,
 	type DraftMedia,
 } from "./itemDraft";
 import { stockAfter, stockAfterAll, stockChoiceOf, stockStepsTo } from "./serving";
@@ -162,22 +162,24 @@ describe("ほかの担当者の変更との重複", () => {
 	});
 });
 
-describe("小数を入力したままの価格", () => {
+describe("登録できない金額を入力したままの価格", () => {
 	const saved = draftOf({ ...item, servingSlots: [], lunchPriceAmount: 580, takeoutPriceAmount: 650 });
 	const enter = (
 		draft: typeof saved,
-		...[key, value, hasDecimals]: [Parameters<typeof enterAmount>[1], number | null, boolean]
+		...[key, value, isInvalid]: [Parameters<typeof enterAmount>[1], number | null, boolean]
 	) => ({
 		...draft,
-		...enterAmount(draft, key, value, hasDecimals),
+		...enterAmount(draft, key, value, isInvalid),
 	});
 
-	it("1 円単位の金額に直すまで、その項目を保存できないものとして扱う", () => {
+	it("登録できる金額に修正するまで、その項目を保存できないものとして扱う", () => {
 		const wrong = enter(enter(saved, "lunchPriceAmount", 580, true), "takeoutPriceAmount", 650, true);
-		expect(decimalFieldsOf(wrong)).toEqual(["price", "takeoutPrice"]);
-		expect(decimalFieldsOf(enter(wrong, "lunchPriceAmount", 600, false))).toEqual(["takeoutPrice"]);
-		expect(decimalFieldsOf({ ...saved, options: [{ ...blankOption(), hasDecimals: true }] })).toEqual(["options"]);
-		expect(decimalFieldsOf(saved)).toEqual([]);
+		expect(invalidAmountFieldsOf(wrong)).toEqual(["price", "takeoutPrice"]);
+		expect(invalidAmountFieldsOf(enter(wrong, "lunchPriceAmount", 600, false))).toEqual(["takeoutPrice"]);
+		expect(invalidAmountFieldsOf({ ...saved, options: [{ ...blankOption(), isAmountInvalid: true }] })).toEqual([
+			"options",
+		]);
+		expect(invalidAmountFieldsOf(saved)).toEqual([]);
 	});
 	it("見本と保存の前の説明には、切り捨てた金額も、その前に入力した金額も使わず、保存済みの価格を使う", () => {
 		const entered = enter(saved, "lunchPriceAmount", 600, false);
@@ -186,17 +188,35 @@ describe("小数を入力したままの価格", () => {
 	});
 	it("時間帯の変更やランチの価格の削除で欄が無くなると、保存を止めない", () => {
 		const wrong = enter(enter(saved, "lunchPriceAmount", 580, true), "priceAmount", 680, true);
-		expect(withoutHiddenDecimals(wrong)).toBe(wrong);
-		expect(withoutHiddenDecimals({ ...wrong, servingSlots: ["lunch"] }).decimals).toEqual(["lunchPriceAmount"]);
-		expect(withoutHiddenDecimals({ ...wrong, servingSlots: ["dinner"] }).decimals).toEqual(["priceAmount"]);
+		expect(withoutHiddenInvalidAmounts(wrong)).toBe(wrong);
+		expect(withoutHiddenInvalidAmounts({ ...wrong, servingSlots: ["lunch"] }).invalidAmounts).toEqual([
+			"lunchPriceAmount",
+		]);
+		expect(withoutHiddenInvalidAmounts({ ...wrong, servingSlots: ["dinner"] }).invalidAmounts).toEqual(["priceAmount"]);
 		const removed = { ...wrong, lunchPriceAmount: null, hasLunchPrice: false };
-		expect(withoutHiddenDecimals(removed).decimals).toEqual(["priceAmount"]);
+		expect(withoutHiddenInvalidAmounts(removed).invalidAmounts).toEqual(["priceAmount"]);
 	});
-	it("サイズ・追加の行の、画面だけで使う値を送信しない", () => {
-		const options = [{ ...blankOption(), name: "大盛り", priceDelta: 300 }];
+	it("サイズ・追加の行の、画面だけで使う値と、何も入力していない行を送信しない", () => {
+		const options = [{ ...blankOption(), name: "大盛り", priceDelta: 300 }, blankOption()];
 		expect(changeOf({ ...saved, options }, ["options"])).toEqual({
 			options: [{ kind: "size", name: "大盛り", priceDelta: 300, servingSlot: null }],
 		});
+	});
+});
+
+describe("名前が無く、金額だけを入力したサイズ・追加", () => {
+	const saved = draftOf({ ...item, options: [] });
+	const nameless = { ...saved, options: [{ ...blankOption(), priceDelta: 100 }] };
+	it("通知なしに除かず、保存していない変更として扱い、名前を入力するまで保存しない", () => {
+		expect(changedFields(saved, nameless)).toEqual(["options"]);
+		expect(problemsOf(nameless).options).toBe("needOptionName");
+		const named = { ...nameless, options: [{ ...nameless.options[0], name: "大盛り" }] };
+		expect(problemsOf(named).options).toBeUndefined();
+	});
+	it("何も入力していない行は、保存を止めない", () => {
+		const blank = { ...saved, options: [blankOption()] };
+		expect(changedFields(saved, blank)).toEqual([]);
+		expect(problemsOf(blank).options).toBeUndefined();
 	});
 });
 

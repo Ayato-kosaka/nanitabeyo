@@ -105,8 +105,8 @@ export type ItemDraft = Pick<
 	hasLunchPrice: boolean;
 	media: readonly DraftMedia[];
 	options: readonly DraftOption[];
-	/** 小数を入力したままの価格の欄（AmountInput）。1 円単位の金額に直すまで、値は入力を始める前のままとする */
-	decimals: readonly AmountKey[];
+	/** 登録できない金額（小数・負の符号・上限を超える桁数）を入力したままの価格の欄（AmountInput）。修正するまで、値は入力を始める前のままとする */
+	invalidAmounts: readonly AmountKey[];
 };
 export type AmountKey = StorePriceKey | "takeoutPriceAmount" | "deliveryPriceAmount";
 export type DraftOption = Omit<MenuOption, "priceDelta"> & {
@@ -114,8 +114,8 @@ export type DraftOption = Omit<MenuOption, "priceDelta"> & {
 	key: string;
 	/** null は «サイズ・追加の行を追加したが、差額が未入力» */
 	priceDelta: number | null;
-	/** 差額に小数を入力したまま */
-	hasDecimals: boolean;
+	/** 差額に、登録できない金額を入力したまま */
+	isAmountInvalid: boolean;
 };
 export const blankOption = (): DraftOption => ({
 	key: crypto.randomUUID(),
@@ -123,8 +123,14 @@ export const blankOption = (): DraftOption => ({
 	name: "",
 	priceDelta: null,
 	servingSlot: null,
-	hasDecimals: false,
+	isAmountInvalid: false,
 });
+
+/** 何も入力していない行。保存の対象から除く */
+const isBlankOption = ({ name, priceDelta }: DraftOption) => name.trim() === "" && priceDelta === null;
+/** 金額だけを入力した行。通知なしに除かず、名前を入力するまで保存しない */
+export const lacksOptionName = (option: DraftOption): boolean =>
+	option.name.trim() === "" && option.priceDelta !== null;
 
 /** 続けて登録する場合に、直前の料理から引き継ぐ項目 */
 type Carried = Pick<ItemDraft, "priceIncludesTax" | "isAlcohol" | "servingSlots" | "isPublished">;
@@ -155,7 +161,7 @@ export const emptyDraft = (sectionId: string | null, like?: Carried): ItemDraft 
 	translations: {},
 	dishCategory: null,
 	options: [],
-	decimals: [],
+	invalidAmounts: [],
 });
 
 export const draftOf = (item: MenuItem): ItemDraft => ({
@@ -185,7 +191,7 @@ export const draftOf = (item: MenuItem): ItemDraft => ({
 	translations: item.translations,
 	dishCategory: item.dishCategory,
 	options: item.options.map((option) => ({ ...blankOption(), ...option })),
-	decimals: [],
+	invalidAmounts: [],
 });
 
 /** 送信する形。片方だけでは意味が決まらない項目（アレルギー・提供の時刻・掲載期間）は組で持つ */
@@ -208,7 +214,7 @@ const toChange = (draft: ItemDraft) => ({
 	},
 	options: {
 		options: draft.options
-			.filter((option) => option.name.trim() !== "")
+			.filter((option) => !isBlankOption(option))
 			.map(({ kind, name, priceDelta, servingSlot }) => ({
 				kind,
 				name: name.trim(),
@@ -236,28 +242,28 @@ export function changeOf(draft: ItemDraft, fields: readonly DraftField[]): MenuI
 	return Object.assign({}, ...fields.map((field) => all[field])) as MenuItemChange;
 }
 
-// ---- 小数を入力したままの価格 ----
+// ---- 登録できない金額を入力したままの価格 ----
 
-/** 価格の入力。hasDecimals は、小数を入力したままの状態（AmountInput の onChange） */
+/** 価格の入力。isInvalid は、登録できない金額を入力したままの状態（AmountInput の onChange） */
 export const enterAmount = (
-	{ decimals }: Pick<ItemDraft, "decimals">,
+	{ invalidAmounts }: Pick<ItemDraft, "invalidAmounts">,
 	key: AmountKey,
 	value: number | null,
-	hasDecimals: boolean,
+	isInvalid: boolean,
 ): Partial<ItemDraft> => ({
 	[key]: value,
-	decimals: [...decimals.filter((one) => one !== key), ...(hasDecimals ? [key] : [])],
+	invalidAmounts: [...invalidAmounts.filter((one) => one !== key), ...(isInvalid ? [key] : [])],
 });
-/** 提供する時間帯の変更などで欄が無くなると、入力途中の文字も消える。その欄を、小数を入力したままとして扱わない */
-export function withoutHiddenDecimals(draft: ItemDraft): ItemDraft {
+/** 提供する時間帯の変更などで欄が無くなると、入力途中の文字も消える。その欄を、登録できない金額を入力したままとして扱わない */
+export function withoutHiddenInvalidAmounts(draft: ItemDraft): ItemDraft {
 	const shown: readonly AmountKey[] = [...shownPriceKeys(draft), "takeoutPriceAmount", "deliveryPriceAmount"];
-	const decimals = draft.decimals.filter((key) => shown.includes(key));
-	return decimals.length === draft.decimals.length ? draft : { ...draft, decimals };
+	const invalidAmounts = draft.invalidAmounts.filter((key) => shown.includes(key));
+	return invalidAmounts.length === draft.invalidAmounts.length ? draft : { ...draft, invalidAmounts };
 }
-/** 小数を入力したままの欄を、保存済みの価格に置き換えた内容。お客様への表示の見本と、保存の前の説明に使う */
+/** 登録できない金額を入力したままの欄を、保存済みの価格に置き換えた内容。お客様への表示の見本と、保存の前の説明に使う */
 export const readableOf = (draft: ItemDraft, saved: ItemDraft): ItemDraft => ({
 	...draft,
-	...Object.fromEntries(draft.decimals.map((key) => [key, saved[key]])),
+	...Object.fromEntries(draft.invalidAmounts.map((key) => [key, saved[key]])),
 });
 const FIELD_OF = {
 	priceAmount: "price",
@@ -265,11 +271,14 @@ const FIELD_OF = {
 	takeoutPriceAmount: "takeoutPrice",
 	deliveryPriceAmount: "deliveryPrice",
 } as const satisfies Record<AmountKey, DraftField>;
-/** 小数を入力したままの項目。1 つでもある間は保存しない */
-export const decimalFieldsOf = ({ decimals, options }: Pick<ItemDraft, "decimals" | "options">): DraftField[] => [
+/** 登録できない金額を入力したままの項目。1 つでもある間は保存しない */
+export const invalidAmountFieldsOf = ({
+	invalidAmounts,
+	options,
+}: Pick<ItemDraft, "invalidAmounts" | "options">): DraftField[] => [
 	...new Set([
-		...decimals.map((key) => FIELD_OF[key]),
-		...(options.some((option) => option.hasDecimals) ? (["options"] as const) : []),
+		...invalidAmounts.map((key) => FIELD_OF[key]),
+		...(options.some((option) => option.isAmountInvalid) ? (["options"] as const) : []),
 	]),
 ];
 
@@ -323,6 +332,7 @@ export type DraftProblem =
 	| "mediaFailed"
 	| "mediaSending"
 	| "needAllergens"
+	| "needOptionName"
 	| "serveBoth"
 	| "serveOrder"
 	| "periodOrder";
@@ -340,6 +350,7 @@ export function problemsOf(draft: ItemDraft): Partial<Record<DraftField, DraftPr
 		...(lacksDinnerPrice(draft) && { price: "needPrice" }),
 		...(draft.allergenStatus === "listed" &&
 			draft.allergens.length + draft.mayContain.length === 0 && { allergy: "needAllergens" }),
+		...(draft.options.some(lacksOptionName) && { options: "needOptionName" }),
 		...((from === null) !== (until === null) && { serveTime: "serveBoth" }),
 		...(from !== null && until !== null && from >= until && { serveTime: "serveOrder" }),
 		...(listedFrom !== null && listedUntil !== null && listedFrom > listedUntil && { period: "periodOrder" }),

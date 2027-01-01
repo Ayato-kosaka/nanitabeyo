@@ -16,7 +16,7 @@ import {
 	changedFields,
 	changeOf,
 	clashingFields,
-	decimalFieldsOf,
+	invalidAmountFieldsOf,
 	draftOf,
 	emptyDraft,
 	isSending,
@@ -24,7 +24,7 @@ import {
 	problemsOf,
 	readableOf,
 	withFields,
-	withoutHiddenDecimals,
+	withoutHiddenInvalidAmounts,
 	type DraftField,
 	type DraftProblem,
 	type ItemDraft,
@@ -184,8 +184,8 @@ function DishForm({
 	const isLeaving = useRef(false);
 	const top = useRef<HTMLDivElement>(null);
 
-	const set = (part: Partial<ItemDraft>) => setDraft((current) => withoutHiddenDecimals({ ...current, ...part }));
-	/** 小数を入力したままの欄を、保存済みの価格に置き換えた内容。入力欄のほかは、すべてこの内容で判定・表示する */
+	const set = (part: Partial<ItemDraft>) => setDraft((current) => withoutHiddenInvalidAmounts({ ...current, ...part }));
+	/** 登録できない金額を入力したままの欄を、保存済みの価格に置き換えた内容。入力欄のほかは、すべてこの内容で判定・表示する */
 	const readable = readableOf(draft, before);
 	const unchecked = lunchCheckOf(item && before, readable);
 	const lunchCheck = lunchPriceOf(readable) === checkedLunch ? null : unchecked;
@@ -205,12 +205,12 @@ function DishForm({
 		return t(problem === "needPrice" && !item ? "needPriceNew" : problem);
 	};
 	const fields = changedFields(before, readable);
-	const decimalFields = decimalFieldsOf(draft);
+	const invalidFields = invalidAmountFieldsOf(draft);
 	const isSendingMedia = draft.media.some(isSending);
-	/** 保存していない項目。小数を入力したままの価格、送信が済んでいない写真・動画、追加する SNS の投稿を含む */
+	/** 保存していない項目。登録できない金額を入力したままの価格、送信が済んでいない写真・動画、追加する SNS の投稿を含む */
 	const unsaved = [
 		...fields,
-		...decimalFields,
+		...invalidFields,
 		...(draft.media.some((media) => !media.input) ? (["media"] as const) : []),
 		...(posts.length > 0 ? (["posts"] as const) : []),
 	];
@@ -360,7 +360,7 @@ function DishForm({
 	const submit = (after: After) => {
 		setHasTried(true);
 		const blocking = Object.values(problems).filter((problem) => problem !== "mediaSending");
-		if (blocking.length > 0 || decimalFields.length > 0) {
+		if (blocking.length > 0 || invalidFields.length > 0) {
 			setWaiting(null);
 			setView("form");
 			return focusFirstInvalid("main");
@@ -546,10 +546,10 @@ function DishForm({
 										theirs={conflict.theirs}
 										mine={draft}
 										onKeepTheirs={() => {
-											// 重複していない自分の変更は残す。小数を入力したままの価格は、欄の文字ごと取り消す
-											const dropped = [...conflict.fields, ...decimalFields];
+											// 重複していない自分の変更は残す。登録できない金額を入力したままの価格は、欄の文字ごと取り消す
+											const dropped = [...conflict.fields, ...invalidFields];
 											const rest = fields.filter((field) => !dropped.includes(field));
-											if (decimalFields.length > 0) setResetCount((count) => count + 1);
+											if (invalidFields.length > 0) setResetCount((count) => count + 1);
 											lockNo.current = conflict.lockNo;
 											setBefore(conflict.theirs);
 											setDraft(withFields(conflict.theirs, draft, rest));
@@ -561,7 +561,7 @@ function DishForm({
 											const mine = withFields(conflict.theirs, draft, [...fields, ...conflict.fields]);
 											lockNo.current = conflict.lockNo;
 											setBefore(conflict.theirs);
-											setDraft({ ...mine, decimals: draft.decimals });
+											setDraft({ ...mine, invalidAmounts: draft.invalidAmounts });
 											// 両方の価格を並べて選択したため、残っていたランチの価格を再度確認しない
 											if (!lunchCheck) setCheckedLunch(lunchPriceOf(mine));
 											setConflict(null);
@@ -619,7 +619,7 @@ function DishForm({
 						<SaveStatus
 							busy={waiting ? t("waitMedia") : isSaving ? t("saving") : null}
 							effect={effectText}
-							names={unsavedNames(unsaved, changedPricesOf(before, readable, draft.decimals), t)}
+							names={unsavedNames(unsaved, changedPricesOf(before, readable, draft.invalidAmounts), t)}
 						/>
 					)}
 					{waiting ? (

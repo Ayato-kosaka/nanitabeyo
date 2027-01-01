@@ -208,7 +208,7 @@ describe("変更した価格の名前", () => {
 		expect(changedPricesOf(of([], 680, null), entered([], 700, null))).toEqual(["price"]);
 		expect(changedPricesOf(of(["lunch"], 680, 580), entered(["lunch"], 680, 600))).toEqual(["price"]);
 	});
-	it("小数を入力したままの価格は、値が保存済みのままでも、どちらの価格かを示す", () => {
+	it("登録できない金額を入力したままの価格は、値が保存済みのままでも、どちらの価格かを示す", () => {
 		const both = of([], 680, 580);
 		expect(changedPricesOf(both, enteredPrices(both), ["lunchPriceAmount"])).toEqual(["lunch"]);
 		expect(changedPricesOf(both, entered([], 700, 580), ["lunchPriceAmount"])).toEqual(["lunch", "dinner"]);

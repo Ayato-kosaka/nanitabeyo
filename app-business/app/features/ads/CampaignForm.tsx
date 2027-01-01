@@ -24,7 +24,7 @@ import {
 	Textarea,
 } from "../../ui";
 import { AmountInput } from "../menus/AmountInput";
-import { stopAtDecimals } from "../menus/wholeNumber";
+import { stopAtInvalidAmount } from "../menus/wholeNumber";
 import { Cost } from "./Cost";
 import { budgetRange, draftOf, newDraft, problemsOf, toInput, type CampaignDraft } from "./draft";
 import { FocusItems } from "./FocusItems";
@@ -67,9 +67,9 @@ export function CampaignForm({
 	);
 	const showMoney = (minor: number) => money(minor, list.currency);
 	const amount = problems.isBudgetInvalid ? null : draft.budgetMinor;
-	/** 予算に小数を入力したまま（AmountInput） */
-	const [hasDecimals, setHasDecimals] = useState(false);
-	const isDirty = !isLeaving && (hasDecimals || JSON.stringify(draft) !== JSON.stringify(initial));
+	/** 登録できない予算を入力したまま（AmountInput） */
+	const [isAmountInvalid, setIsAmountInvalid] = useState(false);
+	const isDirty = !isLeaving && (isAmountInvalid || JSON.stringify(draft) !== JSON.stringify(initial));
 	const isSaved = useRef(false);
 	// 保存の帯が «変更なし» になってから移る。同じ描画の中で移ると、離脱の確認が出る
 	useEffect(() => {
@@ -79,6 +79,7 @@ export function CampaignForm({
 	}, [isLeaving, onDone, navigate, store.id, id]);
 
 	const save = async () => {
+		if (stopAtInvalidAmount()) return;
 		setHasTried(true);
 		if (problems.hasNoTitle || problems.period || problems.isBudgetInvalid) {
 			requestAnimationFrame(() => {
@@ -88,7 +89,6 @@ export function CampaignForm({
 			});
 			return;
 		}
-		if (stopAtDecimals()) return;
 		const saved = campaign
 			? await write.send("PUT", `/${id}`, { ...toInput(draft), lockNo: campaign.lockNo })
 			: await write.send("POST", "", { ...toInput(draft), id });
@@ -178,7 +178,7 @@ export function CampaignForm({
 						onChange={(value) => {
 							setIsOwnBudget(value === OWN);
 							if (value !== OWN) set({ budgetMinor: Number(value) });
-							setHasDecimals(false);
+							setIsAmountInvalid(false);
 						}}
 					/>
 				)}
@@ -195,9 +195,9 @@ export function CampaignForm({
 							unit={list.currency === "JPY" ? "円" : list.currency}
 							className="w-44"
 							value={draft.budgetMinor}
-							onChange={(budgetMinor, isLeft) => {
+							onChange={(budgetMinor, isInvalid) => {
 								set({ budgetMinor });
-								setHasDecimals(isLeft);
+								setIsAmountInvalid(isInvalid);
 							}}
 						/>
 					</Field>

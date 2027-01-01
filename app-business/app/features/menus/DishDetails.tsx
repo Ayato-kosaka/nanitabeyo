@@ -137,6 +137,7 @@ export function DishDetails({
 				<OptionsField
 					options={draft.options}
 					servingSlots={draft.servingSlots}
+					error={errorOf("options")}
 					onChange={(options) => onChange({ options })}
 				/>
 			</Disclosure>

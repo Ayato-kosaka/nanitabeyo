@@ -5,7 +5,7 @@ import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { Button, IconButton, Input, Select } from "../../ui";
 import { AmountInput } from "./AmountInput";
-import { blankOption, type DraftOption } from "./itemDraft";
+import { blankOption, lacksOptionName, type DraftOption } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { optionSlotsOf } from "./serving";
 
@@ -13,11 +13,14 @@ import { optionSlotsOf } from "./serving";
 export function OptionsField({
 	options,
 	servingSlots,
+	error,
 	onChange,
 }: {
 	options: readonly DraftOption[];
 	/** 料理を提供する時間帯。«ランチだけのご飯セット» のように、選択できる時間帯を行ごとに指定できる */
 	servingSlots: readonly ServingSlot[];
+	/** 名前が無く、金額だけを入力した行に示す文 */
+	error: string | null;
 	onChange: (options: DraftOption[]) => void;
 }) {
 	const t = useT(menuMessages);
@@ -30,6 +33,8 @@ export function OptionsField({
 				const nameOf = (label: string) => t("optionN", { label, n: index + 1 });
 				const isLower = (row.priceDelta ?? 0) < 0;
 				const served = optionSlotsOf(servingSlots, row.servingSlot);
+				const isNameless = error !== null && lacksOptionName(row);
+				const errorId = `${row.key}-error`;
 				return (
 					<div key={row.key} className="flex flex-wrap items-end gap-x-2 gap-y-2.5 border-t border-line pt-2.5">
 						<div className="flex basis-full items-end gap-2">
@@ -49,6 +54,8 @@ export function OptionsField({
 									aria-label={nameOf(t("optionName"))}
 									value={row.name}
 									maxLength={50}
+									aria-invalid={isNameless || undefined}
+									aria-describedby={isNameless ? errorId : undefined}
 									onChange={(event) => update(index, { name: event.target.value })}
 								/>
 							</Cell>
@@ -58,6 +65,11 @@ export function OptionsField({
 								<X aria-hidden className="size-5" />
 							</IconButton>
 						</div>
+						{isNameless && (
+							<p id={errorId} className="-mt-1 basis-full text-note font-semibold text-danger">
+								{error}
+							</p>
+						)}
 						<Cell label={t("optionDelta")}>
 							<div className="flex gap-2">
 								<Select
@@ -78,8 +90,8 @@ export function OptionsField({
 									unit={t("yen")}
 									className="w-32"
 									value={row.priceDelta === null ? null : Math.abs(row.priceDelta)}
-									onChange={(amount, hasDecimals) =>
-										update(index, { priceDelta: amount === null ? null : isLower ? -amount : amount, hasDecimals })
+									onChange={(amount, isAmountInvalid) =>
+										update(index, { priceDelta: amount === null ? null : isLower ? -amount : amount, isAmountInvalid })
 									}
 								/>
 							</div>

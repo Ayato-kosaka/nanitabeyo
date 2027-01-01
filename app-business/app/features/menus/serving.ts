@@ -122,18 +122,18 @@ export function saveEffectOf(saved: Priced, item: EnteredPrices): SaveEffect | n
 }
 /**
  * 変更した価格の名前。ランチの価格を別に登録する料理は、どちらの価格かを区別する。
- * unread は、小数を入力したままの欄。値は保存済みのままでも、保存していない入力として示す
+ * invalid は、登録できない金額を入力したままの欄。値は保存済みのままでも、保存していない入力として示す
  */
 export function changedPricesOf(
 	saved: Priced,
 	item: EnteredPrices,
-	unread: readonly string[] = [],
+	invalid: readonly string[] = [],
 ): readonly ("price" | ServingSlot)[] {
 	const next = savedPrices(item);
-	const isUnread = { lunch: unread.includes("lunchPriceAmount"), dinner: unread.includes("priceAmount") };
-	const hasLunch = saved.lunchPriceAmount !== null || next.lunchPriceAmount !== null || isUnread.lunch;
+	const isInvalid = { lunch: invalid.includes("lunchPriceAmount"), dinner: invalid.includes("priceAmount") };
+	const hasLunch = saved.lunchPriceAmount !== null || next.lunchPriceAmount !== null || isInvalid.lunch;
 	if (!servesBoth(item) || !hasLunch) return ["price"];
-	return SERVING_SLOTS.filter((slot) => isUnread[slot] || priceAt(saved, slot) !== priceAt(next, slot));
+	return SERVING_SLOTS.filter((slot) => isInvalid[slot] || priceAt(saved, slot) !== priceAt(next, slot));
 }
 
 /** 入力中のランチの価格。ランチに提供しない料理と、ディナーと同じ価格の料理は null */
