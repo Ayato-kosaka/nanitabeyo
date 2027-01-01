@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { backAtText, stockResultText, stockTexts, unsavedText } from "./text";
+import { menuMessages } from "./messages";
+import { backAtText, saveEffectText, stockResultText, stockTexts, unsavedText } from "./text";
 
 const t = ((key: string, vars: Record<string, string>) =>
 	`${key}(${Object.values(vars).join(" ")})`) as unknown as Parameters<typeof backAtText>[3];
@@ -47,16 +48,76 @@ describe("販売状況の文", () => {
 		expect(textsOf("available")).toEqual([["stockNow_available"], null]);
 	});
 	it("選択肢には、選択した後の結果を添える。販売中は、名前だけで結果が分かるため添えない", () => {
-		const results = (["available", "today", "lunch", "dinner", "until_back"] as const).map((choice) =>
-			stockResultText(choice, "12/25", t),
-		);
-		expect(results).toEqual([
+		const resultsOf = (item: Parameters<typeof stockResultText>[1]) =>
+			(["available", "today", "lunch", "dinner", "until_back"] as const).map((choice) =>
+				stockResultText(choice, item, "12/25", t),
+			);
+		expect(resultsOf({ stock: "available", soldOutSlots: [], servingSlots: [] })).toEqual([
 			undefined,
-			"stockResult_today:12/25",
+			"stockResult_todayBoth:12/25",
 			"stockResult_lunch:12/25",
 			"stockResult_dinner:12/25",
 			"soldOutStays",
 		]);
+		// もう一方が現在売り切れの場合は、販売中に戻ることを示す
+		expect(resultsOf({ stock: "until_back", soldOutSlots: [], servingSlots: [] })).toEqual([
+			undefined,
+			"stockResult_todayBoth:12/25",
+			"stockResult_lunchBack:12/25",
+			"stockResult_dinnerBack:12/25",
+			"soldOutStays",
+		]);
+		expect(
+			stockResultText("today", { stock: "available", soldOutSlots: [], servingSlots: ["lunch"] }, "12/25", t),
+		).toBe("stockResult_today:12/25");
+	});
+});
+
+describe("保存すると、お客様への表示から無くなるもの・変わるものの文", () => {
+	const ja = ((key: keyof typeof menuMessages.ja, vars: Record<string, string> = {}) =>
+		menuMessages.ja[key].replace(/\{(\w+)\}/g, (_, name: string) => vars[name] ?? "")) as Parameters<
+		typeof saveEffectText
+	>[2];
+	const shown = { listing: null, isListed: true, hasNote: false } as const;
+	const lunchErased = { kind: "erased", lunch: 580, price: null, next: 680 } as const;
+	const allErased = { kind: "erased", lunch: 580, price: 680, next: null } as const;
+	const lunchOnly = { kind: "limited", slot: "lunch", kept: { slot: "dinner", amount: 680 } } as const;
+
+	it("削除される価格の名前と金額と、その後のお客様への表示を示す", () => {
+		expect(saveEffectText(lunchErased, shown, ja)).toBe(
+			"保存すると、ランチの価格（580円）が削除され、ランチも 680円になります",
+		);
+		expect(saveEffectText(allErased, shown, ja)).toBe(
+			"保存すると、価格（ランチ 580円・ディナー 680円）が削除され、「価格は店舗にご確認ください」と表示されます",
+		);
+		expect(saveEffectText({ ...allErased, lunch: null }, { ...shown, hasNote: true }, ja)).toBe(
+			"保存すると、価格（680円）が削除され、価格の補足だけが表示されます",
+		);
+	});
+	it("一方の時間帯だけに提供する場合は、お客様への表示と、残る価格を示す", () => {
+		expect(saveEffectText(lunchOnly, shown, ja)).toBe(
+			"保存すると、お客様には「ランチのみ」と表示されます。ディナーの価格（680円）は残ります",
+		);
+		expect(saveEffectText({ ...lunchOnly, kept: null }, shown, ja)).toBe(
+			"保存すると、お客様には「ランチのみ」と表示されます",
+		);
+	});
+	it("公開の状態が変わる場合は先に示し、価格の削除とは 1 文にまとめる", () => {
+		const unpublish = { listing: "unpublish", isListed: false, hasNote: false } as const;
+		expect(saveEffectText(null, unpublish, ja)).toBe("保存すると非公開になります");
+		expect(saveEffectText(lunchOnly, unpublish, ja)).toBe("保存すると非公開になります");
+		expect(saveEffectText(lunchErased, unpublish, ja)).toBe(
+			"保存すると非公開になり、ランチの価格（580円）が削除されます",
+		);
+		expect(saveEffectText(null, { ...shown, listing: "publish" }, ja)).toBe("保存すると公開になります");
+	});
+	it("お客様に表示していない料理では、お客様への表示を示さない", () => {
+		const hidden = { ...shown, isListed: false };
+		expect(saveEffectText(allErased, hidden, ja)).toBe(
+			"保存すると、価格（ランチ 580円・ディナー 680円）が削除されます",
+		);
+		expect(saveEffectText(lunchOnly, hidden, ja)).toBeNull();
+		expect(saveEffectText(null, shown, ja)).toBeNull();
 	});
 });
 
@@ -73,5 +134,8 @@ describe("保存していない項目の名前", () => {
 	it("ランチとディナーの両方の価格を変更した場合は、2 項目として数える", () => {
 		expect(unsavedText(["price", "posts"], ["lunch", "dinner"], t)).toBe("priceLunch、priceDinnerほか1");
 		expect(unsavedText(["price"], ["price"], t)).toBe("price");
+	});
+	it("公開の設定は、省略されない先頭に示す", () => {
+		expect(unsavedText(["name", "price", "published"], ["lunch"], t)).toBe("publishSetting、priceLunchほか1");
 	});
 });

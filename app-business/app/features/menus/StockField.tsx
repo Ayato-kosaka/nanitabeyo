@@ -9,7 +9,7 @@ import { Button, Menu, Triangle } from "../../ui";
 import type { MenuEditor } from "./api";
 import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
-import { stockChoiceOf, stockMenuOf } from "./serving";
+import { stockChoiceOf, stockChoicesOf } from "./serving";
 import { backAtText, stockResultText, stockTexts } from "./text";
 
 /**
@@ -21,16 +21,16 @@ import { backAtText, stockResultText, stockTexts } from "./text";
  */
 export function StockField({
 	item,
-	servingSlots,
 	serviceDate,
 	editor,
+	isLocked,
 	children,
 }: {
 	item: MenuItem;
-	/** 入力中の、提供する時間帯 */
-	servingSlots: MenuItem["servingSlots"];
 	serviceDate: string;
 	editor: MenuEditor;
+	/** 料理を保存している間は、販売状況の変更と、隣の操作を受け付けない */
+	isLocked: boolean;
 	/** 同じ行の右端に置く、ほかの操作 */
 	children?: ReactNode;
 }) {
@@ -71,7 +71,7 @@ export function StockField({
 					</div>
 				</div>
 			</div>
-			<div className="ml-auto flex shrink-0 items-center gap-2">
+			<div inert={isLocked} className="ml-auto flex shrink-0 items-center gap-2">
 				<Menu
 					label={t("stockChange")}
 					align="end"
@@ -85,14 +85,13 @@ export function StockField({
 						{
 							heading: t("stockHint"),
 							isChoice: true,
-							items: stockMenuOf(item, { servingSlots }).map(({ choice, needsSave }) => {
-								const result = stockResultText(choice, backAt, t);
+							items: stockChoicesOf(item).map((choice) => {
+								const result = stockResultText(choice, item, backAt, t);
 								return {
 									key: choice,
 									label: t(`stockSet_${choice}`),
 									description: result && <Phrases text={result} />,
 									isChecked: choice === current,
-									disabledReason: needsSave ? t("stockNeedsSave") : undefined,
 									onSelect: () => {
 										if (choice !== current) void editor.setStock([item], choice);
 									},

@@ -1,7 +1,7 @@
 import type { ItemsResult, MenuCatalog, NewMenuItem } from "@shared/contracts/menus";
 import type { MenuVideoProblem } from "@shared/contracts/storeMedia";
 import type { VideoPreview } from "@shared/contracts/storeVideos";
-import type { MenuItem } from "@shared/domain/menu";
+import { listingOf, type MenuItem } from "@shared/domain/menu";
 import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -27,6 +27,7 @@ import {
 	type ItemDraft,
 } from "../../../features/menus/itemDraft";
 import { ItemPosts } from "../../../features/menus/ItemPosts";
+import { listingChangeOf } from "../../../features/menus/listing";
 import { listSearch } from "../../../features/menus/listPlace";
 import { MediaField } from "../../../features/menus/MediaField";
 import { menuMessages } from "../../../features/menus/messages";
@@ -41,7 +42,7 @@ import {
 import { ServingField } from "../../../features/menus/ServingField";
 import { PendingPosts, SnsPostButton } from "../../../features/menus/SnsPosts";
 import { StockField } from "../../../features/menus/StockField";
-import { money, pricesText, unsavedText } from "../../../features/menus/text";
+import { pricesText, saveEffectText, unsavedText } from "../../../features/menus/text";
 import { readItemPostCounts } from "../../../features/menus/useItemPosts";
 import { failureAfter } from "../../../features/photos/failure";
 import { failureMessages } from "../../../features/photos/messages";
@@ -76,7 +77,6 @@ export default function DishScreen() {
 	const [search] = useSearchParams();
 	const t = useT(menuMessages);
 	const { store } = useStore();
-	const { canEdit } = useMenuAccess();
 	const { data: catalog, error, refetch } = useMenuCatalog();
 	const list = `/app/${store.id}/menus${listSearch(store.id)}`;
 	const backTo = { to: list, label: t("listTitle") };
@@ -92,13 +92,13 @@ export default function DishScreen() {
 		);
 	}
 	const item = itemId ? catalog.items.find(({ id }) => id === itemId) : null;
-	if (item === undefined || !catalog.isLinked || !canEdit) {
+	if (item === undefined || !catalog.isLinked) {
 		const isGone = item === undefined;
 		return (
 			<Page title={title} backTo={backTo}>
 				<EmptyState
-					title={t(isGone ? "gone" : catalog.isLinked ? "noEditTitle" : "notLinkedTitle")}
-					body={t(isGone ? "goneBody" : catalog.isLinked ? "noEditBody" : "notLinkedBody")}
+					title={t(isGone ? "gone" : "notLinkedTitle")}
+					body={t(isGone ? "goneBody" : "notLinkedBody")}
 					action={<LinkButton to={list}>{t("backToList")}</LinkButton>}
 				/>
 			</Page>
@@ -282,7 +282,9 @@ function DishForm({
 			const from = sent.includes("category") ? current.dishCategory : null;
 			const counts = from && (await readItemPostCounts(client, store.id, current));
 			/** 価格を変更した場合は保存した価格を、種類を変更した場合は変更前の種類に残った件数を示す */
-			const messageOf = ({ keptPostCount = 0 }: ItemsResult) => {
+			const messageOf = ({ items, keptPostCount = 0 }: ItemsResult) => {
+				// ほかの担当者が先に名前を変更している場合があるため、保存した後の料理の名前と価格を示す
+				const { name, ...priced } = items[0];
 				const to = draft.dishCategory?.name ?? t("notSet");
 				if (from && !counts) return t("savedMovedUnknown", { name, to, from: from.name });
 				const [posts, reviews] = [(counts?.guestPosts ?? 0) + keptPostCount, counts?.reviews ?? 0];
@@ -292,7 +294,7 @@ function DishForm({
 				if (from && list !== "") return t("savedMoved", { name, to, list, from: from.name });
 				if (from) return t("savedCategory", { name, to });
 				if (sent.includes("price") || sent.includes("slots"))
-					return t("savedPrice", { name, price: pricesText(draft, t) });
+					return t("savedPrice", { name, price: pricesText(priced, t) });
 				return t("saved", { name });
 			};
 			const edit = { item: { ...current, lockNo: version }, set: changeOf(draft, sent) };
@@ -317,7 +319,9 @@ function DishForm({
 			}
 			saved = result.data.items[0];
 		}
-		const left = await addPosts(current.id, t(saved ? "snsFailedSaved" : "snsFailedOnly", { name }));
+		const savedName = saved?.name ?? current.name;
+		const postsFailed = t(saved ? "snsFailedSaved" : "snsFailedOnly", { name: savedName });
+		const left = await addPosts(current.id, postsFailed);
 		if (left.length > 0) {
 			// 入力した投稿を残し、この画面から再度追加できるようにする。保存した項目は、変更として扱わない
 			setPosts(left);
@@ -329,7 +333,7 @@ function DishForm({
 			return;
 		}
 		// 投稿だけを追加した場合は、料理の保存の通知が無い。追加した投稿は元に戻せないため、«元に戻す» を付けない
-		if (!saved) showToast({ message: t("saved", { name }) });
+		if (!saved) showToast({ message: t("saved", { name: savedName }) });
 		leave();
 	};
 	const run = async (after: After) => {
@@ -365,12 +369,25 @@ function DishForm({
 		<GuestPreview
 			draft={{ ...draft, media, ...undecided }}
 			item={item}
+			saved={item && before}
 			tax={catalog.tax}
 			serviceDate={catalog.serviceDate}
+			canPublish={catalog.canPublish}
 		/>
 	);
 	const isBusy = isSaving || waiting !== null;
 	const effect = item && !lunchCheck ? saveEffectOf(before, draft) : null;
+	const effectText =
+		item &&
+		saveEffectText(
+			effect,
+			{
+				listing: listingChangeOf(before, draft, catalog),
+				isListed: catalog.canPublish && listingOf(draft, catalog.serviceDate) === "listed",
+				hasNote: draft.priceNote.trim() !== "",
+			},
+			t,
+		);
 	/** 複製と削除。保存していない変更がある場合は、先に確認する */
 	const leaveBy = {
 		copy: async () => {
@@ -473,7 +490,7 @@ function DishForm({
 			isDemo={isDemo}
 			actions={
 				item && (
-					<StockField item={item} servingSlots={draft.servingSlots} serviceDate={catalog.serviceDate} editor={editor}>
+					<StockField item={item} serviceDate={catalog.serviceDate} editor={editor} isLocked={isSaving}>
 						{more}
 					</StockField>
 				)
@@ -544,6 +561,7 @@ function DishForm({
 								/>
 								{info}
 								<DishDetails
+									key={`details-${resetCount}`}
 									draft={draft}
 									item={item}
 									sections={catalog.sections}
@@ -569,16 +587,12 @@ function DishForm({
 			{(!item || isDirty || isBusy) && !conflict && (
 				<BottomBar
 					isRaised={item !== null}
-					className="flex-wrap items-center justify-end gap-2 max-md:gap-y-1 max-md:py-2!">
+					className="flex-wrap items-center justify-end gap-2 max-md:gap-y-0.5 max-md:py-2!">
 					{(item || isBusy) && (
 						// 狭い幅では、保存すると無くなるものの文だけで 1 行を使い、項目の名前は操作と同じ行に置く
 						<div role="status" className="min-w-0 flex-1 text-note text-ink-2 max-md:contents">
-							{effect && !isBusy && (
-								<p className="font-semibold text-ink max-md:basis-full">
-									{effect.kind === "hidden"
-										? t(`effect_hidden_${effect.slot}`)
-										: t(`effect_erased_${effect.slot}`, { price: money(effect.amount) })}
-								</p>
+							{effectText && !isBusy && (
+								<p className="font-semibold text-ink max-md:basis-full max-md:leading-[18px]">{effectText}</p>
 							)}
 							{(isBusy || effect?.kind !== "erased") && (
 								<p className={cx("max-md:min-w-0 max-md:flex-1", !isBusy && "max-md:text-sub max-md:leading-4")}>

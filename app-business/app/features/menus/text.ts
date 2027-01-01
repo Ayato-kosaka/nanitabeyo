@@ -6,8 +6,9 @@ import { getLocale, type Translate } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { addDays, formatDateShort, formatMinute, joinDateTime } from "../../lib/time";
 import type { DraftField } from "./itemDraft";
+import type { ListingChange } from "./listing";
 import type { menuMessages } from "./messages";
-import { shownPrices, stockChoiceOf, type StockChoice } from "./serving";
+import { releasedSlotOf, servesBoth, shownPrices, stockChoiceOf, type SaveEffect, type StockChoice } from "./serving";
 import { slotChoiceOf } from "./slots";
 
 export const money = (amount: number, currency = "JPY") => formatMoney(amount, currency, getLocale());
@@ -85,21 +86,67 @@ export function stockTexts(
 		until: choice === "until_back" ? t("soldOutStays") : t("soldOutBack", { at: backAt }),
 	};
 }
-/** 販売状況の選択肢に添える、選択した後の結果。販売中は、名前だけで結果が分かるため添えない */
-export const stockResultText = (choice: StockChoice, backAt: string, t: T): string | undefined =>
-	choice === "available"
-		? undefined
-		: choice === "until_back"
-			? t("soldOutStays")
-			: t(`stockResult_${choice}`, { at: backAt });
+/**
+ * 販売状況の選択肢に添える、選択した後の結果。現在の状態から変わる内容を示すため、一方の時間帯だけの売り切れでは、
+ * もう一方が販売中に戻るのか、販売中のままかを区別する。販売中は、名前だけで結果が分かるため添えない
+ */
+export function stockResultText(
+	choice: StockChoice,
+	item: Parameters<typeof releasedSlotOf>[1] & Parameters<typeof servesBoth>[0],
+	backAt: string,
+	t: T,
+): string | undefined {
+	if (choice === "available") return undefined;
+	if (choice === "until_back") return t("soldOutStays");
+	if (choice === "today") return t(servesBoth(item) ? "stockResult_todayBoth" : "stockResult_today", { at: backAt });
+	return t(releasedSlotOf(choice, item) ? `stockResult_${choice}Back` : `stockResult_${choice}`, { at: backAt });
+}
 
-/** 変更した項目を画面に示す名前と順。お客様への影響が最も大きい価格を先頭に置く */
+/**
+ * 保存すると、お客様への表示から無くなるもの・変わるものの 1 文。該当が無い場合は null。
+ * 公開の状態が変わる場合は先に示す（影響が最も大きい）。isListed は保存した後にお客様に表示されるか、
+ * hasNote は価格の補足（時価など）があるか
+ */
+export function saveEffectText(
+	effect: SaveEffect | null,
+	{ listing, isListed, hasNote }: { listing: ListingChange | null; isListed: boolean; hasNote: boolean },
+	t: T,
+): string | null {
+	if (effect?.kind === "erased") {
+		const list = erasedText(effect, t);
+		if (listing) return t(`effect_erased_${listing}`, { list });
+		if (!isListed) return t("effect_erased", { list });
+		if (effect.next !== null) return t("effect_erasedLunch", { list, price: money(effect.next) });
+		return t(hasNote ? "effect_erasedNote" : "effect_erasedAll", { list });
+	}
+	if (listing) return t(`effect_${listing}`);
+	if (!effect || !isListed) return null;
+	const slot = t(`serve_${effect.slot}`);
+	const { kept } = effect;
+	if (!kept) return t("effect_limited", { slot });
+	return t("effect_limitedKept", {
+		slot,
+		price: t("namedPrice", {
+			name: t(kept.slot === "lunch" ? "priceLunch" : "priceDinner"),
+			price: money(kept.amount),
+		}),
+	});
+}
+/** 削除される価格の名前と金額 */
+const erasedText = ({ lunch, price }: Extract<SaveEffect, { kind: "erased" }>, t: T): string =>
+	lunch === null
+		? t("namedPrice", { name: t("price"), price: money(price ?? 0) })
+		: price === null
+			? t("namedPrice", { name: t("priceLunch"), price: money(lunch) })
+			: t("namedPrice", { name: t("price"), price: t("priceBoth", { lunch: money(lunch), price: money(price) }) });
+
+/** 変更した項目を画面に示す名前と順。お客様への影響が大きい、公開の設定と価格を先頭に置く（3 項目以上では、後ろの名前を省略する） */
 const FIELD_LABELS = {
+	published: "publishSetting",
 	price: "price",
 	media: "media",
 	name: "name",
 	category: "category",
-	published: "publishSetting",
 	slots: "servingSlots",
 	priceTax: "priceTax",
 	priceNote: "priceNote",

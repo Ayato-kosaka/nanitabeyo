@@ -45,13 +45,17 @@ export function guestDishOf(
  * お客様に表示する価格。ランチとディナーで異なる料理は、両方を並べる。
  * ディナーの価格が無い状態は入力の途中だけで、保存できない（lacksDinnerPrice）。入力していない価格は表示しない
  */
-export const priceTexts = (price: GuestPrice, t: T): string[] =>
-	price.lunch
-		? [
-				t("previewLunch", { price: priceText({ ...price, ...price.lunch }, t) }),
-				...(price.amount === null && !price.note ? [] : [t("previewDinner", { price: priceText(price, t) })]),
-			]
-		: [priceText(price, t)];
+export const priceTexts = (price: GuestPrice, t: T): string[] => priceRows(price, t).map(({ text }) => text);
+/** priceTexts の各行と、金額の行か（税込の表示は、金額の行だけに付ける） */
+export function priceRows(price: GuestPrice, t: T): { text: string; hasAmount: boolean }[] {
+	const { amount, lunch, note } = price;
+	const whole = { text: priceText(price, t), hasAmount: amount !== null };
+	if (!lunch) return [whole];
+	return [
+		{ text: t("previewLunch", { price: priceText({ ...price, ...lunch }, t) }), hasAmount: true },
+		...(amount === null && !note ? [] : [{ ...whole, text: t("previewDinner", { price: whole.text }) }]),
+	];
+}
 /** 1 枚の中の価格。金額が無ければ補足（時価など）、それも無ければ店舗への確認を案内する */
 export function priceText({ amount, currency, isFrom, note }: GuestPrice, t: T): string {
 	if (amount !== null) return isFrom ? t("previewFrom", { price: money(amount, currency) }) : money(amount, currency);

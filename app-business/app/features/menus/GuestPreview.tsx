@@ -1,6 +1,6 @@
 import { ALLERGEN_WORDS } from "@shared/domain/import/allergens";
 import type { GuestDish } from "@shared/domain/dishCards";
-import { listingOf, MENU_LANGUAGES, type MenuItem, type TaxToday } from "@shared/domain/menu";
+import { MENU_LANGUAGES, type MenuItem, type TaxToday } from "@shared/domain/menu";
 import {
 	Bookmark,
 	CalendarCheck,
@@ -18,12 +18,12 @@ import {
 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
-import { getLocale, useT } from "../../lib/i18n";
+import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDateShort } from "../../lib/time";
 import { IconButton, Select } from "../../ui";
-import { guestDishOf, priceTexts } from "./guestView";
+import { guestDishOf, priceRows, priceTexts } from "./guestView";
 import type { DraftMedia, ItemDraft } from "./itemDraft";
+import { listingNote } from "./listing";
 import { menuMessages } from "./messages";
 import { Panel } from "./Panel";
 import { slotChoiceOf } from "./slots";
@@ -45,14 +45,20 @@ const GUEST_COLORS =
 export function GuestPreview({
 	draft,
 	item,
+	saved,
 	tax,
 	serviceDate,
+	canPublish,
 }: {
 	draft: ItemDraft;
 	/** 登録済みの料理。登録前は null */
 	item: MenuItem | null;
+	/** 変更する前の内容。登録前は null */
+	saved: ItemDraft | null;
 	tax: TaxToday;
 	serviceDate: string;
+	/** 店舗の本人確認が完了しているか */
+	canPublish: boolean;
 }) {
 	const t = useT(menuMessages);
 	const { store } = useStore();
@@ -63,14 +69,7 @@ export function GuestPreview({
 	const dish = guestDishOf(draft, { tax, item, language: shownLanguage });
 	const media = draft.media.filter((one) => one.url ?? one.source ?? one.video?.source);
 	const current = media[Math.min(index, media.length - 1)];
-	const listing = listingOf(draft, serviceDate);
-	const date = (value: string | null) => (value ? formatDateShort(value, getLocale()) : "");
-	const listingNote = {
-		listed: null,
-		unpublished: t("previewUnpublished"),
-		upcoming: t("previewUpcoming", { date: date(draft.listedFrom) }),
-		ended: t("previewEnded", { date: date(draft.listedUntil) }),
-	}[listing];
+	const note = listingNote(draft, { saved, serviceDate, canPublish }, t);
 	return (
 		<Panel
 			title={t("preview")}
@@ -87,7 +86,7 @@ export function GuestPreview({
 				)
 			}>
 			<div className="flex flex-col gap-3">
-				{listingNote && <p className="rounded-m bg-surface-2 px-3 py-2 text-note text-ink-2">{listingNote}</p>}
+				{note && <p className="rounded-m bg-surface-2 px-3 py-2 text-note text-ink-2">{note}</p>}
 				{media.length === 0 && <p className="text-note text-ink-3">{t("previewNoMedia")}</p>}
 				<div className="flex items-start gap-4">
 					<figure className="flex w-[34%] max-w-36 shrink-0 flex-col gap-1.5">
@@ -106,7 +105,8 @@ export function GuestPreview({
 							</div>
 						)}
 					</figure>
-					<figure className="flex min-w-0 flex-1 flex-col gap-1.5">
+					{/* 幅 820 の 1 列の表示でも、端末の画面より大きくしない */}
+					<figure className="flex max-w-[360px] min-w-0 flex-1 flex-col gap-1.5">
 						<figcaption className="text-sub font-semibold text-ink-3">{t("previewPlayer")}</figcaption>
 						<Player key={current?.key} dish={dish} media={media} current={current} storeName={store.name} />
 						{media.length > 1 && (
@@ -280,12 +280,10 @@ function Player({
 							{dish.name || t("previewName")}
 						</p>
 						<p className="pt-[1cqw] font-bold tabular-nums">
-							{priceTexts(dish.price, t).map((text) => (
+							{priceRows(dish.price, t).map(({ text, hasAmount }) => (
 								<span key={text} className="block text-[length:5.4cqw]">
 									{text}
-									{dish.price.amount !== null && (
-										<span className="text-[length:4.4cqw]">{t("previewTaxIncluded")}</span>
-									)}
+									{hasAmount && <span className="text-[length:4.4cqw]">{t("previewTaxIncluded")}</span>}
 								</span>
 							))}
 						</p>

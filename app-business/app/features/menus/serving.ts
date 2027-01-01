@@ -93,25 +93,28 @@ export function withoutHiddenPrices<T extends EnteredPrices>(item: T): T {
 }
 
 /**
- * 保存すると、お客様への表示から無くなるもの。保存の操作と並べて示す。該当が無い場合は null。
- * hidden: その時間帯に提供しなくなる / erased: 登録済みの価格が削除される。両方に該当する場合は、元の値が残らない erased を示す
+ * 保存すると、お客様への表示が変わる、または登録済みの価格が無くなるもの。保存の操作と並べて示す。該当が無い場合は null。
+ * - erased: 登録済みの価格が削除される。lunch と price は削除される金額、next は保存した後の価格（null は、すべての価格が無い）。
+ * - limited: 一方の時間帯だけに提供する。料理は slot の名前を付けて表示を続け、kept の価格は残る（再度提供するときに使用できる）。
+ * 両方に該当する場合は、元の値が残らない erased を示す
  */
-export type SaveEffect = { kind: "hidden"; slot: ServingSlot } | { kind: "erased"; slot: ServingSlot; amount: number };
+export type SaveEffect =
+	| { kind: "erased"; lunch: number | null; price: number | null; next: number | null }
+	| { kind: "limited"; slot: ServingSlot; kept: { slot: ServingSlot; amount: number } | null };
 export function saveEffectOf(saved: Priced, item: EnteredPrices): SaveEffect | null {
-	const [before, after] = [servedSlots(saved.servingSlots), servedSlots(item.servingSlots)];
+	// この状態では保存できず、理由を価格の欄に示す
+	if (lacksDinnerPrice(item)) return null;
+	const { priceAmount: price, lunchPriceAmount: lunch } = saved;
 	const next = savedPrices(item);
-	const erased = SERVING_SLOTS.find((slot) => {
-		const amount = priceAt(saved, slot);
-		if (amount === null || priceAt(next, slot) === amount) return false;
-		// ランチの価格を削除すると、ランチもディナーの価格になる
-		if (servesBoth(item)) return slot === "lunch" && saved.lunchPriceAmount !== null && item.lunchPriceAmount === null;
-		// 1 つの価格だけを登録した、もともとその時間帯に提供していない料理には、削除される別の価格が無い
-		const hasOwn = before.includes(slot) || saved.lunchPriceAmount !== null;
-		return !after.includes(slot) && hasOwn && priceAt(next, slot) === null;
-	});
-	if (erased) return { kind: "erased", slot: erased, amount: priceAt(saved, erased)! };
-	const hidden = before.find((slot) => !after.includes(slot));
-	return hidden ? { kind: "hidden", slot: hidden } : null;
+	if (price !== null && next.priceAmount === null) return { kind: "erased", lunch, price, next: null };
+	// ランチの価格を削除すると、ランチもディナーの価格になる
+	if (servesBoth(item) && lunch !== null && item.lunchPriceAmount === null && lunch !== next.priceAmount)
+		return { kind: "erased", lunch, price: null, next: next.priceAmount };
+	const after = servedSlots(item.servingSlots);
+	const left = servedSlots(saved.servingSlots).find((slot) => !after.includes(slot));
+	if (!left) return null;
+	const amount = next.lunchPriceAmount === null ? null : priceAt(next, left);
+	return { kind: "limited", slot: after[0], kept: amount === null ? null : { slot: left, amount } };
 }
 /** 変更した価格の名前。ランチの価格を別に登録する料理は、どちらの価格かを区別する */
 export function changedPricesOf(saved: Priced, item: EnteredPrices): readonly ("price" | ServingSlot)[] {
@@ -145,12 +148,6 @@ export type StockChoice = StockState | ServingSlot;
 const STOCK_CHOICES = ["available", "today", "lunch", "dinner", "until_back"] as const satisfies readonly StockChoice[];
 export const stockChoicesOf = (item: Served): readonly StockChoice[] =>
 	servesBoth(item) ? STOCK_CHOICES : STOCK_STATES;
-/** 販売状況を変更する操作の選択肢。needsSave は、入力中の時間帯を保存すると選択できるもの */
-export const stockMenuOf = (saved: Served, entered: Served): { choice: StockChoice; needsSave: boolean }[] =>
-	STOCK_CHOICES.flatMap((choice) => {
-		const needsSave = !stockChoicesOf(saved).includes(choice);
-		return needsSave && !servesBoth(entered) ? [] : [{ choice, needsSave }];
-	});
 export const stockChoiceOf = ({ stock, soldOutSlots }: Stock): StockChoice =>
 	stock === "available" ? (soldOutSlots[0] ?? stock) : stock;
 /** 変更できなかった後の販売状況。複数の料理の状態が異なる場合は mixed */
@@ -163,6 +160,42 @@ export function stockStillOf(items: readonly Stock[]): StockStill {
 		}),
 	);
 	return states.size === 1 ? [...states][0] : "mixed";
+}
+
+const otherSlot = (slot: ServingSlot): ServingSlot => (slot === "lunch" ? "dinner" : "lunch");
+const isSoldOutIn = ({ stock, soldOutSlots }: Stock, slot: ServingSlot): boolean =>
+	stock !== "available" || soldOutSlots.includes(slot);
+/** 一方の時間帯だけの売り切れを選択すると、販売中に戻る時間帯。null は、販売中に戻る時間帯が無い */
+export function releasedSlotOf(choice: StockChoice, item: Stock): ServingSlot | null {
+	if (choice !== "lunch" && choice !== "dinner") return null;
+	const other = otherSlot(choice);
+	return isSoldOutIn(item, other) ? other : null;
+}
+/**
+ * 変更した後の通知の種類。一方の時間帯が販売中に戻る場合は、選択した販売状況の名前だけでは分からないため、区別する。
+ * lunchInstead: ディナーを販売中に戻し、ランチを売り切れにした / lunchLeft: ディナーを販売中に戻し、ランチは売り切れのまま
+ */
+export type StockDone = StockChoice | `${ServingSlot}${"Instead" | "Left"}`;
+export function stockDoneOf(choice: StockChoice, items: readonly Stock[]): StockDone {
+	if (choice !== "lunch" && choice !== "dinner") return choice;
+	if (!items.every((item) => releasedSlotOf(choice, item) !== null)) return choice;
+	return `${choice}${items.every((item) => isSoldOutIn(item, choice)) ? "Left" : "Instead"}`;
+}
+/**
+ * 変更できなかった操作と、変更できなかった後の販売状況。items は変更する前の状態。
+ * 操作は、API の処理の単位ではなく、選択した内容で示す。lunchBack: ランチを販売中に戻す / change: 売り切れの期間を変更する
+ */
+export type StockFailed = "available" | "soldOut" | "change" | ServingSlot | `${ServingSlot}Back`;
+export function stockFailureOf(
+	choice: StockChoice,
+	items: readonly Stock[],
+): { failed: StockFailed; still: StockStill | "bothSlots" } {
+	const still = stockStillOf(items);
+	if (choice === "available") return { failed: choice, still };
+	const isAllSoldOut = still === "soldOut";
+	if (choice === "lunch" || choice === "dinner")
+		return isAllSoldOut ? { failed: `${otherSlot(choice)}Back`, still: "bothSlots" } : { failed: choice, still };
+	return { failed: isAllSoldOut ? "change" : "soldOut", still };
 }
 
 /** 日付は比較にだけ使うため、固定の値でよい */
@@ -185,7 +218,7 @@ export function stockAfter(item: Stock & Served, { state, slot }: StockStep): St
  */
 export function stockStepsTo(choice: StockChoice, item: Stock & Served): StockStep[] {
 	if (choice !== "lunch" && choice !== "dinner") return [{ state: choice, slot: null }];
-	const other = choice === "lunch" ? "dinner" : "lunch";
+	const other = otherSlot(choice);
 	const mark: StockStep = { state: "today", slot: choice };
 	const release: StockStep = { state: "available", slot: other };
 	if (!item.soldOutSlots.includes(other)) return [mark];

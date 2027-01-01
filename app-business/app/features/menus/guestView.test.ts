@@ -1,6 +1,6 @@
 import type { TaxToday } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
-import { guestDishOf, priceText, priceTexts } from "./guestView";
+import { guestDishOf, priceRows, priceText, priceTexts } from "./guestView";
 import { emptyDraft, type ItemDraft } from "./itemDraft";
 
 const tax: TaxToday = { standard: 1000, food: 800 };
@@ -22,7 +22,7 @@ describe("お客様への表示の価格", () => {
 	});
 	it("ランチの価格が異なる料理は両方を、ランチのみ・ディナーのみの料理はその時間帯の価格だけを表示する", () => {
 		const ja = ((key: string, vars?: { price?: string }) => `${key}:${vars?.price ?? ""}`) as typeof t;
-		const texts = (part: Partial<ItemDraft>) => {
+		const priceOf = (part: Partial<ItemDraft>) => {
 			const draft = {
 				...emptyDraft(null),
 				name: "唐揚げ",
@@ -31,8 +31,10 @@ describe("お客様への表示の価格", () => {
 				hasLunchPrice: true,
 				...part,
 			};
-			return priceTexts(guestDishOf(draft, { tax, item: null, language: "ja" }).price, ja);
+			return guestDishOf(draft, { tax, item: null, language: "ja" }).price;
 		};
+		const texts = (part: Partial<ItemDraft>) => priceTexts(priceOf(part), ja);
+		const rowsOf = (part: Partial<ItemDraft>) => priceRows(priceOf(part), ja);
 		expect(texts({})).toEqual([
 			expect.stringMatching(/^previewLunch:.*580/),
 			expect.stringMatching(/^previewDinner:.*680/),
@@ -41,6 +43,12 @@ describe("お客様への表示の価格", () => {
 		expect(texts({ servingSlots: ["dinner"] })).toEqual([expect.stringContaining("680")]);
 		// ディナーの価格を消した直後も、入力済みのランチの価格を表示する。入力していない価格は表示しない
 		expect(texts({ priceAmount: null })).toEqual([expect.stringMatching(/^previewLunch:.*580/)]);
+		// 税込の表示は、金額の行だけに付ける
+		const isTaxed = (part: Partial<ItemDraft>) => rowsOf(part).map(({ hasAmount }) => hasAmount);
+		expect(isTaxed({})).toEqual([true, true]);
+		expect(isTaxed({ priceAmount: null })).toEqual([true]);
+		expect(isTaxed({ priceAmount: null, priceNote: "時価" })).toEqual([true, false]);
+		expect(isTaxed({ priceAmount: null, lunchPriceAmount: null, priceNote: "時価" })).toEqual([false]);
 		// ランチだけに提供する料理では、ディナーの価格が無くても、入力した価格を表示する
 		expect(texts({ priceAmount: null, servingSlots: ["lunch"] })).toEqual([expect.stringContaining("580")]);
 	});
