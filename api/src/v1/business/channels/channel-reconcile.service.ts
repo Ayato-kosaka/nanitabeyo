@@ -36,6 +36,8 @@ type LedgerRow = {
   isSending: boolean;
   /** 最後に変わってから LATE_MS が過ぎた */
   isLate: boolean;
+  /** 一覧を頼んだ後に、店の変更がサイトへ届いた。一覧には、その前の姿が載っていることがある */
+  isJustSent: boolean;
 };
 /** 次の照合まで覚えておくこと。画面に出す分と同じ所に置く */
 type StoredCheck = ChannelCheck & { resentIds: readonly string[] };
@@ -105,8 +107,8 @@ export class ChannelReconcileService {
     if (row.status === 'error') await this.outbound.recover(row);
 
     const { recovered, unsure } = await this.takeMissed(row, site, listedAt);
-    const ledger = await this.ledgerOf(row, site, checkedMs);
-    const { mismatches, unsent } = await compare(
+    const ledger = await this.ledgerOf(row, site, checkedMs, listedAt);
+    const { mismatches, unsent, unclear } = await compare(
       site,
       ledger,
       checkedMs,
@@ -114,12 +116,19 @@ export class ChannelReconcileService {
       (id) => this.inbound.isBehind(row, id),
     );
     const last = storedCheckOf(row.config);
-    const before = last?.resentIds ?? [];
+    const { mismatchSinceMs: sinceMs, unclearIds = [] } = memoOf(row.config);
     // 前の照合で送り直しても変わらなかったものは、もう送らずに人に見せる
-    const resent = unsent.filter((item) => !before.includes(item.externalId));
+    const wasResent = ({ externalId }: ChannelMismatch) =>
+      !!last?.resentIds.includes(externalId);
+    // 比べられないことが続けば、次を待たずに人に見せる。前の照合で見せたものも、比べられるまで見せておく
+    const isStuck = ({ externalId }: ChannelMismatch) =>
+      unclearIds.includes(externalId) ||
+      !!last?.mismatches.some((item) => item.externalId === externalId);
+    const resent = unsent.filter((item) => !wasResent(item));
     const rest = [
       ...mismatches,
-      ...unsent.filter((item) => before.includes(item.externalId)),
+      ...unsent.filter(wasResent),
+      ...unclear.filter(isStuck),
     ].sort((a, b) => a.startMs - b.startMs);
     await this.outbound.resendStatuses(
       row,
@@ -137,13 +146,16 @@ export class ChannelReconcileService {
       resent: resent.length,
       mismatchCount: rest.length,
       mismatches: rest.slice(0, SHOWN),
-      resentIds: unsent.map((item) => item.externalId),
+      resentIds: [...unsent, ...unclear.filter(wasResent)].map(
+        (item) => item.externalId,
+      ),
     };
-    // 不一致が無い状態から、不一致が見つかった照合の時刻。続いている間は変わらない
-    const mismatchSinceMs =
-      (last?.mismatchCount && mismatchSinceOf(row.config)) || checkedMs;
+    const memo: Required<Memo> = {
+      mismatchSinceMs: (last?.mismatchCount && sinceMs) || checkedMs,
+      unclearIds: unclear.map((item) => item.externalId),
+    };
     await this.transaction.db.$executeRaw`
-      UPDATE booking.channel_connections SET config = config || ${JSON.stringify({ check, mismatchSinceMs })}::jsonb
+      UPDATE booking.channel_connections SET config = config || ${JSON.stringify({ check, ...memo })}::jsonb
       WHERE id = ${row.id}::uuid`;
     if (rest.length === 0) {
       await this.notices.clear(row, 'channel_mismatch');
@@ -154,7 +166,7 @@ export class ChannelReconcileService {
         'channel_mismatch',
         // 一度無くなった後に同じ不一致が起きたら、前の知らせとは別に出す
         [
-          mismatchSinceMs,
+          memo.mismatchSinceMs,
           rest.map(({ kind, externalId }) => [kind, externalId]),
         ],
         { siteCount, ledgerCount, mismatchCount },
@@ -237,12 +249,15 @@ export class ChannelReconcileService {
     { id: connectionId, store_id: storeId }: channel_connections,
     site: readonly ChannelBooking[],
     checkedMs: number,
+    listedAt: string,
   ): Promise<LedgerRow[]> {
     const at = new Date(checkedMs);
     return this.transaction.db.$queryRaw<LedgerRow[]>`
       SELECT r.id, r.external_id AS "externalId", r.status,
         (extract(epoch FROM r.start_at) * 1000)::float8 AS "startMs", r.party_size AS "partySize",
         r.updated_at >= ${at} AS "isFresh", r.updated_at < ${new Date(checkedMs - LATE_MS)} AS "isLate",
+        EXISTS (SELECT 1 FROM booking.outbound_updates u WHERE u.connection_id = ${connectionId}::uuid
+          AND u.external_id = r.external_id AND u.delivered_at >= ${listedAt}::timestamptz) AS "isJustSent",
         EXISTS (SELECT 1 FROM booking.outbox o WHERE o.store_id = r.store_id AND o.connection_id = ${connectionId}::uuid
           AND o.topic = 'channel.status' AND o.status IN ('pending', 'sending')
           AND o.coalesce_key = r.id::text) AS "isSending",
@@ -260,7 +275,9 @@ export class ChannelReconcileService {
 }
 
 /**
- * 食い違い。unsent は «店の変更がサイトに反映されていない» もので、送り直せば直る。ほかは人が確かめる。
+ * 食い違い。unsent は «店の変更がサイトに反映されていない» もので、送り直せば直る。
+ * unclear は、一覧を頼んだ後に店の変更が届いていて、一覧が古いだけかもしれないもの。送り直すと、届いた後に
+ * 客が変えた内容を消すので、次の照合で比べる。ほかは人が確かめる。
  * `unsure` は、サイトの取り消しが客によるものか決められなかった予約。`isBehind` は、サイトの変更が台帳に入っていないか
  */
 async function compare(
@@ -269,10 +286,11 @@ async function compare(
   checkedMs: number,
   unsure: ReadonlySet<string>,
   isBehind: (reservationId: string) => Promise<boolean>,
-): Promise<{ mismatches: ChannelMismatch[]; unsent: ChannelMismatch[] }> {
+): Promise<Record<'mismatches' | 'unsent' | 'unclear', ChannelMismatch[]>> {
   const rows = new Map(ledger.map((row) => [row.externalId, row]));
   const mismatches: ChannelMismatch[] = [];
   const unsent: ChannelMismatch[] = [];
+  const unclear: ChannelMismatch[] = [];
   for (const { externalId, status, startMs, partySize } of site) {
     if (startMs < checkedMs) continue;
     const row = rows.get(externalId);
@@ -304,8 +322,14 @@ async function compare(
     // 予約ありに戻せないサイトへは、送り直しが続く。送り終わるのを待つと、知らせる機会が無い
     const isWaiting = row.isSending && !(status === 'cancelled' && row.isLate);
     if (isWaiting && !isMissed) continue;
-    if (status === 'cancelled') mismatches.push({ kind: 'extra', ...found });
-    else (isMissed ? mismatches : unsent).push({ kind: 'different', ...found });
+    const isCancelled = status === 'cancelled';
+    const item = {
+      kind: isCancelled ? 'extra' : 'different',
+      ...found,
+    } as const;
+    if (isMissed) mismatches.push(item);
+    else if (row.isJustSent) unclear.push(item);
+    else (isCancelled ? mismatches : unsent).push(item);
   }
   const known = new Set(site.map(({ externalId }) => externalId));
   for (const row of ledger) {
@@ -313,7 +337,7 @@ async function compare(
       continue;
     }
     const { externalId, id: reservationId, startMs, partySize } = row;
-    mismatches.push({
+    (row.isJustSent ? unclear : mismatches).push({
       kind: 'extra',
       externalId,
       reservationId,
@@ -321,13 +345,19 @@ async function compare(
       partySize,
     });
   }
-  return { mismatches, unsent };
+  return { mismatches, unsent, unclear };
 }
 
 const storedCheckOf = (config: unknown): StoredCheck | null =>
   (config as { check?: StoredCheck } | null)?.check ?? null;
-const mismatchSinceOf = (config: unknown) =>
-  (config as { mismatchSinceMs?: number } | null)?.mismatchSinceMs;
+/** 次の照合まで覚えておくことのうち、画面に出す分と別に置くもの */
+type Memo = {
+  /** 不一致が無い状態から、不一致が見つかった照合の時刻。続いている間は変わらない */
+  mismatchSinceMs?: number;
+  /** 一覧が古いかもしれず、比べなかった予約 */
+  unclearIds?: readonly string[];
+};
+const memoOf = (config: unknown) => (config ?? {}) as Memo;
 /** 画面に出す直近の照合 */
 export function lastCheckOf(config: unknown): ChannelCheck | null {
   const stored = storedCheckOf(config);

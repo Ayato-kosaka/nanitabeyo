@@ -642,6 +642,110 @@ describe('予約の照合', () => {
         await expectBoth(store.at(18), 4);
       });
     });
+
+    // 一覧が店の変更より前に作られていると、サイトが違って見える。店の変更を送り直すと、その後の客の変更を消す
+    describe('一覧が作られた後に、店の変更がサイトへ届く', () => {
+      const expectNotice = async (...statuses: ('open' | 'done')[]) =>
+        expect(
+          (await inboxOf('channel_mismatch')).map(({ status }) => status),
+        ).toEqual(statuses);
+      /** サイトが、受け取った店の変更を反映しない */
+      const ignorePushes = () =>
+        jest
+          .spyOn(api.get(PracticeSiteAdapter), 'pushStatus')
+          .mockResolvedValue();
+      const none = { recovered: 0, resent: 0, mismatchCount: 0 };
+      const found = {
+        resent: 0,
+        mismatchCount: 1,
+        mismatches: [{ kind: 'different' }],
+      };
+
+      it.each(['失われる', '照合の後に届く'])(
+        'その後に客が前の人数へ戻せば、客の人数になる（通知は%s）',
+        async (way) => {
+          await correct({ partySize: 4 });
+          await age();
+          let arrive: (() => Promise<unknown>) | undefined;
+          interrupt('listed', async () => {
+            await settle();
+            await change({ partySize: 2 });
+            arrive = await hold();
+          });
+          expect(await check()).toMatchObject(none);
+          await settle();
+          if (way === '照合の後に届く') await arrive?.();
+          else expect(await check()).toMatchObject({ ...none, recovered: 1 });
+          await expectBoth(store.at(18), 2);
+          await expectNotice();
+        },
+      );
+
+      it('次の照合では必ず比べ、送り直しても違っていれば受信箱に出す', async () => {
+        ignorePushes();
+        await correct({ partySize: 4 });
+        await age();
+        interrupt('listed', settle);
+        expect(await check()).toMatchObject(none);
+        expect(await check()).toMatchObject({ ...none, resent: 1 });
+        await settle();
+        expect(await check()).toMatchObject(found);
+        await expectNotice('open');
+        // 知らせた後に比べられない照合があっても、知らせを閉じない
+        await correct({ partySize: 3 });
+        await age();
+        interrupt('listed', settle);
+        expect(await check()).toMatchObject(found);
+        await expectNotice('open');
+      });
+
+      it('一覧に載っていなかった予約も、次の照合で必ず比べる', async () => {
+        await correct({ partySize: 4 });
+        await age();
+        const list = jest.spyOn(api.get(PracticeSiteAdapter), 'bookings');
+        list.mockImplementationOnce(async () => {
+          await settle();
+          return [];
+        });
+        expect(await check()).toMatchObject(none);
+        list.mockResolvedValueOnce([]);
+        expect(await check()).toMatchObject({
+          ...found,
+          mismatches: [{ kind: 'extra', externalId: booking.externalId }],
+        });
+        expect(await check()).toMatchObject(none);
+      });
+
+      it('照合のたびに店の変更が届いても、続けて除かず、受信箱に出す', async () => {
+        ignorePushes();
+        await correct({ partySize: 4 });
+        await age();
+        interrupt('listed', settle);
+        expect(await check()).toMatchObject(none);
+        for (const partySize of [3, 4]) {
+          await correct({ partySize });
+          await age();
+          interrupt('listed', settle);
+          expect(await check()).toMatchObject(found);
+          await expectNotice('open');
+        }
+      });
+
+      it('送り直しが次の照合の一覧より後に届いたら、その次の照合で決めて、受信箱に出す', async () => {
+        ignorePushes();
+        // 送り直しは、次の照合の間に送る
+        jest.spyOn(api.get(OutboxDispatcher), 'kick').mockReturnValue();
+        await correct({ partySize: 4 });
+        await forgetStatuses();
+        await age();
+        expect(await check()).toMatchObject({ ...none, resent: 1 });
+        interrupt('listed', settle);
+        expect(await check()).toMatchObject(none);
+        await expectNotice();
+        expect(await check()).toMatchObject(found);
+        await expectNotice('open');
+      });
+    });
   });
 
   // #2366 一覧の «取り消し済み» は、店の取り消しが届いた結果のことがある。客の取り消しとして台帳に入れると、
