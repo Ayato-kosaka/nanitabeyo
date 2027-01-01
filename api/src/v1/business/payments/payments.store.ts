@@ -26,6 +26,8 @@ export const MAIN_PURPOSES = [
 export type MainPurpose = (typeof MAIN_PURPOSES)[number];
 export type ReservationPurpose = MainPurpose | 'cancellation_fee';
 export const WAIVED = 'waived';
+/** 店の人が選んだ返金の行の鍵。決まりどおりの返金（openRefund）と分ける */
+export const MANUAL_REFUND = 'manual:';
 /** 練習用の店の口座。実在しない */
 export const PRACTICE_ACCOUNT = 'acct_mock_practice';
 
@@ -101,6 +103,9 @@ export type AppliedIntent = {
   /** 受け付けられた返金が、後から断られた */
   isRefundRefused: boolean;
 };
+
+/** 店の人が選び、決済会社が受け付けたかどうかが、まだ分からない返金 */
+export type WaitingRefund = { id: string; amountMinor: number };
 
 type Row = {
   store_id: string;
@@ -491,6 +496,33 @@ export class PaymentsStore {
     return { id, key: nextKey };
   }
 
+  /** 古い順 */
+  async waitingRefunds(paymentId: string): Promise<WaitingRefund[]> {
+    const rows = await this.transaction.db.refunds.findMany({
+      where: {
+        payment_id: paymentId,
+        status: 'pending',
+        provider_refund_id: null,
+        idempotency_key: { startsWith: MANUAL_REFUND },
+      },
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      select: { id: true, amount_minor: true },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      amountMinor: Number(row.amount_minor),
+    }));
+  }
+
+  /** 断られた。その間に別の処理が «受け付けられた» と書いていたら false */
+  async refuseRefund(tx: Tx, id: string): Promise<boolean> {
+    const { count } = await tx.refunds.updateMany({
+      where: { id, status: 'pending', provider_refund_id: null },
+      data: { status: 'failed', updated_at: new Date(Date.now()) },
+    });
+    return count === 1;
+  }
+
   /** 断られたまま、代わりの返金がまだ通っていないものがあるか */
   async hasFailedRefund(
     { payments }: ReservationMoney,
@@ -522,9 +554,10 @@ export class PaymentsStore {
     kind: 'create_intent' | 'capture' | 'cancel' | 'refund' | 'detach_card',
     key: string,
     options: { amountMinor?: number; requestedBy?: string | null } = {},
+    tx: Tx = this.transaction.db,
   ): Promise<void> {
     const now = Date.now();
-    await this.transaction.db.operations.upsert({
+    await tx.operations.upsert({
       where: { idempotency_key: key },
       create: {
         payment_id: paymentId,

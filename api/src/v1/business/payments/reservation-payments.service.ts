@@ -23,14 +23,12 @@ import {
 import { LedgerRepository } from '../../../core/ledger';
 import { AppLoggerService } from '../../../core/logger/logger.service';
 import { askGateway, isGatewayError } from './gateway/ask-gateway';
-import {
-  GatewayRejectedError,
-  GatewayUnavailableError,
-} from './gateway/payment-gateway';
+import { GatewayUnavailableError } from './gateway/payment-gateway';
 import { PaymentGateways } from './gateway/payment-gateways';
 import { PaymentAccounts } from './payment-accounts';
 import { payUrl } from './payment-notices';
 import {
+  MANUAL_REFUND,
   type PaymentRecord,
   PaymentsStore,
   type ReservationMoney,
@@ -38,7 +36,7 @@ import {
   WAIVED,
 } from './payments.store';
 import { dueFee, FEE_CLAIM_MS, hadMoney, MIN_CHARGE_MINOR } from './settlement';
-import { claimEndMs, Settlement } from './settlement.service';
+import { claimEndMs, manualRefundKey, Settlement } from './settlement.service';
 
 const LIVE_FEE = ['pending', 'requires_action', 'processing', 'succeeded'];
 
@@ -229,7 +227,6 @@ export class ReservationPayments {
     });
     if (!found) throw notFound('NOT_FOUND');
     const money = await this.get(store, found.reservationId);
-    const key = `manual:${input.id}`;
     const isNew = await this.transaction.run(async (tx) => {
       // 2 人が同時に返しても、合わせて受け取った額を越えない
       await this.ledger.lockStore(tx, store.storeId);
@@ -270,7 +267,7 @@ export class ReservationPayments {
         data: {
           id: input.id,
           payment_id: paymentId,
-          idempotency_key: key,
+          idempotency_key: `${MANUAL_REFUND}${input.id}`,
           amount_minor: input.amountMinor,
           status: 'pending',
           reason: input.reason,
@@ -278,6 +275,14 @@ export class ReservationPayments {
         },
         select: { id: true },
       });
+      // 受け付けた直後に止まっても、見回りが続きから送る
+      await this.store.noteOperation(
+        paymentId,
+        'refund',
+        manualRefundKey(paymentId, input.id),
+        { amountMinor: input.amountMinor, requestedBy: this.userId() },
+        tx,
+      );
       await this.audit.record(tx, {
         organizationId: store.organizationId,
         storeId: store.storeId,
@@ -302,33 +307,11 @@ export class ReservationPayments {
     payment: PaymentRecord,
     input: RefundInput,
   ): Promise<void> {
-    const key = `pay_${payment.id}:refund:${input.id}`;
-    await this.store.noteOperation(payment.id, 'refund', key, {
-      amountMinor: input.amountMinor,
-      requestedBy: this.userId(),
-    });
     try {
-      await this.settlement.refund(payment, {
-        refundId: input.id,
-        amountMinor: input.amountMinor,
-        idempotencyKey: key,
-      });
-      await this.store.finishOperation(key, { status: 'done' });
+      await this.settlement.sendRefund(payment, input);
     } catch (error) {
       // つながらなかっただけなら、見回りが同じ鍵で送り直す
-      if (!(error instanceof GatewayRejectedError)) {
-        if (error instanceof GatewayUnavailableError) return;
-        throw error;
-      }
-      await this.store.finishOperation(key, {
-        status: 'failed',
-        code: error.reason,
-      });
-      await this.transaction.db.refunds.update({
-        where: { id: input.id },
-        data: { status: 'failed', updated_at: new Date(Date.now()) },
-        select: { id: true },
-      });
+      if (!(error instanceof GatewayUnavailableError)) throw error;
     }
   }
 

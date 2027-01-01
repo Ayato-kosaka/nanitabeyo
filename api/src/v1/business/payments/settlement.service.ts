@@ -33,6 +33,7 @@ import {
   RETRY_AFTER_MS,
   toFacts,
   WAIVED,
+  type WaitingRefund,
 } from './payments.store';
 import {
   dueFee,
@@ -636,6 +637,8 @@ export class Settlement {
     keepMinor: number,
     by: 'guest' | 'store',
   ): Promise<boolean> {
+    // 店が頼んだ返金の結果が分からないまま額を決めると、合わせて返しすぎる
+    if (await this.resumeRefunds(main)) return true;
     const target = main.capturedMinor - keepMinor;
     const amountMinor = target - main.refundedMinor;
     const key = `${main.refundedMinor}-${target}`;
@@ -812,20 +815,66 @@ export class Settlement {
     throw new GatewayUnavailableError('ROW_BUSY');
   }
 
-  /** 店の人が選んだ返金。断られたら GatewayRejectedError のまま投げる */
-  async refund(
-    payment: PaymentRecord,
-    input: { refundId: string; amountMinor: number; idempotencyKey: string },
+  /**
+   * 店の人が選んだ返金を頼む。断られたら、行を «失敗» にする。
+   * `isResend` は、返事を受け取れていない返金を送り直すとき。決済会社は鍵を 1 日ほどで忘れるので、
+   * 先に «いまの姿» を取り直す（返事だけが届かなかった返金を、2 回返さない）
+   */
+  async sendRefund(
+    payment: Pick<PaymentRecord, 'id' | 'storeId' | 'reservationId'>,
+    { id, amountMinor }: WaitingRefund,
+    { isResend = false } = {},
   ): Promise<void> {
-    // 版は頼む前に読む。後から読むと、その間に終わった別の返金の合計を、古い返事で消す
-    const latest = (await this.store.find({ id: payment.id }))!;
-    const intent = await this.gateways.of(payment.provider).refund({
-      accountId: payment.accountId,
-      kind: 'payment',
-      id: payment.intentId!,
-      ...input,
-    });
-    if (!(await this.apply(latest, intent))) await this.refresh(payment.id);
+    const key = manualRefundKey(payment.id, id);
+    try {
+      if (isResend) {
+        await this.store.noteOperation(payment.id, 'refund', key, {
+          amountMinor,
+        });
+        await this.refresh(payment.id);
+      }
+      const waiting = await this.store.waitingRefunds(payment.id);
+      if (waiting.some((refund) => refund.id === id)) {
+        // 版は頼む前に読む。後から読むと、その間に終わった別の返金の合計を、古い返事で消す
+        const latest = (await this.store.find({ id: payment.id }))!;
+        const intent = await this.gateways.of(latest.provider).refund({
+          accountId: latest.accountId,
+          kind: 'payment',
+          id: latest.intentId!,
+          refundId: id,
+          amountMinor,
+          idempotencyKey: key,
+        });
+        if (!(await this.apply(latest, intent))) await this.refresh(latest.id);
+      }
+      await this.store.finishOperation(key, { status: 'done' });
+    } catch (error) {
+      if (!(error instanceof GatewayRejectedError)) throw error;
+      const { reason } = error;
+      await this.commit(payment.storeId, async (tx) => {
+        const isRefused = await this.store.refuseRefund(tx, id);
+        await this.store.finishOperation(
+          key,
+          isRefused ? { status: 'failed', code: reason } : { status: 'done' },
+          tx,
+        );
+        // 送り直すときは、店の人がもう画面を見ていない
+        return isRefused && isResend
+          ? [await this.notices.askStore(tx, payment, 'refund_failed')]
+          : [];
+      });
+    }
+  }
+
+  /** 店の人が選んだ返金のうち、返事を受け取れていないものを送り直す。1 件も無ければ false */
+  async resumeRefunds(
+    payment: Pick<PaymentRecord, 'id' | 'storeId' | 'reservationId'>,
+  ): Promise<boolean> {
+    const waiting = await this.store.waitingRefunds(payment.id);
+    for (const refund of waiting) {
+      await this.sendRefund(payment, refund, { isResend: true });
+    }
+    return waiting.length > 0;
   }
 
   private async cancelFee(
@@ -942,6 +991,8 @@ export const tagsOf = (record: PaymentRecord): PaymentTags => ({
   storeId: record.storeId,
 });
 const chargeKey = (fee: Pick<PaymentRecord, 'id'>) => `pay_${fee.id}:create`;
+export const manualRefundKey = (paymentId: string, refundId: string) =>
+  `pay_${paymentId}:refund:${refundId}`;
 const LINK_EXPIRED = { status: 'failed', failure_code: 'link_expired' };
 const isOpen = ({ status }: Pick<PaymentRecord, 'status'>) =>
   OPEN_STATUSES.includes(status);

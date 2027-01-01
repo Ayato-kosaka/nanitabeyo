@@ -113,6 +113,9 @@ export class PaymentJobs {
   private async recheck(reservationId: string): Promise<boolean> {
     try {
       const money = await this.store.load(reservationId);
+      for (const payment of money?.payments ?? []) {
+        await this.settlement.resumeRefunds(payment);
+      }
       const waiting = [money?.main, money?.fee].find(
         (row) =>
           row?.intentId &&
