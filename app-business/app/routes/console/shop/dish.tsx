@@ -120,6 +120,8 @@ export default function DishScreen() {
 type Conflict = { theirs: ItemDraft; lockNo: number; fields: DraftField[] };
 /** 登録・保存した後の動作 */
 type After = "leave" | "next";
+/** «お客様に公開する» の切り替え。画面の上部の状態の表示から移動する */
+const PUBLISHED_FIELD_ID = "dish-published";
 /** 保存していない変更がある間に選択した、画面を離れる操作 */
 type Leaving = "copy" | "remove";
 
@@ -375,11 +377,18 @@ function DishForm({
 			]}
 		/>
 	);
+	/** 狭い幅で «お客様への表示» を開いている間は、先に入力の欄を表示する */
+	const showPublished = () => {
+		setView("form");
+		requestAnimationFrame(() => focusFieldIn(PUBLISHED_FIELD_ID));
+	};
 	const info = (
 		<Panel
 			title={t("info")}
 			aside={
-				<Switch label={t("published")} checked={draft.isPublished} onChange={(isPublished) => set({ isPublished })} />
+				<div id={PUBLISHED_FIELD_ID}>
+					<Switch label={t("published")} checked={draft.isPublished} onChange={(isPublished) => set({ isPublished })} />
+				</div>
 			}>
 			<div className="flex flex-col gap-5">
 				<div className="grid items-start gap-5 @min-[560px]:grid-cols-2 @min-[800px]:grid-cols-1 @min-[960px]:grid-cols-2 has-[[data-wide]]:grid-cols-1!">
@@ -435,7 +444,12 @@ function DishForm({
 			isDemo={isDemo}
 			actions={
 				item && (
-					<StockField item={item} servingSlots={draft.servingSlots} serviceDate={catalog.serviceDate} editor={editor}>
+					<StockField
+						item={item}
+						servingSlots={draft.servingSlots}
+						serviceDate={catalog.serviceDate}
+						editor={editor}
+						onShowListing={showPublished}>
 						{more}
 					</StockField>
 				)

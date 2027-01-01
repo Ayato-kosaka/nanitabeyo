@@ -1,5 +1,5 @@
 import { nfkc, toKatakana } from "@shared/domain/import/text";
-import type { MenuItem, ServingSlot } from "@shared/domain/menu";
+import { SERVING_SLOTS, type MenuItem, type ServingSlot } from "@shared/domain/menu";
 import { formatMoney } from "@shared/domain/paymentPolicy";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import { getLocale, type Translate } from "../../lib/i18n";
@@ -52,16 +52,27 @@ export function backDayText(serviceDate: string, nowMs: number, timeZone: string
 	if (day === calendarDate) return t("dayToday", { date });
 	return day === addDays(calendarDate, 1) ? t("dayTomorrow", { date }) : date;
 }
-/** 売り切れの対象（target）と、販売中に戻る時点（until）。販売中の料理は null */
-export function soldOutText(
+/**
+ * 販売状況の文。parts は時間帯ごとの状態、until は販売中に戻る時点。
+ * 一方の時間帯だけの売り切れでは、もう一方が販売中であることも示す（書かないと、料理の全体が売り切れに見える）
+ */
+export function stockTexts(
 	item: Parameters<typeof stockChoiceOf>[0],
 	backDay: string,
 	t: T,
-): { target: string; until: string } | null {
+): { parts: readonly { text: string; isSoldOut: boolean }[]; until: string | null } {
 	const choice = stockChoiceOf(item);
-	if (choice === "available") return null;
+	if (choice === "available") return { parts: [{ text: t("stockNow_available"), isSoldOut: false }], until: null };
+	if (choice === "lunch" || choice === "dinner")
+		return {
+			parts: SERVING_SLOTS.map((slot) => ({
+				text: t(slot === choice ? `soldOutNow_${slot}` : `onSaleNow_${slot}`),
+				isSoldOut: slot === choice,
+			})),
+			until: t(`soldOutBack_${choice}`, { date: backDay }),
+		};
 	return {
-		target: t(`soldOutNow_${choice}`),
+		parts: [{ text: t(`soldOutNow_${choice}`), isSoldOut: true }],
 		until: choice === "until_back" ? t("soldOutStays") : t("soldOutBack", { date: backDay }),
 	};
 }

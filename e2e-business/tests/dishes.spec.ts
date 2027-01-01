@@ -191,7 +191,7 @@ test.describe("料理の編集", () => {
 	const openStock = (page: Page) => page.getByRole("button", { name: /^売り切れ(にする|を変更する)$/ }).click();
 	const markSoldOut = async (page: Page, name: string) => {
 		await openStock(page);
-		await page.getByRole("menuitem", { name, exact: true }).click();
+		await page.getByRole("menuitem", { name: new RegExp(`^${name}`) }).click();
 	};
 	/** 公開と販売の状態の 1 行 */
 	const stockState = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
@@ -307,17 +307,17 @@ test.describe("料理の編集", () => {
 		await expect(stockState(page, "公開中・販売中")).toBeVisible();
 		await openStock(page);
 		await expect(page.getByText("選択すると、保存しなくてもお客様への表示に反映されます")).toBeVisible();
+		// 選択する前に、いつ販売中に戻るかを確認できる
 		await expect(page.getByRole("menuitem")).toHaveText([
-			"本日は売り切れ",
-			"本日のランチだけ売り切れ",
-			"本日のディナーだけ売り切れ",
-			"再開するまで売り切れ",
+			"本日は売り切れ明日 12/25（金）に自動で販売中に戻ります",
+			"本日のランチだけ売り切れ明日 12/25（金）に自動で販売中に戻ります",
+			"本日のディナーだけ売り切れ明日 12/25（金）に自動で販売中に戻ります",
+			"再開するまで売り切れ自動では販売中に戻りません",
 		]);
 		await page.getByRole("menuitem", { name: "本日のランチだけ売り切れ" }).click();
 		await expect(toast(page, soldOut("鶏の唐揚げのランチを売り切れにしました"))).toBeVisible();
-		await expect(
-			stockState(page, `${soldOut("ランチは売り切れです。")}明日 12/25（金）に販売中に戻ります`),
-		).toBeVisible();
+		const state = stockState(page, soldOut("公開中・ランチは売り切れ・ディナーは販売中"));
+		await expect(state.getByText("ランチは明日 12/25（金）に販売中に戻ります")).toBeVisible();
 		await expect.poll(stock).toEqual(["available", "lunch"]);
 		await page.getByRole("button", { name: "元に戻す" }).click();
 		await expect.poll(stock).toEqual(["available"]);
@@ -350,13 +350,13 @@ test.describe("料理の編集", () => {
 		).toBeVisible();
 		await expect(stockState(page, "公開中・販売中")).toBeVisible();
 		await markSoldOut(page, "本日は売り切れ");
-		await expect(stockState(page, soldOut("本日は売り切れです。"))).toBeVisible();
+		await expect(stockState(page, soldOut("公開中・本日は売り切れ"))).toBeVisible();
 		dishes.failOnce(/^POST \/menu-items\/stock$/, { status: 500, code: "INTERNAL" });
 		await page.getByRole("button", { name: "販売中に戻す" }).click();
 		await expect(
 			toast(page, new RegExp(`^${soldOut("鶏の唐揚げを販売中に戻せませんでした。売り切れのままです。")}`)),
 		).toBeVisible();
-		await expect(stockState(page, soldOut("本日は売り切れです。"))).toBeVisible();
+		await expect(stockState(page, soldOut("公開中・本日は売り切れ"))).toBeVisible();
 	});
 
 	test("ランチだけからディナーだけへの変更が途中で失敗した場合は、保存されている状態を表示する", async ({
@@ -370,13 +370,13 @@ test.describe("料理の編集", () => {
 		// ディナーの売り切れは保存され、ランチの解除だけが失敗している
 		await expect.poll(() => dishes.item(KARAAGE).stock).toBe("today");
 		await expect(toast(page, /途中までしか変更できませんでした/)).toBeVisible();
-		await expect(stockState(page, soldOut("本日は売り切れです。"))).toBeVisible();
+		await expect(stockState(page, soldOut("公開中・本日は売り切れ"))).toBeVisible();
 	});
 
 	test("ディナーのみの料理では、ランチの価格と、時間帯だけの売り切れを選択できない", async ({ page }) => {
 		await openKaraage(page, { servingSlots: ["dinner"] });
 		await openStock(page);
-		await expect(page.getByRole("menuitem")).toHaveText(["本日は売り切れ", "再開するまで売り切れ"]);
+		await expect(page.getByRole("menuitem")).toHaveText([/^本日は売り切れ/, /^再開するまで売り切れ/]);
 		await page.keyboard.press("Escape");
 		await expect(page.getByRole("button", { name: "ランチの価格を追加する" })).toHaveCount(0);
 		// ランチにも提供する変更を保存すると、選択できることを示す
@@ -671,7 +671,7 @@ test.describe("料理の編集", () => {
 
 	test("ランチの価格とランチだけの売り切れがある料理でも、配置が崩れず、読み上げに対応する", async ({ page }) => {
 		await openKaraage(page, { lunchPriceAmount: 580, soldOutSlots: ["lunch"] });
-		await expect(stockState(page, soldOut("ランチは売り切れです。"))).toBeVisible();
+		await expect(stockState(page, soldOut("公開中・ランチは売り切れ"))).toBeVisible();
 		await expectTidy(page);
 		await expectAccessible(page);
 	});
