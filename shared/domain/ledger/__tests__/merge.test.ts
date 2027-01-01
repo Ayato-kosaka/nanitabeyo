@@ -50,8 +50,9 @@ function other(
 	state: LedgerState,
 	time: string,
 	command: LedgerCommand,
+	extra: Partial<LedgerContext> = {},
 ): { state: LedgerState; history: LedgerEvent[] } {
-	const result = decide(state, command, online(time));
+	const result = decide(state, command, online(time, extra));
 	assert.ok(result.ok);
 	return { state: result.state, history: [...result.events] };
 }
@@ -99,6 +100,41 @@ test("同じ項目を別の値に直した: 後の操作を採り、採らなか
 		merge(now.state, update("a", { partySize: 3 }, { partySize: 2 }), replay("12:20")).line,
 		"merged:fields_merged",
 	);
+});
+
+// #2364 保存がサーバーに届く前に自動の結び付けが確定すると、来店の履歴とアレルギーが別の顧客のものになっていた
+test("自動で結び付けた顧客とは «ぶつかった» にせず、担当者が選んだ顧客を採る", () => {
+	const system = (name: string) => ({ actor: { kind: "system", id: null, name } }) as const;
+	const pick = (guestId: string | null) => ({ type: "reservation.update", id: "a", changes: { guestId } }) as const;
+	const linked = other(base, "12:10", pick("g-auto"), system("guest_link"));
+	const mine = update("a", { guestId: "g-mine", guestName: "山口" }, { guestId: null, guestName: "客" });
+	for (const ctx of [replay, online]) {
+		for (const time of ["12:05", "12:20"]) {
+			const result = merge(linked.state, mine, ctx(time, { history: linked.history }));
+			const { guestId, guestName } = result.state.reservations.a;
+			assert.deepEqual([result.line, guestId, guestName], ["merged:fields_merged", "g-mine", "山口"]);
+			assert.deepEqual(openInbox(result.state), []);
+		}
+	}
+
+	// ほかの自動の処理と、ほかの人が選んだ顧客とは、これまでどおり押した順で決めて人に聞く
+	for (const now of [
+		other(base, "12:10", pick("g-other"), system("import")),
+		other(linked.state, "12:15", pick("g-other")),
+	]) {
+		const history = [...(now.state.reservations.a.lockNo === 2 ? linked.history : []), ...now.history];
+		const result = merge(now.state, mine, replay("12:05", { history }));
+		assert.deepEqual([result.line, result.state.reservations.a.guestId], ["conflict:field_conflict", "g-other"]);
+	}
+
+	// ほかの人が顧客を外した後に自動で結び付いた。«後か» は、人どうしの押した順で決める
+	const chosen = run(base, pick("g-old")).state;
+	const cleared = other(chosen, "12:10", pick(null));
+	const relinked = other(cleared.state, "12:30", pick("g-auto"), system("guest_link"));
+	const history = [...cleared.history, ...relinked.history];
+	const again = update("a", { guestId: "g-mine" }, { guestId: "g-old" }, 1);
+	const picked = (time: string) => merge(relinked.state, again, replay(time, { history })).state.reservations.a.guestId;
+	assert.deepEqual([picked("12:20"), picked("12:05")], ["g-mine", "g-auto"]);
 });
 
 test("個人情報がぶつかったとき、受信箱には値を入れない", () => {
