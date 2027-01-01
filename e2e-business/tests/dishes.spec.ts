@@ -604,6 +604,107 @@ test.describe("料理の編集", () => {
 		expect(sent(dishes, "PATCH")).toHaveLength(0);
 	});
 
+	test("公開していない料理は、販売中と示さない。状態から、公開の切り替えへ移動できる", async ({ page }, {
+		project,
+	}) => {
+		const { dishes } = await openKaraage(page, { isPublished: false });
+		const state = stockState(page, "非公開（お客様には表示されません）");
+		await expect(state).toBeVisible();
+		await expect(state).not.toContainText("販売中");
+		await showPreview(page, project.name);
+		await page.getByRole("button", { name: "非公開（お客様には表示されません）（公開の設定へ移動する）" }).click();
+		const published = page.getByRole("switch", { name: "お客様に公開する" });
+		await expect(published).toBeFocused();
+		await expect(published).toBeInViewport();
+		await markSoldOut(page, "本日のランチだけ売り切れ");
+		await expect(state).toContainText(soldOut("・ランチは売り切れ"));
+		await expect(state).not.toContainText("ディナーは販売中");
+		expect(dishes.item(KARAAGE).isPublished).toBe(false);
+	});
+
+	test("任意の項目は、閉じている間だけ設定した内容を示す。アレルギーの未確認を常に示す", async ({ page }) => {
+		await openKaraage(page, { servingSlots: [], description: "もも肉を使用" });
+		const details = page.getByText("説明・アレルギー・持ち帰りなど");
+		const summary = page.getByText(/^アレルギー: 未確認／/);
+		await expect(summary).toBeVisible();
+		await details.click();
+		await expect(summary).toBeHidden();
+		// 説明と見出しは、1 回開くだけで入力できる
+		await expect(page.getByRole("textbox", { name: "説明", exact: true })).toBeVisible();
+		await expect(page.getByRole("combobox", { name: "見出し" })).toBeVisible();
+		const unchecked = page.getByText("未確認", { exact: true }).filter({ visible: true });
+		await expect(unchecked).toHaveCount(1);
+		// 終日の料理では、時間帯を限定しないサイズ・追加を «終日» と示す
+		await page.getByText("サイズ・追加", { exact: true }).click();
+		await page.getByRole("button", { name: "サイズ・追加を登録する" }).click();
+		await expect(page.getByRole("combobox", { name: "提供する時間帯 1" }).locator("option")).toHaveText([
+			"終日",
+			"ランチのみ",
+			"ディナーのみ",
+		]);
+		await expectTidy(page);
+		await expectAccessible(page);
+	});
+
+	test("ほかの担当者が削除した料理を保存した場合は、削除されたことを示し、入力が残ったと案内しない", async ({
+		page,
+		guard,
+	}) => {
+		guard.allow(NETWORK_NOISE);
+		const { dishes } = await openKaraage(page, { lunchPriceAmount: 580 });
+		await lunchPrice(page).fill("600");
+		dishes.removeByOthers(dishes.item(KARAAGE).id);
+		await save(page);
+		await expect(toast(page, "ほかの担当者が削除したため、鶏の唐揚げを保存できませんでした。")).toBeVisible();
+		await expect(page.getByText("入力した内容は残っています")).toHaveCount(0);
+		await expect(page.getByText("この料理は見つかりません")).toBeVisible();
+	});
+
+	test("ほかの担当者の変更を読み直せない場合は、送信を繰り返さず、保存できなかったことを示す", async ({
+		page,
+		guard,
+	}) => {
+		guard.allow(NETWORK_NOISE);
+		guard.allow(/ERR_CONNECTION_RESET/);
+		const { dishes } = await openKaraage(page, { lunchPriceAmount: 580 });
+		let sentCount = 0;
+		await page.route("**/menu-items", (route) => {
+			if (route.request().method() === "GET") return route.abort("connectionreset");
+			sentCount += 1;
+			return route.fallback();
+		});
+		dishes.editByOthers(dishes.item(KARAAGE).id, { description: "もも肉を使用" });
+		await lunchPrice(page).fill("600");
+		await save(page);
+		await expect(
+			toast(page, "鶏の唐揚げを保存できませんでした。入力した内容は残っています。しばらくしてから、再度お試しください"),
+		).toBeVisible({ timeout: 30_000 });
+		await expect(lunchPrice(page)).toHaveValue("600");
+		await expect(saveButton(page)).toBeEnabled();
+		expect(sentCount).toBe(1);
+	});
+
+	test("元に戻す操作に失敗した場合は、現在の状態を示す", async ({ page, guard }) => {
+		guard.allow(NETWORK_NOISE);
+		const { dishes, go } = await openKaraage(page, { lunchPriceAmount: 580 });
+		const { id } = dishes.item(KARAAGE);
+		await lunchPrice(page).fill("600");
+		await save(page);
+		const undo = page.getByRole("button", { name: "元に戻す" });
+		await undo.waitFor();
+		dishes.failOnce(/^PATCH \/menu-items$/, { status: 500, code: "INTERNAL" });
+		await undo.click();
+		await expect(toast(page, /^鶏の唐揚げを元に戻せませんでした。変更した内容のままです。/)).toBeVisible();
+		expect(dishes.item(KARAAGE).lunchPriceAmount).toBe(600);
+		await go(`/menus/${id}`);
+		await page.getByRole("button", { name: "その他の操作" }).click();
+		await page.getByRole("menuitem", { name: /^削除する/ }).click();
+		await undo.waitFor();
+		dishes.failOnce(/^PATCH \/menu-items$/, { status: 500, code: "INTERNAL" });
+		await undo.click();
+		await expect(toast(page, /^鶏の唐揚げを元に戻せませんでした。削除されたままです。/)).toBeVisible();
+	});
+
 	test("保存の間は、保存していることを示し、取り消しの操作も選択できない", async ({ page }) => {
 		const { dishes } = await openKaraage(page, { lunchPriceAmount: 580 });
 		let release = () => {};
@@ -809,6 +910,66 @@ test.describe("この料理の投稿", () => {
 		await expect(toast(page, "投稿を関連付けました")).toBeVisible();
 		await expect(page.getByRole("button", { name: "2件目の投稿を削除する" })).toBeVisible();
 		await expect(page.getByRole("button", { name: "元に戻す" })).toHaveCount(0);
+	});
+
+	/** 写真・動画の欄から、SNS の投稿を追加する。料理を保存するまでは登録しない */
+	const addSnsPost = async (page: Page) => {
+		await page.getByRole("button", { name: "SNSの投稿を追加する" }).click();
+		const dialog = page.getByRole("dialog", { name: "SNSの投稿を追加する" });
+		await dialog.getByRole("textbox").fill("https://www.instagram.com/p/new/");
+		await dialog.getByRole("button").last().click();
+		await dialog.getByRole("button", { name: "この投稿を追加する" }).click();
+	};
+	const pendingPosts = (page: Page) =>
+		page.getByRole("region", { name: "保存時に「この料理の投稿」へ追加するSNSの投稿" }).getByRole("listitem");
+
+	test("SNSの投稿だけを追加して保存した場合も、保存の結果を示す。元に戻せないため、取り消しを案内しない", async ({
+		page,
+	}) => {
+		const { dishes, go } = await openShop(page, 12);
+		await go(`/menus/${dishes.item("鶏の唐揚げ").id}`);
+		await addSnsPost(page);
+		await expect(pendingPosts(page)).toHaveCount(1);
+		expect(dishes.received.filter(({ path }) => path === "/videos")).toHaveLength(0);
+		await page.getByRole("button", { name: "保存する", exact: true }).click();
+		await expect(toast(page, "鶏の唐揚げを保存しました")).toBeVisible();
+		await expect(page.getByRole("button", { name: "元に戻す" })).toHaveCount(0);
+		await expect(page).toHaveURL(/\/menus(\?|$)/);
+		expect(dishes.received.map(({ method, path }) => `${method} ${path}`)).toEqual([
+			"POST /videos/preview",
+			"POST /videos",
+		]);
+	});
+
+	test("SNSの投稿を追加できなかった場合は、入力した投稿を残し、保存できた項目と区別して示す", async ({
+		page,
+		guard,
+	}) => {
+		guard.allow(NETWORK_NOISE);
+		const { dishes, go } = await openShop(page, 12);
+		await go(`/menus/${dishes.item("鶏の唐揚げ").id}`);
+		const save = () => page.getByRole("button", { name: "保存する", exact: true }).click();
+		const fail = () => dishes.failOnce(/^POST \/videos$/, { status: 500, code: "INTERNAL" });
+		await addSnsPost(page);
+		fail();
+		await save();
+		await expect(
+			toast(page, /^鶏の唐揚げにSNSの投稿を追加できませんでした。入力した投稿は残っています。/),
+		).toBeVisible();
+		await expect(pendingPosts(page)).toHaveCount(1);
+		await page.getByLabel("価格", { exact: true }).fill("700");
+		fail();
+		await save();
+		await expect(
+			toast(page, /^鶏の唐揚げは保存しましたが、SNSの投稿を追加できませんでした。入力した投稿は残っています。/),
+		).toBeVisible();
+		await expect(pendingPosts(page)).toHaveCount(1);
+		expect(dishes.item("鶏の唐揚げ").priceAmount).toBe(700);
+		await save();
+		await expect(toast(page, "鶏の唐揚げを保存しました")).toBeVisible();
+		await expect(page).toHaveURL(/\/menus(\?|$)/);
+		// 保存済みの価格を、再び送信しない
+		expect(dishes.received.filter(({ method }) => method === "PATCH")).toHaveLength(1);
 	});
 
 	test("投稿の操作に失敗した場合は、現在の状態を示す", async ({ page, guard }) => {

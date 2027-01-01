@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
-import { useMenuAccess, useMenuCatalog, useMenuEditor } from "../../../features/menus/api";
+import { menuKeys, useMenuAccess, useMenuCatalog, useMenuEditor } from "../../../features/menus/api";
 import { CategoryField } from "../../../features/menus/CategoryField";
 import { CategoryMove } from "../../../features/menus/CategoryMove";
 import { ConflictNotice } from "../../../features/menus/ConflictNotice";
@@ -37,6 +37,8 @@ import { PendingPosts, SnsPostButton } from "../../../features/menus/SnsPosts";
 import { StockField } from "../../../features/menus/StockField";
 import { money, pricesText } from "../../../features/menus/text";
 import { readItemPostCounts } from "../../../features/menus/useItemPosts";
+import { failureAfter } from "../../../features/photos/failure";
+import { failureMessages } from "../../../features/photos/messages";
 import { useWrite } from "../../../features/photos/useWrite";
 import { isApiError } from "../../../lib/api";
 import { cx } from "../../../lib/cx";
@@ -143,6 +145,7 @@ function DishForm({
 	onNext: (like: ItemDraft) => void;
 }) {
 	const t = useT(menuMessages);
+	const failure = useT(failureMessages);
 	const { store } = useStore();
 	const { isDemo } = useMenuAccess();
 	const client = useQueryClient();
@@ -222,15 +225,17 @@ function DishForm({
 		}));
 		focusFirstInvalid("main");
 	};
-	/** SNS の投稿を、保存した料理に関連付けて登録する */
-	const addPosts = async (itemId: string) => {
-		let isFailed = false;
-		for (const { url } of posts) {
-			const body = { url, menuItemIds: [itemId], dishCategoryId: draft.dishCategory?.id };
-			isFailed = !(await write("POST", "/videos", body)).ok || isFailed;
+	/** SNS の投稿を、保存した料理に関連付けて登録する。failed は失敗の文。登録できなかった投稿を返す */
+	const addPosts = async (itemId: string, failed: string): Promise<VideoPreview[]> => {
+		if (posts.length === 0) return [];
+		const left: VideoPreview[] = [];
+		for (const post of posts) {
+			const body = { url: post.url, menuItemIds: [itemId], dishCategoryId: draft.dishCategory?.id };
+			if (!(await write("POST", "/videos", body, [], failed)).ok) left.push(post);
 		}
-		if (posts.length > 0) await client.invalidateQueries({ queryKey: ["videos", store.id] });
-		if (isFailed) showToast({ message: t("snsFailed"), tone: "failed" });
+		await client.invalidateQueries({ queryKey: ["videos", store.id] });
+		await client.invalidateQueries({ queryKey: menuKeys.posts(store.id, itemId) });
+		return left;
 	};
 
 	const add = async (after: After) => {
@@ -246,7 +251,7 @@ function DishForm({
 		const result = await editor.addItems([row], ["MENU_VIDEO_INVALID"], failed);
 		if (!result.ok) return showVideoProblem(result.error);
 		showToast({ message: t(draft.isPublished ? "added" : "addedDraft", { name: row.name }) });
-		await addPosts(newId.current);
+		await addPosts(newId.current, t("snsFailedAdded", { name: row.name }));
 		if (after === "next") onNext(draft);
 		else leave();
 	};
@@ -256,8 +261,10 @@ function DishForm({
 		sent: readonly DraftField[] = fields,
 		version = lockNo.current,
 	): Promise<void> => {
+		const name = draft.name.trim();
+		const failed = t("saveFailed", { name });
+		let saved: MenuItem | undefined;
 		if (sent.length > 0) {
-			const name = draft.name.trim();
 			const from = sent.includes("category") ? current.dishCategory : null;
 			const counts = from && (await readItemPostCounts(client, store.id, current));
 			/** 価格を変更した場合は保存した価格を、種類を変更した場合は変更前の種類に残った件数を示す */
@@ -273,14 +280,17 @@ function DishForm({
 				return t("saved", { name });
 			};
 			const edit = { item: { ...current, lockNo: version }, set: changeOf(draft, sent) };
-			const quietCodes = ["EDITED_BY_OTHERS", "MENU_VIDEO_INVALID"];
-			const result = await editor.saveItems([edit], messageOf, quietCodes, t("saveFailed", { name }));
+			const quietCodes = ["EDITED_BY_OTHERS", "NOT_FOUND", "MENU_VIDEO_INVALID"];
+			const result = await editor.saveItems([edit], messageOf, quietCodes, failed);
 			if (!result.ok) {
-				if (!isApiError(result.error) || result.error.code !== "EDITED_BY_OTHERS")
-					return showVideoProblem(result.error);
+				const code = isApiError(result.error) ? result.error.code : null;
+				if (code !== "EDITED_BY_OTHERS" && code !== "NOT_FOUND") return showVideoProblem(result.error);
 				const latest = await editor.latest(current.id);
-				// 削除されていれば、一覧の読み直しで «見つかりません» の表示に変わる
-				if (!latest) return;
+				// 削除された料理は、一覧の読み直しで «見つかりません» の表示に変わり、入力した内容は残らない
+				if (!latest) return showToast({ message: t("saveGone", { name }), tone: "failed", isMarked: true });
+				// 読み直しに失敗すると、送信した版と同じ料理が返る。同じ内容を繰り返し送信しない
+				if (code === "NOT_FOUND" || latest.lockNo === version)
+					return showToast({ message: failureAfter(failed, null, failure), tone: "failed", isMarked: true });
 				const theirs = draftOf(latest);
 				const clashing = clashingFields(fields, changedFields(before, theirs));
 				// 別々の項目を変更しただけであれば、確認せずに両方を残す
@@ -289,8 +299,22 @@ function DishForm({
 				document.getElementById("main")?.scrollTo({ top: 0 });
 				return;
 			}
+			saved = result.data.items[0];
 		}
-		await addPosts(current.id);
+		const left = await addPosts(current.id, t(saved ? "snsFailedSaved" : "snsFailedOnly", { name }));
+		if (left.length > 0) {
+			// 入力した投稿を残し、この画面から再度追加できるようにする。保存した項目は、変更として扱わない
+			setPosts(left);
+			if (!saved) return;
+			lockNo.current = saved.lockNo;
+			const next = draftOf(saved);
+			setBefore(next);
+			// 保存の間に入力した内容は、保存していない変更として残す
+			setDraft((current) => withFields(next, current, changedFields(draft, current)));
+			return;
+		}
+		// 投稿だけを追加した場合は、料理の保存の通知が無い。追加した投稿は元に戻せないため、«元に戻す» を付けない
+		if (!saved) showToast({ message: t("saved", { name }) });
 		leave();
 	};
 	const run = async (after: After) => {
@@ -454,7 +478,7 @@ function DishForm({
 			}>
 			<div
 				ref={top}
-				className="@container [&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+16px)] max-md:[&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+72px+env(safe-area-inset-bottom))]">
+				className="@container [&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+16px)] max-md:[&_*]:scroll-mb-[calc(var(--action-bar-h,120px)+72px+env(safe-area-inset-bottom))]">
 				{!catalog.canPublish && (
 					<div className="pb-4">
 						<Notice tone="warn" action={<LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>}>
@@ -552,12 +576,7 @@ function DishForm({
 						</ul>
 					)}
 					{(item || isBusy) && (
-						<p
-							role="status"
-							className={cx(
-								"min-w-0 flex-1 text-note text-ink-2",
-								waiting ? "max-md:basis-full" : !isSaving && "max-md:sr-only",
-							)}>
+						<p role="status" className="min-w-0 flex-1 text-note text-ink-2 max-md:basis-full">
 							{t(waiting ? "waitMedia" : isSaving ? "saving" : "hasChanges")}
 						</p>
 					)}

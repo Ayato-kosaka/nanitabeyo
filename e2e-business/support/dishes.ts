@@ -240,6 +240,11 @@ export class FakeDishes {
 	editByOthers(id: string, set: Partial<MenuItem>): void {
 		this.replace((item) => (item.id === id ? { ...item, ...set, lockNo: item.lockNo + 1 } : item));
 	}
+	/** ほかの担当者が料理を削除したことにする */
+	removeByOthers(id: string): void {
+		this.deleted.push(...this.catalog.items.filter((item) => item.id === id));
+		this.catalog = { ...this.catalog, items: this.catalog.items.filter((item) => item.id !== id) };
+	}
 	item = (name: string): MenuItem => this.catalog.items.find((item) => item.name === name)!;
 	private categoryIdOf = (itemId: string): string | undefined =>
 		this.catalog.items.find(({ id }) => id === itemId)?.dishCategory?.id;
@@ -315,6 +320,14 @@ export class FakeDishes {
 			case "PATCH /menu-items": {
 				const edits = (body as UpdateItemsInput).items;
 				const known = [...this.catalog.items, ...this.deleted];
+				// 削除した料理の変更は、版の確認より先に 404 とする（api の menu-items.service.ts の assertUnchanged と同じ）
+				const isGone = edits.some(
+					({ id, set }) =>
+						!this.catalog.items.some((item) => item.id === id) &&
+						set.isDeleted !== false &&
+						!(set.isDeleted && Object.keys(set).length === 1),
+				);
+				if (isGone) return fail(404, "NOT_FOUND");
 				const isStale = edits.some(
 					({ id, lockNo }) => lockNo !== undefined && known.find((item) => item.id === id)?.lockNo !== lockNo,
 				);

@@ -226,7 +226,12 @@ export function useMenuEditor() {
 						onPress: () => {
 							// 取り消しは直後の操作で、自分の変更だけを戻す。版（lockNo）は確認しない
 							const items = edits.map(({ item, set }) => ({ id: item.id, set: previousValues(item, set) }));
-							void write<ItemsResult>("PATCH", "/menu-items", { items }).then(
+							const name = nameOf(
+								edits.map(({ item }) => item),
+								t,
+							);
+							const undoFailed = t(removed.size > 0 ? "undoRemoveFailed" : "undoFailed", { name });
+							void write<ItemsResult>("PATCH", "/menu-items", { items }, [], undoFailed).then(
 								(undone) => undone.ok && merge(undone.data.items),
 							);
 						},
