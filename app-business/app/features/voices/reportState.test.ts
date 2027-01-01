@@ -8,6 +8,7 @@ const report = (id: string, values: Partial<StoreReport> = {}): StoreReport => (
 	id,
 	field: "opening_hours",
 	proposedValue: null,
+	answeredName: null,
 	currentValue: null,
 	answer: null,
 	answeredMs: null,

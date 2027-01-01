@@ -226,6 +226,7 @@ const toReport = (row: Row): StoreReport => ({
   id: row.id,
   field: row.field as RestaurantReportField,
   proposedValue: row.proposed_value,
+  answeredName: row.store_answer_value,
   currentValue: row.field === 'name' ? row.restaurants.name : null,
   answer: row.store_answer as ReportAnswer | null,
   answeredMs: row.store_answered_at?.getTime() ?? null,

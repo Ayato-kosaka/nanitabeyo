@@ -382,6 +382,54 @@ describe('店舗の回答', () => {
     expect(JSON.stringify(seen.data)).not.toContain('運営のメモ');
   });
 
+  it('店舗が入力した店名を、回答の応答と一覧で返す。お客様が書いた店名とは区別し、運営者が替わると返さない', async () => {
+    const shop = await openShop();
+    const reportsOf = async ({ store }: { store: TestStore }) =>
+      (
+        await store.manager.call<StoreReportList>(
+          'get',
+          store.path('/voices/reports'),
+        )
+      ).data.reports;
+    const [blank, written] = [
+      await reported(shop, 'name'),
+      await reported(shop, 'name', '店名 A'),
+    ];
+    expect(await reportsOf(shop)).toMatchObject([
+      { id: blank, answeredName: null },
+      { id: written, answeredName: null },
+    ]);
+    expect(
+      (await answer(shop, blank, 'accepted', '店舗が入力した店名')).data,
+    ).toMatchObject({
+      proposedValue: null,
+      answeredName: '店舗が入力した店名',
+    });
+    await accepted(shop, written);
+    expect(await reportsOf(shop)).toMatchObject([
+      { id: written, proposedValue: '店名 A', answeredName: null },
+      { id: blank, proposedValue: null, answeredName: '店舗が入力した店名' },
+    ]);
+
+    const next = await createTestStore(api);
+    await api.db.stores.update({
+      where: { id: shop.store.storeId },
+      data: { verification_status: 'unverified' },
+    });
+    await api.db.stores.update({
+      where: { id: next.storeId },
+      data: {
+        restaurant_id: shop.restaurantId,
+        verification_status: 'verified',
+        verified_at: new Date(),
+      },
+    });
+    expect(await reportsOf({ store: next })).toMatchObject([
+      { id: blank, answer: null, answeredName: null },
+      { id: written, answer: null, answeredName: null },
+    ]);
+  });
+
   it('違う店名の報告は完了にせず、次の申請を作る。却下した場合も同じ (番号 310・311)', async () => {
     const shop = await openShop();
     const [first, same, second] = [

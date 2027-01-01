@@ -169,6 +169,7 @@ const reports = (count: number): StoreReportList => ({
 		status: index % 4 === 3 ? "actioned" : "pending",
 		createdMs: NOW_MS - 2 * DAY_MS,
 		answerByMs: NOW_MS + (index === 2 ? -1 : 5) * DAY_MS,
+		answeredName: null,
 	})),
 });
 

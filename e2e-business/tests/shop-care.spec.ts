@@ -337,6 +337,8 @@ test.describe("修正依頼", () => {
 			},
 		]);
 		const answered = section(page, "回答済み");
+		await expect(answered.getByText("申請した店舗名")).toBeVisible();
+		await expect(answered.getByText("見本酒場 本店", { exact: true })).toBeVisible();
 		await expect(answered.getByText("運営が確認しています。確認の後に反映されます。")).toBeVisible();
 		await expect(answered.getByRole("link", { name: "申請状況を確認する" })).toHaveAttribute(
 			"href",

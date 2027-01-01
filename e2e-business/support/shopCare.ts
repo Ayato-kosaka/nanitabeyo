@@ -62,6 +62,7 @@ export const reportOf = (n: number, values: Partial<StoreReport> = {}): StoreRep
 	createdMs: NOW_MS - 2 * DAY_MS,
 	answerByMs: NOW_MS + 5 * DAY_MS,
 	status: "pending",
+	answeredName: null,
 	...values,
 });
 
@@ -225,7 +226,8 @@ export class FakeCare {
 			const answer = body.answer as NonNullable<StoreReport["answer"]>;
 			const isReviewed = before.field === "name" || before.field === "closed";
 			const status = answer === "disputed" ? "rejected" : isReviewed ? "pending" : "actioned";
-			const after: StoreReport = { ...before, answer, answeredMs: NOW_MS, status };
+			const answeredName = (body.name as string | undefined) ?? null;
+			const after: StoreReport = { ...before, answer, answeredName, answeredMs: NOW_MS, status };
 			this.reports = this.reports.map((report) => (report === before ? after : report));
 			return { data: after };
 		}

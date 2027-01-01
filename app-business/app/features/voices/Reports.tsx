@@ -87,6 +87,12 @@ function Values({ report }: { report: StoreReport }) {
 					<dd className="[overflow-wrap:anywhere]">{report.currentValue}</dd>
 				</div>
 			)}
+			{report.answeredName && (
+				<div>
+					<dt className="text-note text-ink-3">{t("requestedName")}</dt>
+					<dd className="[overflow-wrap:anywhere]">{report.answeredName}</dd>
+				</div>
+			)}
 		</dl>
 	);
 }

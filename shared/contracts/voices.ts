@@ -104,6 +104,8 @@ export type StoreReport = {
 	field: RestaurantReportField;
 	/** お客様が入力した «正しい内容» */
 	proposedValue: string | null;
+	/** 店舗が回答で入力した正しい店名。お客様が店名を書いていない報告を認めた場合だけ */
+	answeredName: string | null;
 	/** 今、店のページに出ている値（店名だけ。営業時間は画面で見る） */
 	currentValue: string | null;
 	answer: ReportAnswer | null;
