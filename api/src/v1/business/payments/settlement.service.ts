@@ -31,6 +31,7 @@ import {
   PaymentsStore,
   type ReservationMoney,
   RETRY_AFTER_MS,
+  SUPERSEDED,
   toFacts,
   WAIVED,
   type WaitingRefund,
@@ -59,6 +60,8 @@ type ChargeAnswer = { intent: GatewayIntent | null; code: string | null };
 type FeeOptions = {
   requestedBy: string | null;
   reason?: string | null;
+  /** 決まりによる自動の請求。店の行を握ってから、まだ自動で請求する所かを確かめる */
+  isAutomatic?: boolean;
   waiver?: { waived_by: string | null; waived_reason: string | null };
   /** 行を作るのと同じトランザクションで書く（操作の記録） */
   alongside?: (tx: Tx, id: string) => Promise<void>;
@@ -88,9 +91,7 @@ export class Settlement {
     for (let count = 0; count < MAX_STEPS; count++) {
       const money = await this.store.load(reservationId);
       if (!money?.main) return money;
-      const { step, paymentStatus } = planSettlement(
-        toFacts(money, Date.now()),
-      );
+      const { step, paymentStatus } = planOf(money);
       if (paymentStatus !== money.reservation.paymentStatus) {
         await this.commit(money.storeId, (tx) =>
           this.notePaymentStatus(tx, reservationId),
@@ -243,7 +244,27 @@ export class Settlement {
       );
     } catch (error) {
       if (!(error instanceof GatewayRejectedError)) throw error;
-      return { intent: null, code: error.reason };
+      // 断りの理由からは、客がまだ払えるかどうかが分からない（取り消した支払いも、試し直すと断られる）。
+      // 終わった支払いなら、いまの姿を返事にする
+      const current = await this.lookAt(fee);
+      return current && isOver(current)
+        ? answerOf(current)
+        : { intent: null, code: error.reason };
+    }
+  }
+
+  /** 決済会社の «いまの姿»。まだ支払いが無い・口座の接続が切れていて見えないなら null */
+  private async lookAt(record: PaymentRecord): Promise<GatewayIntent | null> {
+    if (!record.intentId) return null;
+    try {
+      return await this.gateways.of(record.provider).retrieve({
+        accountId: record.accountId,
+        kind: kindOf(record),
+        id: record.intentId,
+      });
+    } catch (error) {
+      if (!(error instanceof GatewayRejectedError)) throw error;
+      return null;
     }
   }
 
@@ -401,7 +422,10 @@ export class Settlement {
       case 'reopen':
         return this.reopen(money, main);
       case 'charge_fee': {
-        const fee = await this.createFee(money, step.amountMinor, null);
+        const fee = await this.createFee(money, step.amountMinor, {
+          requestedBy: null,
+          isAutomatic: true,
+        });
         if (fee) await this.chargeFee(fee, money);
         return true;
       }
@@ -519,7 +543,7 @@ export class Settlement {
   ): Promise<Announce[]> {
     const money = await this.store.load(reservationId, tx);
     if (!money?.main) return [];
-    const { paymentStatus } = planSettlement(toFacts(money, Date.now()));
+    const { paymentStatus } = planOf(money);
     return [await this.note(tx, money, { paymentStatus })];
   }
 
@@ -738,6 +762,9 @@ export class Settlement {
       }
       // 画面を開いた後に、ほかの人が無断キャンセルを取り消した。請求も免除も残さない
       if (!isOwed(latest)) return null;
+      if (options?.isAutomatic && planOf(latest).step?.do !== 'charge_fee') {
+        return null;
+      }
       const waiver = options?.waiver;
       await this.store.create(tx, {
         id,
@@ -772,17 +799,22 @@ export class Settlement {
   }
 
   /**
-   * 請求をやめる。`alongside` は、やめたことを行に書いた後に、同じトランザクションで呼ぶ。
+   * 請求をやめる。やめる番を控えに残してから決済会社に頼むので、見回りの試し直しと重ならない。
+   * `alongside` は、やめたことを行に書いた後に、同じトランザクションで呼ぶ。
    * 'ended' = もう払われていた・ほかの処理が終わらせた、
    * 'sending' = 請求の返事を待っている途中で、通ったかどうかがまだ分からない
    */
   async closeFee(
-    fee: Pick<PaymentRecord, 'id'>,
+    fee: Pick<PaymentRecord, 'id' | 'storeId'>,
     set: (latest: PaymentRecord) => Prisma.paymentsUpdateManyMutationInput,
     alongside: (tx: Tx) => Promise<Announce[]>,
   ): Promise<'closed' | 'ended' | 'sending'> {
     for (let count = 0; count < MAX_TRIES; count++) {
-      const known = (await this.store.find({ id: fee.id }))!;
+      const known = await this.transaction.run(async (tx) => {
+        await this.ledger.lockStore(tx, fee.storeId);
+        await this.store.postponeCharge(tx, chargeKey(fee));
+        return (await this.store.find({ id: fee.id }, tx))!;
+      });
       // 終わった請求には書かない。免除の記録を «期限切れ» で上書きしない
       if (!isOpen(known)) return 'ended';
       if (isSending(known)) return 'sending';
@@ -884,10 +916,7 @@ export class Settlement {
   ): Promise<boolean> {
     const result = await this.closeFee(
       fee,
-      () =>
-        isFinal
-          ? LINK_EXPIRED
-          : { status: 'cancelled', failure_code: 'superseded' },
+      () => (isFinal ? LINK_EXPIRED : NOT_OWED),
       async (tx) =>
         isFinal ? [await this.notices.askStore(tx, money, 'fee_failed')] : [],
     );
@@ -911,12 +940,13 @@ export class Settlement {
     intent: GatewayIntent,
     set?: Parameters<PaymentsStore['applyIntent']>[3],
   ): Promise<Announce[] | null> {
-    const isExpired = await this.isStoppedByExpiry(tx, record, intent);
+    const closing = await this.closingOf(tx, record, intent);
+    const isExpired = closing === LINK_EXPIRED;
     const applied = await this.store.applyIntent(
       tx,
       record,
       intent,
-      isExpired ? LINK_EXPIRED : set,
+      closing ?? set,
     );
     if (!applied) return null;
     const isFee = record.purpose === 'cancellation_fee';
@@ -945,25 +975,26 @@ export class Settlement {
   }
 
   /**
-   * リンクの期限切れで決済会社の側をやめた後、行に書く前に止まった・取り消しの通知が先に届いた。
-   * «やめた» とだけ写すと、請求できなかったことが店に伝わらない
+   * こちらが請求をやめた後、行に書く前に止まった・取り消しの通知が先に届いた。やめた理由を、通知を受けた側が残す。
+   * «やめた» とだけ写すと、期限切れは店に伝わらず、取りやめは «店が取り消した» と見分けられない
    */
-  private async isStoppedByExpiry(
+  private async closingOf(
     tx: Tx,
     record: PaymentRecord,
     intent: GatewayIntent,
-  ): Promise<boolean> {
+  ): Promise<typeof LINK_EXPIRED | typeof NOT_OWED | null> {
     if (
       record.purpose !== 'cancellation_fee' ||
-      record.status !== 'requires_action' ||
+      !isOpen(record) ||
       intent.state !== 'cancelled'
     ) {
-      return false;
+      return null;
     }
     const money = await this.store.load(record.reservationId, tx);
-    if (money?.fee?.id !== record.id) return false;
-    const { step } = planSettlement(toFacts(money, Date.now()));
-    return step?.do === 'cancel_fee' && step.isFinal;
+    if (money?.fee?.id !== record.id) return null;
+    const { step } = planOf(money);
+    if (step?.do !== 'cancel_fee') return null;
+    return step.isFinal ? LINK_EXPIRED : NOT_OWED;
   }
 
   /**
@@ -994,6 +1025,7 @@ const chargeKey = (fee: Pick<PaymentRecord, 'id'>) => `pay_${fee.id}:create`;
 export const manualRefundKey = (paymentId: string, refundId: string) =>
   `pay_${paymentId}:refund:${refundId}`;
 const LINK_EXPIRED = { status: 'failed', failure_code: 'link_expired' };
+const NOT_OWED = { status: 'cancelled', failure_code: SUPERSEDED };
 const isOpen = ({ status }: Pick<PaymentRecord, 'status'>) =>
   OPEN_STATUSES.includes(status);
 /** 決済会社の側で、もうカードの入力も試し直しも受け付けない */
@@ -1002,6 +1034,8 @@ const isOver = ({ state }: GatewayIntent) =>
 /** 請求を決済会社に送り、まだ返事を残していない */
 const isSending = (fee: PaymentRecord) =>
   fee.status === 'pending' && fee.isSending;
+const planOf = (money: ReservationMoney) =>
+  planSettlement(toFacts(money, Date.now()));
 /** いまの予約の姿で、請求できるキャンセル料があるか */
 const isOwed = (money: ReservationMoney) =>
   (dueFee(toFacts(money, Date.now()))?.feeMinor ?? 0) > 0;

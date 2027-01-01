@@ -303,7 +303,10 @@ export class FakeGateway implements PaymentGateway, MockControls {
     key: string,
   ): Promise<GatewayIntent> {
     return this.changeIntent(ref, `charge:${key}`, async (intent, tx) => {
-      if (intent.state === 'succeeded') return {};
+      // 本物と同じ。終わった支払いは、もう確定できない
+      if (!['requires_card', 'requires_action'].includes(intent.state)) {
+        throw new GatewayRejectedError('payment_intent_unexpected_state');
+      }
       const card = await this.read<FakeCard>(paymentMethodId, tx);
       if (!card || card.isDetached) {
         throw new GatewayRejectedError('payment_method_not_attached');

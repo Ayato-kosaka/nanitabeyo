@@ -71,6 +71,7 @@ const factsOf = (
           capturedMinor: 0,
           refundedMinor: 0,
           isWaived: false,
+          isSuperseded: false,
           linkExpiresMs: null,
           nextAttemptMs: null,
           ...fee,
@@ -277,6 +278,19 @@ describe('予約の状態 × お金の状態', () => {
         },
       ).paymentStatus,
     ).toBe('refunded');
+  });
+  it('自動の請求: 前の請求が、こちらの記録なしに終わっていたら、店に決めてもらう', () => {
+    const auto = { autoChargeAfterHours: 24, nowMs: START + 2 * DAY };
+    const missed = { status: 'no_show' } as const;
+    const cancelled = { status: 'cancelled' } as const;
+    const charge = { do: 'charge_fee', amountMinor: 10_000 };
+    expect(plan(missed, {}, auto).step).toEqual(charge);
+    expect(plan(missed, {}, { ...auto, fee: cancelled })).toEqual({
+      paymentStatus: 'fee_pending',
+      step: null,
+    });
+    const superseded = { ...cancelled, isSuperseded: true };
+    expect(plan(missed, {}, { ...auto, fee: superseded }).step).toEqual(charge);
   });
   it('同意した日数を過ぎたら、請求せずにカードを外す', () => {
     expect(

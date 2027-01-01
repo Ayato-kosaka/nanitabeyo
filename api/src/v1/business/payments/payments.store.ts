@@ -26,6 +26,7 @@ export const MAIN_PURPOSES = [
 export type MainPurpose = (typeof MAIN_PURPOSES)[number];
 export type ReservationPurpose = MainPurpose | 'cancellation_fee';
 export const WAIVED = 'waived';
+export const SUPERSEDED = 'superseded';
 /** 店の人が選んだ返金の行の鍵。決まりどおりの返金（openRefund）と分ける */
 export const MANUAL_REFUND = 'manual:';
 /** 練習用の店の口座。実在しない */
@@ -624,6 +625,22 @@ export class PaymentsStore {
     return attempts;
   }
 
+  /**
+   * 請求をやめる間、試し直しの番を渡さない。渡すと、取り消している途中の支払いを試し直す。
+   * やめられずに止まったら、少し後か、元の予定の遅いほうから続く。店の行を握ってから呼ぶ
+   */
+  async postponeCharge(tx: Tx, key: string): Promise<void> {
+    const until = new Date(Date.now() + RETRY_AFTER_MS);
+    await tx.operations.updateMany({
+      where: {
+        idempotency_key: key,
+        status: 'queued',
+        next_attempt_at: { lt: until },
+      },
+      data: { next_attempt_at: until },
+    });
+  }
+
   /** 断られて終わった回数と、最後に断られた時刻 */
   async lastFailure(
     key: string,
@@ -684,6 +701,7 @@ export const toFacts = (
   fee: money.fee && {
     ...money.fee,
     isWaived: money.fee.failureCode === WAIVED,
+    isSuperseded: money.fee.failureCode === SUPERSEDED,
   },
   autoChargeAfterHours: money.main?.autoChargeAfterHours ?? null,
 });

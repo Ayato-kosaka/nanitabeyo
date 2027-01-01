@@ -77,6 +77,8 @@ export type FeeFacts = {
   capturedMinor: number;
   refundedMinor: number;
   isWaived: boolean;
+  /** 予約が戻った・請求額が無くなったので、こちらがやめた */
+  isSuperseded: boolean;
   linkExpiresMs: number | null;
   /** 次に試す時刻。返事を待つ間は、送り直す時刻。null は試す予定なし */
   nextAttemptMs: number | null;
@@ -319,7 +321,11 @@ function planCardSaved(facts: SettlementFacts, stay: Stay): SettlementPlan {
   }
   if (fee?.status === 'failed') return stay('fee_failed');
   const { autoChargeAfterHours } = facts;
+  // 前の請求が、こちらの記録なしに決済会社の側で終わっている。店が免除している途中か、店が決済会社の画面で
+  // 取り消したので、新しい請求を自動では始めない
+  const isOpenToCharge = fee === null || fee.isSuperseded;
   const isAutomatic =
+    isOpenToCharge &&
     r.status === 'no_show' &&
     autoChargeAfterHours !== null &&
     nowMs >= r.startMs + autoChargeAfterHours * HOUR;
