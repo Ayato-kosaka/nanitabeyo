@@ -551,7 +551,7 @@ describe('店の修正とサイトの変更が重なる', () => {
   /** 次の 1 回の書き込みだけを差し替える */
   const onNextWrite = (replace: (write: Write) => Write) => {
     const writer = api.get(LedgerWriter);
-    const write = writer.write.bind(writer);
+    const write = writer.write.bind(writer) as Write;
     jest.spyOn(writer, 'write').mockImplementationOnce(replace(write));
   };
   const receive = (extra: Parameters<typeof wire>[0]) =>
@@ -975,7 +975,7 @@ describe('店の修正とサイトの変更が重なる', () => {
     await api.db.courses.create({
       data: { store_id: store.storeId, name: '季節の御膳' },
     });
-    const mappings = links.mappings.bind(links);
+    const mappings = links.mappings.bind(links) as typeof links.mappings;
     jest.spyOn(links, 'mappings').mockImplementationOnce(async (...args) => {
       const read = await mappings(...args);
       const { id: mappingId } = await api.db.channel_mappings.findFirstOrThrow({
@@ -1001,7 +1001,7 @@ describe('店の修正とサイトの変更が重なる', () => {
 
   it('解除と同時に押した «再開» で、解除した接続は戻らない', async () => {
     const links = api.get(ChannelLinks);
-    const get = links.get.bind(links);
+    const get = links.get.bind(links) as typeof links.get;
     const path = store.path('/channels/site-controller/status');
     jest.spyOn(links, 'get').mockImplementationOnce(async (storeId) => {
       const read = await get(storeId);
@@ -1049,7 +1049,9 @@ describe('店の変更がサイトへ届いた後の通知', () => {
   /** 店の人が直す。送信は 1 分後なので、settle を呼ぶまでサイトには届かない */
   const correct = async (changes: Changes) => {
     const mutationId = randomUUID();
-    const reply = await store.manager.call(
+    const reply = await store.manager.call<{
+      results: { reason: unknown }[];
+    }>(
       'post',
       store.path('/mutations'),
       store.mutation(
@@ -1177,7 +1179,9 @@ describe('店の変更がサイトへ届いた後の通知', () => {
 
     it('届いた後に返事が失われても、次の通知を客の変更と取り違えない', async () => {
       const adapter = api.get(PracticeSiteAdapter);
-      const pushStatus = adapter.pushStatus.bind(adapter);
+      const pushStatus = adapter.pushStatus.bind(
+        adapter,
+      ) as typeof adapter.pushStatus;
       push().mockImplementationOnce(async (...args) => {
         await pushStatus(...args);
         throw new Error('no reply');
@@ -1213,7 +1217,9 @@ describe('店の変更がサイトへ届いた後の通知', () => {
 
     it('返事を待つ間に次の通知が届いても、客の変更と取り違えない', async () => {
       const adapter = api.get(PracticeSiteAdapter);
-      const pushStatus = adapter.pushStatus.bind(adapter);
+      const pushStatus = adapter.pushStatus.bind(
+        adapter,
+      ) as typeof adapter.pushStatus;
       push().mockImplementationOnce(async (...args) => {
         await pushStatus(...args);
         await correct({ partySize: 3 });

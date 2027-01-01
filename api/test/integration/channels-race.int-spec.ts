@@ -251,7 +251,7 @@ it.each(
       );
 
     const inbound = api.get(ChannelInboundService);
-    const process = inbound.process.bind(inbound);
+    const process = inbound.process.bind(inbound) as typeof inbound.process;
     const stopping = new Set<string>();
     /** 通知を控え終えたら呼ぶ */
     const noted = new Map<string, () => void>();
@@ -405,7 +405,9 @@ async function submit(store: TestStore, command: LedgerCommand) {
     command.type === 'reservation.update'
       ? command.changes.startMs
       : row.start_at.getTime();
-  const reply = await store.manager.call(
+  const reply = await store.manager.call<{
+    results?: { reason: unknown }[];
+  }>(
     'post',
     store.path('/mutations'),
     store.mutation(command, {
@@ -464,7 +466,10 @@ class Site {
    * 同じ予約の «客の変更と、その通知» と «店の変更の受け取り» を 1 つずつ行う。
    * 通知が届く途中で店の変更が届くと、どちらが先かを通知の内容から決められず、結果が 1 つに決まらない
    */
-  async hold(externalId: string, work: () => Promise<void>): Promise<void> {
+  async hold(
+    externalId: string,
+    work: () => void | Promise<void>,
+  ): Promise<void> {
     const turn = (this.turns.get(externalId) ?? Promise.resolve()).then(work);
     this.turns.set(
       externalId,
@@ -474,7 +479,7 @@ class Site {
   }
 
   accept(update: SiteStatusUpdate): Promise<void> {
-    return this.hold(update.externalId, async () => {
+    return this.hold(update.externalId, () => {
       const held = this.bookings.get(update.externalId)!;
       if (update.version < held.storeVersion) return;
       held.storeVersion = update.version;
