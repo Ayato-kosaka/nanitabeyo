@@ -679,7 +679,11 @@ export class VideosService {
     const [posts, guestPosts, links] = await Promise.all([
       this.posts(ids, tx),
       tx.dish_media.findMany({
-        where: { id: { in: [...ids] }, added_by_store_id: null },
+        where: {
+          id: { in: [...ids] },
+          added_by_store_id: null,
+          deleted_at: null,
+        },
         select: { id: true, dish_id: true },
       }),
       tx.restaurant_menu_item_media.findMany({
