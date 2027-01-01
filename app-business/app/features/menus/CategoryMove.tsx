@@ -28,31 +28,35 @@ export function CategoryMove({
 }) {
 	const t = useT(menuMessages);
 	const { data: counts, error, refetch } = useItemPostCounts(item);
-	const [kinds, n] = [{ from: from.name, to: to.name }, counts ?? { guestPosts: 0, reviews: 0, addedPosts: 0 }];
 	const list = (parts: [count: number, key: "moveMedia" | "moveAdded" | "movePosts" | "moveReviews"][]) =>
-		parts
-			.filter(([count]) => count > 0)
-			.map(([count, key]) => t(key, { n: count }))
-			.join(t("moveAnd"));
-	const moved = list([
-		[mediaCount, "moveMedia"],
-		[n.addedPosts, "moveAdded"],
-	]);
-	const kept = list([
-		[n.guestPosts, "movePosts"],
-		[n.reviews, "moveReviews"],
-	]);
-	const lines = counts
-		? [
-				moved && t("categoryMoves", { ...kinds, list: moved }),
-				kept && t("categoryStays", { ...kinds, list: kept }),
-				counts.savedMedia > 0 && t("categorySaved", { ...kinds, n: counts.savedMedia }),
-			].filter((line): line is string => Boolean(line))
-		: [];
+		parts.filter(([count]) => count > 0).map(([count, key]) => t(key, { n: count }));
+	const kept = counts
+		? list([
+				[counts.guestPosts, "movePosts"],
+				[counts.reviews, "moveReviews"],
+			]).join(t("moveAnd"))
+		: "";
+	const moved = counts
+		? list([
+				[mediaCount, "moveMedia"],
+				[counts.addedPosts, "moveAdded"],
+			]).join(t("moveAnd"))
+		: "";
+	// お客様の投稿が表示されなくなることが最も大きい影響のため、先頭に置く
+	const lines = [
+		kept && t("categoryStays", { from: from.name, list: kept }),
+		moved &&
+			counts &&
+			t(counts.savedMedia > 0 ? "categoryMovesSaved" : "categoryMoves", {
+				to: to.name,
+				list: moved,
+				n: counts.savedMedia,
+			}),
+	].filter(Boolean);
 	return (
 		<div className="flex flex-col gap-2 rounded-m bg-surface-2 px-3.5 py-3 text-note text-ink-2">
 			<div role="status" aria-busy={!counts && !error} className="flex flex-col gap-1.5">
-				<p className="text-body font-bold text-ink">{t("categoryMove", kinds)}</p>
+				<p className="text-body font-bold text-ink">{t("categoryMove", { to: to.name })}</p>
 				{!counts && <p>{t(error ? "categoryCountFailed" : "categoryCounting")}</p>}
 				{lines.length > 0 && (
 					<ul className="flex list-disc flex-col gap-1 pl-[1.2em]">

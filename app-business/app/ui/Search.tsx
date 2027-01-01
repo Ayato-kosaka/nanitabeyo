@@ -80,7 +80,6 @@ export function Combobox({
 	onCreate,
 	placeholder,
 	inputMode,
-	emptyText,
 }: {
 	/** 読み上げの名前。Field の中では省ける */
 	label?: string;
@@ -93,8 +92,6 @@ export function Combobox({
 	onCreate?: () => void;
 	placeholder?: string;
 	inputMode?: "text" | "tel" | "search";
-	/** 候補が無いときの文。次に行うことを示す場合に渡す */
-	emptyText?: string;
 }) {
 	const t = useT(uiMessages);
 	const field = useFieldProps();
@@ -183,7 +180,7 @@ export function Combobox({
 								<span className="text-body font-semibold">{createLabel}</span>
 							</div>
 						)}
-						{rowCount === 0 && <p className="px-3 py-3 text-body text-ink-3">{emptyText ?? t("noResults")}</p>}
+						{rowCount === 0 && <p className="px-3 py-3 text-body text-ink-3">{t("noResults")}</p>}
 					</div>
 				</Popover.Content>
 			</Popover.Portal>

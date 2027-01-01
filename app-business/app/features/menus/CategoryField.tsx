@@ -2,6 +2,7 @@ import type { CategorySuggestion, DishCategoryChoice } from "@shared/contracts/m
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router";
 import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
@@ -11,6 +12,8 @@ import { menuMessages } from "./messages";
 /** 一般向けの投稿画面と同じく、2 文字目から検索する */
 const MIN_SEARCH = 2;
 const MAX_CANDIDATES = 4;
+/** 種類が見つからないときに示す例。登録されている種類の名前だけを使う */
+const EXAMPLES = ["categoryExample_1", "categoryExample_2", "categoryExample_3"] as const;
 
 const useChoices = (query: string, isEnabled: boolean) => {
 	const { store } = useStore();
@@ -71,9 +74,9 @@ export function CategoryField({
 	const t = useT(menuMessages);
 	const [isPicking, setIsPicking] = useState(false);
 	const picker = useRef<HTMLDivElement>(null);
-	// 描画と同時に移す。次の描画まで待つと、入力を始めた欄から焦点が外れ、候補の一覧が閉じる
+	// すぐに入力できるように、検索の欄を選択する。描画と同時に移す（次の描画まで待つと、入力を始めた欄から焦点が外れ、候補の一覧が閉じる）
 	useLayoutEffect(() => {
-		if (isPicking) picker.current?.focus();
+		if (isPicking) picker.current?.querySelector("input")?.focus();
 	}, [isPicking]);
 	const isOpen = value === null || isPicking;
 	const isChanged = saved !== null && value?.id !== saved.id;
@@ -85,6 +88,21 @@ export function CategoryField({
 	const query = useDebounced(text.trim());
 	const itemName = useDebounced(name.trim(), 400);
 	const choices = useChoices(query, isOpen);
+	/** 検索の欄の下に示す状態。候補がある場合は、一覧で示す */
+	const searchState =
+		text.trim().length < MIN_SEARCH
+			? null
+			: query !== text.trim() || choices.isFetching
+				? "searching"
+				: choices.isError
+					? "failed"
+					: choices.data?.length === 0
+						? "empty"
+						: null;
+	const examples = EXAMPLES.map((key) => t(key))
+		.filter((example) => example !== value?.name && example !== query)
+		.slice(0, 2);
+	const { pathname } = useLocation();
 	const found = useCandidates(itemName, isOpen);
 	const { isLoading, isReady } = found;
 	const candidates = found.candidates.filter(({ id }) => id !== value?.id);
@@ -117,8 +135,7 @@ export function CategoryField({
 				{isOpen && (
 					<div
 						ref={picker}
-						tabIndex={-1}
-						className="flex flex-col gap-1.5 outline-none"
+						className="flex flex-col gap-1.5"
 						// 入力欄の下に空きが無いと、候補の一覧が上に開き、料理名の欄を隠す
 						onFocus={(event) =>
 							event.target instanceof HTMLInputElement && event.target.scrollIntoView({ block: "center" })
@@ -143,14 +160,29 @@ export function CategoryField({
 							text={text}
 							onTextChange={setText}
 							placeholder={t(candidates.length > 0 ? "categorySearchMore" : "categorySearch")}
-							isLoading={choices.isLoading || query.length < MIN_SEARCH}
-							emptyText={t("categoryEmpty", { text: query })}
+							// 候補が無い間は、一覧を開かず、欄の下に状態と次の操作を示す
+							isLoading={query.length < MIN_SEARCH || !choices.data?.length}
 							items={(choices.data ?? []).map((choice) => ({ value: choice.id, label: choice.name }))}
 							onSelect={(choice) => {
 								choose({ id: choice.value, name: choice.label });
 								setText("");
 							}}
 						/>
+						<p role="status" className="text-note text-ink-2 empty:hidden">
+							{searchState === "searching" && !choices.data?.length && t("categorySearching")}
+							{searchState === "failed" && t("categorySearchFailed")}
+							{searchState === "empty" && (
+								<>
+									{t("categoryEmpty", { text: query, examples: examples.join(t("unsavedAnd")) })}
+									<Link
+										to="/app/help"
+										state={{ from: pathname.replace(/[0-9a-f-]{36}/gi, ":id") }}
+										className="font-medium text-link underline underline-offset-2">
+										{t("categoryEmptyHelp")}
+									</Link>
+								</>
+							)}
+						</p>
 					</div>
 				)}
 				{isChanged && !isPicking && effect}

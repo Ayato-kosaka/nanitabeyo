@@ -280,12 +280,14 @@ function DishForm({
 			const counts = from && (await readItemPostCounts(client, store.id, current));
 			/** 価格を変更した場合は保存した価格を、種類を変更した場合は変更前の種類に残った件数を示す */
 			const messageOf = ({ keptPostCount = 0 }: ItemsResult) => {
-				if (from && !counts) return t("savedMovedUnknown", { name, from: from.name });
+				const to = draft.dishCategory?.name ?? t("notSet");
+				if (from && !counts) return t("savedMovedUnknown", { name, to, from: from.name });
 				const [posts, reviews] = [(counts?.guestPosts ?? 0) + keptPostCount, counts?.reviews ?? 0];
 				const list = [posts > 0 && t("leftPosts", { n: posts }), reviews > 0 && t("moveReviews", { n: reviews })]
 					.filter(Boolean)
 					.join(t("moveAnd"));
-				if (from && list !== "") return t("savedMoved", { name, list, from: from.name });
+				if (from && list !== "") return t("savedMoved", { name, to, list, from: from.name });
+				if (from) return t("savedCategory", { name, to });
 				if (sent.includes("price") || sent.includes("slots"))
 					return t("savedPrice", { name, price: pricesText(draft, t) });
 				return t("saved", { name });
