@@ -239,16 +239,12 @@ describe('料理の種類を変える', () => {
     const photo = await api.db.dish_media.findFirstOrThrow({
       where: { media_path: dish.photo },
     });
-    // 移る: 写真、追加した投稿 2 件。このうち «食べたい» に保存されているのは 2 点
-    await save(photo.id);
+    // 移る: 写真、追加した投稿 3 件
     const added = await addPost(shop, 'added', { itemId: dish.id });
-    await save(added);
-    await save(added);
     await addPost(shop, 'added-2', { itemId: dish.id });
-    // ほかの料理でも使用している投稿は複製するため、保存した側は移らない
+    // ほかの料理でも使用している投稿は複製するため、元の行は移らない
     const shared = await addPost(shop, 'shared', { itemId: dish.id });
     expect((await attach(shop, other.id, shared)).status).toBe(204);
-    await save(shared);
     // 残る: お客様の投稿 2 件と、付いているレビュー 1 件
     const guests = [
       await addGuestPost(shop, 'guest'),
@@ -256,7 +252,6 @@ describe('料理の種類を変える', () => {
     ];
     for (const post of guests)
       expect((await attach(shop, dish.id, post)).status).toBe(204);
-    await save(guests[0]);
     const unlinked = await addGuestPost(shop, 'unlinked');
     const review = async (postId: string, isDeletedUser = false) => {
       const { userId } = await createReader(api);
@@ -284,7 +279,6 @@ describe('料理の種類を変える', () => {
       guestPosts: 2,
       reviews: 1,
       addedPosts: 3,
-      savedMedia: 2,
     });
     await change(shop, dish.id, { dishCategoryId: 'Q2' });
     const rows = await shown(shop.restaurantId);
@@ -311,13 +305,54 @@ describe('料理の種類を変える', () => {
       guestPosts: 0,
       reviews: 0,
       addedPosts: 0,
-      savedMedia: 0,
     });
     const refused = await shop.store.staff.call(
       'get',
       postOf(shop, dish.id, 'counts'),
     );
     expect(refused.code).toBe('PERMISSION_DENIED');
+  });
+
+  it('種類を別の種類に変更した後に元の種類に戻すと、お客様の投稿とレビューが、再びこの料理に表示される (#2378)', async () => {
+    const shop = await openShop();
+    const dish = await dishWithPhoto(shop, { name: '鶏' });
+    const guest = await addGuestPost(shop, 'guest');
+    expect((await attach(shop, dish.id, guest)).status).toBe(204);
+    const { dish_id } = await api.db.dish_media.findUniqueOrThrow({
+      where: { id: guest },
+    });
+    const { userId } = await createReader(api);
+    await api.db.dish_reviews.create({
+      data: {
+        dish_id,
+        created_dish_media_id: guest,
+        user_id: userId,
+        rating: 5,
+        comment: '感想',
+        original_language_code: 'ja',
+      },
+    });
+    const before = await shown(shop.restaurantId);
+    const counts = { guestPosts: 1, reviews: 1, addedPosts: 0 };
+    expect(before).toContainEqual(['Q1', '鶏', 'guest', 'guest']);
+    expect(await countsOf(shop, dish.id)).toEqual(counts);
+
+    await change(shop, dish.id, { dishCategoryId: 'Q2' });
+    expect(await shown(shop.restaurantId)).toContainEqual([
+      'Q1',
+      null,
+      'guest',
+      'guest',
+    ]);
+    expect(await countsOf(shop, dish.id)).toEqual({
+      guestPosts: 0,
+      reviews: 0,
+      addedPosts: 0,
+    });
+
+    await change(shop, dish.id, { dishCategoryId: 'Q1' });
+    expect(await shown(shop.restaurantId)).toEqual(before);
+    expect(await countsOf(shop, dish.id)).toEqual(counts);
   });
 
   it('種類を空欄にして保存した後に、別の種類か同じ種類を選んでも、写真と投稿が品目と同じ料理に付く (番号 339・340)', async () => {

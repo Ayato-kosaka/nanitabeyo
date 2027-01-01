@@ -300,8 +300,6 @@ export type ItemPostCounts = {
 	reviews: number;
 	/** 移る。この料理に関連付いている、店舗が追加した投稿 */
 	addedPosts: number;
-	/** 移る。この料理の店舗の写真・動画・投稿のうち、お客様が «食べたい» に保存しているもの */
-	savedMedia: number;
 };
 
 // ==== 一般向け（認証の不要な画面も読み取る） ====

@@ -221,8 +221,8 @@ export class FakeDishes {
 		linked: [{ ...guestPost(1), linkedBy: "author", linkedMs: NOW_MS - DAY_MS }],
 		candidates: [guestPost(2), guestPost(3)],
 	};
-	/** 料理の種類を変更すると残るレビューの件数と、«食べたい» に保存されている写真・動画・投稿の点数 */
-	counted = { reviews: 2, savedMedia: 1 };
+	/** お客様の投稿に付いているレビュー。投稿と同じく種類に付いているため、料理を別の種類に変更すると数えない */
+	reviews = { count: 2, dishCategoryId: categoryOf("唐揚げ").id };
 	reading: MenuReading = READING;
 	/** n 番目に送信された写真の表示。操作動画では、送信した写真と同じものを返す */
 	pictureOf = pictureOf;
@@ -459,10 +459,12 @@ export class FakeDishes {
 		};
 	}
 	private countsOf(itemId: string): ItemPostCounts {
-		if (!this.categoryIdOf(itemId)) return { guestPosts: 0, reviews: 0, addedPosts: 0, savedMedia: 0 };
+		const categoryId = this.categoryIdOf(itemId);
+		if (!categoryId) return { guestPosts: 0, reviews: 0, addedPosts: 0 };
 		const { linked } = this.postsOf(itemId);
 		const addedPosts = linked.filter((post) => post.isAddedByStore).length;
-		return { guestPosts: linked.length - addedPosts, addedPosts, ...this.counted };
+		const reviews = this.reviews.dishCategoryId === categoryId ? this.reviews.count : 0;
+		return { guestPosts: linked.length - addedPosts, addedPosts, reviews };
 	}
 	/** 店舗が追加した投稿は、新しい種類へ移る */
 	private moveAddedPosts(itemId: string, dishCategoryId: string): void {

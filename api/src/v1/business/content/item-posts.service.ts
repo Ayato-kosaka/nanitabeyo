@@ -16,10 +16,6 @@ import {
   type Tx,
 } from '../../../core/business';
 import { IS_PRIOR_AUTHOR_LINK } from '../../dish-media/menu-item-links';
-import {
-  IS_SAVED_DM,
-  isBoundToOthersSql,
-} from '../../dish-media/store-media-writes';
 import { personOf } from '../media/photos.service';
 import { lockActiveStore } from '../stores/store-lock';
 import { assertLinked, recordLinks } from './post-links';
@@ -106,21 +102,16 @@ export class ItemPostsService {
   }
 
   /**
-   * 料理の種類を変更すると残るものと、移るものの件数。規則は moveToDish（menu-media.service.ts）と同じ。
-   * «食べたい» は、行がそのまま移るものだけを数える。ほかの料理やレビューで使用している行は複製し、保存した側は元の種類に残る
+   * 料理の種類を変更すると残るものと、移るものの件数。規則は moveToDish（menu-media.service.ts）と同じ
    */
   async counts(store: StoreContext, itemId: string): Promise<ItemPostCounts> {
     const db = this.transaction.db;
     const item = await this.findItem(db, store, itemId);
-    if (!item.dish_id)
-      return { guestPosts: 0, reviews: 0, addedPosts: 0, savedMedia: 0 };
+    if (!item.dish_id) return { guestPosts: 0, reviews: 0, addedPosts: 0 };
     const storeId = Prisma.sql`${store.storeId}::uuid`;
     const [counts] = await db.$queryRaw<ItemPostCounts[]>`
       WITH linked AS (
-        SELECT dm.id, link.kind, dm.added_by_store_id IS NOT DISTINCT FROM ${storeId} AS is_added,
-          ${storeId} IN (dm.owner_store_id, dm.added_by_store_id)
-            AND NOT ${isBoundToOthersSql(Prisma.sql`dm.id`, storeId, Prisma.sql`link.menu_item_id`)}
-            AND ${IS_SAVED_DM} AS is_saved
+        SELECT dm.id, link.kind, dm.added_by_store_id IS NOT DISTINCT FROM ${storeId} AS is_added
         FROM restaurant_menu_item_media link JOIN dish_media dm ON dm.id = link.dish_media_id
         WHERE link.menu_item_id = ${itemId}::uuid AND dm.dish_id = ${item.dish_id}::uuid
           AND dm.deleted_at IS NULL
@@ -130,7 +121,6 @@ export class ItemPostsService {
       )
       SELECT (SELECT COUNT(*)::int FROM posts WHERE NOT is_added) AS "guestPosts",
         (SELECT COUNT(*)::int FROM posts WHERE is_added) AS "addedPosts",
-        (SELECT COUNT(*)::int FROM linked WHERE is_saved) AS "savedMedia",
         (SELECT COUNT(*)::int FROM dish_reviews review
           WHERE review.dish_id = ${item.dish_id}::uuid AND review.deleted_at IS NULL
             AND review.created_dish_media_id IN (SELECT id FROM linked)

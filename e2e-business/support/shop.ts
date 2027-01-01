@@ -206,7 +206,7 @@ export function shopData(kind: string, path: string): unknown {
 		return { linked: [], candidates: { items: [], nextCursor: null } } satisfies ItemPosts;
 	}
 	if (/^\/menu-items\/[^/]+\/posts\/counts$/.test(path)) {
-		return { guestPosts: 0, reviews: 0, addedPosts: 0, savedMedia: 0 } satisfies ItemPostCounts;
+		return { guestPosts: 0, reviews: 0, addedPosts: 0 } satisfies ItemPostCounts;
 	}
 	switch (path) {
 		case "/menu-items":
