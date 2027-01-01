@@ -14,7 +14,7 @@ import {
   INBOUND,
   LISTED,
 } from './channel-inbound.service';
-import { ChannelLinks, linkOf } from './channel-links.service';
+import { ChannelLinks, isSameSite, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
 import { ChannelOutboundService } from './channel-outbound.service';
 
@@ -217,7 +217,7 @@ export class ChannelReconcileService {
    * 店が戻したことも届いていれば、残りは客の取り消しである
    */
   private async cancelledByStore(
-    { store_id: storeId, adapter }: channel_connections,
+    connection: channel_connections,
     bookings: readonly ChannelBooking[],
     listedAt: string,
   ): Promise<ReadonlySet<string>> {
@@ -228,8 +228,7 @@ export class ChannelReconcileService {
           max(u.version) FILTER (WHERE u.delivered_at <= ${listedAt}::timestamptz)
             OVER (PARTITION BY u.external_id) AS arrived
         FROM booking.outbound_updates u JOIN booking.channel_connections c ON c.id = u.connection_id
-        WHERE c.store_id = ${storeId}::uuid AND c.kind = 'site_controller' AND c.adapter = ${adapter}
-          AND u.external_id = ANY(${bookings.map(({ externalId }) => externalId)})) sent
+        WHERE ${isSameSite(connection)} AND u.external_id = ANY(${bookings.map(({ externalId }) => externalId)})) sent
       WHERE status IN ('cancelled', 'deleted') AND version >= COALESCE(arrived, version)`;
     return new Set(rows.map(({ externalId }) => externalId));
   }

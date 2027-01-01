@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { MappingKind } from '@shared/contracts/channels';
 import { nfkc } from '@shared/domain/import/text';
-import type {
-  channel_connections,
-  channel_mappings,
+import {
+  type channel_connections,
+  type channel_mappings,
+  Prisma,
 } from '../../../../../shared/prisma/client';
 import {
   BusinessTransaction,
@@ -33,6 +34,21 @@ const plain = (name: string) =>
     .toLowerCase()
     .replace(/[\s・（）()【】［］[\]]/g, '')
     .replace(/(席|コース|プラン)$/, '');
+
+/** 店と、同じサイトとの接続の全部。つなぎ直す前の接続で届いた通知・送った変更・対応表も、続きとして読む */
+const sameSite = ({
+  store_id,
+  adapter,
+}: Pick<channel_connections, 'store_id' | 'adapter'>) => ({
+  store_id,
+  kind: 'site_controller',
+  adapter,
+});
+/** `sameSite` と同じ条件の SQL。接続の表を `c` として結合したところで使う */
+export const isSameSite = (row: Parameters<typeof sameSite>[0]) => {
+  const { store_id: storeId, kind, adapter } = sameSite(row);
+  return Prisma.sql`(c.store_id = ${storeId}::uuid AND c.kind = ${kind} AND c.adapter = ${adapter})`;
+};
 
 /** #2194 店と相手のつながり・対応表 */
 @Injectable()
@@ -67,6 +83,14 @@ export class ChannelLinks {
     });
   }
 
+  /** いまの接続。解除した後なら、最後の接続 */
+  latest(storeId: string, db: Tx): Promise<channel_connections | null> {
+    return db.channel_connections.findFirst({
+      where: { store_id: storeId, kind: 'site_controller' },
+      orderBy: { created_at: 'desc' },
+    });
+  }
+
   async get(storeId: string): Promise<channel_connections> {
     const found = await this.find(storeId);
     if (!found) throw notFound('CHANNEL_NOT_CONNECTED');
@@ -85,18 +109,9 @@ export class ChannelLinks {
   }
 
   /** 前の接続で受信した通知を読むための対応表。同じ番号が両方にあれば、新しい接続のものを使う */
-  async allMappings(
-    { store_id: storeId, adapter }: channel_connections,
-    db: Tx,
-  ): Promise<Mapped> {
+  async allMappings(row: channel_connections, db: Tx): Promise<Mapped> {
     const rows = await db.channel_mappings.findMany({
-      where: {
-        channel_connections: {
-          store_id: storeId,
-          kind: 'site_controller',
-          adapter,
-        },
-      },
+      where: { channel_connections: sameSite(row) },
       orderBy: { channel_connections: { created_at: 'asc' } },
     });
     return toMapped(rows);

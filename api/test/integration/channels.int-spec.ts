@@ -722,6 +722,35 @@ describe('店の修正とサイトの変更が重なる', () => {
     expect(await results()).toEqual(['processed', 'processed']);
   });
 
+  it('店が取り消しを戻しても、前につないでいた別のサイトの、同じ番号の通知は入れ直さない', async () => {
+    await receive({ version: 1, adults: 2 });
+    const other = await api.db.channel_connections.create({
+      data: {
+        store_id: store.storeId,
+        kind: 'site_controller',
+        adapter: 'other',
+        mode: 'mock',
+        status: 'disconnected',
+        created_at: new Date(Date.now() - 60_000),
+      },
+    });
+    await api.db.$executeRaw`
+      INSERT INTO booking.inbound_events (connection_id, event_id, topic, payload, status, error)
+      SELECT ${other.id}::uuid, 'other', topic, payload, 'ignored', 'already_cancelled'
+      FROM booking.inbound_events WHERE connection_id = ${id}::uuid`;
+    await press('cancel');
+    await receive({ version: 2, adults: 3 });
+    await press('restore');
+    expect(
+      await api.db.inbound_events.findMany({
+        where: { connection_id: other.id },
+        select: { status: true },
+      }),
+    ).toEqual([{ status: 'ignored' }]);
+    await settle();
+    expect(await find()).toMatchObject({ status: 'confirmed', party_size: 3 });
+  });
+
   it('6. 接続し直しても、店が直した人数は、サイトの別の変更で消えない', async () => {
     await receive({ version: 1, adults: 2 });
     await correct({ partySize: 4 });

@@ -47,7 +47,7 @@ import {
   wishOf,
   type Written,
 } from './channel-changes';
-import { ChannelLinks, mappingKey } from './channel-links.service';
+import { ChannelLinks, isSameSite, mappingKey } from './channel-links.service';
 
 export const INBOUND = 'channel.inbound';
 /** 照合の一覧で見つけた «届かなかった通知» の番号の頭。サイトの通知の番号と分ける */
@@ -506,22 +506,21 @@ export class ChannelInboundService implements OnModuleInit {
   /** この予約についてサイトから届いた姿の全部。新しい版から順。つなぎ直す前の接続で届いたものも入る */
   private seenOf(
     db: Tx,
-    { store_id: storeId, adapter }: channel_connections,
+    connection: channel_connections,
     externalId: string,
   ): Promise<Seen[]> {
     return db.$queryRaw<Seen[]>`
       SELECT e.id, e.status, e.payload AS booking, starts_with(e.event_id, ${LISTED}) AS "isListed",
         (extract(epoch FROM e.received_at) * 1000000)::float8 AS at
       FROM booking.inbound_events e JOIN booking.channel_connections c ON c.id = e.connection_id
-      WHERE c.store_id = ${storeId}::uuid AND c.kind = 'site_controller' AND c.adapter = ${adapter}
-        AND e.payload->>'externalId' = ${externalId}
+      WHERE ${isSameSite(connection)} AND e.payload->>'externalId' = ${externalId}
       ORDER BY (e.payload->>'revision')::bigint DESC, e.received_at DESC, e.id`;
   }
 
   /** この予約についてサイトへ送った店の変更の全部。新しい版から順。つなぎ直す前の接続で送ったものも入る */
   private async sentOf(
     db: Tx,
-    { store_id: storeId, adapter }: channel_connections,
+    connection: channel_connections,
     externalId: string,
   ): Promise<Sent[]> {
     const rows = await db.$queryRaw<
@@ -531,8 +530,7 @@ export class ChannelInboundService implements OnModuleInit {
         (extract(epoch FROM u.sent_at) * 1000000)::float8 AS "sentAt",
         (extract(epoch FROM u.delivered_at) * 1000000)::float8 AS at
       FROM booking.outbound_updates u JOIN booking.channel_connections c ON c.id = u.connection_id
-      WHERE c.store_id = ${storeId}::uuid AND c.kind = 'site_controller' AND c.adapter = ${adapter}
-        AND u.external_id = ${externalId}
+      WHERE ${isSameSite(connection)} AND u.external_id = ${externalId}
       ORDER BY u.version DESC, u.id DESC`;
     return rows.map((row) => ({ ...row, at: row.at ?? Infinity }));
   }
@@ -572,14 +570,15 @@ export class ChannelInboundService implements OnModuleInit {
       if (command.type === 'batch.undo') undone.push(now.externalId);
     }
     if (restored.length + undone.length === 0) return [];
+    const connection = await this.links.latest(storeId, tx);
+    if (!connection) return [];
     const rows = await tx.$queryRaw<{ id: string; connection_id: string }[]>`
       WITH seen AS (
         SELECT e.id, e.status, e.error, e.payload, e.payload->>'externalId' AS external_id,
           row_number() OVER (PARTITION BY e.payload->>'externalId'
             ORDER BY (e.payload->>'revision')::bigint DESC, e.received_at DESC, e.id) AS age
         FROM booking.inbound_events e JOIN booking.channel_connections c ON c.id = e.connection_id
-        WHERE c.store_id = ${storeId}::uuid AND c.kind = 'site_controller'
-          AND e.payload->>'externalId' = ANY(${[...restored, ...undone]}))
+        WHERE ${isSameSite(connection)} AND e.payload->>'externalId' = ANY(${[...restored, ...undone]}))
       UPDATE booking.inbound_events e SET status = 'received', error = NULL, processed_at = NULL
       FROM seen s
       WHERE s.id = e.id AND s.payload ? 'guest' AND (
