@@ -452,6 +452,30 @@ test("スマートフォン: 折りたたむ欄をすべて開いても、文字
 	}
 });
 
+test("スマートフォン: 文字の幅がブラウザの違いでわずかに広がっても、改行が増えない", async ({ page }, info) => {
+	test.skip(info.project.name !== "phone", "スマートフォンの構成だけにある");
+	await page.goto(PRICED_HOME);
+	await page.evaluate(() => document.fonts.ready);
+	for (const width of [360, 375, 390, 393]) {
+		await page.setViewportSize({ width, height: 844 });
+		const wrapped = await page.evaluate(() => {
+			const items = [...document.querySelectorAll<HTMLElement>("main .lp-sp *")].filter(
+				(item) =>
+					item.offsetHeight && [...item.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
+			);
+			const before = items.map((item) => item.offsetHeight);
+			const spacing = items.map((item) => Number.parseFloat(getComputedStyle(item).letterSpacing) || 0);
+			items.forEach((item, index) => (item.style.letterSpacing = `${spacing[index]! + 0.08}px`));
+			const found = items
+				.filter((item, index) => item.offsetHeight !== before[index])
+				.map((item) => item.textContent!.trim());
+			for (const item of items) item.style.letterSpacing = "";
+			return found;
+		});
+		expect(wrapped, `幅 ${width}`).toEqual([]);
+	}
+});
+
 test("スマートフォン: 吹き出し・通信の結果・アプリの画面・解決の札に、余白があり、文字が重ならない", async ({
 	page,
 }, info) => {
