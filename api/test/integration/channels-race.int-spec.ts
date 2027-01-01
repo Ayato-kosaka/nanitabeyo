@@ -1,9 +1,15 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { ChannelOverview } from '@shared/contracts/channels';
+import type {
+  ChannelBooking,
+  ChannelOverview,
+} from '@shared/contracts/channels';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import { addDays } from '@shared/domain/serviceDate';
 import { OutboxDispatcher } from '../../src/core/ledger';
 import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
+import { ChannelReconcileService } from '../../src/v1/business/channels/channel-reconcile.service';
+import type { SiteStatusUpdate } from '../../src/v1/business/channels/site-controller.adapter';
+import { PracticeSiteAdapter } from '../../src/v1/mock/site-controller/practice-site.adapter';
 import { startTestApi, type TestApi } from './support/api';
 import {
   createTestStore,
@@ -13,14 +19,19 @@ import {
 } from './support/store';
 
 /**
- * #2366 店の操作とサイトの通知を同時に流し、途中で処理を止めても、台帳が «あるべき姿» になることを確かめる。
+ * #2366 店の操作とサイトの通知を同時に流し、途中で処理を止めても、台帳とサイトが «あるべき姿» になることを確かめる。
+ * サイトは、店の変更が届くとその内容を持ち、次の通知に載せて戻す。
  * どの順に重なっても結果が 1 つに決まる筋書きだけを使う。乱数は種を固定し、落ちたときに同じ操作を流し直せる
  */
-const BOOKINGS = 48;
+const BOOKINGS = 63;
 const LANES = 8;
 const DAYS = 20;
 /** 控えた所で止まる割合 */
 const STOPPED = 0.35;
+/** 店の変更がサイトに届いた後、返事が失われる割合 */
+const UNANSWERED = 0.2;
+const DAY = 24 * 60 * 60_000;
+const HALF_HOUR = 30 * 60_000;
 
 let api: TestApi;
 beforeAll(async () => {
@@ -35,17 +46,20 @@ type Shape = {
   startMs: number;
   memo: string | null;
 };
+/** 客がサイトで変える項目 */
+type Change = { adults?: number; startMs?: number; memo?: string };
 type Booking = {
   id: string;
   startMs: number;
-  /** サイトの通知 1 通。届く順は決めない */
-  notify: (version: number, extra?: Notice) => Promise<void>;
-  /** 控えた所で必ず止まる */
-  notifyAndStop: (version: number, extra?: Notice) => Promise<void>;
+  /** 客がサイトで続けて変える。届く順と、控えた所で止まるかは決めない */
+  change: (...changes: Change[]) => Promise<void>;
+  /** 客がサイトで変え、その通知の処理が控えた所で必ず止まる */
+  changeAndStop: (change: Change) => Promise<void>;
   correct: (changes: { partySize?: number; startMs?: number }) => Promise<void>;
   press: (action: 'cancel' | 'restore') => Promise<void>;
+  /** 店の変更がサイトへ届き、返事も戻るまで流す */
+  deliver: () => Promise<void>;
 };
-type Notice = { adults?: number; memo?: string };
 
 const confirmed = (
   { startMs }: Booking,
@@ -54,15 +68,14 @@ const confirmed = (
 ): Shape => ({ status: 'confirmed', partySize, startMs, memo });
 
 /** 最初の予約は 2 名で、要望は無い */
-const STORIES: readonly ((
-  booking: Booking,
-  random: () => number,
-) => Promise<Shape>)[] = [
+const STORIES: readonly ((booking: Booking) => Promise<Shape>)[] = [
   // サイトは要望だけを変える。店が直した人数は残る
-  async (booking, random) => {
+  async (booking) => {
     await Promise.all([
-      ...shuffled([2, 3, 4], random).map((version) =>
-        booking.notify(version, { memo: `要望 ${version}` }),
+      booking.change(
+        { memo: '要望 2' },
+        { memo: '要望 3' },
+        { memo: '要望 4' },
       ),
       booking
         .correct({ partySize: 3 })
@@ -71,13 +84,11 @@ const STORIES: readonly ((
     return confirmed(booking, 4, '要望 4');
   },
   // 店が直した後に、サイトで変わって元に戻る。その間に、店が日を動かす
-  async (booking, random) => {
+  async (booking) => {
     await booking.correct({ partySize: 1 });
-    const startMs = booking.startMs + 24 * 60 * 60_000;
+    const startMs = booking.startMs + DAY;
     await Promise.all([
-      ...shuffled([2, 3], random).map((version) =>
-        booking.notify(version, { adults: version === 2 ? 1 : 2 }),
-      ),
+      booking.change({ adults: 1 }, { adults: 2 }),
       booking
         .correct({ startMs })
         .then(() => booking.correct({ startMs: booking.startMs }))
@@ -87,40 +98,66 @@ const STORIES: readonly ((
   },
   // 止まっていた通知の後に店が直し、次の通知と一緒に処理し直す
   async (booking) => {
-    await booking.notifyAndStop(2, { adults: 3 });
-    await booking.notifyAndStop(3, { adults: 2 });
+    await booking.changeAndStop({ adults: 3 });
+    await booking.changeAndStop({ adults: 2 });
     await booking.correct({ partySize: 4 });
-    await booking.notify(4, { memo: '要望 4' });
+    await booking.change({ memo: '要望 4' });
     return confirmed(booking, 4, '要望 4');
   },
   // 店が取り消して戻す間に、サイトで人数が変わる
-  async (booking, random) => {
+  async (booking) => {
     await Promise.all([
       booking.press('cancel').then(() => booking.press('restore')),
-      ...shuffled([2, 3], random).map((version) =>
-        booking.notify(version, { adults: version }),
-      ),
+      booking.change({ adults: 2 }, { adults: 3 }),
     ]);
     return confirmed(booking, 3);
   },
   // 店が直した後に、サイトで変わって元に戻る。その間に、店が取り消して戻す
-  async (booking, random) => {
+  async (booking) => {
     await booking.correct({ partySize: 1 });
     await Promise.all([
       booking.press('cancel').then(() => booking.press('restore')),
-      ...shuffled([2, 3], random).map((version) =>
-        booking.notify(version, { adults: version === 2 ? 1 : 2 }),
-      ),
+      booking.change({ adults: 1 }, { adults: 2 }),
     ]);
     return confirmed(booking, 2);
   },
   // 店が取り消した予約は、サイトの変更で生き返らない
-  async (booking, random) => {
-    await Promise.all([
-      booking.press('cancel'),
-      ...shuffled([2, 3], random).map((version) => booking.notify(version)),
-    ]);
+  async (booking) => {
+    await Promise.all([booking.press('cancel'), booking.change({}, {})]);
     return { ...confirmed(booking, 2), status: 'cancelled' };
+  },
+  // 人数の修正がサイトへ届いた後、店がもう一度直す。その間に、客は時刻だけを変える
+  async (booking) => {
+    await booking.correct({ partySize: 4 });
+    await booking.deliver();
+    const startMs = booking.startMs + HALF_HOUR;
+    await Promise.all([
+      booking.correct({ partySize: 3 }),
+      booking.change({ memo: '要望 2' }, { startMs }),
+    ]);
+    return { ...confirmed(booking, 3, '要望 2'), startMs };
+  },
+  // 日の修正がサイトへ届いた後、店がもう一度動かす。その間に、客は人数だけを変える
+  async (booking) => {
+    await booking.correct({ startMs: booking.startMs + DAY });
+    await booking.deliver();
+    const startMs = booking.startMs + 2 * DAY;
+    await Promise.all([
+      booking.correct({ startMs }),
+      booking.change({ adults: 3 }),
+    ]);
+    return { ...confirmed(booking, 3), startMs };
+  },
+  // 人数の修正がサイトへ届いた後、客が前の人数に戻す。その間に、店が日を動かす
+  async (booking) => {
+    await booking.correct({ partySize: 4 });
+    await booking.deliver();
+    const startMs = booking.startMs + DAY;
+    await Promise.all([
+      booking.correct({ startMs }),
+      booking.change({ adults: 2 }),
+    ]);
+    return { ...confirmed(booking, 2), startMs };
   },
 ];
 
@@ -136,56 +173,69 @@ it.each([20261231, 48271, 7919])(
       { adapter: 'practice' },
     );
     const connectionId = connected.data.siteController!.id;
+    const site = new Site();
+    const adapter = api.get(PracticeSiteAdapter);
+    jest.spyOn(adapter, 'pushStatus').mockImplementation(async (_, update) => {
+      await site.accept(update);
+      if (random() < UNANSWERED) throw new Error('no reply');
+    });
+    jest.spyOn(adapter, 'bookings').mockImplementation(async () => site.list());
+
     const inbound = api.get(ChannelInboundService);
     const process = inbound.process.bind(inbound);
     const stopping = new Set<string>();
+    /** 通知を控え終えたら呼ぶ */
+    const noted = new Map<string, () => void>();
     jest.spyOn(inbound, 'process').mockImplementation(async (id) => {
       const { event_id: eventId } =
         await api.db.inbound_events.findUniqueOrThrow({ where: { id } });
+      noted.get(eventId)?.();
       if (stopping.delete(eventId)) throw new Error('stopped');
       return process(id);
     });
 
     const open = async (index: number): Promise<Booking> => {
+      const externalId = `R-${index}`;
       const startMs = store.at(
         17 + (index % 4),
         0,
         addDays(DATE, Math.floor(random() * DAYS)),
       );
-      const send = async (
-        version: number,
-        { adults = 2, memo }: Notice,
-        isStopped: boolean,
-      ) => {
-        const messageId = `m-${index}-${version}`;
-        if (isStopped) stopping.add(messageId);
-        await inbound
-          .receive(
-            connectionId,
-            wireOf(messageId, index, {
-              version,
-              adults,
-              memo: memo ?? null,
-              visit_at: new Date(startMs).toISOString(),
-            }),
-          )
-          .catch((error: Error) => {
-            if (error.message !== 'stopped') throw error;
-          });
+      const send = async (wire: Wire, isStopped: boolean) => {
+        if (isStopped) stopping.add(wire.message_id);
+        await inbound.receive(connectionId, wire).catch((error: Error) => {
+          if (error.message !== 'stopped') throw error;
+        });
       };
-      await send(1, {}, false);
+      const change = async (
+        changes: readonly Change[],
+        isStopped: () => boolean,
+      ) => {
+        const done: Promise<void>[] = [];
+        await site.hold(externalId, async () => {
+          const wires = changes.map((item) => site.change(externalId, item));
+          await Promise.all(
+            shuffled(wires, random).map(async (wire) => {
+              await sleep(random() * 40);
+              const isNoted = new Promise<void>((resolve) =>
+                noted.set(wire.message_id, resolve),
+              );
+              done.push(send(wire, isStopped()));
+              await isNoted;
+            }),
+          );
+        });
+        await Promise.all(done);
+      };
+      await send(site.open(externalId, startMs), false);
       const { id } = await api.db.reservations.findFirstOrThrow({
-        where: { store_id: store.storeId, external_id: `R-${index}` },
+        where: { store_id: store.storeId, external_id: externalId },
       });
       return {
         id,
         startMs,
-        notify: async (version, extra = {}) => {
-          const isStopped = random() < STOPPED;
-          await sleep(random() * 40);
-          await send(version, extra, isStopped);
-        },
-        notifyAndStop: (version, extra = {}) => send(version, extra, true),
+        change: (...changes) => change(changes, () => random() < STOPPED),
+        changeAndStop: (item) => change([item], () => true),
         correct: (changes) =>
           submit(store, {
             type: 'reservation.update',
@@ -195,6 +245,7 @@ it.each([20261231, 48271, 7919])(
           }),
         press: (action) =>
           submit(store, { type: 'reservation.action', id, action }),
+        deliver: () => resumeAll(store, id),
       };
     };
 
@@ -204,32 +255,48 @@ it.each([20261231, 48271, 7919])(
       Array.from({ length: LANES }, async () => {
         for (let at = indexes.shift(); at !== undefined; at = indexes.shift()) {
           const booking = await open(at);
-          const story = STORIES[at % STORIES.length];
-          // ほかの予約の処理が動いている間に、止まった通知の続きも流す
-          const shape = await story(booking, random);
-          expected.set(booking.id, shape);
+          // ほかの予約の処理が動いている間に、止まった通知の続きと店の変更の送信も流す
+          const shape = await STORIES[at % STORIES.length](booking);
+          expected.set(`R-${at}`, shape);
           await resume(store);
         }
       }),
     );
-    await resume(store);
+    await resumeAll(store);
 
-    const rows = await api.db.reservations.findMany({
-      where: { store_id: store.storeId },
+    const readLedger = async () => {
+      const rows = await api.db.reservations.findMany({
+        where: { store_id: store.storeId },
+      });
+      return new Map(
+        rows.map((row) => [
+          row.external_id!,
+          {
+            status: row.status,
+            partySize: row.party_size,
+            startMs: row.start_at.getTime(),
+            memo: row.guest_request,
+          },
+        ]),
+      );
+    };
+    expect(mismatchesOf(await readLedger(), expected)).toEqual([]);
+    // 送っている途中に客が変えると、サイトには店の前の内容が残る。毎時の照合が 1 回で直す
+    const check = async () =>
+      api.get(ChannelReconcileService).run(
+        await api.db.channel_connections.findUniqueOrThrow({
+          where: { id: connectionId },
+        }),
+      );
+    await check();
+    await resumeAll(store);
+    expect(await check()).toMatchObject({
+      recovered: 0,
+      resent: 0,
+      mismatchCount: 0,
     });
-    const mismatches = rows.flatMap((row) => {
-      const shape: Shape = {
-        status: row.status,
-        partySize: row.party_size,
-        startMs: row.start_at.getTime(),
-        memo: row.guest_request,
-      };
-      const wanted = expected.get(row.id);
-      const isSame = JSON.stringify(shape) === JSON.stringify(wanted);
-      return isSame ? [] : [{ externalId: row.external_id, shape, wanted }];
-    });
-    expect(mismatches).toEqual([]);
-    expect(rows).toHaveLength(BOOKINGS);
+    expect(mismatchesOf(await readLedger(), expected)).toEqual([]);
+    expect(mismatchesOf(site.shapes(), expected)).toEqual([]);
     // 取り込み待ち・登録できなかったものが残っていない
     expect(
       await api.db.inbound_events.count({
@@ -247,6 +314,18 @@ it.each([20261231, 48271, 7919])(
   },
   300_000,
 );
+
+function mismatchesOf(
+  found: ReadonlyMap<string, Shape>,
+  expected: ReadonlyMap<string, Shape>,
+) {
+  expect(found.size).toBe(BOOKINGS);
+  return [...expected].flatMap(([externalId, wanted]) => {
+    const shape = found.get(externalId);
+    const isSame = JSON.stringify(shape) === JSON.stringify(wanted);
+    return isSame ? [] : [{ externalId, shape, wanted }];
+  });
+}
 
 /** 店の人の操作 1 つ */
 async function submit(store: TestStore, command: LedgerCommand) {
@@ -267,12 +346,127 @@ async function submit(store: TestStore, command: LedgerCommand) {
   );
   expect(reply.data?.results?.[0]?.reason).toBeNull();
 }
-/** 止まった通知の続きを、再試行の時刻を待たずに流す */
+/** 止まった通知の続きと店の変更の送信を、予定の時刻を待たずに流す */
 async function resume(store: TestStore) {
-  for (let index = 0; index < 10; index++) {
-    await api.db.$executeRaw`
-      UPDATE booking.outbox SET next_attempt_at = now() WHERE status = 'pending' AND store_id = ${store.storeId}::uuid`;
-    if ((await api.get(OutboxDispatcher).drain()) === 0) return;
+  // 店の操作が書いている行は飛ばす。待つと、送信を 2 つ積む操作と互いに待ち合うことがある
+  await api.db.$executeRaw`
+    UPDATE booking.outbox SET next_attempt_at = now() WHERE id IN (
+      SELECT id FROM booking.outbox WHERE status = 'pending' AND store_id = ${store.storeId}::uuid
+      FOR UPDATE SKIP LOCKED)`;
+  await api.get(OutboxDispatcher).drain();
+}
+/** 残りが無くなるまで流す。`reservationId` を渡すと、その予約の変更がサイトへ届くまで */
+async function resumeAll(store: TestStore, reservationId?: string) {
+  for (let index = 0; index < 40; index++) {
+    await resume(store);
+    const count = await api.db.outbox.count({
+      where: {
+        store_id: store.storeId,
+        status: { in: ['pending', 'sending'] },
+        ...(reservationId && {
+          topic: 'channel.status',
+          coalesce_key: reservationId,
+        }),
+      },
+    });
+    if (count === 0) return;
+    await sleep(20);
+  }
+  throw new Error('送信が終わらない');
+}
+
+/** サイトが持っている予約 1 件 */
+type Held = {
+  version: number;
+  adults: number;
+  startMs: number;
+  memo: string | null;
+  /** 最後に届いた店の変更の版と状態 */
+  storeVersion: number;
+  status: string;
+};
+/** 店の変更を受けて、次の通知に載せて戻すサイト */
+class Site {
+  private readonly bookings = new Map<string, Held>();
+  private readonly turns = new Map<string, Promise<void>>();
+
+  /**
+   * 同じ予約の «客の変更と、その通知» と «店の変更の受け取り» を 1 つずつ行う。
+   * 通知が届く途中で店の変更が届くと、どちらが先かを通知の内容から決められず、結果が 1 つに決まらない
+   */
+  async hold(externalId: string, work: () => Promise<void>): Promise<void> {
+    const turn = (this.turns.get(externalId) ?? Promise.resolve()).then(work);
+    this.turns.set(
+      externalId,
+      turn.catch(() => undefined),
+    );
+    await turn;
+  }
+
+  accept(update: SiteStatusUpdate): Promise<void> {
+    return this.hold(update.externalId, async () => {
+      const held = this.bookings.get(update.externalId)!;
+      if (update.version < held.storeVersion) return;
+      held.storeVersion = update.version;
+      held.status = update.status;
+      held.adults = update.partySize;
+      held.startMs = update.startMs;
+    });
+  }
+
+  open(externalId: string, startMs: number): Wire {
+    this.bookings.set(externalId, {
+      version: 0,
+      adults: 2,
+      startMs,
+      memo: null,
+      storeVersion: 0,
+      status: 'confirmed',
+    });
+    return this.change(externalId, {});
+  }
+
+  /** 客が変えた後の姿の通知 */
+  change(externalId: string, changes: Change): Wire {
+    const held = this.bookings.get(externalId)!;
+    Object.assign(held, changes, { version: held.version + 1 });
+    return wireOf(externalId, held);
+  }
+
+  shapes(): Map<string, Shape> {
+    return new Map(
+      [...this.bookings].map(([externalId, held]) => [
+        externalId,
+        {
+          status: held.status,
+          partySize: held.adults,
+          startMs: held.startMs,
+          memo: held.memo,
+        },
+      ]),
+    );
+  }
+
+  list(): ChannelBooking[] {
+    return [...this.bookings].map(([externalId, held]) => ({
+      externalId,
+      revision: held.version,
+      status: held.status === 'cancelled' ? 'cancelled' : 'booked',
+      media: null,
+      startMs: held.startMs,
+      partySize: held.adults,
+      childCount: 0,
+      durationMinutes: null,
+      seatTypeCode: null,
+      courses: [],
+      guest: {
+        name: `見本 ${externalId}`,
+        phoneE164: null,
+        email: null,
+        language: 'ja',
+      },
+      request: held.memo,
+    }));
   }
 }
 
@@ -291,25 +485,23 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
     .sort((a, b) => a.key - b.key)
     .map(({ item }) => item);
 }
+type Wire = ReturnType<typeof wireOf>;
 const wireOf = (
-  messageId: string,
-  index: number,
-  extra: {
-    version: number;
-    adults: number;
-    memo: string | null;
-    visit_at: string;
-  },
+  externalId: string,
+  held: Pick<Held, 'version' | 'adults' | 'startMs' | 'memo'>,
 ) => ({
-  message_id: messageId,
+  message_id: `${externalId}-${held.version}`,
   reservation: {
-    no: `R-${index}`,
+    no: externalId,
+    version: held.version,
     state: 'OPEN',
     site_name: null,
+    visit_at: new Date(held.startMs).toISOString(),
+    adults: held.adults,
     children: 0,
     seat_code: null,
     plans: [],
-    customer: { name: `見本 ${index}`, tel: null, mail: null, lang: 'ja' },
-    ...extra,
+    customer: { name: `見本 ${externalId}`, tel: null, mail: null, lang: 'ja' },
+    memo: held.memo,
   },
 });

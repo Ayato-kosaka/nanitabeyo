@@ -898,16 +898,12 @@ describe('店の修正とサイトの変更が重なる', () => {
   });
 
   it('初めて見るコースを逆の順に含む 2 通が同時に届いても、互いに待ち合わない', async () => {
-    // 互いに待ち合うと、DB が片方を巻き戻してやり直しになり、回数が増える
-    const noted = jest.spyOn(
-      inbound as unknown as { noteCodes: () => Promise<void> },
-      'noteCodes',
-    );
     const plans = ['new-a', 'new-m', 'new-z'].map((code) => ({
       code,
       name: code,
       count: 1,
     }));
+    let isDone = false;
     let both: Promise<unknown> | undefined;
     await api.db.$transaction(async (tx) => {
       // どちらの通知も、真ん中のコースより先へ進めなくする
@@ -917,15 +913,17 @@ describe('店の修正とサイトの変更が重なる', () => {
       both = Promise.all([
         receive({ no: 'S-1', plans }),
         receive({ no: 'S-2', plans: [...plans].reverse() }),
-      ]);
+      ]).finally(() => (isDone = true));
       const giveUpMs = Date.now() + 3_000;
       while ((await countLockWaits()) < 2) {
         if (Date.now() > giveUpMs) throw new Error('2 通が順番待ちにならない');
         await sleep(10);
       }
     });
+    let wasDeadlocked = false;
+    while (!isDone) wasDeadlocked = (await isDeadlocked()) || wasDeadlocked;
     await both;
-    expect(noted).toHaveBeenCalledTimes(2);
+    expect(wasDeadlocked).toBe(false);
     expect(await reservations()).toHaveLength(2);
   });
 
@@ -1420,6 +1418,13 @@ const countLockWaits = async (): Promise<number> => {
   const [row] = await api.db.$queryRaw<{ count: number }[]>`
     SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
   return row.count;
+};
+/** 互いに待ち合っている処理があるか。DB は 1 秒待ってから片方を巻き戻すので、それまでは見える */
+const isDeadlocked = async (): Promise<boolean> => {
+  const [row] = await api.db.$queryRaw<{ found: boolean }[]>`
+    SELECT EXISTS (SELECT 1 FROM pg_stat_activity a JOIN pg_stat_activity b ON b.pid = ANY (pg_blocking_pids(a.pid))
+      WHERE a.datname = current_database() AND a.pid = ANY (pg_blocking_pids(b.pid))) AS found`;
+  return row.found;
 };
 const nextDay = (date: string) =>
   new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
