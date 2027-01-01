@@ -472,6 +472,21 @@ describe('結び付けの途中で、店が予約と顧客を直す', () => {
     },
   );
 
+  // 替えた時刻によって結果が変わらないように、途中で替えたときと同じものを、選んだ顧客に足す
+  it('結び付けが終わった後に別の顧客へ替えても、予約のアレルギーが選んだ顧客に付く', async () => {
+    const chosen = await addGuest({
+      name: '見本 一郎',
+      phoneE164: '+819011113333',
+    });
+    const id = await book({ details: { ...CALLER, allergies: ['えび'] } });
+    expect(await guestOf(id)).not.toBe(chosen.id);
+    await choose(id, { guestId: chosen.id });
+    await settle();
+    expect(await guestOf(id)).toBe(chosen.id);
+    expect(await visitsOf(chosen.id)).toEqual([id]);
+    expect((await detail(chosen.id)).data.allergies).toEqual(['えび']);
+  });
+
   it.each([
     ['画面と同じ形の', true],
     ['直す前の値を送らない', false],

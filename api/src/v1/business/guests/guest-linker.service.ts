@@ -285,7 +285,9 @@ export class GuestLinkerService implements OnModuleInit {
 const keyOf = (row: reservations) =>
   row.guest_phone_e164 ?? row.guest_email?.toLowerCase() ?? null;
 
-function planGuestSync({ before, after, patch }: LedgerWritten): OutboxEntry[] {
+function planGuestSync(written: LedgerWritten): OutboxEntry[] {
+  const { before, after, patch, actor } = written;
+  const isLink = actor.kind === 'system' && actor.job === GUEST_LINK_JOB;
   const ids = new Set(
     patch.flatMap((op) => {
       if (op.table !== 'reservations') return [];
@@ -296,16 +298,12 @@ function planGuestSync({ before, after, patch }: LedgerWritten): OutboxEntry[] {
     const [was, now] = [before.reservations[id], after.reservations[id]];
     const isChanged = WATCHED.some((field) => was?.[field] !== now?.[field]);
     if (!isChanged || !now || now.status === 'hold') return [];
-    // 結び付けただけの変更では、もう一度結び付けに来ない
-    const isOnlyLink =
-      now.guestId !== null &&
-      was !== undefined &&
-      WATCHED.every(
-        (field) => field === 'guestId' || was[field] === now[field],
-      );
-    const entries: OutboxEntry[] = isOnlyLink
-      ? [recountOf(now.guestId!)]
-      : [{ topic: LINK, payload: { reservationId: id }, coalesceKey: id }];
+    // 自動で結び付けた変更では、もう一度結び付けに来ない。店が顧客を替えたときは、選んだ顧客にも
+    // アレルギーなどを足す（#2364 替えた時刻によって、足すかどうかが変わらないようにする）
+    const entries: OutboxEntry[] =
+      isLink && now.guestId
+        ? [recountOf(now.guestId)]
+        : [{ topic: LINK, payload: { reservationId: id }, coalesceKey: id }];
     // 別の人に付け替えたら、前の人の回数も減らす
     if (was?.guestId && was.guestId !== now.guestId) {
       entries.push(recountOf(was.guestId));
