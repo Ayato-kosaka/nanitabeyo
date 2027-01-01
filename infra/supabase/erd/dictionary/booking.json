@@ -405,7 +405,7 @@
 			"payload": { "name": "受信内容", "note": "予約者の情報を含む場合あり" },
 			"status": { "name": "処理の状態", "note": "受信・処理済み・対象外・失敗" },
 			"error": { "name": "エラー内容" },
-			"received_at": { "name": "受信日時" },
+			"received_at": { "name": "受信日時", "note": "毎時の照合で見つけた予約は、一覧を依頼した日時" },
 			"processed_at": { "name": "処理日時" }
 		}
 	},
@@ -490,6 +490,23 @@
 			"last_error": { "name": "最終エラー内容" },
 			"created_at": { "name": "作成日時" },
 			"sent_at": { "name": "送信日時" }
+		}
+	},
+	"outbound_updates": {
+		"name": "外部サイトへの送信記録",
+		"description": "外部の予約サイトへ送信した、店舗による予約の変更 1 回分の内容",
+		"reason": "サイトの側の変更のうち、お客様による変更と取消だけを台帳に反映するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "送信記録 ID" },
+			"connection_id": { "name": "接続 ID" },
+			"external_id": { "name": "外部の予約番号" },
+			"version": { "name": "予約の版", "note": "送信した時点の予約の変更番号" },
+			"status": { "name": "予約の状態", "note": "送信した内容" },
+			"start_at": { "name": "来店日時", "note": "送信した内容" },
+			"party_size": { "name": "人数", "note": "送信した内容" },
+			"sent_at": { "name": "送信の開始日時" },
+			"delivered_at": { "name": "到達日時", "note": "空欄は、送信中、または到達したかどうかが不明" }
 		}
 	},
 	"partner_apps": {
