@@ -10,6 +10,7 @@ import { PaymentNotices } from './payment-notices';
 import {
   PaymentsStore,
   type ReservationMoney,
+  RETRY_AFTER_MS,
   toFacts,
 } from './payments.store';
 import { ProviderEvents } from './provider-events.service';
@@ -56,24 +57,39 @@ export class PaymentJobs {
       const events = await this.events.retry(BATCH);
       const now = new Date(Date.now());
       const rows = await this.transaction.db.$queryRaw<
-        { id: bigint | string; ref_id: string; attempts: number }[]
+        { id: string; ref_id: string }[]
       >`
-        SELECT o.id, p.ref_id, o.attempts FROM payments.operations o
+        SELECT o.id, p.ref_id FROM payments.operations o
         JOIN payments.payments p ON p.id = o.payment_id
         WHERE o.status IN ('queued', 'sent') AND o.next_attempt_at <= ${now}
           AND p.purpose NOT IN ('invoice', 'ad_campaign')
         ORDER BY o.next_attempt_at LIMIT ${BATCH}`;
       let settled = 0;
+      const failed = new Set<string>();
       for (const reservationId of new Set(rows.map((row) => row.ref_id))) {
         if (await this.recheck(reservationId)) settled += 1;
+        else failed.add(reservationId);
       }
       // 見直しても残ったもの。もう要らなくなった呼び出しなので、次から拾わない
       await this.transaction.db.$executeRaw`
         UPDATE payments.operations o SET status = 'done', updated_at = ${now}
         FROM payments.payments p
-        WHERE p.id = o.payment_id AND o.id::text = ANY(${rows.map((row) => String(row.id))})
+        WHERE p.id = o.payment_id AND o.id = ANY(${rows.map((row) => row.id)}::uuid[])
           AND o.status = 'sent' AND o.next_attempt_at <= ${now}
           AND o.updated_at < ${now}::timestamptz - interval '1 day'`;
+      // つまずいたものは列の後ろへ回す。先頭に残すと、BATCH 件たまったときに、ほかの予約の続きが止まる
+      await this.transaction.db.operations.updateMany({
+        where: {
+          id: {
+            in: rows
+              .filter((row) => failed.has(row.ref_id))
+              .map((row) => row.id),
+          },
+          status: { in: ['queued', 'sent'] },
+          next_attempt_at: { lte: now },
+        },
+        data: { next_attempt_at: new Date(now.getTime() + RETRY_AFTER_MS) },
+      });
       return { events, settled };
     });
   }
@@ -183,7 +199,8 @@ export class PaymentJobs {
           { synced_at: { lt: new Date(Date.now() - 24 * HOUR) } },
         ],
       },
-      orderBy: { synced_at: { sort: 'asc', nulls: 'first' } },
+      // 最後に試した順。取り直せた時刻の順では、失敗が BATCH 件たまると後ろへ進まない
+      orderBy: { updated_at: 'asc' },
       take: BATCH,
     });
     let count = 0;
@@ -195,6 +212,10 @@ export class PaymentJobs {
         this.logger.error('PaymentAccountSyncFailed', 'PaymentJobs', {
           accountRowId: row.id,
           name: (error as Error).name,
+        });
+        await this.transaction.db.accounts.updateMany({
+          where: { id: row.id },
+          data: { updated_at: new Date(Date.now()) },
         });
       }
     }

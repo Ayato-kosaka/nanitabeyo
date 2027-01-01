@@ -25,6 +25,7 @@ import { PaymentGateways } from '../../src/v1/business/payments/gateway/payment-
 import { PaymentJobs } from '../../src/v1/business/payments/payment-jobs.service';
 import { PaymentNotices } from '../../src/v1/business/payments/payment-notices';
 import { PaymentsStore } from '../../src/v1/business/payments/payments.store';
+import { ProviderEvents } from '../../src/v1/business/payments/provider-events.service';
 import { Settlement } from '../../src/v1/business/payments/settlement.service';
 import { NotificationsService } from '../../src/v1/notifications/notifications.service';
 import { type Caller, startTestApi, type TestApi } from './support/api';
@@ -2566,9 +2567,8 @@ describe('処理が重なったとき・途中で止まったとき', () => {
         held.release();
         await slow;
         expect(await shown()).toEqual(WON);
-        expect(await openInbox(booking.id)).toEqual(
-          isKnown ? ['disputed'] : [],
-        );
+        // 決着したら、«回答してください» の知らせも下ろす
+        expect(await openInbox(booking.id)).toEqual([]);
       },
     );
 
@@ -2602,6 +2602,43 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       await jobs.hourly();
       expect(calls).toHaveBeenCalledTimes(2);
     });
+
+    it('取り直しに失敗した申し立てが、後の申し立ての取り直しを止めない', async () => {
+      const [broken, ours] = [await disputed(), await disputed()];
+      await broken.send();
+      await ours.send();
+      await ours.turn('won');
+      const events = api.get(ProviderEvents);
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.retrieveDispute.bind(
+        fake,
+      ) as typeof fake.retrieveDispute;
+      const calls = jest
+        .spyOn(fake, 'retrieveDispute')
+        .mockImplementation((accountId, id) =>
+          accountId === broken.own.accountId
+            ? Promise.reject(new GatewayUnavailableError('test'))
+            : original(accountId, id),
+        );
+      const brokenCalls = () =>
+        calls.mock.calls.filter(
+          ([accountId]) => accountId === broken.own.accountId,
+        ).length;
+      travelTo(Date.now() + 25 * HOUR);
+      // 1 回に調べる件数の上限が、失敗する申し立てで埋まる
+      const recheck = () => run(() => events.recheckDisputes(1));
+      await recheck();
+      await recheck();
+      await recheck();
+      expect(await ours.shown()).toEqual(WON);
+      expect(brokenCalls()).toBe(1);
+      // 失敗した申し立ても、翌日にもう一度調べる
+      await broken.turn('won');
+      calls.mockRestore();
+      travelTo(Date.now() + 25 * HOUR);
+      await recheck();
+      expect(await broken.shown()).toEqual(WON);
+    });
   });
 
   describe('4. 店舗の決済の口座', () => {
@@ -2631,6 +2668,46 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       held.release();
       await slow;
       expect(await accountOf(own)).toMatchObject(stopped);
+    });
+
+    it('取り直しに失敗する口座がたまっても、ほかの口座の取り直しを止めない', async () => {
+      const own = await openShop();
+      const old = (hours: number) => new Date(Date.now() - hours * HOUR);
+      const prefix = `acct_broken_${randomUUID()}_`;
+      // 1 回に調べる件数の上限と同じ数
+      await api.db.accounts.createMany({
+        data: Array.from({ length: 200 }, (_, index) => ({
+          organization_id: own.organizationId,
+          provider: 'mock',
+          provider_account_id: `${prefix}${index}`,
+          created_at: old(99),
+          updated_at: old(99),
+          synced_at: old(99),
+        })),
+      });
+      const { fake } = api.get(PaymentGateways);
+      await fake.setAccountState(own.accountId, 'restricted');
+      await api.db.accounts.updateMany({
+        where: { provider_account_id: own.accountId },
+        data: { updated_at: old(25), synced_at: old(25) },
+      });
+      const original = fake.retrieveAccount.bind(
+        fake,
+      ) as typeof fake.retrieveAccount;
+      jest
+        .spyOn(fake, 'retrieveAccount')
+        .mockImplementation((id) =>
+          id.startsWith(prefix)
+            ? Promise.reject(new GatewayUnavailableError('test'))
+            : original(id),
+        );
+      await api.get(PaymentJobs).hourly();
+      await api.get(PaymentJobs).hourly();
+      const synced = await accountOf(own);
+      await api.db.accounts.deleteMany({
+        where: { provider_account_id: { startsWith: prefix } },
+      });
+      expect(synced).toMatchObject({ can_charge: false });
     });
 
     it('入金の間隔を 2 人が同時に変えても、画面の値と決済会社の設定が一致する', async () => {
@@ -2666,6 +2743,43 @@ describe('処理が重なったとき・途中で止まったとき', () => {
     expect((await refund(500)).status).toBe(200);
     held.release();
     expect((await slow).data).toMatchObject({ main: { refundedMinor: 800 } });
+  });
+
+  it('見回りでつまずく控えがたまっても、ほかの予約の続きを止めない', async () => {
+    const [broken, ours] = [await book(shop), await book(shop)];
+    await noShow(shop, ours.id);
+    jest
+      .spyOn(api.get(Settlement), 'chargeFee')
+      .mockRejectedValueOnce(new Error('stopped'));
+    await charge(shop, ours.id);
+    jest.restoreAllMocks();
+    const main = await mainOf(broken.id);
+    // 1 回に拾う件数の上限と同じ数。どれも、ours より前に時刻が来ている
+    await api.db.operations.createMany({
+      data: Array.from({ length: 200 }, (_, index) => ({
+        payment_id: main.id,
+        kind: 'capture',
+        idempotency_key: `broken:${main.id}:${index}`,
+        status: 'queued',
+        next_attempt_at: new Date(Date.now() - DAY),
+      })),
+    });
+    const settlement = api.get(Settlement);
+    const original = settlement.settle.bind(settlement) as Settlement['settle'];
+    jest
+      .spyOn(settlement, 'settle')
+      .mockImplementation((id) =>
+        id === broken.id
+          ? Promise.reject(new GatewayUnavailableError('test'))
+          : original(id),
+      );
+    await api.get(PaymentJobs).tick();
+    await api.get(PaymentJobs).tick();
+    const fee = await feeOf(ours.id);
+    await api.db.operations.deleteMany({
+      where: { idempotency_key: { startsWith: `broken:${main.id}:` } },
+    });
+    expect(fee).toMatchObject({ status: 'succeeded' });
   });
 
   it('選び直しでやめる手続きに、客が先に入力欄を開いていたら、決済会社の側もやめる', async () => {

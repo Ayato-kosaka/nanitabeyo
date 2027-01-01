@@ -136,6 +136,8 @@ export class Settlement {
     if (!(await this.store.hasFailedRefund(money, tx))) {
       settled.push('refund_failed');
     }
+    // 決着した申し立てに、«期限までに回答してください» を残さない
+    if (!money.isDisputed) settled.push('disputed');
     return settled;
   }
 

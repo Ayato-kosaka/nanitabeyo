@@ -265,14 +265,21 @@ export class ProviderEvents {
     return count === 1;
   }
 
-  /** 決着の付いていない申し立てを、1 日 1 回取り直す。通知を受け損ねても «申し立て中» のまま残さない */
+  /**
+   * 決着の付いていない申し立てを、1 日 1 回取り直す。通知を受け損ねても «申し立て中» のまま残さない。
+   * 失敗したものも 1 日おく。古い順に選ぶので、時刻を動かさないと、失敗が `limit` 件たまったときに後ろへ進まない
+   */
   async recheckDisputes(limit: number): Promise<void> {
     const rows = await this.transaction.db.disputes.findMany({
       where: {
         status: { in: OPEN_DISPUTES },
         updated_at: { lt: new Date(Date.now() - DISPUTE_RECHECK_MS) },
       },
-      select: { provider_dispute_id: true, payment_id: true },
+      select: {
+        provider_dispute_id: true,
+        payment_id: true,
+        updated_at: true,
+      },
       orderBy: { updated_at: 'asc' },
       take: limit,
     });
@@ -287,6 +294,13 @@ export class ProviderEvents {
           paymentId: row.payment_id,
           name: (error as Error).name,
           code: (error as { reason?: string }).reason ?? null,
+        });
+        await this.transaction.db.disputes.updateMany({
+          where: {
+            provider_dispute_id: row.provider_dispute_id,
+            updated_at: row.updated_at,
+          },
+          data: { updated_at: new Date(Date.now()) },
         });
       }
     }
