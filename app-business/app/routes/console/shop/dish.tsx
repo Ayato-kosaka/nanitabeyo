@@ -448,8 +448,8 @@ function DishForm({
 		const status = one.video && item?.media.find(({ id }) => id === one.key)?.video?.status;
 		return status ? { ...one, video: { ...one.video!, status } } : one;
 	});
-	/** 店内の価格に誤り・未入力・未選択がある間は、見本に保存済みの価格を表示する */
-	const hasPriceProblem = problems.price !== undefined || invalidFields.includes("price");
+	/** 金額の欄のどれかに誤りがある間は、見本のすべての価格を保存済みの内容にする。一部だけを戻すと、見出しの説明と合わない */
+	const hasPriceProblem = problems.price !== undefined || invalidFields.length > 0;
 	const preview = (
 		<GuestPreview
 			draft={{ ...previewOf(readable, before, { hasPriceProblem, isNew: !item }), media }}
@@ -458,7 +458,7 @@ function DishForm({
 			tax={catalog.tax}
 			serviceDate={catalog.serviceDate}
 			canPublish={catalog.canPublish}
-			hasPriceError={hasPriceProblem || invalidFields.length > 0}
+			hasPriceError={hasPriceProblem}
 		/>
 	);
 	const isBusy = isSaving || waiting !== null;

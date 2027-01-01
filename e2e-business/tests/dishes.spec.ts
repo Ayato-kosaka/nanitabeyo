@@ -608,6 +608,20 @@ test.describe("料理の編集", () => {
 		await expect(preview(page).getByText(/600円|価格未設定/)).toHaveCount(0);
 	});
 
+	test("持ち帰りの価格に誤りがある間も、見本の説明と、表示する店内の価格が一致する", async ({ page }, {
+		project,
+	}) => {
+		await openKaraage(page, { lunchPriceAmount: 580 });
+		await lunchPrice(page).fill("600");
+		await page.getByText("説明・アレルギー・持ち帰りなど").click();
+		await page.getByText("持ち帰り・配達・酒類", { exact: true }).click();
+		await page.getByLabel("持ち帰りの価格", { exact: true }).fill("90.5");
+		await showPreview(page, project.name);
+		await expect(preview(page).getByText("価格に誤りがあるため、保存済みの価格を表示しています")).toBeVisible();
+		await expect(preview(page).getByText("ランチ 580円").first()).toBeVisible();
+		await expect(preview(page).getByText(/600円/)).toHaveCount(0);
+	});
+
 	test("時価の料理にランチの価格だけを入力した場合も、入力を無視せずに理由を表示する", async ({ page }) => {
 		const { dishes } = await openKaraage(page, { priceAmount: null, priceNote: "時価" });
 		await page.getByRole("button", { name: "ランチの価格を追加する" }).click();

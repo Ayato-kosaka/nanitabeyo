@@ -330,7 +330,7 @@ export const withFields = (base: ItemDraft, draft: ItemDraft, fields: readonly D
 /** 見本に価格として表示する項目。税の区分と補足によって、同じ金額でも表示が変わる */
 const SHOWN_PRICES: readonly DraftField[] = ["price", "priceTax", "priceNote", "takeoutPrice", "deliveryPrice"];
 /**
- * お客様への表示の見本の内容。店内の価格に誤り・未入力・未選択がある間は、価格の全体を保存済みの内容にする
+ * お客様への表示の見本の内容。金額の欄のどれかに誤り・未入力・未選択がある間は、価格の全体を保存済みの内容にする
  * （一方の時間帯だけを置き換えると、どこにも登録されない組み合わせになる）。価格と 1 組の時間帯も同じとする。
  * サイズ・追加の金額に誤りがある間は、サイズ・追加を保存済みの内容にする。
  * 登録前（isNew）は保存済みの内容が無いため、価格を表示せず、時間帯は入力した内容のままとする
