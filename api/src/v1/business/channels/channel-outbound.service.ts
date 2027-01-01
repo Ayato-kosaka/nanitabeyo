@@ -14,9 +14,15 @@ import {
   type OutboxMessage,
   OutboxRegistry,
 } from '../../../core/ledger';
+import { isOver } from './channel-changes';
+import { ChannelInboundService } from './channel-inbound.service';
 import { ChannelLinks, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
 import { closedInventory, inventoryOf } from './inventory';
+import {
+  SiteNotReached,
+  type SiteStatusUpdate,
+} from './site-controller.adapter';
 
 const INVENTORY = 'channel.inventory';
 const STATUS = 'channel.status';
@@ -45,6 +51,7 @@ export class ChannelOutboundService implements OnModuleInit {
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly links: ChannelLinks,
+    private readonly inbound: ChannelInboundService,
     private readonly ledger: LedgerRepository,
     private readonly outbox: OutboxRegistry,
     private readonly dispatcher: OutboxDispatcher,
@@ -58,11 +65,12 @@ export class ChannelOutboundService implements OnModuleInit {
         this.pushInventory(row, String(message.payload.date)),
       ),
     );
-    this.outbox.handle(STATUS, (message) =>
-      this.track(message, (row) =>
-        this.pushStatus(row, String(message.payload.reservationId)),
-      ),
-    );
+    this.outbox.handle(STATUS, async (message) => {
+      const reservationId = String(message.payload.reservationId);
+      // サイトとの通信ではないので、失敗しても «つながっていません» にしない。待ち行列が後でやり直す
+      await this.catchUp(message, reservationId);
+      await this.track(message, (row) => this.pushStatus(row, reservationId));
+    });
     // 営業時間と休業日は台帳の操作ではない。直した時点で売れる席を数え直して送る
     this.outbox.handle(STORE_INFO, (message) =>
       this.track(message, (row) => this.pushInventory(row, ALL_DAYS)),
@@ -179,7 +187,7 @@ export class ChannelOutboundService implements OnModuleInit {
     return entries;
   }
 
-  /** 送れたか・送れなかったかを接続に残す。画面の «つながっていません» はこれを見る */
+  /** 送れたことを接続に残す。送れなかったことは `reach` が残す */
   private async track(
     { connectionId }: OutboxMessage,
     push: (row: channel_connections) => Promise<void>,
@@ -189,14 +197,25 @@ export class ChannelOutboundService implements OnModuleInit {
       where: { id: connectionId ?? '' },
     });
     if (!row) return;
-    try {
-      await push(row);
-    } catch (error) {
-      await this.links.noteFailure(row.id, 'unreachable');
-      throw error;
-    }
+    await push(row);
     await this.links.noteSuccess(row);
     if (row.status === 'error') await this.recover(row);
+  }
+
+  /**
+   * サイトとの通信 1 回。失敗を接続に残す。画面の «つながっていません» はこれを見る。
+   * DB の失敗（数え直し・送信の記録）は通信の失敗ではないので、ここに含めない。待ち行列が後でやり直す
+   */
+  private async reach(
+    { id }: channel_connections,
+    send: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await send();
+    } catch (error) {
+      await this.links.noteFailure(id, 'unreachable');
+      throw error;
+    }
   }
 
   /** つながり直した。途中であきらめたものも送り直す */
@@ -265,7 +284,7 @@ export class ChannelOutboundService implements OnModuleInit {
       const days = isOpen
         ? await this.count(row.store_id, dates, seq, externalIds)
         : dates.map((day) => closedInventory(day, seq));
-      await adapter.pushInventory(linkOf(row), days);
+      await this.reach(row, () => adapter.pushInventory(linkOf(row), days));
     }
     if (!isAll) return;
     const calendarDate = toServiceTime(new Date(), timeZone, 24).serviceDate;
@@ -307,6 +326,20 @@ export class ChannelOutboundService implements OnModuleInit {
     );
   }
 
+  /** サイトの変更が台帳に入る前に送ると、変更前の日時・人数でサイトを上書きする。先に台帳へ入れる */
+  private async catchUp(
+    { connectionId }: OutboxMessage,
+    reservationId: string,
+  ): Promise<void> {
+    const target = await this.transaction.db.reservations.findUnique({
+      where: { id: reservationId },
+      select: { external_id: true, status: true },
+    });
+    // 取り消しは、日時・人数によらず伝える
+    if (!connectionId || !target?.external_id || isOver(target.status)) return;
+    await this.inbound.catchUp(connectionId, target.external_id);
+  }
+
   private async pushStatus(
     row: channel_connections,
     reservationId: string,
@@ -317,15 +350,44 @@ export class ChannelOutboundService implements OnModuleInit {
     if (!target?.external_id || row.status === 'disconnected') return;
     // 待っている間にサイトの側で取り消された。伝えるものが無い
     if (target.cancelled_by === 'media') return;
-    await this.links.adapterOf(row).pushStatus(linkOf(row), {
+    const update: SiteStatusUpdate = {
       externalId: target.external_id,
       version: target.lock_no,
-      status: target.status as Parameters<
-        ReturnType<ChannelLinks['adapterOf']>['pushStatus']
-      >[1]['status'],
+      status: target.status as SiteStatusUpdate['status'],
       startMs: target.start_at.getTime(),
       partySize: target.party_size,
-    });
+    };
+    const adapter = this.links.adapterOf(row);
+    await this.recordSent(row.id, update, () =>
+      this.reach(row, () => adapter.pushStatus(linkOf(row), update)),
+    );
+  }
+
+  /**
+   * サイトへ送った内容と、届いた時刻を残す。次の通知や照合の一覧に載って戻ったとき、客の変更・取り消しと取り違えない
+   * （channel-changes、channel-reconcile）。
+   * 送る前に控える。届いた後・記録する前に止まっても、«届いたかもしれない» と分かる
+   */
+  private async recordSent(
+    connectionId: string,
+    { externalId, version, status, startMs, partySize }: SiteStatusUpdate,
+    push: () => Promise<void>,
+  ): Promise<void> {
+    const { db } = this.transaction;
+    const [{ id }] = await db.$queryRaw<{ id: bigint }[]>`
+      INSERT INTO booking.outbound_updates (connection_id, external_id, version, status, start_at, party_size)
+      VALUES (${connectionId}::uuid, ${externalId}, ${version}, ${status}, ${new Date(startMs)}, ${partySize})
+      RETURNING id`;
+    try {
+      await push();
+    } catch (error) {
+      if (error instanceof SiteNotReached) {
+        await db.$executeRaw`DELETE FROM booking.outbound_updates WHERE id = ${id}`;
+      }
+      throw error;
+    }
+    await db.$executeRaw`
+      UPDATE booking.outbound_updates SET delivered_at = clock_timestamp() WHERE id = ${id}`;
   }
 }
 

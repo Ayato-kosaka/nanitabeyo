@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { MappingKind } from '@shared/contracts/channels';
 import { nfkc } from '@shared/domain/import/text';
-import type {
-  channel_connections,
-  channel_mappings,
+import {
+  type channel_connections,
+  type channel_mappings,
+  Prisma,
 } from '../../../../../shared/prisma/client';
 import {
   BusinessTransaction,
@@ -33,6 +34,21 @@ const plain = (name: string) =>
     .toLowerCase()
     .replace(/[\s・（）()【】［］[\]]/g, '')
     .replace(/(席|コース|プラン)$/, '');
+
+/** 店と、同じサイトとの接続の全部。つなぎ直す前の接続で届いた通知・送った変更・対応表も、続きとして読む */
+const sameSite = ({
+  store_id,
+  adapter,
+}: Pick<channel_connections, 'store_id' | 'adapter'>) => ({
+  store_id,
+  kind: 'site_controller',
+  adapter,
+});
+/** `sameSite` と同じ条件の SQL。接続の表を `c` として結合したところで使う */
+export const isSameSite = (row: Parameters<typeof sameSite>[0]) => {
+  const { store_id: storeId, kind, adapter } = sameSite(row);
+  return Prisma.sql`(c.store_id = ${storeId}::uuid AND c.kind = ${kind} AND c.adapter = ${adapter})`;
+};
 
 /** #2194 店と相手のつながり・対応表 */
 @Injectable()
@@ -67,27 +83,44 @@ export class ChannelLinks {
     });
   }
 
+  /** いまの接続。解除した後なら、最後の接続 */
+  latest(storeId: string, db: Tx): Promise<channel_connections | null> {
+    return db.channel_connections.findFirst({
+      where: { store_id: storeId, kind: 'site_controller' },
+      orderBy: { created_at: 'desc' },
+    });
+  }
+
   async get(storeId: string): Promise<channel_connections> {
     const found = await this.find(storeId);
     if (!found) throw notFound('CHANNEL_NOT_CONNECTED');
     return found;
   }
 
-  async mappings(connectionId: string): Promise<Mapped> {
-    const rows = await this.transaction.db.channel_mappings.findMany({
+  async mappings(
+    connectionId: string,
+    db: Tx = this.transaction.db,
+  ): Promise<Mapped> {
+    const rows = await db.channel_mappings.findMany({
       where: { connection_id: connectionId },
       orderBy: [{ kind: 'desc' }, { external_id: 'asc' }],
     });
-    return new Map(
-      rows.map((row) => [
-        mappingKey(row.kind as MappingKind, row.external_id),
-        row,
-      ]),
-    );
+    return toMapped(rows);
   }
 
-  async options(storeId: string): Promise<MappingOptions> {
-    const { db } = this.transaction;
+  /** 前の接続で受信した通知を読むための対応表。同じ番号が両方にあれば、新しい接続のものを使う */
+  async allMappings(row: channel_connections, db: Tx): Promise<Mapped> {
+    const rows = await db.channel_mappings.findMany({
+      where: { channel_connections: sameSite(row) },
+      orderBy: { channel_connections: { created_at: 'asc' } },
+    });
+    return toMapped(rows);
+  }
+
+  async options(
+    storeId: string,
+    db: Tx = this.transaction.db,
+  ): Promise<MappingOptions> {
     const [seatTypes, courses] = await Promise.all([
       db.seat_types.findMany({
         where: { store_id: storeId },
@@ -107,10 +140,10 @@ export class ChannelLinks {
   async saveCatalog(
     link: Pick<SiteLink, 'connectionId' | 'storeId'>,
     catalog: SiteCatalog,
+    db: Tx = this.transaction.db,
   ): Promise<void> {
-    const options = await this.options(link.storeId);
-    const known = await this.mappings(link.connectionId);
-    const { db } = this.transaction;
+    const options = await this.options(link.storeId, db);
+    const known = await this.mappings(link.connectionId, db);
     const items = [
       ...catalog.seatTypes.map((item) => ({
         ...item,
@@ -118,6 +151,11 @@ export class ChannelLinks {
       })),
       ...catalog.courses.map((item) => ({ ...item, kind: 'course' as const })),
     ];
+    // 書いた行は、呼んだ側のトランザクションの終わりまでロックされる。届いた順に書くと、
+    // 同じコースを別の順で含む 2 通が互いに待ち続ける。いつも同じ順に書く
+    const keyOf = ({ kind, code }: (typeof items)[number]) =>
+      mappingKey(kind, code);
+    items.sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
     for (const { kind, code, name } of items) {
       const row = known.get(mappingKey(kind, code));
       if (row?.mapped_by === 'manual') continue;
@@ -128,23 +166,13 @@ export class ChannelLinks {
       if (row?.internal_id === internalId && row.external_name === name) {
         continue;
       }
-      const data = { external_name: name, internal_id: internalId };
-      await db.channel_mappings.upsert({
-        where: {
-          connection_id_kind_external_id: {
-            connection_id: link.connectionId,
-            kind,
-            external_id: code,
-          },
-        },
-        create: {
-          connection_id: link.connectionId,
-          kind,
-          external_id: code,
-          ...data,
-        },
-        update: { ...data, updated_at: new Date() },
-      });
+      // 読んだ後に、店の人が選んでいることがある。自動で結び付けたものだけを書き換える
+      await db.$executeRaw`
+        INSERT INTO booking.channel_mappings AS m (connection_id, kind, external_id, external_name, internal_id)
+        VALUES (${link.connectionId}::uuid, ${kind}, ${code}, ${name}, ${internalId}::uuid)
+        ON CONFLICT (connection_id, kind, external_id) DO UPDATE
+        SET external_name = EXCLUDED.external_name, internal_id = EXCLUDED.internal_id, updated_at = now()
+        WHERE m.mapped_by = 'auto'`;
     }
   }
 
@@ -165,6 +193,14 @@ export class ChannelLinks {
       WHERE id = ${id}::uuid`;
   }
 }
+
+const toMapped = (rows: readonly channel_mappings[]): Mapped =>
+  new Map(
+    rows.map((row) => [
+      mappingKey(row.kind as MappingKind, row.external_id),
+      row,
+    ]),
+  );
 
 export const linkOf = (row: channel_connections): SiteLink => ({
   connectionId: row.id,

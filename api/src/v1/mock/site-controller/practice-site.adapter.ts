@@ -11,11 +11,12 @@ import {
   type SiteCatalog,
   SiteControllerAdapter,
   type SiteLink,
+  SiteNotReached,
   type SiteStatusUpdate,
 } from '../../business/channels/site-controller.adapter';
 
 /** 相手が落ちている */
-class SiteDown extends Error {}
+class SiteDown extends SiteNotReached {}
 
 /** お試しの相手の電文。わざとこちらと違う形にして、直すところを 1 か所に閉じ込められているか確かめる */
 const wireSchema = z.object({

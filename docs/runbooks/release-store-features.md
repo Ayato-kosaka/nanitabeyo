@@ -100,6 +100,9 @@ gh workflow run restaurant-reports-file.yml --ref main -f target=production -f m
 B8 で `20261224T0000` を流した後に、`20261231T0200` と `20261231T0500` をもう一度 1 本ずつ流す。`20261224T0000` が作るロール
 `app_api_rw` には、先に作った 2 つの表（レビューへのコメント、掲載停止の記録）の権限が無く、もう一度流すと付く。
 
+`20261231T0700_create_outbound_updates.sql` は、B4・B8 とも `api-deploy.yml` より先に適用する。この表が無い DB で API を動かすと、
+外部の予約サイトからの変更の通知が 500 になり、店舗の変更がサイトへ送られない。
+
 ほかの会社の画面に台帳を埋め込むときは、環境の変数 `BUSINESS_EMBED_ANCESTORS` に親ページのオリジンを入れて
 `business-web-deploy.yml` を流し直す。未設定なら、どこにも埋め込めない。
 

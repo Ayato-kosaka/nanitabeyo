@@ -94,6 +94,7 @@
 						"booking.channel_mappings",
 						"booking.inbound_events",
 						"booking.outbox",
+						"booking.outbound_updates",
 						"booking.connection_keys",
 						"booking.embed_launches",
 						"booking.pos_tickets"
