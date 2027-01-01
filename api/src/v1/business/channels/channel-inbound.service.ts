@@ -50,6 +50,8 @@ import {
 import { ChannelLinks, mappingKey } from './channel-links.service';
 
 export const INBOUND = 'channel.inbound';
+/** 照合の一覧で見つけた «届かなかった通知» の番号の頭。サイトの通知の番号と分ける */
+export const LISTED = 'check:';
 const MINUTE = 60_000;
 /** 1 通で要る操作は多くて 2 つ（戻す → 直す）。同時に届いたときの読み直しを足しても、これで足りる */
 const MAX_STEPS = 6;
@@ -71,12 +73,11 @@ type Operation = {
 };
 /** 次に要る操作。または、もう要る操作が無いときの結果 */
 type Step = Operation | ChannelReceipt;
-/** サイトから届いた姿 1 つ。`at` は控えた時刻（DB の時計。マイクロ秒） */
-type Seen = {
+/** サイトから届いた姿 1 つ。`at` は `Notice` と同じ（マイクロ秒） */
+type Seen = Omit<Notice, 'wish'> & {
   id: string;
   status: ChannelEventResult;
   booking: ChannelBooking;
-  at: number;
 };
 
 /**
@@ -133,10 +134,15 @@ export class ChannelInboundService implements OnModuleInit {
     return this.take(connection, event);
   }
 
-  /** 共通の形になった 1 通。照合で見つけた «届かなかった通知» も、ここから同じ道を通す */
+  /**
+   * 共通の形になった 1 通。照合で見つけた «届かなかった通知» も、ここから同じ道を通す。
+   * そのときは、サイトに一覧を頼んだ時刻（DB の時計）を `listedAt` に渡す。取り込むまでの間に届いた店の変更は、
+   * 一覧に載っていないことがある。控えた時刻の姿とみなすと、客が元に戻したことになる
+   */
   async take(
     connection: channel_connections,
     { id, booking }: ChannelEvent,
+    listedAt: string | null = null,
   ): Promise<ChannelReceipt> {
     const row = await this.transaction.run(async (tx) => {
       await lockBooking(tx, connection, booking);
@@ -144,7 +150,7 @@ export class ChannelInboundService implements OnModuleInit {
       const [inserted] = await tx.$queryRaw<{ id: string }[]>`
         INSERT INTO booking.inbound_events (connection_id, event_id, topic, payload, received_at)
         VALUES (${connection.id}::uuid, ${id}, ${`booking.${booking.status}`}, ${JSON.stringify(booking)}::jsonb,
-          clock_timestamp())
+          COALESCE(${listedAt}::timestamptz, clock_timestamp()))
         ON CONFLICT (connection_id, event_id) DO NOTHING
         RETURNING id`;
       if (!inserted) return null;
@@ -484,9 +490,10 @@ export class ChannelInboundService implements OnModuleInit {
     toldAt?: number,
   ): Promise<ReservationChanges | null> {
     const mapped = await this.links.allMappings(connection, db);
-    const toNotice = ({ booking, at }: Seen): Notice => ({
+    const toNotice = ({ booking, at, isListed }: Seen): Notice => ({
       wish: wishOf(booking, mapped),
       at,
+      isListed,
     });
     return changesOf(
       [toNotice(latest), ...earlier.filter(isReadable).map(toNotice)],
@@ -503,7 +510,8 @@ export class ChannelInboundService implements OnModuleInit {
     externalId: string,
   ): Promise<Seen[]> {
     return db.$queryRaw<Seen[]>`
-      SELECT e.id, e.status, e.payload AS booking, (extract(epoch FROM e.received_at) * 1000000)::float8 AS at
+      SELECT e.id, e.status, e.payload AS booking, starts_with(e.event_id, ${LISTED}) AS "isListed",
+        (extract(epoch FROM e.received_at) * 1000000)::float8 AS at
       FROM booking.inbound_events e JOIN booking.channel_connections c ON c.id = e.connection_id
       WHERE c.store_id = ${storeId}::uuid AND c.kind = 'site_controller' AND c.adapter = ${adapter}
         AND e.payload->>'externalId' = ${externalId}

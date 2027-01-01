@@ -305,4 +305,44 @@ describe('サイトの側で変わった項目', () => {
       ).toBeNull();
     });
   });
+
+  describe('照合の一覧で見つけた通知', () => {
+    /** `at` は一覧を頼んだ時刻 */
+    const listed = (at: number, extra: Partial<ChannelBooking>) => ({
+      ...notice(at, extra),
+      isListed: true,
+    });
+
+    it('一覧を頼んだ後に届いた店の人数が載っていても、客の変更に数えない', () => {
+      const undone = [
+        created(2),
+        wrote(5, 'partySize', 2, 4),
+        wrote(20, 'partySize', 4, 2, { kind: 'undone' }),
+      ];
+      expect(
+        changesOf(
+          [listed(10, { partySize: 4, request: '窓側' }), notice(1)],
+          undone,
+          row(2),
+          { sent: [sent(11, 12, 4)] },
+        ),
+      ).toEqual({ guestRequest: '窓側' });
+    });
+
+    it('一覧を頼んだ後に前の通知が台帳に入っていても、その後の客の変更を入れる', () => {
+      const history = [
+        created(2),
+        wrote(12, 'partySize', 2, 3, { isMedia: true }),
+      ];
+      const notices = [
+        listed(10, { partySize: 5 }),
+        notice(11, { partySize: 3 }),
+        notice(1),
+      ] as const;
+      expect(changesOf(notices, history, row(3))).toEqual({ partySize: 5 });
+      // その後に店が直していれば、店の人数が残る
+      const corrected = [...history, wrote(13, 'partySize', 3, 4)];
+      expect(changesOf(notices, corrected, row(4))).toBeNull();
+    });
+  });
 });

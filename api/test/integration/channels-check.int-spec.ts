@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   ChannelConnection,
   ChannelOverview,
@@ -11,6 +12,7 @@ import {
   DOWN_NOTICE_MS,
 } from '../../src/v1/business/channels/channel-outbound.service';
 import { ChannelReconcileService } from '../../src/v1/business/channels/channel-reconcile.service';
+import { PracticeSiteAdapter } from '../../src/v1/mock/site-controller/practice-site.adapter';
 import { startTestApi, type TestApi } from './support/api';
 import {
   createTestStore,
@@ -80,11 +82,11 @@ const inboxOf = async (code: string) =>
     },
     orderBy: { created_at: 'asc' },
   });
-const submit = async (command: Parameters<TestStore['mutation']>[0]) => {
+const submit = async (...args: Parameters<TestStore['mutation']>) => {
   const reply = await store.manager.call(
     'post',
     store.path('/mutations'),
-    store.mutation(command),
+    store.mutation(...args),
   );
   expect(reply.data.results[0].reason).toBeNull();
 };
@@ -432,6 +434,135 @@ describe('予約の照合', () => {
         mismatchCount: 1,
         mismatches: [{ externalId: booking.externalId, partySize: 4 }],
       });
+    });
+  });
+
+  // #2366 一覧は «頼んだ時刻» より後のどこかの姿で、取り込むのはさらに後。取り込んだ時刻の姿とみなすと、
+  // その間に届いた店の変更を «客が元に戻した» と取り違える
+  describe('客の変更の通知が失われ、照合で見つける', () => {
+    let booking: Awaited<ReturnType<typeof book>>;
+    beforeEach(async () => {
+      booking = await book();
+    });
+    afterEach(() => jest.restoreAllMocks());
+    const correct = async (changes: { partySize?: number }) => {
+      const mutationId = randomUUID();
+      await submit(
+        {
+          type: 'reservation.update',
+          id: booking.reservationId!,
+          changes,
+          override: '電話で聞いた',
+        },
+        { mutationId },
+      );
+      return mutationId;
+    };
+    const change = (
+      changes: { partySize?: number; startMs?: number },
+      isLost = true,
+    ) =>
+      act({
+        type: 'change',
+        externalId: booking.externalId,
+        ...changes,
+        isLost,
+      });
+    /** サイトが一覧を作る前か、照合が一覧を受け取った後に、1 回だけ割り込む */
+    const interrupt = (
+      at: 'asked' | 'listed',
+      work: () => Promise<unknown>,
+    ) => {
+      const adapter = api.get(PracticeSiteAdapter);
+      const list = adapter.bookings.bind(adapter) as typeof adapter.bookings;
+      jest
+        .spyOn(adapter, 'bookings')
+        .mockImplementationOnce(async (...args) => {
+          if (at === 'asked') await work();
+          const found = await list(...args);
+          if (at === 'listed') await work();
+          return found;
+        });
+    };
+    const expectLedger = async (startMs: number, partySize: number) =>
+      expect(
+        (await reservations()).find(
+          ({ externalId }) => externalId === booking.externalId,
+        ),
+      ).toMatchObject({ startMs, partySize });
+    /** 台帳がこの内容になり、次の照合の後に、サイトも同じ内容になる */
+    const expectBoth = async (startMs: number, partySize: number) => {
+      await expectLedger(startMs, partySize);
+      await settle();
+      await age();
+      await check();
+      await settle();
+      await expectLedger(startMs, partySize);
+      await age();
+      expect(await check()).toMatchObject({
+        recovered: 0,
+        resent: 0,
+        mismatchCount: 0,
+      });
+    };
+
+    it.each([0, 1, 3, 6])(
+      '通信の停止の間に店が直した人数は、通信が戻った後の照合で消えない（ほかに失われた予約 %i 件）',
+      async (others) => {
+        await act({ type: 'outage', isDown: true });
+        await correct({ partySize: 4 });
+        await settle();
+        expect(await connection()).toMatchObject({ status: 'error' });
+        await change({ startMs: store.at(19) });
+        for (let index = 0; index < others; index++) {
+          await book({
+            startMs: store.at(20),
+            partySize: 1,
+            guestName: `見本 ${index}`,
+            isLost: true,
+          });
+        }
+        await act({ type: 'outage', isDown: false });
+        await check();
+        await expectBoth(store.at(19), 4);
+      },
+    );
+
+    it('照合が一覧を受け取った後に店の人数がサイトへ届いても、店の人数が残る', async () => {
+      await correct({ partySize: 4 });
+      await change({ startMs: store.at(19) });
+      interrupt('listed', settle);
+      await check();
+      await expectBoth(store.at(19), 4);
+    });
+
+    it('照合が一覧を受け取った後に店が人数を直しても、店の人数が残る', async () => {
+      await change({ partySize: 3 });
+      interrupt('listed', () => correct({ partySize: 4 }));
+      await check();
+      await expectBoth(store.at(18), 4);
+    });
+
+    it('一覧を待つ間に届いた通知の後に、客がもう一度変えていれば、最後の人数になる', async () => {
+      interrupt('asked', async () => {
+        await change({ partySize: 3 }, false);
+        await change({ partySize: 5 });
+      });
+      await check();
+      await expectBoth(store.at(18), 5);
+    });
+
+    it('一覧を待つ間に届いた店の人数が一覧に載っていても、店が元に戻した後に入れ直さない', async () => {
+      const batchId = await correct({ partySize: 4 });
+      interrupt('asked', async () => {
+        await settle();
+        // 客は日時・人数のほかを変えた。サイトは店の 4 名を載せている
+        await change({});
+      });
+      expect(await check()).toMatchObject({ recovered: 1 });
+      await expectLedger(store.at(18), 4);
+      await submit({ type: 'batch.undo', batchId });
+      await expectBoth(store.at(18), 2);
     });
   });
 

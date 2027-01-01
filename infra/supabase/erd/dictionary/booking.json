@@ -405,7 +405,7 @@
 			"payload": { "name": "受信内容", "note": "予約者の情報を含む場合あり" },
 			"status": { "name": "処理の状態", "note": "受信・処理済み・対象外・失敗" },
 			"error": { "name": "エラー内容" },
-			"received_at": { "name": "受信日時" },
+			"received_at": { "name": "受信日時", "note": "毎時の照合で見つけた予約は、一覧を依頼した日時" },
 			"processed_at": { "name": "処理日時" }
 		}
 	},

@@ -9,7 +9,11 @@ import type { channel_connections } from '../../../../../shared/prisma/client';
 import { BusinessTransaction } from '../../../core/business';
 import { AppLoggerService } from '../../../core/logger/logger.service';
 import { isOver } from './channel-changes';
-import { ChannelInboundService, INBOUND } from './channel-inbound.service';
+import {
+  ChannelInboundService,
+  INBOUND,
+  LISTED,
+} from './channel-inbound.service';
 import { ChannelLinks, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
 import { ChannelOutboundService } from './channel-outbound.service';
@@ -81,6 +85,10 @@ export class ChannelReconcileService {
   /** 1 店ぶん。相手から一覧を取れなければ null（通信エラーとして残す） */
   async run(row: channel_connections): Promise<ChannelCheck | null> {
     const checkedMs = Date.now();
+    // 一覧を受け取った時刻では遅い。一覧が作られた後に届いた店の変更より、新しい姿とみなすことになる
+    const [{ listedAt }] = await this.transaction.db.$queryRaw<
+      { listedAt: string }[]
+    >`SELECT clock_timestamp()::text AS "listedAt"`;
     let site: readonly ChannelBooking[];
     try {
       site = await this.links.adapterOf(row).bookings(linkOf(row), checkedMs);
@@ -91,7 +99,7 @@ export class ChannelReconcileService {
     await this.links.noteSuccess(row);
     if (row.status === 'error') await this.outbound.recover(row);
 
-    const recovered = await this.takeMissed(row, site);
+    const recovered = await this.takeMissed(row, site, listedAt);
     const ledger = await this.ledgerOf(row, site, checkedMs);
     const { mismatches, unsent } = await compare(
       site,
@@ -145,6 +153,7 @@ export class ChannelReconcileService {
   private async takeMissed(
     row: channel_connections,
     site: readonly ChannelBooking[],
+    listedAt: string,
   ): Promise<number> {
     const received = await this.transaction.db.$queryRaw<
       { externalId: string; revision: number }[]
@@ -164,10 +173,11 @@ export class ChannelReconcileService {
       if (last !== undefined && last >= revision) continue;
       // 予約も取り消しも、どちらも届かなかった。台帳に書くものが無い
       if (last === undefined && status === 'cancelled') continue;
-      const { result } = await this.inbound.take(row, {
-        id: `check:${externalId}:${revision}`,
-        booking,
-      });
+      const { result } = await this.inbound.take(
+        row,
+        { id: `${LISTED}${externalId}:${revision}`, booking },
+        listedAt,
+      );
       if (result === 'processed') count += 1;
     }
     return count;

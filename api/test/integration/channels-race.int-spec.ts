@@ -30,6 +30,8 @@ const DAYS = 20;
 const STOPPED = 0.35;
 /** 店の変更がサイトに届いた後、返事が失われる割合 */
 const UNANSWERED = 0.2;
+/** サイトが作った一覧を、照合が受け取るまでの時間の上限。店の変更が届く時間より長くする */
+const LISTING_MS = 500;
 const DAY = 24 * 60 * 60_000;
 const HALF_HOUR = 30 * 60_000;
 
@@ -59,6 +61,10 @@ type Booking = {
   press: (action: 'cancel' | 'restore') => Promise<void>;
   /** 店の変更がサイトへ届き、返事も戻るまで流す */
   deliver: () => Promise<void>;
+  /** 客がサイトで変え、その通知が途中で失われる */
+  changeAndLose: (change: Change) => void;
+  /** 毎時の照合。ほかの予約も一緒に見る */
+  check: () => Promise<unknown>;
 };
 
 const confirmed = (
@@ -161,9 +167,62 @@ const STORIES: readonly ((booking: Booking) => Promise<Shape>)[] = [
   },
 ];
 
-it.each([20261231, 48271, 7919])(
-  '店の操作と通知を同時に流しても、不一致が無い（種 %i）',
-  async (seed) => {
+/**
+ * 通知が失われ、照合だけが見つける。照合が一覧を受け取ってから取り込むまでの間にも、店の変更がサイトへ届く。
+ * 失われるのは要望の変更だけにする。日時・人数は、照合が見つける前に届いた店の変更で、サイトからも消える
+ */
+const LOST_STORIES: typeof STORIES = [
+  async (booking) => {
+    await booking.correct({ partySize: 4 });
+    booking.changeAndLose({ memo: '要望 2' });
+    await Promise.all([booking.deliver(), booking.check()]);
+    return confirmed(booking, 4, '要望 2');
+  },
+  async (booking) => {
+    const startMs = booking.startMs + DAY;
+    await booking.correct({ startMs });
+    booking.changeAndLose({ memo: '要望 2' });
+    await Promise.all([booking.check(), booking.deliver()]);
+    return { ...confirmed(booking, 2, '要望 2'), startMs };
+  },
+  // 人数の修正がサイトへ届いた後、店がもう一度直す
+  async (booking) => {
+    await booking.correct({ partySize: 4 });
+    await booking.deliver();
+    await booking.correct({ partySize: 3 });
+    booking.changeAndLose({ memo: '要望 2' });
+    await Promise.all([booking.deliver(), booking.check()]);
+    return confirmed(booking, 3, '要望 2');
+  },
+  // 失われた通知の次の通知は届く
+  async (booking) => {
+    await booking.correct({ partySize: 4 });
+    booking.changeAndLose({ memo: '要望 2' });
+    await Promise.all([
+      booking.deliver(),
+      booking.check(),
+      booking.change({ memo: '要望 3' }),
+    ]);
+    return confirmed(booking, 4, '要望 3');
+  },
+  // 店の人数が届いた後に、客が前の人数へ戻す
+  async (booking) => {
+    await booking.correct({ partySize: 4 });
+    await booking.deliver();
+    booking.changeAndLose({ adults: 2 });
+    await Promise.all([booking.check(), booking.check()]);
+    return confirmed(booking, 2);
+  },
+];
+
+it.each(
+  [20261231, 48271, 7919].flatMap((seed) => [
+    { title: '店の操作と通知を同時に流しても', stories: STORIES, seed },
+    { title: '通知が失われ、途中で照合しても', stories: LOST_STORIES, seed },
+  ]),
+)(
+  '$title、不一致が無い（種 $seed）',
+  async ({ stories, seed }) => {
     const random = randomOf(seed);
     const store = await createTestStore(api, { isDemo: true, tables: 12 });
     await passSecondFactor(api, store.owner);
@@ -179,7 +238,17 @@ it.each([20261231, 48271, 7919])(
       await site.accept(update);
       if (random() < UNANSWERED) throw new Error('no reply');
     });
-    jest.spyOn(adapter, 'bookings').mockImplementation(async () => site.list());
+    jest.spyOn(adapter, 'bookings').mockImplementation(async () => {
+      const found = site.list();
+      await sleep(random() * LISTING_MS);
+      return found;
+    });
+    const check = async () =>
+      api.get(ChannelReconcileService).run(
+        await api.db.channel_connections.findUniqueOrThrow({
+          where: { id: connectionId },
+        }),
+      );
 
     const inbound = api.get(ChannelInboundService);
     const process = inbound.process.bind(inbound);
@@ -246,6 +315,8 @@ it.each([20261231, 48271, 7919])(
         press: (action) =>
           submit(store, { type: 'reservation.action', id, action }),
         deliver: () => resumeAll(store, id),
+        changeAndLose: (item) => void site.change(externalId, item),
+        check,
       };
     };
 
@@ -256,7 +327,7 @@ it.each([20261231, 48271, 7919])(
         for (let at = indexes.shift(); at !== undefined; at = indexes.shift()) {
           const booking = await open(at);
           // ほかの予約の処理が動いている間に、止まった通知の続きと店の変更の送信も流す
-          const shape = await STORIES[at % STORIES.length](booking);
+          const shape = await stories[at % stories.length](booking);
           expected.set(`R-${at}`, shape);
           await resume(store);
         }
@@ -282,12 +353,6 @@ it.each([20261231, 48271, 7919])(
     };
     expect(mismatchesOf(await readLedger(), expected)).toEqual([]);
     // 送っている途中に客が変えると、サイトには店の前の内容が残る。毎時の照合が 1 回で直す
-    const check = async () =>
-      api.get(ChannelReconcileService).run(
-        await api.db.channel_connections.findUniqueOrThrow({
-          where: { id: connectionId },
-        }),
-      );
     await check();
     await resumeAll(store);
     expect(await check()).toMatchObject({
@@ -306,9 +371,14 @@ it.each([20261231, 48271, 7919])(
         },
       }),
     ).toBe(0);
+    // 新しい予約を取り込んでいる途中に照合すると «台帳に無い» と一度出て、次の照合で閉じる
     expect(
       await api.db.inbox_items.count({
-        where: { store_id: store.storeId, kind: 'correction' },
+        where: {
+          store_id: store.storeId,
+          kind: 'correction',
+          ...(stories === LOST_STORIES && { status: 'open' }),
+        },
       }),
     ).toBe(0);
   },

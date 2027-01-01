@@ -59,8 +59,11 @@ export const detailsOf = (wish: Wish) => ({
 const inOrder = (courses: { courseId: string; quantity: number }[]) =>
   courses.sort((a, b) => (a.courseId < b.courseId ? -1 : 1));
 
-/** サイトから届いた姿 1 つ。`at` は控えた時刻（DB の時計） */
-export type Notice = { wish: Wish; at: number };
+/**
+ * サイトから届いた姿 1 つ。`at` は控えた時刻（DB の時計）。
+ * 照合の一覧で見つけたもの（`isListed`）は、一覧を頼んだ時刻。その後に届いた店の変更は、載っていることも、いないこともある
+ */
+export type Notice = { wish: Wish; at: number; isListed?: boolean };
 /** サイトへ送った、店の変更 1 つ。`at` は届いた時刻。届いたか分からなければ Infinity（どちらも DB の時計） */
 export type Sent = {
   startMs: number;
@@ -121,12 +124,21 @@ export function changesOf(
   };
   const steps = stepsOf(notices, sent);
   const hasMoved = (key: keyof Wish) => {
-    const last = steps.findLast(
+    const last = steps.findLastIndex(
       ({ wish, before }) =>
         !before.some((held) => isSame(held[key], wish[key])),
     );
-    if (!last || !isSame(last.wish[key], next[key])) return false;
-    return last.at > Math.max(toldAt, settledAtOf(history, key));
+    if (last < 0 || !isSame(steps[last].wish[key], next[key])) return false;
+    const { at, isListed } = steps[last];
+    if (at <= toldAt) return false;
+    const settled = settledOf(history, key);
+    if (!settled || at > settled.at) return true;
+    if (!isListed || !settled.isMedia) return false;
+    // 一覧を待つ間に前の通知を台帳に入れると、その時刻は一覧を頼んだ時刻より後になる。時刻ではなく、版の順で比べる
+    const taken = steps.findLastIndex(({ wish }) =>
+      isSame(wish[key], current[key]),
+    );
+    return 0 <= taken && taken < last;
   };
   const changed = (Object.keys(next) as (keyof Wish)[]).filter(
     (key) =>
@@ -151,7 +163,8 @@ function stepsOf(notices: readonly Notice[], sent: readonly Sent[]) {
     let before: Partial<Wish>[] = wish ? [wish] : [];
     for (const { startMs, partySize, sentAt, at: deliveredAt } of updates) {
       // 前の通知より先に届いていれば前の通知に載っている。この通知の後に送ったものは、まだ載らない
-      if (deliveredAt <= at || sentAt > notice.at) continue;
+      const isLater = sentAt > notice.at && !notice.isListed;
+      if (deliveredAt <= at || isLater) continue;
       const held: Partial<Wish> = { ...wish, startMs, partySize };
       if (wish) held.childCount = Math.min(wish.childCount, partySize);
       before = deliveredAt <= notice.at ? [held] : [...before, held];
@@ -180,15 +193,19 @@ function valueOf(row: Readonly<Record<string, unknown>>, key: keyof Wish) {
   return lengthOf(Number(row.startMs), Number(row.endMs));
 }
 
+/** 項目の値が決まったこと 1 回。`isMedia` は、サイトの通知が決めた */
+type Settled = { from: unknown; to: unknown; isMedia: boolean; at: number };
 /**
- * 台帳のその項目の、いまの値が決まった時刻。作ったときの値のままなら、作った時刻。履歴に無ければ -Infinity
+ * 台帳のその項目の、いまの値が決まったとき。作ったときの値のままなら、作ったとき。履歴に無ければ undefined
  *
  * - 店が元に戻した修正は、無かったものとして数える。サイトの変更を店が戻したときは、店の修正として数える
  * - 店の行のロックを待った操作と、切れていた端末から後で届いた操作は、先に確定した履歴より早い時刻を持つ。
  *   同じ項目の前の変更より後に直す（ほかの項目の履歴とは比べない）
  */
-function settledAtOf(history: readonly Written[], key: keyof Wish): number {
-  type Settled = { from: unknown; to: unknown; isMedia: boolean; at: number };
+function settledOf(
+  history: readonly Written[],
+  key: keyof Wish,
+): Settled | undefined {
   const settled: Settled[] = [];
   let row: Record<string, unknown> = {};
   for (const { kind, isMedia, changes, at: writtenAt } of history) {
@@ -208,7 +225,7 @@ function settledAtOf(history: readonly Written[], key: keyof Wish): number {
       else settled.length = undone;
     }
   }
-  return settled.at(-1)?.at ?? -Infinity;
+  return settled.at(-1);
 }
 /** 履歴の前後どちらかの値。作った行は `row` にまとめて入っている */
 function side(
