@@ -62,11 +62,12 @@ export class GuestEraseRequests {
       const group = await this.guests.findGroup(tx, organizationId, guestId);
       if (!group) throw notFound('GUEST_NOT_FOUND');
       const ids = groupIds(group);
+      // 台帳の書き込みと同じ順（店 → 顧客）で取る。逆の順では、顧客を結び付ける処理と互いに待ち続ける
+      await this.ledger.lockStore(tx, storeId);
       // 二度押し・別の端末で同時に受け付けても 1 件
       await this.guests.lock(tx, organizationId, ids);
       const known = await this.readOpen(tx, organizationId, ids);
       if (known.length > 0) return null;
-      await this.ledger.lockStore(tx, storeId);
       const receivedMs = Date.now();
       const payload: Payload = {
         code: CODE,
