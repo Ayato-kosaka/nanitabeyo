@@ -229,6 +229,8 @@ export const codeMessages = defineMessages(
 		card_again_needed: "予約を元に戻したため、カードの再登録が必要です。お客様に再登録を依頼してください。",
 		fee_failed: "期限までにキャンセル料が支払われませんでした。お客様への連絡の要否を判断してください。",
 		refund_failed: "返金できませんでした。予約の詳細から、再度返金してください。",
+		refund_decision:
+			"キャンセル料を受け取った予約が、店舗の都合でキャンセルになっています。予約の詳細で、返金の要否を判断してください。",
 		disputed: "お客様がカード会社に、お支払いへの異議を申し立てました。期限までに回答してください。",
 		table_not_mapped:
 			"レジの伝票の卓が、台帳の卓に対応付けられていません。着席を登録し、設定の「レジ（POS）」で卓を対応付けてください。",
@@ -326,6 +328,8 @@ export const codeMessages = defineMessages(
 		card_again_needed: "The booking was restored, so the card must be registered again. Ask the guest.",
 		fee_failed: "The cancellation fee was not paid in time. Decide whether to contact the guest.",
 		refund_failed: "The refund failed. Try again from the booking.",
+		refund_decision:
+			"The store cancelled a booking whose cancellation fee was already paid. Open the booking and decide whether to refund it.",
 		disputed: "The guest disputed the payment with the card company. Respond before the deadline.",
 		table_not_mapped:
 			"The table on the POS bill is not linked to a table here. Mark the guest as seated, then link the table in Settings > POS.",

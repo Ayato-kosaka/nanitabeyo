@@ -114,10 +114,20 @@ export class Settlement {
     return this.store.load(reservationId);
   }
 
+  /** #2393 キャンセル料を受け取った後に店舗都合のキャンセルになった。返金するかは店の人が決める */
+  private async askRefund(tx: Tx, id: string): Promise<Announce[]> {
+    const money = await this.store.load(id, tx);
+    if (!money?.fee || !isRefundUndecided(money)) return [];
+    return [await this.notices.askRefund(tx, money, money.fee.id)];
+  }
+
   /** 決まったことの «人が決めること» を受信箱から下ろす */
   private async finish(id: string): Promise<ReservationMoney | null> {
     const money = await this.store.load(id);
     if (!money) return null;
+    if (isRefundUndecided(money)) {
+      await this.commit(money.storeId, (tx) => this.askRefund(tx, id));
+    }
     await this.notices.clear(money, async (tx) => {
       const latest = await this.store.load(id, tx);
       return latest ? this.settledCodes(latest, tx) : [];
@@ -147,6 +157,7 @@ export class Settlement {
     if (!(await this.store.hasFailedRefund(money, tx))) {
       settled.push('refund_failed');
     }
+    if (!isRefundUndecided(money)) settled.push('refund_decision');
     // 決着した申し立てに、«期限までに回答してください» を残さない
     if (!money.isDisputed) settled.push('disputed');
     return settled;
@@ -1043,6 +1054,7 @@ export class Settlement {
     // 行が «払われた» に変わるのは 1 回だけなので、連絡も支払いごとに 1 回だけになる。通知が先に写したときも同じ
     if (applied.isPaid && isFee) {
       announces.push(await this.notices.feeCharged(tx, record));
+      announces.push(...(await this.askRefund(tx, record.reservationId)));
     }
     return announces;
   }
@@ -1113,6 +1125,12 @@ const planOf = (money: ReservationMoney) =>
 /** いまの予約の姿で、請求できるキャンセル料があるか */
 const isOwed = (money: ReservationMoney) =>
   (dueFee(toFacts(money, Date.now()))?.feeMinor ?? 0) > 0;
+/** 受け取ったキャンセル料があるのに、いまは店舗都合のキャンセルで、店がまだ 1 円も返していない */
+const isRefundUndecided = ({ reservation, fee }: ReservationMoney) =>
+  fee?.status === 'succeeded' &&
+  fee.refundedMinor === 0 &&
+  reservation.status === 'cancelled' &&
+  (reservation.cancelledBy ?? 'store') === 'store';
 const answerOf = (intent: GatewayIntent): ChargeAnswer => ({
   intent,
   code: intent.failureCode,

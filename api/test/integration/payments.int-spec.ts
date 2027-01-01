@@ -2692,6 +2692,158 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       expect(await openInbox(booking.id)).toEqual(['fee_failed']);
     });
 
+    // #2393
+    describe('キャンセル料を受け取った予約が、店舗都合のキャンセルになる', () => {
+      type Order = (id: string) => Promise<void>;
+      const byStore = async (id: string) => {
+        await act(shop, id, 'cancel', { cancelledBy: 'store' });
+        await drain();
+      };
+      const undo = async (id: string) => {
+        await act(shop, id, 'undo_no_show');
+        await drain();
+      };
+      const ORDERS: Record<string, Order> = {
+        '請求の返事を待つ間にキャンセルし、後で成立する': async (id) => {
+          const held = holdReply('chargeSaved');
+          const charging = charge(shop, id);
+          await held.reached();
+          await undo(id);
+          await byStore(id);
+          expect(await openInbox(id)).toEqual([]);
+          held.release();
+          await charging;
+        },
+        '請求の返事を待つ間にキャンセルし、成立の通知が先に届く': async (
+          id,
+        ) => {
+          const held = holdReply('chargeSaved');
+          const charging = charge(shop, id);
+          const intent = await held.reached();
+          await undo(id);
+          await byStore(id);
+          const event = eventOf(shop, 'payment_intent.succeeded', {
+            id: intent.id,
+          });
+          expect(await notify('connect', event)).toMatchObject({ status: 200 });
+          held.release();
+          await charging;
+        },
+        '無断キャンセルを取り消した後に成立し、その後にキャンセルする': async (
+          id,
+        ) => {
+          const held = holdReply('chargeSaved');
+          const charging = charge(shop, id);
+          await held.reached();
+          await undo(id);
+          held.release();
+          await charging;
+          expect(await openInbox(id)).toEqual([]);
+          await byStore(id);
+        },
+      };
+      const paidAndCancelled = async (order: Order) => {
+        const booking = await book(shop);
+        await noShow(shop, booking.id);
+        await order(booking.id);
+        await drain();
+        expect(await reservation(booking.id)).toMatchObject({
+          status: 'cancelled',
+          cancelled_by: 'store',
+          payment_status: 'fee_paid',
+        });
+        return booking;
+      };
+      const [FIRST] = Object.values(ORDERS);
+      const refund = async (id: string, amountMinor: number) => {
+        const fee = await feeOf(id);
+        const reply = await shop.manager.call(
+          'post',
+          shop.path(`/payments/${fee.id}/refunds`),
+          { id: randomUUID(), amountMinor, reason: 'store_cancelled' },
+        );
+        expect(reply).toMatchObject({ status: 200 });
+      };
+      const settleAgain = () => patrol(1, 30);
+
+      it.each(Object.keys(ORDERS))(
+        '返金の要否を受信箱で 1 回だけ尋ねる（%s）',
+        async (order) => {
+          const booking = await paidAndCancelled(ORDERS[order]);
+          expect(await openInbox(booking.id)).toEqual(['refund_decision']);
+          await settleAgain();
+          expect(await openInbox(booking.id)).toEqual(['refund_decision']);
+        },
+      );
+
+      it.each([
+        ['全額', 2000],
+        ['一部', 500],
+      ])('返金したら閉じる（%s）', async (_, amountMinor) => {
+        const booking = await paidAndCancelled(FIRST);
+        expect(await openInbox(booking.id)).toEqual(['refund_decision']);
+        await refund(booking.id, amountMinor);
+        expect(await openInbox(booking.id)).toEqual([]);
+        await settleAgain();
+        expect(await openInbox(booking.id)).toEqual([]);
+      });
+
+      it('返金しないと決めて確認済みにしたら、再び尋ねない', async () => {
+        const booking = await paidAndCancelled(FIRST);
+        const item = await api.db.inbox_items.findFirstOrThrow({
+          where: { reservation_id: booking.id, status: 'open' },
+        });
+        const reply = await shop.manager.call(
+          'post',
+          shop.path('/mutations'),
+          shop.mutation({ type: 'inbox.resolve', id: item.id }),
+        );
+        expect(reply).toMatchObject({
+          data: { results: [{ outcome: 'applied' }] },
+        });
+        await settleAgain();
+        expect(await openInbox(booking.id)).toEqual([]);
+      });
+
+      it('知らせの登録が 1 回失敗しても、次の見回りで受信箱に置く', async () => {
+        const booking = await book(shop);
+        await noShow(shop, booking.id);
+        const count = refuseOnce('askStore', booking.id);
+        const held = holdReply('chargeSaved');
+        const charging = charge(shop, booking.id);
+        await held.reached();
+        await undo(booking.id);
+        await byStore(booking.id);
+        held.release();
+        await charging;
+        expect(count()).toBe(1);
+        jest.restoreAllMocks();
+        await patrol(1, 2);
+        expect(await reservation(booking.id)).toMatchObject({
+          payment_status: 'fee_paid',
+        });
+        expect(await openInbox(booking.id)).toEqual(['refund_decision']);
+      });
+
+      it('お客様の都合のキャンセルで受け取った場合は尋ねない', async () => {
+        const booking = await book(shop);
+        travelTo(shop.at(12));
+        await act(shop, booking.id, 'cancel', { cancelledBy: 'guest' });
+        await drain();
+        jest.restoreAllMocks();
+        const due = (await reservation(booking.id)).payment_status;
+        expect(due).toBe('fee_pending');
+        const reply = await shop.manager.call(
+          'post',
+          feePath(shop, booking.id),
+          { action: 'charge', amountMinor: 1000 },
+        );
+        expect(reply).toMatchObject({ status: 200 });
+        await settleAgain();
+        expect(await openInbox(booking.id)).toEqual([]);
+      });
+    });
+
     it('決め忘れを調べている間に免除したら、知らせを置かない', async () => {
       const booking = await book(shop);
       await noShow(shop, booking.id);

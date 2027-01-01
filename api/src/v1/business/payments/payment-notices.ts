@@ -27,6 +27,8 @@ export const PAYMENT_INBOX_CODES = [
   /** リンクの期限までに払われなかった */
   'fee_failed',
   'refund_failed',
+  /** #2393 キャンセル料を受け取った予約が店舗都合のキャンセルになり、返金するか、まだ決めていない */
+  'refund_decision',
   /** 不審請求の申し立て。期限までに店が答える */
   'disputed',
 ] as const;
@@ -75,6 +77,29 @@ export class PaymentNotices {
   }
   feeCharged(tx: Tx, fee: PaymentRecord): Promise<Announce> {
     return this.tell(tx, 'message.fee_charged', fee, fee.id, null);
+  }
+
+  /** #2393 受け取ったキャンセル料を返金するかを、1 回だけ尋ねる。«返金しない» と決めて片付けた後は、もう尋ねない */
+  async askRefund(
+    tx: Tx,
+    target: Target,
+    paymentId: string,
+  ): Promise<Announce> {
+    await this.ledger.lockStore(tx, target.storeId);
+    const asked = await tx.inbox_items.count({
+      where: {
+        store_id: target.storeId,
+        reservation_id: target.reservationId,
+        kind: 'payment',
+        AND: [
+          { payload: { path: ['code'], equals: 'refund_decision' } },
+          { payload: { path: ['paymentId'], equals: paymentId } },
+        ],
+      },
+    });
+    return asked > 0
+      ? NOTHING
+      : this.askStore(tx, target, 'refund_decision', { paymentId });
   }
 
   /** 受信箱に «人が決めること» を置く。同じことが残っていれば足さない */
