@@ -19,7 +19,7 @@ const CONDITION =
 
 /** 読み取りの 3 つの形。生の SQL・Prisma の呼び出し・ネストした指定 */
 const READ =
-  /\b(?:FROM|JOIN)\s+(dish_media|dish_reviews)\b|\b(dish_media|dish_reviews)\s*\.\s*(?:findMany|findFirst|findFirstOrThrow|findUnique|findUniqueOrThrow|count|aggregate|groupBy)\s*\(|\b(dish_media|dish_reviews)\s*:\s*\{/g;
+  /(?:\b(?:FROM|JOIN)\s+|\bFROM\s[^;`()]*?,\s*)(dish_media|dish_reviews)\b|\b(dish_media|dish_reviews)\s*\.\s*(?:findMany|findFirst|findFirstOrThrow|findUnique|findUniqueOrThrow|count|aggregate|groupBy)\s*\(|\b(dish_media|dish_reviews)\s*:\s*(?:\{|true\b)/g;
 /** ネストした指定を、書き込み（`data: { dish_media: { connect } }` など）と区別する目安 */
 const NESTED_READ = /\b(where|select|orderBy|take|include|skip|cursor)\s*:/;
 /** 関数・メソッドと、ファイルの直下の定数の宣言。読み取りの場所を、行番号ではなく名前で示す */
@@ -35,6 +35,7 @@ function readsWithoutCondition(path: string, text: string): string[] {
   const reads = [...text.matchAll(READ)].filter(
     (match) =>
       !match[3] ||
+      match[0].endsWith('true') ||
       NESTED_READ.test(readBraceBlock(text, text.indexOf('{', match.index))),
   );
   return reads.flatMap((match, index) => {
@@ -48,7 +49,10 @@ function readsWithoutCondition(path: string, text: string): string[] {
       ? text.slice(at, next)
       : match[2]
         ? readCallArguments(text, end)
-        : readBraceBlock(text, end);
+        : // `include: { dish_media: true }` には、条件を書く場所が無い
+          match[0].endsWith('true')
+          ? ''
+          : readBraceBlock(text, end);
     if (CONDITION.test(scope)) return [];
     const name = declarations.filter((one) => one.at <= at).at(-1)?.name;
     return [`${path}#${name ?? ''}:${match[1] ?? match[2] ?? match[3]}`];
@@ -317,5 +321,20 @@ export class Sample {
       'a.ts#nested:dish_reviews',
     ]);
     expect(readsWithoutCondition('a.ts', source(true))).toEqual([]);
+    expect(
+      readsWithoutCondition(
+        'b.ts',
+        `
+export class Sample {
+  async comma() {
+    return this.db.$queryRaw\`SELECT dm.id FROM dishes d, dish_media dm WHERE dm.dish_id = d.id\`;
+  }
+
+  async whole() {
+    return this.db.dishes.findMany({ include: { dish_reviews: true } });
+  }
+}`,
+      ),
+    ).toEqual(['b.ts#comma:dish_media', 'b.ts#whole:dish_reviews']);
   });
 });
