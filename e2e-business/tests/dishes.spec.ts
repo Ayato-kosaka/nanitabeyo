@@ -441,7 +441,9 @@ test.describe("料理の編集", () => {
 		await expect.poll(() => dishes.item(KARAAGE).priceAmount).toBe(0);
 	});
 
-	test("ディナーの価格が空欄の場合は、ランチの価格だけでは登録できない理由を表示する", async ({ page }) => {
+	test("ディナーの価格が空欄の場合は、ランチの価格だけでは登録できない理由を表示する", async ({ page }, {
+		project,
+	}) => {
 		const { dishes } = await openKaraage(page, { lunchPriceAmount: 580 });
 		const dinner = page.getByLabel("ディナーの価格", { exact: true });
 		await dinner.fill("");
@@ -451,6 +453,10 @@ test.describe("料理の編集", () => {
 			"ディナーの価格を入力してください。時価の場合は、ランチと分けて登録してください",
 		);
 		expect(sent(dishes, "PATCH")).toHaveLength(0);
+		// 入力済みのランチの価格は、見本に表示したままとする
+		await showPreview(page, project.name);
+		await expect(preview(page).getByText("ランチ 580円").first()).toBeVisible();
+		await expect(preview(page).getByText("ディナー 価格未設定").first()).toBeVisible();
 	});
 
 	test("時価の料理にランチの価格だけを入力した場合も、入力を無視せずに理由を表示する", async ({ page }) => {

@@ -175,8 +175,9 @@ function Post({ post, children }: { post: ItemPost; children: React.ReactNode })
 			) : (
 				picture
 			)}
-			<span className="text-sub whitespace-nowrap text-ink-3">
-				{post.provider ? text(`provider_${post.provider}`) : when(post.addedMs)}
+			<span className="flex flex-col text-sub whitespace-nowrap text-ink-3">
+				<span>{post.provider ? text(`provider_${post.provider}`) : t("postInApp")}</span>
+				<span className="tabular-nums">{when(post.addedMs)}</span>
 			</span>
 			{post.isAddedByStore && (
 				<span>

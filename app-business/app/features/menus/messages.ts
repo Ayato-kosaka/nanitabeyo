@@ -136,7 +136,7 @@ export const menuMessages = defineMessages(
 		// SNS の投稿
 		snsAdd: "SNSの投稿を追加する",
 		snsTitle: "SNSの投稿を追加する",
-		snsPending: "保存時に追加するSNSの投稿",
+		snsPending: "保存時に「この料理の投稿」へ追加するSNSの投稿",
 		snsUse: "この投稿を追加する",
 		snsAdded: "お客様の画面では、投稿に「店舗が追加」と表示します。",
 		snsRemove: "投稿の追加を取り消す",
@@ -406,6 +406,7 @@ export const menuMessages = defineMessages(
 		postByAuthor: "お客様が選択",
 		postByAuthorHint: "「お客様が選択」の投稿は、店舗では取り消せません。",
 		postByStore: "店舗が追加",
+		postInApp: "なに食べよ",
 		postRemoveTitle: "店舗が追加した投稿を削除しますか？",
 		postRemoveBody:
 			"この料理では、お客様に表示されなくなります。元の投稿は削除されません。再度表示する場合は、「SNSの投稿を追加する」から登録してください。",
@@ -545,7 +546,7 @@ export const menuMessages = defineMessages(
 		cropDone: "Use this area",
 		snsAdd: "Add a social post",
 		snsTitle: "Add a social post",
-		snsPending: "Social posts added when you save",
+		snsPending: "Social posts added to “Posts of this dish” when you save",
 		snsUse: "Add this post",
 		snsAdded: "Guests see “Added by the store” on this post.",
 		snsRemove: "Don't add this post",
@@ -808,6 +809,7 @@ export const menuMessages = defineMessages(
 		postByAuthor: "Chosen by the guest",
 		postByAuthorHint: "Your store can't unlink posts marked “Chosen by the guest”.",
 		postByStore: "Added by the store",
+		postInApp: "Nanitabeyo",
 		postRemoveTitle: "Delete the post your store added?",
 		postRemoveBody:
 			"Guests no longer see it with this dish. The original post isn't deleted. To show it again, use “Add a social post”.",

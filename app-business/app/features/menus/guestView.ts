@@ -5,7 +5,7 @@ import { toGuestDish } from "@shared/domain/dishCards";
 import type { MenuItem, TaxToday } from "@shared/domain/menu";
 import type { ItemDraft } from "./itemDraft";
 import type { menuMessages } from "./messages";
-import { lacksDinnerPrice, savedPrices } from "./serving";
+import { savedPrices } from "./serving";
 import { money } from "./text";
 
 type T = Translate<keyof (typeof menuMessages)["ja"]>;
@@ -22,8 +22,6 @@ export function guestDishOf(
 		{
 			...values,
 			...savedPrices(draft),
-			// ディナーの価格を入力するまでは、ランチの価格だけを表示しない（保存もしない）
-			...(lacksDinnerPrice(draft) && { lunchPriceAmount: null }),
 			id: item?.id ?? "",
 			description: description.trim() || null,
 			priceNote: priceNote.trim() || null,
@@ -43,12 +41,15 @@ export function guestDishOf(
 	);
 }
 
-/** お客様に表示する価格。ランチとディナーで異なる料理は、両方を並べる */
+/**
+ * お客様に表示する価格。ランチとディナーで異なる料理は、両方を並べる。
+ * ディナーの価格が無い状態は入力の途中だけで、保存できない（lacksDinnerPrice）。入力済みのランチの価格は表示する
+ */
 export const priceTexts = (price: GuestPrice, t: T): string[] =>
 	price.lunch
 		? [
 				t("previewLunch", { price: priceText({ ...price, ...price.lunch }, t) }),
-				t("previewDinner", { price: priceText(price, t) }),
+				t("previewDinner", { price: price.amount === null && !price.note ? t("noPrice") : priceText(price, t) }),
 			]
 		: [priceText(price, t)];
 /** 1 枚の中の価格。金額が無ければ補足（時価など）、それも無ければ店舗への確認を案内する */

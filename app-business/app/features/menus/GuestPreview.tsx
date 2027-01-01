@@ -30,7 +30,8 @@ import { slotChoiceOf } from "./slots";
 import { money } from "./text";
 
 /** 写真の上の文字。写真を暗くせず、文字の影だけで読めるようにする（一般向けの一覧と同じ） */
-const ON_PHOTO = "text-on-fill [text-shadow:0_0_2px_var(--scrim),0_1px_5px_var(--scrim)]";
+const ON_PHOTO =
+	"text-on-fill [text-shadow:0_0_2px_var(--scrim),0_1px_5px_var(--scrim),0_0_8px_var(--scrim),0_0_14px_var(--scrim)]";
 /** 管理画面が暗い配色のときも、見本の中は一般向けの画面と同じ配色にする（変えないと写真の上の文字が黒になる） */
 const GUEST_COLORS =
 	"[--danger:#b91c1c] [--ink-2:#374151] [--ink:#111827] [--on-fill:#ffffff] [--scrim:rgba(17,24,39,0.5)] [--surface:#ffffff]"; // design-ok: 一般向けアプリの配色
@@ -183,15 +184,15 @@ function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }
 				<div className="flex flex-col leading-snug font-bold">
 					<span className="line-clamp-2 [overflow-wrap:anywhere]">{dish.name || t("previewName")}</span>
 					<span className="flex flex-wrap items-center gap-x-[0.4em] tabular-nums">
-						<SlotTag dish={dish} className="text-[length:9cqw]" />
 						{priceTexts(dish.price, t).map((text) => (
 							<span key={text} className="inline-block">
 								{text}
 							</span>
 						))}
 					</span>
+					<SlotTag dish={dish} className="mt-[3cqw] text-[length:8.8cqw]" />
 					{!dish.isSoldOut && (
-						<SoldOutText dish={dish} className={cx(TAG, "mt-[2cqw] text-[length:8.8cqw] text-danger")} />
+						<SoldOutText dish={dish} className={cx(TAG, "mt-[3cqw] text-[length:8.8cqw] text-danger")} />
 					)}
 				</div>
 			</div>
@@ -284,11 +285,13 @@ function Player({
 							{priceTexts(dish.price, t).map((text) => (
 								<span key={text} className="block text-[length:5.4cqw]">
 									{text}
-									{dish.price.amount !== null && <span className="text-[length:4cqw]">{t("previewTaxIncluded")}</span>}
+									{dish.price.amount !== null && (
+										<span className="text-[length:4.4cqw]">{t("previewTaxIncluded")}</span>
+									)}
 								</span>
 							))}
 						</p>
-						<p className="flex flex-col gap-[1.5cqw] pt-[1.5cqw]">
+						<p className="flex flex-col gap-[1.5cqw] pt-[2.5cqw]">
 							<SlotTag dish={dish} className="text-[length:4.6cqw]" />
 							<SoldOutText dish={dish} className={cx(TAG, "text-[length:5.4cqw] text-danger")} />
 						</p>

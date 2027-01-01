@@ -1,6 +1,6 @@
 import type { VideoPreview } from "@shared/contracts/storeVideos";
 import { Link2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "../../lib/i18n";
 import { Badge, Button, Dialog, Field, IconButton, Input, Notice } from "../../ui";
 import { videoMessages } from "../videos/messages";
@@ -92,11 +92,18 @@ export function SnsPostButton({ onAdd }: { onAdd: (post: VideoPreview) => void }
 export function PendingPosts({ posts, onRemove }: { posts: readonly VideoPreview[]; onRemove: (url: string) => void }) {
 	const t = useT(menuMessages);
 	const text = useT(videoMessages);
+	const list = useRef<HTMLUListElement>(null);
+	const count = useRef(posts.length);
+	// 追加した投稿が画面の外にあると、追加できたことが分からない
+	useEffect(() => {
+		if (posts.length > count.current) list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
+		count.current = posts.length;
+	}, [posts.length]);
 	if (posts.length === 0) return null;
 	return (
 		<section aria-label={t("snsPending")} className="flex flex-col gap-2 border-t border-line pt-3">
 			<h3 className="text-note font-semibold">{t("snsPending")}</h3>
-			<ul className="flex flex-col gap-2">
+			<ul ref={list} className="flex flex-col gap-2">
 				{posts.map((post) => (
 					<li key={post.url} className="flex items-center gap-3">
 						<PostPicture post={post} className="aspect-9/16 w-9 shrink-0 !rounded-s [&_svg]:size-4" />
