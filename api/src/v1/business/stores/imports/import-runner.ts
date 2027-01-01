@@ -198,7 +198,7 @@ export class ImportRunner implements OnModuleInit {
     return true;
   }
 
-  /** 登録しない行の結果と、予約と一緒に登録する顧客。すでに結果のある行番号を返す */
+  /** 予約と一緒に登録する顧客と、登録しない行の結果。すでに結果のある行番号を返す */
   private async prepare(job: RunningJob): Promise<Set<number>> {
     const { db } = this.transaction;
     const rows = await db.import_rows.findMany({
@@ -206,15 +206,12 @@ export class ImportRunner implements OnModuleInit {
       select: { row_no: true },
     });
     const done = new Set(rows.map((row) => row.row_no));
-    const settled = job.plan.actions
-      .flatMap((action) => toSettledRow(job.id, action))
-      .filter((row) => !done.has(row.row_no));
-    for (let at = 0; at < settled.length; at += 2_000)
-      await db.import_rows.createMany({
-        data: settled.slice(at, at + 2_000),
-        skipDuplicates: true,
-      });
-    if (rows.length === 0)
+    // #2364 顧客は、どの行の結果よりも先に登録する。登録し終えたかは «登録する行の結果があるか» で見る。
+    // «登録しない行の結果» まで数えると、途中で止まった後のやり直しで顧客を登録せず、その予約が失われる
+    const isStarted = job.plan.actions.some(
+      (action) => isWrite(action) && done.has(action.rowNo),
+    );
+    if (!isStarted)
       for (let at = 0; at < job.plan.newGuests.length; at += 500)
         await db.guests.createMany({
           data: job.plan.newGuests
@@ -228,6 +225,14 @@ export class ImportRunner implements OnModuleInit {
             ),
           skipDuplicates: true,
         });
+    const settled = job.plan.actions
+      .flatMap((action) => toSettledRow(job.id, action))
+      .filter((row) => !done.has(row.row_no));
+    for (let at = 0; at < settled.length; at += 2_000)
+      await db.import_rows.createMany({
+        data: settled.slice(at, at + 2_000),
+        skipDuplicates: true,
+      });
     return done;
   }
 
