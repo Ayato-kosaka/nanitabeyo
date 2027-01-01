@@ -1,34 +1,40 @@
 import type { GuestPost, StoreVideo, VideoList } from "@shared/contracts/storeVideos";
-import { useState } from "react";
+import type { StorePage } from "@shared/contracts/stores";
 import { toServiceTime } from "@shared/domain/serviceDate";
+import { useState } from "react";
+import { useMenuCatalog } from "../../../features/menus/api";
+import { useSettingsQuery } from "../../../features/store-setup/api";
 import { AddPostSheet } from "../../../features/videos/AddPostSheet";
-import { Accounts } from "../../../features/videos/Accounts";
+import { Count, HeldPosts, type HeldPost } from "../../../features/videos/HeldPosts";
 import { videoMessages } from "../../../features/videos/messages";
-import { GuestPostSheet, PostSheet } from "../../../features/videos/PostSheet";
+import { GuestPostSheet, PostSheet, RegisterSheet } from "../../../features/videos/PostSheet";
 import { POST_GRID, PostTile } from "../../../features/videos/PostTile";
+import { hiddenReasonOf } from "../../../features/videos/status";
 import { useGuestPosts, useVideos, type Videos } from "../../../features/videos/useVideos";
 import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatDateShort } from "../../../lib/time";
-import { Badge, Button, EmptyState, ErrorState, LinkButton, Notice, Page, SkeletonRows, Tabs } from "../../../ui";
+import { Button, EmptyState, ErrorState, LinkButton, Notice, Page, Section, SkeletonRows, Tabs } from "../../../ui";
 
-type Tab = "shown" | "guest" | "accounts";
+type Tab = "added" | "guest";
 
 export default function VideosScreen() {
 	const t = useT(videoMessages);
 	const { store } = useStore();
 	const videos = useVideos();
-	const [tab, setTab] = useState<Tab>("shown");
+	const page = useSettingsQuery<StorePage>(store.id, "/page");
+	const [tab, setTab] = useState<Tab>("added");
 	const [isAdding, setIsAdding] = useState(false);
 	const list = videos.data;
 	const verify = <LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>;
+	const isPageHidden = list?.canPublish === true && page.data?.isPublished === false;
 	return (
 		<Page
 			title={t("title")}
 			lead={t("lead")}
 			actions={
 				list?.isLinked &&
-				tab === "shown" &&
+				tab === "added" &&
 				list.videos.length > 0 && <Button onClick={() => setIsAdding(true)}>{t("add")}</Button>
 			}>
 			{videos.error && !list ? (
@@ -44,21 +50,23 @@ export default function VideosScreen() {
 							{t("notPublicYet")}
 						</Notice>
 					)}
+					{isPageHidden && (
+						<Notice tone="warn" action={<LinkButton to={`/app/${store.id}/page`}>{t("toPage")}</LinkButton>}>
+							{t("pageHidden")}
+						</Notice>
+					)}
 					<Tabs<Tab>
 						label={t("tabs")}
 						items={[
-							{ value: "shown", label: t("tab_shown"), count: list.videos.length },
+							{ value: "added", label: t("tab_added") },
 							{ value: "guest", label: t("tab_guest") },
-							{ value: "accounts", label: t("tab_accounts"), count: list.accounts.length },
 						]}
 						value={tab}
 						onChange={setTab}>
-						{tab === "shown" ? (
-							<Shown list={list} videos={videos} onAdd={() => setIsAdding(true)} />
-						) : tab === "guest" ? (
-							<GuestPosts list={list} videos={videos} />
+						{tab === "added" ? (
+							<AddedPosts list={list} videos={videos} isPageHidden={isPageHidden} onAdd={() => setIsAdding(true)} />
 						) : (
-							<Accounts accounts={list.accounts} videos={videos} />
+							<GuestPosts list={list} videos={videos} />
 						)}
 					</Tabs>
 				</div>
@@ -68,53 +76,92 @@ export default function VideosScreen() {
 	);
 }
 
-/** 登録できずに下書きに残っている投稿。本人確認を待っている投稿は、画面の上部でまとめて案内する */
-const isHeld = ({ draftReason }: StoreVideo) => draftReason !== null && draftReason !== "pending";
-
-function Shown({ list, videos, onAdd }: { list: VideoList; videos: Videos; onAdd: () => void }) {
+/**
+ * 店舗が追加した投稿。お客様に表示していない投稿を先頭にまとめ、表示中の投稿の件数に含めない。
+ * 本人確認を待っている投稿の理由は、画面の上部でまとめて案内する
+ */
+function AddedPosts({
+	list,
+	videos,
+	isPageHidden,
+	onAdd,
+}: {
+	list: VideoList;
+	videos: Videos;
+	isPageHidden: boolean;
+	onAdd: () => void;
+}) {
 	const t = useT(videoMessages);
-	const [editingId, setEditingId] = useState<string | null>(null);
-	const editing = list.videos.find((video) => video.id === editingId);
-	const names = new Map(list.menuItems.map((item) => [item.id, item.name]));
-	const itemsOf = (video: StoreVideo) => video.menuItemIds.flatMap((id) => names.get(id) ?? []).join("、");
+	const catalog = useMenuCatalog();
+	const [opened, setOpened] = useState<{ id: string; sheet: "edit" | "register" } | null>(null);
 	if (list.videos.length === 0)
 		return (
 			<EmptyState title={t("emptyTitle")} body={t("emptyBody")} action={<Button onClick={onAdd}>{t("add")}</Button>} />
 		);
+	// 料理を表示しているかを確認するまで、件数を示さない。読み込めなかった場合は、表示中とは書かない
+	if (catalog.isPending) return <SkeletonRows />;
+	const names = new Map(list.menuItems.map((item) => [item.id, item.name]));
+	const itemsOf = (video: StoreVideo) => video.menuItemIds.flatMap((id) => names.get(id) ?? []).join("、");
+	const rows = list.videos.map((video) => ({ video, reason: hiddenReasonOf(video, catalog.data) }));
+	const held = rows.flatMap(({ video, reason }): HeldPost[] =>
+		reason === null || reason === "pending"
+			? []
+			: [
+					{
+						video,
+						reason,
+						name: itemsOf(video) || video.dishName || t(reason === "item_deleted" ? "deletedDish" : "unnamed"),
+					},
+				],
+	);
+	const groups = [
+		{ title: t(isPageHidden || !catalog.data ? "addedTitle" : "shownTitle"), reason: null },
+		{ title: t("pendingTitle"), reason: "pending" },
+	].map(({ title, reason }) => ({
+		title,
+		posts: rows.filter((row) => row.reason === reason).map(({ video }) => video),
+	}));
+	const editing = list.videos.find((video) => video.id === opened?.id);
+	const Editor = opened?.sheet === "register" ? RegisterSheet : PostSheet;
 	return (
-		<>
-			<ul className={POST_GRID}>
-				{list.videos.map((video) => {
-					const items = itemsOf(video);
-					return (
-						<PostTile
-							key={video.id}
-							post={video}
-							isDimmed={isHeld(video) || video.playback === "not_playable"}
-							label={t("openVideo", { name: items || video.dishName || t("fromApp") })}
-							onOpen={() => setEditingId(video.id)}>
-							<span className="flex flex-wrap gap-1.5">
-								{isHeld(video) && <Badge>{t("hidden")}</Badge>}
-								{video.playback === "not_playable" && <Badge tone="danger">{t("notPlayable")}</Badge>}
-							</span>
-							<span className="line-clamp-2 text-note font-semibold">{items || t("noItems")}</span>
-							<span className="text-note text-ink-3">
-								{t(video.provider ? `provider_${video.provider}` : "fromApp")}
-							</span>
-						</PostTile>
-					);
-				})}
-			</ul>
+		<div className="flex flex-col gap-5">
+			{held.length > 0 && (
+				<HeldPosts posts={held} videos={videos} onChooseDish={({ id }) => setOpened({ id, sheet: "register" })} />
+			)}
+			{groups.map(
+				({ title, posts }) =>
+					posts.length > 0 && (
+						<Section key={title} title={title} aside={<Count value={posts.length} />}>
+							<ul className={POST_GRID}>
+								{posts.map((video) => {
+									const items = itemsOf(video);
+									return (
+										<PostTile
+											key={video.id}
+											post={video}
+											label={t("openVideo", { name: items || video.dishName || t("unnamed") })}
+											onOpen={() => setOpened({ id: video.id, sheet: "edit" })}>
+											<span className="line-clamp-2 text-note font-semibold">{items || t("noItems")}</span>
+											<span className="text-note text-ink-3">
+												{t(video.provider ? `provider_${video.provider}` : "fromApp")}
+											</span>
+										</PostTile>
+									);
+								})}
+							</ul>
+						</Section>
+					),
+			)}
 			{editing && (
-				<PostSheet
+				<Editor
 					key={editing.id}
 					video={editing}
 					items={list.menuItems}
 					videos={videos}
-					onClose={() => setEditingId(null)}
+					onClose={() => setOpened(null)}
 				/>
 			)}
-		</>
+		</div>
 	);
 }
 
@@ -138,7 +185,7 @@ function GuestPosts({ list, videos }: { list: VideoList; videos: Videos }) {
 					<PostTile
 						key={post.id}
 						post={post}
-						label={`${post.dishName ?? t("fromApp")} ${t("postedOn", { date: dateOf(post) })}`}
+						label={t("guestOpen", { name: post.dishName ?? t("fromApp"), date: dateOf(post) })}
 						onOpen={() => setChosen(post)}>
 						{post.dishName && <span className="line-clamp-2 text-note font-semibold">{post.dishName}</span>}
 						<span className="text-note text-ink-3">{t("postedOn", { date: dateOf(post) })}</span>

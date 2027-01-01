@@ -38,9 +38,16 @@ const NEXT: Partial<Record<FailureKey, FailureKey>> = {
 	unknown: "nextRetry",
 };
 
+/** 運営が掲載を停止した投稿を、追加しようとしたか。対応していない URL と、同じ code で返る */
+export const isStoppedPost = (error: unknown): boolean =>
+	isApiError(error) &&
+	error.code === "VIDEO_NOT_SUPPORTED" &&
+	(error.details as { reason?: string } | null)?.reason === "stopped";
+
 function keyOf(error: unknown): FailureKey {
 	if (error instanceof UnreadableImageError) return "unreadable";
 	if (!isApiError(error)) return "unknown";
+	if (isStoppedPost(error)) return "postStopped";
 	return BY_CODE[error.code ?? ""] ?? BY_KIND[error.kind] ?? "unknown";
 }
 /** 料理・コース・写真の書き込みが断られた理由。«何が起きて、次に何をするか» の 1 文 */

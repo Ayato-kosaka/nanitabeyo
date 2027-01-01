@@ -31,6 +31,7 @@ import {
 	showToast,
 	Textarea,
 } from "../../../ui";
+import { Accounts } from "../../videos/Accounts";
 import { useStoreSend } from "../api";
 import { ConflictNotice } from "../ConflictNotice";
 import { dateOf } from "../dates";
@@ -181,6 +182,8 @@ export function BasicForm({ page }: { page: StorePage }) {
 					</Field>
 				</FormStack>
 				{page.isVerified && <HiddenLinks links={page.links} />}
+				{/* 店舗マスターに結び付いていない店舗は、リンクを表示する店舗ページが無い */}
+				{page.publicPath && <Accounts />}
 			</Section>
 			<Section title={t("intro")}>
 				<FormStack>

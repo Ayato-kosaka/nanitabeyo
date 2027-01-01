@@ -460,6 +460,47 @@ describe('運営者ではない店舗の下書き', () => {
     expect(await draftsOf(shop)).toEqual([]);
   });
 
+  it('登録できなかった投稿は、店舗が料理か料理の種類を選択すると登録する。残った下書きを削除しても、登録は外れない', async () => {
+    const shop = await joinShop(await openShop());
+    const [deleted, plain] = [
+      await newDish(shop.store, { name: '削除' }),
+      await newDish(shop.store, { name: '通常' }),
+    ];
+    const old = `test-${randomUUID().slice(0, 8)}`;
+    await api.db.$executeRaw`
+      INSERT INTO dish_categories (id, label_en, labels, image_url, tags)
+      VALUES (${old}, 'Old', '{}'::jsonb, '', '{}')`;
+    await addPost(shop, 'p-deleted', deleted.id);
+    expect(
+      (await add(shop, 'p-old', { dishCategoryId: old })).data,
+    ).toMatchObject({ draftReason: 'pending' });
+    await removeDish(shop, deleted.id);
+    await api.db.dish_categories.delete({ where: { id: old } });
+    await makeOperator(shop);
+    const held = (await videosOf(shop)).videos;
+    const heldOf = (reason: string) =>
+      held.find(({ draftReason }) => draftReason === reason)!;
+    expect(heldOf('item_deleted').menuItemIds).toEqual([]);
+    expect(heldOf('no_category').menuItemIds).toEqual([]);
+
+    const chosen = await shop.store.manager.call<StoreVideo>(
+      'patch',
+      shop.store.path(`/videos/${heldOf('item_deleted').id}`),
+      { menuItemIds: [plain.id] },
+    );
+    expect(chosen.data).toMatchObject({
+      draftReason: null,
+      menuItemIds: [plain.id],
+    });
+    await addPost(shop, 'p-old', 'Q2');
+    expect((await removePost(shop, heldOf('no_category').id)).status).toBe(204);
+    expect(await shown(shop)).toEqual([
+      ['Q1', '通常', 'added', 'p-deleted'],
+      ['Q2', null, 'added', 'p-old'],
+    ]);
+    expect(await draftsOf(shop)).toEqual([]);
+  });
+
   it('SNS のアカウントも下書きに保存し、認証が完了すると、外したものを除いて店舗ページに出す (番号 430)', async () => {
     const current = await openShop();
     await addAccount(current, '@before');
@@ -1549,6 +1590,8 @@ describe('運営による掲載の停止と解除', () => {
     const { data: guest } = await importPost(shop, 'x-first');
     await addPost(shop, 'x-first', dish.id);
     expect(await shown(shop)).toEqual([['Q1', '鶏', 'guest', 'x-first']]);
+    // 店舗が追加した投稿の一覧には入らない（画面は、この場合に «お客様の投稿» に表示していることを案内する）
+    expect((await videosOf(shop)).videos).toEqual([]);
 
     // 逆に、店舗が追加して表示中の投稿は、利用者が登録しても、店舗が追加した投稿のまま
     const added = await addPost(shop, 'x-store', dish.id);

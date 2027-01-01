@@ -13,6 +13,7 @@ export const failureMessages = defineMessages(
 		videoInvalid: "動画を登録できませんでした。動画を選択し直してください",
 		categoryMismatch: "料理の種類が異なる投稿は、関連付けられません",
 		linkedByAuthor: "投稿者が関連付けた投稿は、取り消せません",
+		postStopped: "運営が掲載を停止した投稿のため、追加できません",
 		courseInUse:
 			"予約に使用されているコースは削除できません。「受付を停止する」を選択すると、新しい予約のみ停止できます",
 		denied: "現在の役割では操作できません。店長またはオーナーに依頼してください",
@@ -38,6 +39,7 @@ export const failureMessages = defineMessages(
 		videoInvalid: "The video couldn't be added. Choose it again",
 		categoryMismatch: "Posts of a different type of dish can't be linked",
 		linkedByAuthor: "Links made by the author of the post can't be removed",
+		postStopped: "We stopped showing this post, so it can't be added",
 		courseInUse: "This course has reservations, so it can't be deleted. Pause it to stop new ones",
 		denied: "Your role can't do this. Ask a manager or the owner",
 		gone: "This no longer exists. Someone may have deleted it",

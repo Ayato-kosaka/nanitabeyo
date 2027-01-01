@@ -1,5 +1,5 @@
 import type { GuestPost } from "@shared/contracts/storeVideos";
-import { Play } from "lucide-react";
+import { ExternalLink, Play } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
@@ -34,24 +34,42 @@ export function PostPicture({ post, className }: { post: Post; className?: strin
 	);
 }
 
+/** 投稿の SNS の名前と、元の投稿へのリンク */
+export function OriginalLink({ post }: { post: Pick<GuestPost, "provider" | "url"> }) {
+	const t = useT(videoMessages);
+	return (
+		<span className="flex flex-wrap items-center gap-x-3 text-note text-ink-3">
+			{t(post.provider ? `provider_${post.provider}` : "fromApp")}
+			{post.url && (
+				<a
+					href={post.url}
+					target="_blank"
+					rel="noreferrer"
+					className="inline-flex min-h-tap items-center gap-1 font-semibold text-ink underline">
+					{t("openOriginal")}
+					<ExternalLink aria-hidden className="size-4" />
+				</a>
+			)}
+		</span>
+	);
+}
+
 /** 一覧の 1 件。絵の全体が押せる */
 export function PostTile({
 	post,
 	label,
-	isDimmed,
 	onOpen,
 	children,
 }: {
 	post: Post;
 	label: string;
-	isDimmed?: boolean;
 	onOpen: () => void;
 	children: ReactNode;
 }) {
 	return (
 		<li className="flex min-w-0 flex-col gap-1.5">
 			<button type="button" aria-label={label} onClick={onOpen} className="rounded-m">
-				<PostPicture post={post} className={cx("aspect-4/5 w-full", isDimmed && "opacity-50")} />
+				<PostPicture post={post} className="aspect-4/5 w-full" />
 			</button>
 			{children}
 		</li>

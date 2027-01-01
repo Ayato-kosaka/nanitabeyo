@@ -26,6 +26,7 @@ export const ENTRIES: readonly Entry[] = [
 	{ path: "settings/floor", title: "連結する卓の組み合わせ", words: "連結 結合 くっつける 合わせる 団体" },
 	{ path: "settings/floor", title: "個室・禁煙などの席種", words: "カウンター 喫煙 たばこ テラス 座敷 半個室" },
 	{ path: "page/basic", title: "電話・公式サイト", words: "連絡先 番号 ホームページ URL" },
+	{ path: "page/basic", title: "SNS アカウント", words: "インスタ Instagram TikTok YouTube Facebook 連携 リンク" },
 	{ path: "page/basic", title: "店舗の紹介文", words: "説明 キャッチコピー 行き方 アクセス" },
 	{ path: "page/basic", title: "支払い方法・設備", words: "カード 現金 駐車場 ベビーカー Wi-Fi 子ども 個室" },
 	{ path: "page", title: "店名・住所の変更", words: "移転 改名 閉店 引っ越し" },
@@ -54,7 +55,7 @@ export const ENTRIES: readonly Entry[] = [
 	{ path: "page/calendar", title: "ネット予約の受付を停止する日", words: "臨時 停止日 受付停止 貸切 満席" },
 	{ path: "photos", title: "店舗の写真", words: "画像 外観 内観 店内 メイン カバー 差し替え" },
 	{ path: "news", title: "お知らせの掲載", words: "告知 ニュース 新着 案内 期間限定" },
-	{ path: "videos", title: "動画・SNS の投稿の掲載", words: "リール ショート インスタ TikTok YouTube 連携" },
+	{ path: "videos", title: "動画・SNS の投稿の追加", words: "リール ショート インスタ TikTok YouTube 掲載" },
 	{ path: "voices", title: "口コミへの返信", words: "レビュー 評価 コメント 通報 返信" },
 	{ path: "voices", title: "店舗情報の修正依頼への回答", words: "間違い 誤り 報告 訂正" },
 	{

@@ -2,6 +2,7 @@ import type { DishCategoryChoice } from "@shared/contracts/menus";
 import type { StoreVideo, VideoMenuItem, VideoPreview } from "@shared/contracts/storeVideos";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
+import { isApiError } from "../../lib/api";
 import { Badge, Button, Field, FormStack, Input, Notice, Sheet, showToast } from "../../ui";
 import { CategoryField } from "../menus/CategoryField";
 import { ItemPicker } from "./ItemPicker";
@@ -10,7 +11,14 @@ import { PostPicture } from "./PostTile";
 import { usePostPreview } from "./usePostPreview";
 import type { Videos } from "./useVideos";
 
-/** URL → 内容の確認 → 料理の関連付け → 掲載 */
+/** 追加の結果。お客様が先に登録した投稿は、お客様の投稿のまま変わらない（API の動作） */
+const addedText = ({ draftReason, menuItemIds }: StoreVideo, isListed: boolean) => {
+	if (draftReason) return draftReason === "pending" ? "addedDraft" : "addedHeld";
+	if (isListed) return "added";
+	return menuItemIds.length > 0 ? "addedGuestItems" : "addedGuest";
+};
+
+/** URL → 内容の確認 → 料理の関連付け → 追加 */
 export function AddPostSheet({
 	items,
 	videos,
@@ -40,13 +48,15 @@ export function AddPostSheet({
 	};
 	const publish = async () => {
 		if (!isCategoryKnown && !category) return setIsCategoryMissing(true);
-		const result = await send<StoreVideo>("POST", "/videos", {
-			url: url.trim(),
-			menuItemIds: itemIds,
-			...(category && { dishCategoryId: category.id }),
-		});
-		if (!result.ok) return;
-		showToast({ message: t("added") });
+		const body = { url: url.trim(), menuItemIds: itemIds, ...(category && { dishCategoryId: category.id }) };
+		const result = await send<StoreVideo>("POST", "/videos", body, ["VIDEO_NOT_SUPPORTED"]);
+		if (!result.ok) {
+			if (!isApiError(result.error) || result.error.code !== "VIDEO_NOT_SUPPORTED") return;
+			// 運営が掲載を停止した投稿は、確認の時点では分からず、追加したときに断られる
+			post.refuse(result.error);
+			return setPreview(null);
+		}
+		showToast({ message: t(addedText(result.data, videos.isListed(result.data.id))) });
 		onClose();
 	};
 	return (

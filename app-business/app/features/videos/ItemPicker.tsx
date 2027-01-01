@@ -12,10 +12,15 @@ const SHOWN = 8;
 export function ItemPicker({
 	items,
 	value,
+	categoryName = null,
+	error = null,
 	onChange,
 }: {
 	items: readonly VideoMenuItem[];
 	value: readonly string[];
+	/** 投稿の料理の種類。決まっている場合は、選択できる料理の条件として示す */
+	categoryName?: string | null;
+	error?: string | null;
 	onChange: (value: string[]) => void;
 }) {
 	const t = useT(videoMessages);
@@ -41,8 +46,19 @@ export function ItemPicker({
 		<div role="group" aria-label={t("menuItems")} className="flex flex-col gap-2">
 			<div className="flex flex-col">
 				<span className="text-body font-semibold">{t("menuItems")}</span>
-				<span className="text-note text-ink-3">{t(items.length === 0 ? "menuItemsEmpty" : "menuItemsHint")}</span>
+				<span className="text-note text-ink-3">
+					{items.length === 0
+						? t("menuItemsEmpty")
+						: categoryName
+							? t("menuItemsHintOf", { name: categoryName })
+							: t("menuItemsHint")}
+				</span>
 			</div>
+			{error && (
+				<p role="alert" className="text-note font-semibold text-danger">
+					{error}
+				</p>
+			)}
 			{items.length > SHOWN && <SearchField label={t("searchItems")} value={text} onChange={setText} />}
 			{items.length > 0 && (
 				<ul>

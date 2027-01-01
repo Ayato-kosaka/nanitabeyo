@@ -2,7 +2,7 @@ import type { VideoPreview } from "@shared/contracts/storeVideos";
 import { useState } from "react";
 import { isApiError } from "../../lib/api";
 import { useT } from "../../lib/i18n";
-import { failureText } from "../photos/failure";
+import { failureText, isStoppedPost } from "../photos/failure";
 import { failureMessages } from "../photos/messages";
 import { useWrite } from "../photos/useWrite";
 import { videoMessages } from "./messages";
@@ -17,6 +17,7 @@ export function usePostPreview() {
 	const [error, setError] = useState<string | null>(null);
 	const refusal = (cause: unknown) => {
 		if (!isApiError(cause)) return failureText(cause, failure);
+		if (isStoppedPost(cause)) return t("stoppedPost");
 		if ((cause.details as { reason?: string } | null)?.reason === "youtube_not_shorts") return t("notShorts");
 		if (cause.code === "VIDEO_UNAVAILABLE") return t("unavailable");
 		return QUIET.includes(cause.code ?? "") ? t("unsupported") : failureText(cause, failure);
@@ -32,5 +33,5 @@ export function usePostPreview() {
 		if (result.error) setError(refusal(result.error));
 		return null;
 	};
-	return { check, isBusy, error };
+	return { check, isBusy, error, refuse: (cause: unknown) => setError(refusal(cause)) };
 }

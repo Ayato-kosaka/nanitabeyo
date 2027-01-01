@@ -11,7 +11,7 @@ import {
 	Button,
 	ChipGroup,
 	ConfirmDialog,
-	EmptyState,
+	ErrorState,
 	Field,
 	FormStack,
 	IconButton,
@@ -20,14 +20,40 @@ import {
 	Menu,
 	Sheet,
 	showToast,
+	SkeletonRows,
 } from "../../ui";
 import { videoMessages } from "./messages";
-import type { Videos } from "./useVideos";
+import { useVideos, type Videos } from "./useVideos";
 
 const nameOf = (account: SocialAccount) => (account.handle.startsWith("UC") ? account.handle : `@${account.handle}`);
 
-/** 店舗の SNS アカウント。店舗ページにリンクとして表示する */
-export function Accounts({ accounts, videos }: { accounts: readonly SocialAccount[]; videos: Videos }) {
+/**
+ * 店舗の SNS アカウント。店舗ページにリンクとして表示する。基本情報の連絡先に続けて置く。
+ *
+ * 【設計】ほかの欄は «保存する» で保存するが、アカウントは追加・削除を操作した時点で保存する。違いが分かるように、
+ * 入力欄とは別の見出しを付け、その下に示す。一覧を面の幅に合わせるため、囲まずに面の直下へ置く。
+ */
+export function Accounts() {
+	const t = useT(videoMessages);
+	const videos = useVideos();
+	return (
+		<>
+			<div className="flex flex-col gap-0.5">
+				<h3 className="text-body font-semibold">{t("accountsTitle")}</h3>
+				<p className="text-note text-ink-3">{t("accountsBody")}</p>
+			</div>
+			{videos.error && !videos.data ? (
+				<ErrorState error={videos.error} onRetry={() => void videos.refetch()} />
+			) : !videos.data ? (
+				<SkeletonRows count={1} />
+			) : (
+				<AccountList accounts={videos.data.accounts} videos={videos} />
+			)}
+		</>
+	);
+}
+
+function AccountList({ accounts, videos }: { accounts: readonly SocialAccount[]; videos: Videos }) {
 	const t = useT(videoMessages);
 	const [isAdding, setIsAdding] = useState(false);
 	const [removing, setRemoving] = useState<SocialAccount | null>(null);
@@ -38,61 +64,54 @@ export function Accounts({ accounts, videos }: { accounts: readonly SocialAccoun
 			showToast({ message: t("accountRemoved", { name: nameOf(account) }) });
 	};
 	return (
-		<div className="flex flex-col gap-4">
+		<>
 			{accounts.length === 0 ? (
-				<EmptyState
-					title={t("accountsEmptyTitle")}
-					body={t("accountsEmptyBody")}
-					action={<Button onClick={() => setIsAdding(true)}>{t("accountAdd")}</Button>}
-				/>
+				<p className="text-body">{t("accountsEmpty")}</p>
 			) : (
-				<>
-					<p className="text-body text-ink-3">{t("accountsBody")}</p>
-					<List>
-						{accounts.map((account) => (
-							<li
-								key={`${account.platform}:${account.url}`}
-								className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-								<div className="flex min-w-0 flex-1 basis-48 flex-col items-start">
-									<span className="text-body font-semibold [overflow-wrap:anywhere]">{nameOf(account)}</span>
-									<span className="flex flex-wrap items-center gap-2 text-note text-ink-3">
-										{t(`platform_${account.platform}`)}
-									</span>
-								</div>
-								<Menu
-									label={t("accountMore", { name: nameOf(account) })}
-									align="end"
-									trigger={
-										<IconButton label={t("accountMore", { name: nameOf(account) })}>
-											<MoreHorizontal aria-hidden className="size-5" />
-										</IconButton>
-									}
-									groups={[
-										{
-											items: [
-												{
-													key: "open",
-													label: t("openProfile"),
-													onSelect: () => window.open(account.url, "_blank", "noopener,noreferrer"),
-												},
-												{
-													key: "remove",
-													label: t("accountRemove"),
-													isDanger: true,
-													onSelect: () => setRemoving(account),
-												},
-											],
-										},
-									]}
-								/>
-							</li>
-						))}
-					</List>
-					<Button className="w-fit" onClick={() => setIsAdding(true)}>
-						{t("accountAdd")}
-					</Button>
-				</>
+				<List label={t("accountsTitle")}>
+					{accounts.map((account) => (
+						<li
+							key={`${account.platform}:${account.url}`}
+							className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+							<div className="flex min-w-0 flex-1 basis-48 flex-col items-start">
+								<span className="text-body font-semibold [overflow-wrap:anywhere]">{nameOf(account)}</span>
+								<span className="flex flex-wrap items-center gap-2 text-note text-ink-3">
+									{t(`platform_${account.platform}`)}
+								</span>
+							</div>
+							<Menu
+								label={t("accountMore", { name: nameOf(account) })}
+								align="end"
+								trigger={
+									<IconButton label={t("accountMore", { name: nameOf(account) })}>
+										<MoreHorizontal aria-hidden className="size-5" />
+									</IconButton>
+								}
+								groups={[
+									{
+										items: [
+											{
+												key: "open",
+												label: t("openProfile"),
+												onSelect: () => window.open(account.url, "_blank", "noopener,noreferrer"),
+											},
+											{
+												key: "remove",
+												label: t("accountRemove"),
+												isDanger: true,
+												onSelect: () => setRemoving(account),
+											},
+										],
+									},
+								]}
+							/>
+						</li>
+					))}
+				</List>
 			)}
+			<Button className="w-fit" onClick={() => setIsAdding(true)}>
+				{t("accountAdd")}
+			</Button>
 			{isAdding && <AddAccountSheet videos={videos} onClose={() => setIsAdding(false)} />}
 			<ConfirmDialog
 				isOpen={removing !== null}
@@ -102,7 +121,7 @@ export function Accounts({ accounts, videos }: { accounts: readonly SocialAccoun
 				body={t("accountRemoveBody")}
 				confirmLabel={t("accountRemove")}
 			/>
-		</div>
+		</>
 	);
 }
 
