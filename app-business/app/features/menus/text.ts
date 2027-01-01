@@ -5,6 +5,7 @@ import { toServiceTime } from "@shared/domain/serviceDate";
 import { getLocale, type Translate } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { addDays, formatDateShort, formatMinute, joinDateTime } from "../../lib/time";
+import type { DraftField } from "./itemDraft";
 import type { menuMessages } from "./messages";
 import { shownPrices, stockChoiceOf, type StockChoice } from "./serving";
 import { slotChoiceOf } from "./slots";
@@ -91,3 +92,54 @@ export const stockResultText = (choice: StockChoice, backAt: string, t: T): stri
 		: choice === "until_back"
 			? t("soldOutStays")
 			: t(`stockResult_${choice}`, { at: backAt });
+
+/** 変更した項目を画面に示す名前と順。お客様への影響が最も大きい価格を先頭に置く */
+const FIELD_LABELS = {
+	price: "price",
+	media: "media",
+	name: "name",
+	category: "category",
+	published: "publishSetting",
+	slots: "servingSlots",
+	priceTax: "priceTax",
+	priceNote: "priceNote",
+	description: "description",
+	sectionId: "section",
+	allergy: "allergy",
+	takeoutPrice: "takeoutPrice",
+	deliveryPrice: "deliveryPrice",
+	alcohol: "alcohol",
+	options: "options",
+	period: "period",
+	serveTime: "serveTime",
+	labels: "labels",
+	signature: "signature",
+	languages: "languages",
+	posts: "snsPosts",
+} as const satisfies Record<DraftField | "posts", keyof (typeof menuMessages)["ja"]>;
+const MAX_NAMES = 2;
+/** 「保存していない変更: ランチの価格、料理名ほか 1 件」。prices は変更した価格の名前 */
+export function unsavedText(
+	fields: readonly (DraftField | "posts")[],
+	prices: readonly ("price" | ServingSlot)[],
+	t: T,
+): string {
+	const names = (Object.keys(FIELD_LABELS) as (keyof typeof FIELD_LABELS)[])
+		.filter((field) => fields.includes(field))
+		.flatMap((field) =>
+			field === "price"
+				? prices.map((price) => t(price === "price" ? "price" : price === "lunch" ? "priceLunch" : "priceDinner"))
+				: t(FIELD_LABELS[field]),
+		);
+	const list = names.slice(0, MAX_NAMES).join(t("unsavedAnd"));
+	const rest = names.length - MAX_NAMES;
+	return t("unsaved", { list: rest > 0 ? t("unsavedMore", { list, n: rest }) : list });
+}
+/** 掲載する期間 */
+export function periodText({ listedFrom, listedUntil }: Pick<MenuItem, "listedFrom" | "listedUntil">, t: T): string {
+	const from = listedFrom && formatDateShort(listedFrom, getLocale());
+	const until = listedUntil && formatDateShort(listedUntil, getLocale());
+	if (from && until) return t("range_both", { from, until });
+	if (from) return t("range_from", { from });
+	return until ? t("range_until", { until }) : t("periodAlways");
+}

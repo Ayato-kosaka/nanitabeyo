@@ -93,23 +93,31 @@ export function withoutHiddenPrices<T extends EnteredPrices>(item: T): T {
 }
 
 /**
- * 保存すると、画面に表示していない時間帯から無くなるもの。保存の操作と並べて示す。
- * hidden: その時間帯に提供しなくなる / erased: 価格を空欄にしたことで、提供しない時間帯の価格も削除される
+ * 保存すると、お客様への表示から無くなるもの。保存の操作と並べて示す。該当が無い場合は null。
+ * hidden: その時間帯に提供しなくなる / erased: 登録済みの価格が削除される。両方に該当する場合は、元の値が残らない erased を示す
  */
 export type SaveEffect = { kind: "hidden"; slot: ServingSlot } | { kind: "erased"; slot: ServingSlot; amount: number };
-export function saveEffectsOf(saved: Priced, item: EnteredPrices): SaveEffect[] {
+export function saveEffectOf(saved: Priced, item: EnteredPrices): SaveEffect | null {
 	const [before, after] = [servedSlots(saved.servingSlots), servedSlots(item.servingSlots)];
 	const next = savedPrices(item);
-	return SERVING_SLOTS.filter((slot) => !after.includes(slot)).flatMap((slot): SaveEffect[] => {
+	const erased = SERVING_SLOTS.find((slot) => {
 		const amount = priceAt(saved, slot);
+		if (amount === null || priceAt(next, slot) === amount) return false;
+		// ランチの価格を削除すると、ランチもディナーの価格になる
+		if (servesBoth(item)) return slot === "lunch" && saved.lunchPriceAmount !== null && item.lunchPriceAmount === null;
 		// 1 つの価格だけを登録した、もともとその時間帯に提供していない料理には、削除される別の価格が無い
 		const hasOwn = before.includes(slot) || saved.lunchPriceAmount !== null;
-		const isErased = hasOwn && amount !== null && priceAt(next, slot) === null;
-		return [
-			...(before.includes(slot) ? [{ kind: "hidden", slot } as const] : []),
-			...(isErased ? [{ kind: "erased", slot, amount } as const] : []),
-		];
+		return !after.includes(slot) && hasOwn && priceAt(next, slot) === null;
 	});
+	if (erased) return { kind: "erased", slot: erased, amount: priceAt(saved, erased)! };
+	const hidden = before.find((slot) => !after.includes(slot));
+	return hidden ? { kind: "hidden", slot: hidden } : null;
+}
+/** 変更した価格の名前。ランチの価格を別に登録する料理は、どちらの価格かを区別する */
+export function changedPricesOf(saved: Priced, item: EnteredPrices): readonly ("price" | ServingSlot)[] {
+	const next = savedPrices(item);
+	if (!servesBoth(item) || (saved.lunchPriceAmount === null && next.lunchPriceAmount === null)) return ["price"];
+	return SERVING_SLOTS.filter((slot) => priceAt(saved, slot) !== priceAt(next, slot));
 }
 
 /** 入力中のランチの価格。ランチに提供しない料理と、ディナーと同じ価格の料理は null */

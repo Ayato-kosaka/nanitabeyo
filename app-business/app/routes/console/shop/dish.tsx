@@ -31,11 +31,17 @@ import { listSearch } from "../../../features/menus/listPlace";
 import { MediaField } from "../../../features/menus/MediaField";
 import { menuMessages } from "../../../features/menus/messages";
 import { Panel } from "../../../features/menus/Panel";
-import { lunchCheckOf, lunchPriceOf, saveEffectsOf, withoutHiddenPrices } from "../../../features/menus/serving";
+import {
+	changedPricesOf,
+	lunchCheckOf,
+	lunchPriceOf,
+	saveEffectOf,
+	withoutHiddenPrices,
+} from "../../../features/menus/serving";
 import { ServingField } from "../../../features/menus/ServingField";
 import { PendingPosts, SnsPostButton } from "../../../features/menus/SnsPosts";
 import { StockField } from "../../../features/menus/StockField";
-import { money, pricesText } from "../../../features/menus/text";
+import { money, pricesText, unsavedText } from "../../../features/menus/text";
 import { readItemPostCounts } from "../../../features/menus/useItemPosts";
 import { failureAfter } from "../../../features/photos/failure";
 import { failureMessages } from "../../../features/photos/messages";
@@ -186,7 +192,14 @@ function DishForm({
 		return t(problem === "mediaFailed" ? "needMediaFailed" : problem === "needLunchCheck" ? "lunchQuestion" : problem);
 	};
 	const fields = changedFields(before, draft);
-	const isDirty = fields.length > 0 || posts.length > 0 || draft.media.some((media) => !media.input);
+	const isSendingMedia = draft.media.some(isSending);
+	/** 保存していない項目。送信が済んでいない写真・動画と、追加する SNS の投稿を含む */
+	const unsaved = [
+		...fields,
+		...(draft.media.some((media) => !media.input) ? (["media"] as const) : []),
+		...(posts.length > 0 ? (["posts"] as const) : []),
+	];
+	const isDirty = unsaved.length > 0;
 
 	const blocker = useBlocker(
 		({ currentLocation, nextLocation }) =>
@@ -307,8 +320,7 @@ function DishForm({
 			lockNo.current = saved.lockNo;
 			const next = draftOf(saved);
 			setBefore(next);
-			// 保存の間に入力した内容は、保存していない変更として残す
-			setDraft((current) => withFields(next, current, changedFields(draft, current)));
+			setDraft(next);
 			return;
 		}
 		// 投稿だけを追加した場合は、料理の保存の通知が無い。追加した投稿は元に戻せないため、«元に戻す» を付けない
@@ -332,7 +344,6 @@ function DishForm({
 		setWaiting(null);
 		void run(after);
 	};
-	const isSendingMedia = draft.media.some(isSending);
 	useEffect(() => {
 		if (waiting && !isSendingMedia) submit(waiting);
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- 送信の完了だけを契機にする
@@ -354,7 +365,7 @@ function DishForm({
 		/>
 	);
 	const isBusy = isSaving || waiting !== null;
-	const effects = item && !lunchCheck ? saveEffectsOf(before, draft) : [];
+	const effect = item && !lunchCheck ? saveEffectOf(before, draft) : null;
 	/** 複製と削除。保存していない変更がある場合は、先に確認する */
 	const leaveBy = {
 		copy: async () => {
@@ -484,7 +495,8 @@ function DishForm({
 						onChange={setView}
 						// キーボードで選択したときの枠が、文字に重ならないようにする
 						className="gap-3! [&>button]:px-2">
-						<div className="grid items-start gap-4 pb-16 @min-[800px]:grid-cols-[minmax(0,1fr)_400px]">
+						{/* 保存の間に入力した内容は、保存されずに失われる。保存が終わるまで、入力欄と写真の操作を受け付けない */}
+						<div inert={isSaving} className="grid items-start gap-4 pb-16 @min-[800px]:grid-cols-[minmax(0,1fr)_400px]">
 							<div className={cx("flex min-w-0 flex-col gap-4", view === "preview" && "@max-[800px]:hidden")}>
 								{conflict && item && (
 									<ConflictNotice
@@ -549,22 +561,29 @@ function DishForm({
 			</div>
 			{/* ほかの担当者の内容との重複を確認する間は、保存の操作を 1 組だけにする */}
 			{(!item || isDirty || isBusy) && !conflict && (
-				<BottomBar isRaised={item !== null} className="flex-wrap items-center justify-end gap-2">
-					{effects.length > 0 && !isBusy && (
-						<ul className="basis-full text-note font-semibold text-ink">
-							{effects.map((effect) => (
-								<li key={effect.kind}>
+				<BottomBar
+					isRaised={item !== null}
+					className="flex-wrap items-center justify-end gap-2 max-md:gap-y-1 max-md:py-2!">
+					{(item || isBusy) && (
+						// 狭い幅では、保存すると無くなるものの文だけで 1 行を使い、項目の名前は操作と同じ行に置く
+						<div role="status" className="min-w-0 flex-1 text-note text-ink-2 max-md:contents">
+							{effect && !isBusy && (
+								<p className="font-semibold text-ink max-md:basis-full">
 									{effect.kind === "hidden"
 										? t(`effect_hidden_${effect.slot}`)
 										: t(`effect_erased_${effect.slot}`, { price: money(effect.amount) })}
-								</li>
-							))}
-						</ul>
-					)}
-					{(item || isBusy) && (
-						<p role="status" className="min-w-0 flex-1 text-note text-ink-2 max-md:basis-full">
-							{t(waiting ? "waitMedia" : isSaving ? "saving" : "hasChanges")}
-						</p>
+								</p>
+							)}
+							{(isBusy || effect?.kind !== "erased") && (
+								<p className={cx("max-md:min-w-0 max-md:flex-1", !isBusy && "max-md:text-sub max-md:leading-4")}>
+									{waiting
+										? t("waitMedia")
+										: isSaving
+											? t("saving")
+											: unsavedText(unsaved, changedPricesOf(before, draft), t)}
+								</p>
+							)}
+						</div>
 					)}
 					{waiting ? (
 						<Button variant="quiet" onClick={() => setWaiting(null)}>

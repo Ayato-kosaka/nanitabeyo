@@ -1,12 +1,13 @@
 import { SERVING_SLOTS, type MenuItem } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
 import {
+	changedPricesOf,
 	enteredPrices,
 	lacksDinnerPrice,
 	lunchCheckOf,
 	lunchPriceOf,
 	optionSlotsOf,
-	saveEffectsOf,
+	saveEffectOf,
 	savedPrices,
 	servesBoth,
 	shownPrices,
@@ -130,27 +131,59 @@ describe("新しく登録する料理の価格", () => {
 	});
 });
 
-describe("保存すると表示されなくなるもの", () => {
+describe("保存すると、お客様への表示から無くなるもの", () => {
+	const both = of([], 680, 580);
 	it("提供しなくなる時間帯を示す。提供する時間帯を増やす変更と、終日とランチとディナーの間の変更では示さない", () => {
-		const both = of([], 680, 580);
-		expect(saveEffectsOf(both, entered(["lunch"], 680, 580))).toEqual([{ kind: "hidden", slot: "dinner" }]);
-		expect(saveEffectsOf(both, entered(["dinner"], 680, 580))).toEqual([{ kind: "hidden", slot: "lunch" }]);
-		expect(saveEffectsOf(both, entered(["lunch", "dinner"], 700, 580))).toEqual([]);
-		expect(saveEffectsOf(of(["dinner"], 680, null), entered([], 680, null))).toEqual([]);
+		expect(saveEffectOf(both, entered(["lunch"], 680, 580))).toEqual({ kind: "hidden", slot: "dinner" });
+		expect(saveEffectOf(both, entered(["dinner"], 680, 580))).toEqual({ kind: "hidden", slot: "lunch" });
+		expect(saveEffectOf(both, entered(["lunch", "dinner"], 700, 580))).toBeNull();
+		expect(saveEffectOf(of(["dinner"], 680, null), entered([], 680, null))).toBeNull();
 	});
 	it("ランチのみとディナーのみを入れ替えた場合は、提供しなくなる時間帯だけを示す", () => {
-		expect(saveEffectsOf(of(["dinner"], 680, null), entered(["lunch"], 680, null))).toEqual([
-			{ kind: "hidden", slot: "dinner" },
-		]);
+		expect(saveEffectOf(of(["dinner"], 680, null), entered(["lunch"], 680, null))).toEqual({
+			kind: "hidden",
+			slot: "dinner",
+		});
+	});
+	it("ランチの価格を削除した場合と、空欄にした場合は、削除される価格を示す", () => {
+		expect(saveEffectOf(both, entered([], 680, null))).toEqual({ kind: "erased", slot: "lunch", amount: 580 });
+		expect(saveEffectOf(both, { ...entered([], 680, 580), lunchPriceAmount: null })).toEqual({
+			kind: "erased",
+			slot: "lunch",
+			amount: 580,
+		});
+		// 金額の変更と、ディナーと同じ金額への変更では、価格は無くならない
+		expect(saveEffectOf(both, entered([], 680, 600))).toBeNull();
+		expect(saveEffectOf(both, entered([], 680, 680))).toBeNull();
+		expect(saveEffectOf(both, entered([], 580, null))).toBeNull();
 	});
 	it("ランチのみの料理の価格を空欄にすると、表示していないディナーの価格も削除されることを示す", () => {
 		const saved = of(["lunch"], 680, 580);
 		const cleared = { ...enteredPrices(saved), ...withAmount(enteredPrices(saved), null) };
 		expect(savedPrices(cleared)).toEqual({ priceAmount: null, lunchPriceAmount: null });
-		expect(saveEffectsOf(saved, cleared)).toEqual([{ kind: "erased", slot: "dinner", amount: 680 }]);
+		expect(saveEffectOf(saved, cleared)).toEqual({ kind: "erased", slot: "dinner", amount: 680 });
 		// 価格を 1 つだけ登録した料理には、表示していない価格が無い
 		const single = of(["lunch"], 680, null);
-		expect(saveEffectsOf(single, { ...enteredPrices(single), priceAmount: null })).toEqual([]);
+		expect(saveEffectOf(single, { ...enteredPrices(single), priceAmount: null })).toBeNull();
+	});
+	it("提供しなくなる時間帯の価格も削除される場合は、元の値が残らない価格だけを示す", () => {
+		const cleared = { ...entered(["lunch"], 680, 580), lunchPriceAmount: null };
+		expect(saveEffectOf(both, cleared)).toEqual({ kind: "erased", slot: "dinner", amount: 680 });
+	});
+});
+
+describe("変更した価格の名前", () => {
+	it("ランチの価格を別に登録する料理では、どちらの価格かを区別する", () => {
+		const both = of([], 680, 580);
+		expect(changedPricesOf(both, entered([], 680, 600))).toEqual(["lunch"]);
+		expect(changedPricesOf(both, entered([], 700, 580))).toEqual(["dinner"]);
+		expect(changedPricesOf(both, entered([], 700, 600))).toEqual(["lunch", "dinner"]);
+		expect(changedPricesOf(both, entered([], 680, null))).toEqual(["lunch"]);
+		expect(changedPricesOf(of([], 680, null), entered([], 680, 580))).toEqual(["lunch"]);
+	});
+	it("価格が 1 つの料理では、区別しない", () => {
+		expect(changedPricesOf(of([], 680, null), entered([], 700, null))).toEqual(["price"]);
+		expect(changedPricesOf(of(["lunch"], 680, 580), entered(["lunch"], 680, 600))).toEqual(["price"]);
 	});
 });
 

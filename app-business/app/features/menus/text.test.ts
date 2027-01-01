@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backAtText, stockResultText, stockTexts } from "./text";
+import { backAtText, stockResultText, stockTexts, unsavedText } from "./text";
 
 const t = ((key: string, vars: Record<string, string>) =>
 	`${key}(${Object.values(vars).join(" ")})`) as unknown as Parameters<typeof backAtText>[3];
@@ -57,5 +57,21 @@ describe("販売状況の文", () => {
 			"stockResult_dinner:12/25",
 			"soldOutStays",
 		]);
+	});
+});
+
+describe("保存していない項目の名前", () => {
+	const t = ((key: string, vars?: { list: string; n?: number }) =>
+		key === "unsavedAnd" ? "、" : vars ? `${vars.list}${vars.n ? `ほか${vars.n}` : ""}` : key) as Parameters<
+		typeof unsavedText
+	>[2];
+	it("2 項目までは名前を並べ、3 項目以上は先頭の 2 項目と残りの件数を示す", () => {
+		expect(unsavedText(["price"], ["lunch"], t)).toBe("priceLunch");
+		expect(unsavedText(["name", "price"], ["lunch"], t)).toBe("priceLunch、name");
+		expect(unsavedText(["name", "price", "category"], ["lunch"], t)).toBe("priceLunch、nameほか1");
+	});
+	it("ランチとディナーの両方の価格を変更した場合は、2 項目として数える", () => {
+		expect(unsavedText(["price", "posts"], ["lunch", "dinner"], t)).toBe("priceLunch、priceDinnerほか1");
+		expect(unsavedText(["price"], ["price"], t)).toBe("price");
 	});
 });
