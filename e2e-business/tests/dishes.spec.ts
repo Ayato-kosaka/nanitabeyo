@@ -448,7 +448,7 @@ test.describe("料理の編集", () => {
 		await save(page);
 		await expect(dinner).toBeFocused();
 		await expect(dinner).toHaveAccessibleDescription(
-			"ディナーの価格を入力してください。時価の場合は、ランチとディナーを別の料理として登録してください",
+			"ディナーの価格を入力してください。時価の場合は、ランチと分けて登録してください",
 		);
 		expect(sent(dishes, "PATCH")).toHaveLength(0);
 	});
@@ -459,7 +459,7 @@ test.describe("料理の編集", () => {
 		await lunchPrice(page).fill("580");
 		await save(page);
 		await expect(
-			page.getByText(/時価の場合は、ランチとディナーを別の料理として登録してください/).filter({ visible: true }),
+			page.getByText(/時価の場合は、ランチと分けて登録してください/).filter({ visible: true }),
 		).toBeVisible();
 		await expect(lunchPrice(page)).toHaveValue("580");
 		expect(sent(dishes, "PATCH")).toHaveLength(0);
@@ -503,10 +503,10 @@ test.describe("料理の編集", () => {
 		await expect(moving.getByText("保存すると、「唐揚げ」から「焼き鳥」に変わります")).toBeVisible();
 		await expect(moving.getByRole("listitem")).toHaveText([
 			"店舗の写真・動画 3点と店舗が追加した投稿 1件は、「焼き鳥」の料理として表示されます。",
-			"お客様の投稿 1件とレビュー 2件は「唐揚げ」に残り、この料理には表示されなくなります。",
-			"お客様が「食べたい」に保存している写真・投稿 1点も、「焼き鳥」の料理に変わります。",
+			"お客様の投稿 1件とレビュー 2件は、お客様の画面の「唐揚げ」に残り、この料理には表示されなくなります。種類を「唐揚げ」に戻すと、再び表示されます。",
+			"お客様の画面の「食べたい」に保存されている写真・投稿 1点も、「焼き鳥」に変わります。",
 		]);
-		await expect(page.getByText(/^料理の一覧では「.+」の中に表示されたままです。$/)).toBeVisible();
+		await expect(page.getByText(/^料理の一覧では、見出し「.+」の中に表示されたままです。$/)).toBeVisible();
 		await save(page);
 		await expect(
 			toast(page, "鶏の唐揚げを保存しました。投稿 1件とレビュー 2件は「唐揚げ」に残っています"),

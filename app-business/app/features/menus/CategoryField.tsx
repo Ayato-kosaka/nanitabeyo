@@ -94,66 +94,67 @@ export function CategoryField({
 			isRequired={isRequired}
 			hint={isChanged || isPicking ? undefined : t("categoryHint")}
 			error={error}>
-			{value && (
-				<div className="flex min-h-tap flex-wrap items-center gap-2">
-					{!isChanged && <Check aria-hidden className="size-5 shrink-0 text-ok" />}
-					<span className="text-body font-semibold">{value.name}</span>
-					{isChanged && <Badge tone="warn">{t("notSavedYet")}</Badge>}
-					{isPicking ? (
-						<Button onClick={() => setIsPicking(false)}>{t("categoryKeep", { name: value.name })}</Button>
-					) : (
-						<Button
-							variant={saved ? "secondary" : "quiet"}
-							onClick={() => (saved ? setIsPicking(true) : onChange(null))}>
-							{t("categoryChange")}
-						</Button>
-					)}
-					{isChanged && !isPicking && (
-						<Button onClick={() => onChange(saved)}>{t("categoryBack", { name: saved.name })}</Button>
-					)}
-				</div>
-			)}
-			{isOpen && (
-				<div
-					ref={picker}
-					tabIndex={-1}
-					data-wide
-					className="flex flex-col gap-1.5 outline-none"
-					// 入力欄の下に空きが無いと、候補の一覧が上に開き、料理名の欄を隠す
-					onFocus={(event) =>
-						event.target instanceof HTMLInputElement && event.target.scrollIntoView({ block: "center" })
-					}>
-					{candidates.length > 0 && (
-						<div className="flex flex-wrap items-center gap-2">
-							<span className="text-note text-ink-3">{t("categoryCandidate")}</span>
-							{candidates.map((choice) => (
-								<Button
-									key={choice.id}
-									aria-label={t("categoryPick", { name: choice.name })}
-									onClick={() => choose(choice)}>
-									{choice.name}
-								</Button>
-							))}
-						</div>
-					)}
-					{isReady && !isLoading && found.candidates.length === 0 && (
-						<p className="text-note text-ink-3">{t("categoryNone")}</p>
-					)}
-					<Combobox
-						text={text}
-						onTextChange={setText}
-						placeholder={t(candidates.length > 0 ? "categorySearchMore" : "categorySearch")}
-						isLoading={choices.isLoading || query.length < MIN_SEARCH}
-						emptyText={t("categoryEmpty", { text: query })}
-						items={(choices.data ?? []).map((choice) => ({ value: choice.id, label: choice.name }))}
-						onSelect={(choice) => {
-							choose({ id: choice.value, name: choice.label });
-							setText("");
-						}}
-					/>
-				</div>
-			)}
-			{isChanged && !isPicking && <div data-wide>{effect}</div>}
+			<div className="flex flex-col gap-3">
+				{value && (
+					<div className="flex min-h-tap flex-wrap items-center gap-2">
+						{!isChanged && <Check aria-hidden className="size-5 shrink-0 text-ok" />}
+						<span className="text-body font-semibold">{value.name}</span>
+						{isChanged && <Badge tone="warn">{t("notSavedYet")}</Badge>}
+						{isPicking ? (
+							<Button onClick={() => setIsPicking(false)}>{t("categoryKeep", { name: value.name })}</Button>
+						) : (
+							<Button
+								variant={saved ? "secondary" : "quiet"}
+								onClick={() => (saved ? setIsPicking(true) : onChange(null))}>
+								{t("categoryChange")}
+							</Button>
+						)}
+						{isChanged && !isPicking && (
+							<Button onClick={() => onChange(saved)}>{t("categoryBack", { name: saved.name })}</Button>
+						)}
+					</div>
+				)}
+				{isOpen && (
+					<div
+						ref={picker}
+						tabIndex={-1}
+						className="flex flex-col gap-1.5 outline-none"
+						// 入力欄の下に空きが無いと、候補の一覧が上に開き、料理名の欄を隠す
+						onFocus={(event) =>
+							event.target instanceof HTMLInputElement && event.target.scrollIntoView({ block: "center" })
+						}>
+						{candidates.length > 0 && (
+							<div className="flex flex-wrap items-center gap-2">
+								<span className="text-note text-ink-3">{t("categoryCandidate")}</span>
+								{candidates.map((choice) => (
+									<Button
+										key={choice.id}
+										aria-label={t("categoryPick", { name: choice.name })}
+										onClick={() => choose(choice)}>
+										{choice.name}
+									</Button>
+								))}
+							</div>
+						)}
+						{isReady && !isLoading && found.candidates.length === 0 && (
+							<p className="text-note text-ink-3">{t("categoryNone")}</p>
+						)}
+						<Combobox
+							text={text}
+							onTextChange={setText}
+							placeholder={t(candidates.length > 0 ? "categorySearchMore" : "categorySearch")}
+							isLoading={choices.isLoading || query.length < MIN_SEARCH}
+							emptyText={t("categoryEmpty", { text: query })}
+							items={(choices.data ?? []).map((choice) => ({ value: choice.id, label: choice.name }))}
+							onSelect={(choice) => {
+								choose({ id: choice.value, name: choice.label });
+								setText("");
+							}}
+						/>
+					</div>
+				)}
+				{isChanged && !isPicking && effect}
+			</div>
 		</Field>
 	);
 }

@@ -391,39 +391,37 @@ function DishForm({
 				</div>
 			}>
 			<div className="flex flex-col gap-5">
-				<div className="grid items-start gap-5 @min-[560px]:grid-cols-2 @min-[800px]:grid-cols-1 @min-[960px]:grid-cols-2 has-[[data-wide]]:grid-cols-1!">
-					<Field label={t("name")} isRequired error={errorOf("name")}>
-						<Input
-							value={draft.name}
-							maxLength={100}
-							autoComplete="off"
-							onChange={(event) => set({ name: event.target.value })}
-						/>
-					</Field>
-					<CategoryField
-						key={`category-${resetCount}`}
-						name={draft.name}
-						value={draft.dishCategory}
-						error={errorOf("category")}
-						isRequired={needsCategory(draft) || posts.length > 0}
-						onChange={(dishCategory) => set({ dishCategory })}
-						saved={before.dishCategory}
-						effect={
-							item &&
-							before.dishCategory &&
-							draft.dishCategory && (
-								<CategoryMove
-									item={item}
-									from={before.dishCategory}
-									to={draft.dishCategory}
-									mediaCount={draft.media.length}
-									sectionName={catalog.sections.find(({ id }) => id === draft.sectionId)?.name ?? null}
-									onEditSection={() => focusFieldIn(SECTION_FIELD_ID)}
-								/>
-							)
-						}
+				<Field label={t("name")} isRequired error={errorOf("name")}>
+					<Input
+						value={draft.name}
+						maxLength={100}
+						autoComplete="off"
+						onChange={(event) => set({ name: event.target.value })}
 					/>
-				</div>
+				</Field>
+				<CategoryField
+					key={`category-${resetCount}`}
+					name={draft.name}
+					value={draft.dishCategory}
+					error={errorOf("category")}
+					isRequired={needsCategory(draft) || posts.length > 0}
+					onChange={(dishCategory) => set({ dishCategory })}
+					saved={before.dishCategory}
+					effect={
+						item &&
+						before.dishCategory &&
+						draft.dishCategory && (
+							<CategoryMove
+								item={item}
+								from={before.dishCategory}
+								to={draft.dishCategory}
+								mediaCount={draft.media.length}
+								sectionName={catalog.sections.find(({ id }) => id === draft.sectionId)?.name ?? null}
+								onEditSection={() => focusFieldIn(SECTION_FIELD_ID)}
+							/>
+						)
+					}
+				/>
 				<ServingField
 					key={`serving-${resetCount}`}
 					draft={draft}

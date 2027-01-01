@@ -1,5 +1,5 @@
 import { guestPrice, type TaxToday } from "@shared/domain/menu";
-import { Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
@@ -10,6 +10,9 @@ import { menuMessages } from "./messages";
 import { lunchPriceOf, SERVE_CHOICES, servesBoth, shownPrices, withAmount, type LunchCheck } from "./serving";
 import { SLOT_CHOICES, slotChoiceOf } from "./slots";
 import { money } from "./text";
+
+/** ランチの価格の追加と削除。文字の左端を、入力欄の左端にそろえる */
+const LUNCH_BUTTON = "-ml-2 px-2!";
 
 /** 提供する時間帯と店内の価格。ランチの価格は、ランチとディナーの両方に提供する料理だけに、必要な場合だけ追加する */
 export function ServingField({
@@ -59,7 +62,9 @@ export function ServingField({
 					onChange={(next) => onChange({ servingSlots: SLOT_CHOICES[next] })}
 					className="grid! grid-cols-2 @min-[480px]:flex!"
 				/>
-				<p className="text-note text-ink-3">{t(`serveHint_${choice}`)}</p>
+				<p className="text-note text-ink-3">
+					{t(choice === "all" && lunch !== null && !isLeft ? "serveHint_allPrices" : `serveHint_${choice}`)}
+				</p>
 			</div>
 			<div className="flex flex-wrap items-end gap-3">
 				{hasLunchField && (
@@ -91,6 +96,18 @@ export function ServingField({
 						{error}
 					</p>
 				)}
+				{/* 税の区分は両方の価格に適用するため、ランチの価格だけの操作とは行を分ける */}
+				{hasLunchField && (
+					<div className="-my-2 basis-full @min-[480px]:order-1">
+						<Button
+							variant="quiet"
+							icon={<Minus aria-hidden className="size-4" />}
+							className={LUNCH_BUTTON}
+							onClick={removeLunch}>
+							{t("priceLunchRemove")}
+						</Button>
+					</div>
+				)}
 				<ChipGroup
 					label={t("priceTax")}
 					options={[
@@ -100,18 +117,16 @@ export function ServingField({
 					value={draft.priceIncludesTax ? "in" : "out"}
 					onChange={(value) => onChange({ priceIncludesTax: value === "in" })}
 				/>
-				{isBoth && !isLeft && (
+				{isBoth && !isLeft && !hasLunchField && (
 					<Button
 						variant="quiet"
-						icon={!hasLunchField && <Plus aria-hidden className="size-4" />}
-						// 金額の入力中に誤って押さないように、価格の欄から離れた右端に置く
-						className={hasLunchField ? "ml-auto px-2! text-note! text-ink-2" : "px-2!"}
+						icon={<Plus aria-hidden className="size-4" />}
+						className={LUNCH_BUTTON}
 						onClick={() => {
-							if (hasLunchField) return removeLunch();
 							setIsAdding(true);
 							onChange({ hasLunchPrice: true });
 						}}>
-						{t(hasLunchField ? "priceLunchRemove" : "priceLunchAdd")}
+						{t("priceLunchAdd")}
 					</Button>
 				)}
 				<div className="order-1 -mt-1 flex basis-full flex-col gap-2 text-note text-ink-3 empty:hidden">
@@ -133,11 +148,12 @@ export function ServingField({
 						</p>
 					)}
 				</div>
-				<Field label={t("priceNote")} className="order-2 basis-full">
+				<Field label={t("priceNote")} className="order-2 mt-2 basis-full">
 					<Input
 						value={draft.priceNote}
 						maxLength={50}
-						placeholder={t("priceNoteHint")}
+						// ランチの価格がある料理は、時価では登録できない
+						placeholder={t(hasLunchField ? "priceNoteHintFixed" : "priceNoteHint")}
 						onChange={(event) => onChange({ priceNote: event.target.value })}
 					/>
 				</Field>
