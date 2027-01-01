@@ -91,7 +91,7 @@ export function BasicForm({ page }: { page: StorePage }) {
 	const amenity = useT(amenityNames);
 	const smoking = useT(smokingNames);
 	const label = useT(pageMessages);
-	const { store, can } = useStore();
+	const { store } = useStore();
 	const saved = toBasicDraft(page);
 	const form = useDraft(saved);
 	const { draft, set } = form;
@@ -182,8 +182,8 @@ export function BasicForm({ page }: { page: StorePage }) {
 					</Field>
 				</FormStack>
 				{page.isVerified && <HiddenLinks links={page.links} />}
-				{/* 店舗マスターに結び付いていない店舗は、リンクを表示する店舗ページが無い。読み取りと変更の権限は、投稿と同じ */}
-				{page.publicPath && can("menu:write") && <Accounts />}
+				{/* 店舗マスターに結び付いていない店舗は、リンクを表示する店舗ページが無い */}
+				{page.publicPath && <Accounts />}
 			</Section>
 			<Section title={t("intro")}>
 				<FormStack>

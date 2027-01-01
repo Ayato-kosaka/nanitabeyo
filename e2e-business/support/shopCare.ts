@@ -130,11 +130,12 @@ export class FakeCare {
 		switch (path) {
 			case "/page":
 				return { data: this.page };
+			case "/social-accounts":
+				return { data: { accounts: this.accounts } };
 			case "/videos":
 				return {
 					data: {
 						videos: this.videos,
-						accounts: this.accounts,
 						menuItems: this.dishes.catalog.items.map(({ id, name, dishCategory }) => ({
 							id,
 							name,

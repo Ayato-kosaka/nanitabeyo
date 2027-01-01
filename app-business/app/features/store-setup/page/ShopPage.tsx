@@ -196,6 +196,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 							<li>{t("showDishes")}</li>
 							<li>{t("showPhotos")}</li>
 							<li>{t("showPosts")}</li>
+							<li>{t("showReplies")}</li>
 						</ul>
 						<p>{t("showKept")}</p>
 					</div>

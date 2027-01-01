@@ -46,7 +46,6 @@ import {
 } from '../menus/menu-reader';
 import { lockActiveStore, type LockedStore } from '../stores/store-lock';
 import { assertLinked, categoryMismatch, recordLinks } from './post-links';
-import { SocialAccountsService } from './social-accounts.service';
 import {
   addDraftPosts,
   dropDraftPost,
@@ -115,7 +114,6 @@ export class VideosService {
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly importer: DishMediaImportsService,
-    private readonly accounts: SocialAccountsService,
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     private readonly dispatcher: OutboxDispatcher,
@@ -123,19 +121,16 @@ export class VideosService {
 
   async list(store: StoreContext): Promise<VideoList> {
     const db = this.transaction.db;
-    const [rows, guestPostIds, drafts, accounts, menuItems] = await Promise.all(
-      [
-        db.dish_media.findMany({
-          where: { added_by_store_id: store.storeId, deleted_at: null },
-          orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
-          select: { id: true },
-        }),
-        this.linkedGuestPostIds(store.storeId),
-        this.draftVideos(db, store),
-        this.accounts.list(store),
-        this.menuItems(store.storeId),
-      ],
-    );
+    const [rows, guestPostIds, drafts, menuItems] = await Promise.all([
+      db.dish_media.findMany({
+        where: { added_by_store_id: store.storeId, deleted_at: null },
+        orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+        select: { id: true },
+      }),
+      this.linkedGuestPostIds(store.storeId),
+      this.draftVideos(db, store),
+      this.menuItems(store.storeId),
+    ]);
     return {
       videos: [
         ...(await this.toVideos(db, store.storeId, [
@@ -144,7 +139,6 @@ export class VideosService {
         ])),
         ...(await this.toDraftVideos(db, drafts)),
       ],
-      accounts,
       menuItems,
       canPublish: store.isVerified,
       isLinked: store.restaurantId !== null,

@@ -23,7 +23,7 @@ import {
 	SkeletonRows,
 } from "../../ui";
 import { videoMessages } from "./messages";
-import { useVideos, type Videos } from "./useVideos";
+import { useSocialAccounts, type SocialAccounts } from "./useVideos";
 
 const nameOf = (account: SocialAccount) => (account.handle.startsWith("UC") ? account.handle : `@${account.handle}`);
 
@@ -35,32 +35,34 @@ const nameOf = (account: SocialAccount) => (account.handle.startsWith("UC") ? ac
  */
 export function Accounts() {
 	const t = useT(videoMessages);
-	const videos = useVideos();
+	const accounts = useSocialAccounts();
 	return (
 		<>
 			<div className="flex flex-col gap-0.5">
 				<h3 className="text-body font-semibold">{t("accountsTitle")}</h3>
 				<p className="text-note text-ink-3">{t("accountsBody")}</p>
 			</div>
-			{videos.error && !videos.data ? (
-				<ErrorState error={videos.error} onRetry={() => void videos.refetch()} />
-			) : !videos.data ? (
+			{accounts.error && !accounts.data ? (
+				<ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />
+			) : !accounts.data ? (
 				<SkeletonRows count={1} />
 			) : (
-				<AccountList accounts={videos.data.accounts} videos={videos} />
+				<AccountList accounts={accounts.data.accounts} send={accounts.send} isBusy={accounts.isBusy} />
 			)}
 		</>
 	);
 }
 
-function AccountList({ accounts, videos }: { accounts: readonly SocialAccount[]; videos: Videos }) {
+type Sending = Pick<SocialAccounts, "send" | "isBusy">;
+
+function AccountList({ accounts, send, isBusy }: Sending & { accounts: readonly SocialAccount[] }) {
 	const t = useT(videoMessages);
 	const [isAdding, setIsAdding] = useState(false);
 	const [removing, setRemoving] = useState<SocialAccount | null>(null);
 	const remove = async (account: SocialAccount) => {
 		setRemoving(null);
 		const target = new URLSearchParams({ platform: account.platform, url: account.url });
-		if ((await videos.send("DELETE", `/social-accounts?${target}`)).ok)
+		if ((await send("DELETE", `/social-accounts?${target}`)).ok)
 			showToast({ message: t("accountRemoved", { name: nameOf(account) }) });
 	};
 	return (
@@ -112,7 +114,7 @@ function AccountList({ accounts, videos }: { accounts: readonly SocialAccount[];
 			<Button className="w-fit" onClick={() => setIsAdding(true)}>
 				{t("accountAdd")}
 			</Button>
-			{isAdding && <AddAccountSheet videos={videos} onClose={() => setIsAdding(false)} />}
+			{isAdding && <AddAccountSheet send={send} isBusy={isBusy} onClose={() => setIsAdding(false)} />}
 			<ConfirmDialog
 				isOpen={removing !== null}
 				onClose={() => setRemoving(null)}
@@ -125,7 +127,7 @@ function AccountList({ accounts, videos }: { accounts: readonly SocialAccount[];
 	);
 }
 
-function AddAccountSheet({ videos, onClose }: { videos: Videos; onClose: () => void }) {
+function AddAccountSheet({ send, isBusy, onClose }: Sending & { onClose: () => void }) {
 	const t = useT(videoMessages);
 	const [platform, setPlatform] = useState<SocialPlatform>("instagram");
 	const [account, setAccount] = useState("");
@@ -133,7 +135,7 @@ function AddAccountSheet({ videos, onClose }: { videos: Videos; onClose: () => v
 	const add = async () => {
 		if (account.trim() === "") return setError(t("needAccount"));
 		if (!parseSocialAccount(platform, account)) return setError(t("accountInvalid"));
-		const result = await videos.send<SocialAccount>("POST", "/social-accounts", { platform, account });
+		const result = await send<SocialAccount>("POST", "/social-accounts", { platform, account });
 		if (!result.ok) return;
 		showToast({ message: t("accountAdded", { name: nameOf(result.data) }) });
 		onClose();
@@ -144,7 +146,7 @@ function AddAccountSheet({ videos, onClose }: { videos: Videos; onClose: () => v
 			onClose={onClose}
 			title={t("accountTitle")}
 			footer={
-				<Button variant="primary" isBusy={videos.isBusy} onClick={() => void add()}>
+				<Button variant="primary" isBusy={isBusy} onClick={() => void add()}>
 					{t("accountAdd")}
 				</Button>
 			}>

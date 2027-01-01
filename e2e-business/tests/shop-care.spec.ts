@@ -181,9 +181,10 @@ test.describe("追加した投稿", () => {
 	test("本人確認の前と、店舗ページが非公開の間は、表示中と書かない", async ({ page }) => {
 		const { care, go } = await openShop(page);
 		care.canPublish = false;
-		care.videos = [videoOf(1, { draftReason: "pending" })];
+		care.videos = [videoOf(1, { draftReason: "pending" }), videoOf(2, { draftReason: "item_deleted" })];
 		await go("/videos");
 		await expect(section(page, "本人確認の完了後に表示する投稿")).toContainText("1件");
+		await expect(page.getByText(/公開中の料理を選択すると、本人確認の完了後に表示します/)).toBeVisible();
 		await expect(page.getByText("お客様に表示中の投稿")).toBeHidden();
 		care.canPublish = true;
 		care.videos = [videoOf(1)];
@@ -522,7 +523,8 @@ test("店舗ページの非公開と再公開の前に、表示が変わる内�
 	const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
 	for (const text of [
 		"公開中の料理と、その写真・動画",
-		"店舗が追加した SNS の投稿",
+		/^店舗が追加した SNS の投稿/,
+		"お客様の口コミ・コメントへの返信",
 		/ネット予約の受付の状態は変わりません/,
 	])
 		await expect(dialog.getByText(text)).toBeVisible();
@@ -568,8 +570,9 @@ test.describe("操作の一部だけを許可された担当者", () => {
 		care.comments = { [reviewOf(1).id]: [commentOf(1)] };
 		care.reports = [reportOf(1), reportOf(2, { field: "menu" }), reportOf(3, { field: "course" })];
 		await page.goto(`${root}/page/basic`);
-		await expect(page.getByLabel("公式サイト")).toBeVisible();
-		await expect(page.getByRole("heading", { name: "SNS アカウント" })).toHaveCount(0);
+		// SNS アカウントは店舗情報の一部であり、料理の変更を許可されていない担当者も変更できる
+		await expect(page.getByRole("heading", { name: "SNS アカウント" })).toBeVisible();
+		await expect(button(page, "アカウントを追加する")).toBeVisible();
 		await page.goto(`${root}/voices`);
 		await button(page, "お客様のコメント 1件").click();
 		const sheet = page.getByRole("dialog", { name: "お客様のコメントと返信" });

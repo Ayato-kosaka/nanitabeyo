@@ -65,7 +65,6 @@ export type StoreVideo = Omit<GuestPost, "dishCategoryId" | "addedMs"> & {
 /** `GET videos` */
 export type VideoList = {
 	videos: readonly StoreVideo[];
-	accounts: readonly SocialAccount[];
 	/** 関連付けられる料理（削除した料理は除く） */
 	menuItems: readonly VideoMenuItem[];
 	/** 認証済みの店舗か */
@@ -115,6 +114,8 @@ export const guestPostsInput = pageInput;
 export type GuestPostPage = Page<GuestPost>;
 
 const HANDLE = /^[\p{L}\p{N}._-]{1,100}$/u;
+/** `GET social-accounts`。基本情報の画面で扱うため、権限は店舗情報の変更（store_profile:write）とする */
+export type SocialAccountList = { accounts: readonly SocialAccount[] };
 /** `POST social-accounts`。`@名前` でもプロフィールの URL でもよい（読み取りは `parseSocialAccount`） */
 export const addAccountInput = z.object({ platform: z.enum(SOCIAL_PLATFORMS), account: textSchema(300) });
 export type AddAccountInput = z.input<typeof addAccountInput>;

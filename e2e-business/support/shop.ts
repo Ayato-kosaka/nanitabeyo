@@ -92,16 +92,6 @@ const videos = (count: number): VideoList => ({
 			index % 6 === 5 ? (["stopped", "by_author", "item_deleted"] as const)[Math.floor(index / 6) % 3]! : null,
 		isGuestPost: false,
 	})),
-	accounts:
-		count === 0
-			? []
-			: [
-					{
-						platform: "instagram",
-						handle: "izakaya_mihon",
-						url: "https://www.instagram.com/izakaya_mihon/",
-					},
-				],
 	menuItems: Array.from({ length: count === 0 ? 0 : 12 }, (_, index) => ({
 		id: idOf(3000 + index),
 		name: index === 1 ? LONG_NAME : `料理 ${index + 1}`,

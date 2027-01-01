@@ -7,6 +7,7 @@ import {
   previewVideoInput,
   removeAccountInput,
   type SocialAccount,
+  type SocialAccountList,
   type StoreVideo,
   updateVideoInput,
   type VideoList,
@@ -89,8 +90,20 @@ export class VideosController {
     return this.videos.remove(store, videoId);
   }
 
+  /**
+   * 店舗の SNS アカウントは基本情報の画面で扱うため、3 つとも店舗情報の変更の権限とする。
+   * 閉店した店舗でも基本情報（GET page）は読めるため、一覧も読めるようにする
+   */
+  @Get('social-accounts')
+  @RequireBusinessPermission('store_profile:write', { allowsClosedStore: true })
+  async listAccounts(
+    @CurrentStore() store: StoreContext,
+  ): Promise<SocialAccountList> {
+    return { accounts: await this.accounts.list(store) };
+  }
+
   @Post('social-accounts')
-  @RequireBusinessPermission('menu:write')
+  @RequireBusinessPermission('store_profile:write')
   addAccount(
     @CurrentStore() store: StoreContext,
     @ZodBody(addAccountInput) input: z.output<typeof addAccountInput>,
@@ -101,7 +114,7 @@ export class VideosController {
   /** 公開データの SNS も外せるため、行の ID ではなく、サービスと URL で指定する */
   @Delete('social-accounts')
   @HttpCode(204)
-  @RequireBusinessPermission('menu:write')
+  @RequireBusinessPermission('store_profile:write')
   removeAccount(
     @CurrentStore() store: StoreContext,
     @ZodQuery(removeAccountInput) input: z.output<typeof removeAccountInput>,

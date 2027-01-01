@@ -11,6 +11,7 @@ import type { NewsList, StoreNews } from '@shared/contracts/storeNews';
 import type {
   GuestPostPage,
   SocialAccount,
+  SocialAccountList,
   StoreVideo,
   VideoList,
   VideoPreview,
@@ -559,8 +560,12 @@ describe('店舗の SNS アカウント', () => {
       ),
     );
   const accounts = async (store: TestStore) =>
-    (await store.manager.call<VideoList>('get', store.path('/videos'))).data
-      .accounts;
+    (
+      await store.manager.call<SocialAccountList>(
+        'get',
+        store.path('/social-accounts'),
+      )
+    ).data.accounts;
   const linksOf = (restaurantId: string) =>
     api.db.restaurant_links.findMany({
       where: { restaurant_id: restaurantId, kind: 'tiktok' },
@@ -583,6 +588,32 @@ describe('店舗の SNS アカウント', () => {
     expect(await linksOf(restaurantId)).toMatchObject([
       { value: account.url, source: 'owner', hidden_at: null },
     ]);
+  });
+
+  it('店舗情報の変更を許可された人だけが、一覧の表示と変更を行える。メニューの変更の権限とは分ける', async () => {
+    const { store } = await linkedStore();
+    const setAllowed = (permission: string, allowed: boolean) =>
+      api.db.role_permission_overrides.create({
+        data: {
+          organization_id: store.organizationId,
+          role: 'manager',
+          permission,
+          allowed,
+          updated_by: store.owner.userId,
+        },
+      });
+    await setAllowed('menu:write', false);
+    const { data: account } = await add(store, '@mihon_sakaba');
+    expect(await accounts(store)).toMatchObject([{ handle: 'mihon_sakaba' }]);
+    expect(
+      (await store.manager.call('get', store.path('/videos'))).status,
+    ).toBe(403);
+    await setAllowed('store_profile:write', false);
+    expect(
+      (await store.manager.call('get', store.path('/social-accounts'))).status,
+    ).toBe(403);
+    expect((await add(store, '@other')).status).toBe(403);
+    expect((await remove(store, account)).status).toBe(403);
   });
 
   it('外したアカウントは、行を残して非表示にする。登録し直すと表示に戻る', async () => {

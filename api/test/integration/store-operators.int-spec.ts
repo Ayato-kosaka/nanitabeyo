@@ -9,7 +9,11 @@ import type {
 import type { AlertList } from '@shared/contracts/alerts';
 import type { ItemPosts, MenuCatalog } from '@shared/contracts/menus';
 import type { ChangeRequest } from '@shared/contracts/stores';
-import type { StoreVideo, VideoList } from '@shared/contracts/storeVideos';
+import type {
+  SocialAccountList,
+  StoreVideo,
+  VideoList,
+} from '@shared/contracts/storeVideos';
 import type { StoreReport, StoreReportList } from '@shared/contracts/voices';
 import {
   type ActorContext,
@@ -241,6 +245,13 @@ const addAccount = ({ store }: Shop, account: string) =>
     platform: 'tiktok',
     account,
   });
+const accountsOf = async ({ store }: Shop) =>
+  (
+    await store.manager.call<SocialAccountList>(
+      'get',
+      store.path('/social-accounts'),
+    )
+  ).data;
 const removeAccount = ({ store }: Shop, account: string) =>
   store.manager.call(
     'delete',
@@ -508,7 +519,7 @@ describe('運営者ではない店舗の下書き', () => {
     await addAccount(next, '@after');
     await addAccount(next, '@gone');
     expect((await removeAccount(next, '@gone')).status).toBe(204);
-    expect((await videosOf(next)).accounts).toMatchObject([
+    expect((await accountsOf(next)).accounts).toMatchObject([
       { handle: 'after' },
     ]);
     expect(await socialOf(current)).toEqual([['@before', 'owner']]);

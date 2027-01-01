@@ -1,4 +1,4 @@
-import type { GuestPostPage, VideoList } from "@shared/contracts/storeVideos";
+import type { GuestPostPage, SocialAccountList, VideoList } from "@shared/contracts/storeVideos";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, storePath } from "../../lib/api";
 import { useStore } from "../../lib/store";
@@ -21,6 +21,25 @@ export function useVideos() {
 	return { ...query, send, isBusy };
 }
 export type Videos = ReturnType<typeof useVideos>;
+
+/** 店舗の SNS アカウント。投稿とは権限が異なるため（店舗情報の変更）、投稿の一覧とは別に読み取る */
+export function useSocialAccounts() {
+	const { store } = useStore();
+	const client = useQueryClient();
+	const { write, isBusy } = useWrite();
+	const queryKey = ["social-accounts", store.id];
+	const query = useQuery({
+		queryKey,
+		queryFn: ({ signal }) => apiFetch<SocialAccountList>(storePath(store.id, "/social-accounts"), { signal }),
+	});
+	const send = async <T = void>(...args: Parameters<typeof write>) => {
+		const result = await write<T>(...args);
+		if (result.ok) await client.invalidateQueries({ queryKey });
+		return result;
+	};
+	return { ...query, send, isBusy };
+}
+export type SocialAccounts = ReturnType<typeof useSocialAccounts>;
 
 export function useGuestPosts() {
 	const { store } = useStore();

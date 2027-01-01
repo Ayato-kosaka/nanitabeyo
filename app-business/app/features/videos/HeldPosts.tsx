@@ -30,10 +30,12 @@ export function HeldPosts({
 		setRemoving(null);
 		if ((await videos.send("DELETE", `/videos/${video.id}`)).ok) showToast({ message: t("removed") });
 	};
+	// 本人確認の前は、次の操作を終えてもお客様に表示しない
+	const then = t(videos.data?.canPublish ? "thenShown" : "thenVerified");
 	const reasonOf = ({ video, reason, name }: HeldPost) =>
 		reason === "no_category"
-			? `${t("held_no_category")}${video.menuItemIds.length > 0 ? t("held_no_category_item", { name }) : t("held_no_category_none")}`
-			: t(`held_${reason}`);
+			? `${t("held_no_category")}${video.menuItemIds.length > 0 ? t("held_no_category_item", { name, then }) : t("held_no_category_none", { then })}`
+			: t(`held_${reason}`, { then });
 	const actionOf = ({ video, reason, name }: HeldPost): ReactNode => {
 		const label = (key: "chooseDish" | "setCategory" | "openDish") => t("heldAction", { name, action: t(key) });
 		const choose = (
