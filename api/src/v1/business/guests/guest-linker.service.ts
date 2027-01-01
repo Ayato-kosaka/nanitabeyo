@@ -3,7 +3,7 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { findSameGuest } from '@shared/domain/guest';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import { reconcile } from '@shared/domain/ledger/merge';
-import type { Reservation } from '@shared/domain/ledger/types';
+import { GUEST_LINK_JOB, type Reservation } from '@shared/domain/ledger/types';
 import type { reservations } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { uuidFrom } from '../../../core/business/content-hash';
@@ -137,7 +137,7 @@ export class GuestLinkerService implements OnModuleInit {
       serviceDate: row.service_date.toISOString().slice(0, 10),
       command,
       channel: 'staff',
-      actor: { kind: 'system', job: 'guest_link' },
+      actor: { kind: 'system', job: GUEST_LINK_JOB },
       judge: async (tx, state, ctx) => {
         if (state.reservations[row.id]?.lockNo !== row.lock_no) {
           throw new Changed();

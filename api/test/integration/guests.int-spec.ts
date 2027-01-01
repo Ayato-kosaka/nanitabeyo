@@ -12,6 +12,7 @@ import type {
   BroadcastList,
   MessageList,
 } from '@shared/contracts/messaging';
+import type { ReservationChanges } from '@shared/domain/ledger/commands';
 import { PERSONAL_FIELDS } from '@shared/domain/ledger/types';
 import { addDays } from '@shared/domain/serviceDate';
 import { BusinessTransaction } from '../../src/core/business';
@@ -213,6 +214,28 @@ describe('結び付けの途中で、店が予約と顧客を直す', () => {
   };
   const choose = (id: string, changes: object) =>
     save({ type: 'reservation.update', id, changes });
+  /** 画面と同じ形の保存。登録した直後の画面（結び付けの前の版と値）で、`occurredMs` に押した */
+  const press = async (
+    id: string,
+    changes: ReservationChanges,
+    values: ReservationChanges,
+    occurredMs = Date.now(),
+  ) => {
+    const reply = await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(
+        {
+          type: 'reservation.update',
+          id,
+          changes,
+          base: { lockNo: 0, values },
+        },
+        { occurredMs },
+      ),
+    );
+    return reply.data.results[0];
+  };
   const CALLER = { guestName: '山田 花子', guestPhoneE164: '+819000000000' };
   const visitsOf = async (id: string) => {
     const { data } = await store.manager.call<GuestVisits>(
@@ -403,24 +426,77 @@ describe('結び付けの途中で、店が予約と顧客を直す', () => {
     expect(row.phone_e164).toBe(typed[typed.length - 1]);
   });
 
-  it('登録の直後に続けて保存しても、12 件すべてが選んだ顧客になる', async () => {
-    const chosen = await addGuest();
-    const commands = Array.from({ length: 12 }, (_, index) =>
-      store.newReservation({
-        startMs: store.at(index < 6 ? 17 : 19, 30),
-        details: { ...CALLER, guestPhoneE164: `+8190000001${10 + index}` },
-      }),
-    );
-    await Promise.all(
-      commands.map(async (command) => {
-        await save(command);
-        await choose(command.id, { guestId: chosen.id });
-      }),
-    );
-    await settle();
-    const ids = await Promise.all(commands.map(({ id }) => guestOf(id)));
-    expect(ids).toEqual(commands.map(() => chosen.id));
-  });
+  // 押した保存がサーバーに届く前に、自動の処理が確定する
+  it.each([
+    ['すぐに届いた', 1],
+    ['切れていた端末から後で届いた', 60_000],
+  ])(
+    '自動の結び付けが先に確定しても、担当者が選んだ顧客になる（保存は%s）',
+    async (_, lateMs) => {
+      const caller = await addGuest({
+        name: '山田 花子',
+        phoneE164: '+819000000000',
+      });
+      const chosen = await addGuest({
+        name: '見本 一郎',
+        phoneE164: '+819011113333',
+        allergies: ['そば'],
+      });
+      const command = store.newReservation({ details: CALLER });
+      await save(command);
+      await settle();
+      expect(await guestOf(command.id)).toBe(caller.id);
+      const linked = await api.db.reservation_events.findFirstOrThrow({
+        where: { reservation_id: command.id, actor_name: 'guest_link' },
+      });
+      const result = await press(
+        command.id,
+        { guestId: chosen.id, guestName: '見本 一郎', allergies: ['そば'] },
+        { guestId: null, guestName: '山田 花子', allergies: [] },
+        linked.occurred_at.getTime() - lateMs,
+      );
+      await settle();
+      expect(result).toMatchObject({
+        outcome: 'merged',
+        code: 'fields_merged',
+      });
+      expect(await guestOf(command.id)).toBe(chosen.id);
+      expect(await visitsOf(chosen.id)).toEqual([command.id]);
+      expect(await visitsOf(caller.id)).toEqual([]);
+      expect((await detail(caller.id)).data.allergies).toEqual([]);
+      expect(
+        await api.db.inbox_items.count({
+          where: { store_id: store.storeId, kind: 'offline_conflict' },
+        }),
+      ).toBe(0);
+    },
+  );
+
+  it.each([
+    ['画面と同じ形の', true],
+    ['直す前の値を送らない', false],
+  ])(
+    '登録の直後に%s保存を続けても、12 件すべてが選んだ顧客になる',
+    async (_, isScreen) => {
+      const chosen = await addGuest();
+      const commands = Array.from({ length: 12 }, (_, index) =>
+        store.newReservation({
+          startMs: store.at(index < 6 ? 17 : 19, 30),
+          details: { ...CALLER, guestPhoneE164: `+8190000001${10 + index}` },
+        }),
+      );
+      await Promise.all(
+        commands.map(async (command) => {
+          await save(command);
+          if (!isScreen) return choose(command.id, { guestId: chosen.id });
+          await press(command.id, { guestId: chosen.id }, { guestId: null });
+        }),
+      );
+      await settle();
+      const ids = await Promise.all(commands.map(({ id }) => guestOf(id)));
+      expect(ids).toEqual(commands.map(() => chosen.id));
+    },
+  );
 });
 
 describe('一覧と検索', () => {
