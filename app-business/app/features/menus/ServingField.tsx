@@ -32,12 +32,14 @@ export function ServingField({
 	onChange: (part: Partial<ItemDraft>) => void;
 }) {
 	const t = useT(menuMessages);
-	const errorId = useId();
+	const [errorId, guideId] = [useId(), useId()];
 	const [isAdding, setIsAdding] = useState(false);
 	const choice = slotChoiceOf(draft.servingSlots);
 	const isBoth = servesBoth(draft);
 	const { amount, lunch } = shownPrices(draft);
 	const isInvalid = error !== null && !lunchCheck;
+	/** 誤りの内容と、時価の場合の案内 */
+	const [reason, guide] = (error ?? "").split("\n");
 	// 以前のランチの価格は、店舗が選択するまで、決定した価格のように表示しない
 	const isLeft = lunchCheck === "left";
 	const hasLunchField = isBoth && draft.hasLunchPrice && !isLeft;
@@ -83,9 +85,14 @@ export function ServingField({
 							unit={t("yen")}
 							value={amount}
 							aria-invalid={isInvalid}
-							aria-describedby={isInvalid ? errorId : undefined}
+							aria-describedby={isInvalid ? `${errorId} ${guideId}` : undefined}
 							onChange={(value) => onChange(withAmount(draft, value))}
 						/>
+						{isInvalid && (
+							<p id={errorId} className="text-note font-semibold text-danger">
+								{reason}
+							</p>
+						)}
 					</Field>
 				)}
 				{/* 税の区分は両方の価格に適用するため、ランチの価格だけの操作より先に、価格の欄の隣（狭い幅では直下）に置く */}
@@ -115,13 +122,8 @@ export function ServingField({
 					</BesideField>
 				)}
 				{isInvalid && (
-					// 誤りの内容だけを赤で示し、時価の場合の案内とは区別する
-					<p id={errorId} className="basis-full text-note text-ink-2">
-						{error.split("\n").map((part, index) => (
-							<span key={part} className={cx(index === 0 && "block font-semibold text-danger")}>
-								{part}
-							</span>
-						))}
+					<p id={guideId} className="basis-full text-note text-ink-2">
+						{guide}
 					</p>
 				)}
 				{!isInvalid && hasLunchField && lunch === null && (
@@ -203,10 +205,11 @@ function LunchQuestion({
 	const isBoth = servesBoth(draft);
 	// 価格を 1 つだけ登録した料理には、代わりに使う価格が無い
 	const isOnly = draft.lunchPriceAmount === null;
+	const title = t(check === "left" ? "lunchQuestion" : "lunchZeroQuestion");
 	return (
 		<div
 			role="group"
-			aria-label={t("lunchQuestion")}
+			aria-label={title}
 			tabIndex={-1}
 			data-invalid={hasError}
 			aria-describedby={bodyId}
@@ -214,7 +217,7 @@ function LunchQuestion({
 			<p
 				role={hasError ? "alert" : undefined}
 				className={cx("text-body font-bold", hasError ? "text-danger" : "text-ink")}>
-				{t(hasError ? "needLunchPrice" : "lunchQuestion")}
+				{hasError ? t(check === "left" ? "needLunchPrice" : "needLunchZero") : title}
 			</p>
 			<p id={bodyId} className="text-note text-ink-2">
 				{t(check === "left" ? "lunchLeftBody" : "lunchZeroBody", { lunch })}

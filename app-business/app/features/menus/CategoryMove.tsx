@@ -45,13 +45,8 @@ export function CategoryMove({
 	// お客様の投稿が表示されなくなることが最も大きい影響のため、先頭に置く
 	const lines = [
 		kept && t("categoryStays", { from: from.name, list: kept }),
-		moved &&
-			counts &&
-			t(counts.savedMedia > 0 ? "categoryMovesSaved" : "categoryMoves", {
-				to: to.name,
-				list: moved,
-				n: counts.savedMedia,
-			}),
+		// 「食べたい」に保存した点数（savedMedia）は示さない。保存した写真・動画は残り、変わるのは、ここに示す種類だけである
+		moved && t("categoryMoves", { to: to.name, list: moved }),
 	].filter(Boolean);
 	return (
 		<div className="flex flex-col gap-2 rounded-m bg-surface-2 px-3.5 py-3 text-note text-ink-2">

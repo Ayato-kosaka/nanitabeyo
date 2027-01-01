@@ -140,14 +140,14 @@ const erasedText = ({ lunch, price }: Extract<SaveEffect, { kind: "erased" }>, t
 			? t("namedPrice", { name: t("priceLunch"), price: money(lunch) })
 			: t("namedPrice", { name: t("price"), price: t("priceBoth", { lunch: money(lunch), price: money(price) }) });
 
-/** 変更した項目を画面に示す名前と順。お客様への影響が大きい、公開の設定と価格を先頭に置く（3 項目以上では、後ろの名前を省略する） */
+/** 変更した項目を画面に示す名前と順。狭い幅では後ろの名前を件数にまとめるため、お客様への影響が大きい項目を先に置く */
 const FIELD_LABELS = {
 	published: "publishSetting",
 	price: "price",
+	slots: "servingSlots",
 	media: "media",
 	name: "name",
 	category: "category",
-	slots: "servingSlots",
 	priceTax: "priceTax",
 	priceNote: "priceNote",
 	description: "description",
@@ -164,24 +164,19 @@ const FIELD_LABELS = {
 	languages: "languages",
 	posts: "snsPosts",
 } as const satisfies Record<DraftField | "posts", keyof (typeof menuMessages)["ja"]>;
-const MAX_NAMES = 2;
-/** 「保存していない変更: ランチの価格、料理名ほか 1 件」。prices は変更した価格の名前 */
-export function unsavedText(
+/** 保存していない項目の名前（SaveStatus）。prices は変更した価格の名前 */
+export const unsavedNames = (
 	fields: readonly (DraftField | "posts")[],
 	prices: readonly ("price" | ServingSlot)[],
 	t: T,
-): string {
-	const names = (Object.keys(FIELD_LABELS) as (keyof typeof FIELD_LABELS)[])
+): string[] =>
+	(Object.keys(FIELD_LABELS) as (keyof typeof FIELD_LABELS)[])
 		.filter((field) => fields.includes(field))
 		.flatMap((field) =>
 			field === "price"
 				? prices.map((price) => t(price === "price" ? "price" : price === "lunch" ? "priceLunch" : "priceDinner"))
 				: t(FIELD_LABELS[field]),
 		);
-	const list = names.slice(0, MAX_NAMES).join(t("unsavedAnd"));
-	const rest = names.length - MAX_NAMES;
-	return t("unsaved", { list: rest > 0 ? t("unsavedMore", { list, n: rest }) : list });
-}
 /** 掲載する期間 */
 export function periodText({ listedFrom, listedUntil }: Pick<MenuItem, "listedFrom" | "listedUntil">, t: T): string {
 	const from = listedFrom && formatDateShort(listedFrom, getLocale());

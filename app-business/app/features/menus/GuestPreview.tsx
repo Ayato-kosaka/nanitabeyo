@@ -180,7 +180,7 @@ function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }
 					</span>
 				</div>
 				<div className="flex flex-col leading-snug font-bold">
-					<span className="line-clamp-2 [overflow-wrap:anywhere]">{dish.name || t("previewName")}</span>
+					<span className="line-clamp-2 text-balance [overflow-wrap:anywhere]">{dish.name || t("previewName")}</span>
 					<span className="flex flex-wrap items-center gap-x-[0.4em] tabular-nums">
 						{priceTexts(dish.price, t).map((text) => (
 							<span key={text} className="inline-block">

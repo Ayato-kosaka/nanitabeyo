@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { menuMessages } from "./messages";
-import { backAtText, saveEffectText, stockResultText, stockTexts, unsavedText } from "./text";
+import { backAtText, saveEffectText, stockResultText, stockTexts, unsavedNames } from "./text";
 
 const t = ((key: string, vars: Record<string, string>) =>
 	`${key}(${Object.values(vars).join(" ")})`) as unknown as Parameters<typeof backAtText>[3];
@@ -96,7 +96,7 @@ describe("保存すると、お客様への表示から無くなるもの・変�
 	});
 	it("一方の時間帯だけに提供する場合は、お客様への表示と、残る価格を示す", () => {
 		expect(saveEffectText(lunchOnly, shown, ja)).toBe(
-			"保存すると、お客様には「ランチのみ」と表示されます。ディナーの価格（680円）は残ります",
+			"保存すると、お客様には「ランチのみ」と表示されます。ディナーの価格（680円）の登録は残ります",
 		);
 		expect(saveEffectText({ ...lunchOnly, kept: null }, shown, ja)).toBe(
 			"保存すると、お客様には「ランチのみ」と表示されます",
@@ -122,20 +122,21 @@ describe("保存すると、お客様への表示から無くなるもの・変�
 });
 
 describe("保存していない項目の名前", () => {
-	const t = ((key: string, vars?: { list: string; n?: number }) =>
-		key === "unsavedAnd" ? "、" : vars ? `${vars.list}${vars.n ? `ほか${vars.n}` : ""}` : key) as Parameters<
-		typeof unsavedText
-	>[2];
-	it("2 項目までは名前を並べ、3 項目以上は先頭の 2 項目と残りの件数を示す", () => {
-		expect(unsavedText(["price"], ["lunch"], t)).toBe("priceLunch");
-		expect(unsavedText(["name", "price"], ["lunch"], t)).toBe("priceLunch、name");
-		expect(unsavedText(["name", "price", "category"], ["lunch"], t)).toBe("priceLunch、nameほか1");
+	const t = ((key: string) => key) as Parameters<typeof unsavedNames>[2];
+	it("すべての項目の名前を、公開の設定・価格・提供する時間帯を先にして示す", () => {
+		expect(unsavedNames(["name", "category", "slots", "price", "published"], ["lunch"], t)).toEqual([
+			"publishSetting",
+			"priceLunch",
+			"servingSlots",
+			"name",
+			"category",
+		]);
 	});
-	it("ランチとディナーの両方の価格を変更した場合は、2 項目として数える", () => {
-		expect(unsavedText(["price", "posts"], ["lunch", "dinner"], t)).toBe("priceLunch、priceDinnerほか1");
-		expect(unsavedText(["price"], ["price"], t)).toBe("price");
+	it("ランチとディナーの両方の価格を変更した場合は、それぞれの名前を示す", () => {
+		expect(unsavedNames(["price", "posts"], ["lunch", "dinner"], t)).toEqual(["priceLunch", "priceDinner", "snsPosts"]);
+		expect(unsavedNames(["price"], ["price"], t)).toEqual(["price"]);
 	});
-	it("公開の設定は、省略されない先頭に示す", () => {
-		expect(unsavedText(["name", "price", "published"], ["lunch"], t)).toBe("publishSetting、priceLunchほか1");
+	it("同じ項目を 2 回示さない", () => {
+		expect(unsavedNames(["price", "price"], ["price"], t)).toEqual(["price"]);
 	});
 });

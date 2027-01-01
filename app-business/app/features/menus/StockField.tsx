@@ -76,7 +76,7 @@ export function StockField({
 					label={t("stockChange")}
 					align="end"
 					trigger={
-						<Button>
+						<Button className="max-md:px-3">
 							{t("stockChange")}
 							<Triangle />
 						</Button>

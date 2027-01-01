@@ -40,9 +40,10 @@ import {
 	withoutHiddenPrices,
 } from "../../../features/menus/serving";
 import { ServingField } from "../../../features/menus/ServingField";
+import { SaveStatus } from "../../../features/menus/SaveStatus";
 import { PendingPosts, SnsPostButton } from "../../../features/menus/SnsPosts";
 import { StockField } from "../../../features/menus/StockField";
-import { pricesText, saveEffectText, unsavedText } from "../../../features/menus/text";
+import { pricesText, saveEffectText, unsavedNames } from "../../../features/menus/text";
 import { readItemPostCounts } from "../../../features/menus/useItemPosts";
 import { failureAfter } from "../../../features/photos/failure";
 import { failureMessages } from "../../../features/photos/messages";
@@ -401,11 +402,10 @@ function DishForm({
 		/>
 	);
 	const isBusy = isSaving || waiting !== null;
-	const effect = item && !lunchCheck ? saveEffectOf(before, draft) : null;
 	const effectText =
 		item &&
 		saveEffectText(
-			effect,
+			lunchCheck ? null : saveEffectOf(before, draft),
 			{
 				listing: listingChangeOf(before, draft, catalog),
 				isListed: catalog.canPublish && listingOf(draft, catalog.serviceDate) === "listed",
@@ -617,23 +617,13 @@ function DishForm({
 			{(!item || isDirty || isBusy) && !conflict && (
 				<BottomBar
 					isRaised={item !== null}
-					className="flex-wrap items-center justify-end gap-2 max-md:gap-y-0.5 max-md:py-2!">
+					className="flex-wrap items-center justify-end gap-2 max-md:gap-y-0.5 max-md:py-1.5!">
 					{(item || isBusy) && (
-						// 狭い幅では、保存すると無くなるものの文だけで 1 行を使い、項目の名前は操作と同じ行に置く
-						<div role="status" className="min-w-0 flex-1 text-note text-ink-2 max-md:contents">
-							{effectText && !isBusy && (
-								<p className="font-semibold text-ink max-md:basis-full max-md:leading-[18px]">{effectText}</p>
-							)}
-							{(isBusy || effect?.kind !== "erased") && (
-								<p className={cx("max-md:min-w-0 max-md:flex-1", !isBusy && "max-md:text-sub max-md:leading-4")}>
-									{waiting
-										? t("waitMedia")
-										: isSaving
-											? t("saving")
-											: unsavedText(unsaved, changedPricesOf(before, draft), t)}
-								</p>
-							)}
-						</div>
+						<SaveStatus
+							busy={waiting ? t("waitMedia") : isSaving ? t("saving") : null}
+							effect={effectText}
+							names={unsavedNames(unsaved, changedPricesOf(before, draft), t)}
+						/>
 					)}
 					{waiting ? (
 						<Button variant="quiet" onClick={() => setWaiting(null)}>
@@ -644,7 +634,7 @@ function DishForm({
 							variant="quiet"
 							disabledReason={isSaving ? t("saving") : null}
 							hideReason
-							className="border border-transparent"
+							className="border border-transparent max-md:px-2"
 							onClick={() => {
 								setDraft(before);
 								setCheckedLunch(null);

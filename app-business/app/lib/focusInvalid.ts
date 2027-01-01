@@ -14,7 +14,8 @@ export function focusFirst(selector: string) {
 		openDetailsOf(first);
 		first.focus();
 		// 写真の欄のように画面より高い欄では、欄の中央に合わせると理由が画面の外に残る
-		const reason = document.getElementById(first.getAttribute("aria-describedby") ?? "");
+		const [reasonId = ""] = (first.getAttribute("aria-describedby") ?? "").split(" ");
+		const reason = document.getElementById(reasonId);
 		(reason ?? first).scrollIntoView?.({ block: "center" });
 	});
 }
