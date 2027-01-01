@@ -19,6 +19,8 @@ import { buildMockDishMediaEntry, restaurantSubPath } from "./restaurantDetail";
  * - 実際の API・DB・ログインには、何も送らない
  */
 export const FEED_PATH = restaurantSubPath("feed");
+/** 店舗の提案と同じカードで、2 件の投稿を表示する */
+export const CARDS_PATH = `/ja-JP/posts?ids=${[1, 2].map((n) => `00000000-0000-4000-8000-00000000030${n}`).join(",")}`;
 /** コメントを付けるレビュー。1 件目の投稿に付いている */
 export const REVIEW_ID = "00000000-0000-4000-8000-000000000401";
 
@@ -80,6 +82,8 @@ export type CommentScene = {
 	comments?: DishReviewComment[];
 	isGuest?: boolean;
 	isPublic?: boolean;
+	/** 投稿を 1 件目だけにする */
+	hasOnePost?: boolean;
 	/** この回数だけ、送信を通信の失敗にする */
 	sendFailures?: number;
 };
@@ -94,7 +98,7 @@ export async function mockReviewComments(page: Page, scene: CommentScene = {}) {
 	const isShown = (author: { id: string } | null) => !author || !blocked.has(author.id);
 	const shownComments = () => comments.filter(({ author }) => isShown(author));
 	const posts = () =>
-		[post(1, WRITER), post(2, KENTA)]
+		[post(1, WRITER), ...(scene.hasOnePost ? [] : [post(2, KENTA)])]
 			.filter(({ dish_media }) => !blocked.has(dish_media.user_id ?? ""))
 			.map((entry) => ({
 				...entry,
@@ -113,6 +117,9 @@ export async function mockReviewComments(page: Page, scene: CommentScene = {}) {
 	);
 	await page.route(/\/v1\/restaurants\/[^/?]+\/dish-media(\?.*)?$/, (route) =>
 		route.fulfill({ json: { success: true, data: { data: posts(), nextCursor: null } } }),
+	);
+	await page.route(/\/v1\/dish-media\?ids=/, (route) =>
+		route.fulfill({ json: { success: true, data: { items: posts(), notFound: [] } } }),
 	);
 	await page.route(new RegExp(`/v1/dish-reviews/${REVIEW_ID}/comments`), (route) => {
 		const request = route.request();

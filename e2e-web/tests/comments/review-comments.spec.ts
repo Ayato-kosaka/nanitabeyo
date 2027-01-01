@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../../fixtures/test";
 import { PRERENDER_MISS_HYDRATION_NOISE } from "../../utils/consoleNoise";
 import {
+	CARDS_PATH,
 	comment,
 	commentId,
 	FEED_PATH,
@@ -45,6 +46,13 @@ async function openComments(page: Page, scene: CommentScene = {}) {
 test("公開するまでは、入口を表示しない", async ({ page }) => {
 	await openPost(page, { isPublic: false });
 	await expect(entry(page)).toHaveCount(0);
+});
+
+test("店舗の提案のカードには、入口を表示しない", async ({ page }) => {
+	await mockReviewComments(page);
+	await page.goto(CARDS_PATH);
+	await expect(page.getByText(`${WRITER.display_name}のレビュー`).first()).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByTestId(/^review-comments-open-/)).toHaveCount(0);
 });
 
 test("コメントと返信を登録すると、一覧と写真の上の件数に加わる", async ({ page }) => {
@@ -134,6 +142,16 @@ test("投稿者をブロックすると次の投稿に進み、マイページ�
 	await page.getByTestId("dialog-action-ok").click();
 	await expect(page.getByTestId("blocked-users-empty-state")).toBeVisible();
 	expect([...blocked]).toEqual([]);
+});
+
+test("投稿が 1 件だけの店舗で投稿者をブロックすると、投稿の画面に留まらない", async ({ page }) => {
+	await openPost(page, { hasOnePost: true });
+	await page.getByTestId("dish-action-more").first().click();
+	await page.getByTestId("dish-action-block-user").click();
+	await page.getByTestId("dialog-action-ok").click();
+	// URL で直接開いたため、戻る画面が無い。さがす画面へ進む
+	await expect(page).toHaveURL(/\/search$/);
+	await expect(page.getByTestId("restaurant-feed-empty")).toHaveCount(0);
 });
 
 test("お知らせから、投稿とそのコメントを開く。表示できないコメントは、その旨を伝える", async ({ page }) => {
