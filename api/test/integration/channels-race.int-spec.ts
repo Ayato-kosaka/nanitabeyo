@@ -6,7 +6,10 @@ import type {
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import { addDays } from '@shared/domain/serviceDate';
 import { OutboxDispatcher } from '../../src/core/ledger';
-import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
+import {
+  ChannelInboundService,
+  LISTED,
+} from '../../src/v1/business/channels/channel-inbound.service';
 import { ChannelReconcileService } from '../../src/v1/business/channels/channel-reconcile.service';
 import type { SiteStatusUpdate } from '../../src/v1/business/channels/site-controller.adapter';
 import { PracticeSiteAdapter } from '../../src/v1/mock/site-controller/practice-site.adapter';
@@ -269,15 +272,24 @@ it.each(
       { adapter: 'practice' },
     );
     const connectionId = connected.data.siteController!.id;
-    const site = new Site();
+    const timeline = new Timeline();
+    const site = new Site(timeline);
     const adapter = api.get(PracticeSiteAdapter);
     jest.spyOn(adapter, 'pushStatus').mockImplementation(async (_, update) => {
+      const note = (what: string) =>
+        timeline.note(update.externalId, `送信 ${update.version} の${what}`);
+      note('開始');
       await site.accept(update);
-      if (random() < UNANSWERED) throw new Error('no reply');
+      const isAnswered = random() >= UNANSWERED;
+      note(isAnswered ? '返事' : '返事が失われた');
+      if (!isAnswered) throw new Error('no reply');
     });
+    let lists = 0;
     jest.spyOn(adapter, 'bookings').mockImplementation(async () => {
-      const found = site.list();
+      const name = `一覧 ${++lists}`;
+      const found = site.list(name);
       await sleep(random() * LISTING_MS);
+      timeline.note(null, `${name} の受取`);
       return found;
     });
     const check = async () =>
@@ -293,11 +305,20 @@ it.each(
     /** 通知を控え終えたら呼ぶ */
     const noted = new Map<string, () => void>();
     jest.spyOn(inbound, 'process').mockImplementation(async (id) => {
-      const { event_id: eventId } =
+      const { event_id: eventId, payload } =
         await api.db.inbound_events.findUniqueOrThrow({ where: { id } });
+      const { externalId, revision } = payload as unknown as ChannelBooking;
+      const from = eventId.startsWith(LISTED) ? '照合' : '通知';
+      const note = (what: string) =>
+        timeline.note(externalId, `${from} ${revision} の処理 ${what}`);
       noted.get(eventId)?.();
-      if (stopping.delete(eventId)) throw new Error('stopped');
-      return process(id);
+      if (stopping.delete(eventId)) {
+        note('止まった');
+        throw new Error('stopped');
+      }
+      const receipt = await process(id);
+      note(receipt.reason ?? receipt.result);
+      return receipt;
     });
 
     const open = async (index: number): Promise<Booking> => {
@@ -307,8 +328,10 @@ it.each(
         0,
         addDays(DATE, Math.floor(random() * DAYS)),
       );
+      const note = (what: string) => timeline.note(externalId, what);
       const send = async (wire: Wire, isStopped: boolean) => {
         if (isStopped) stopping.add(wire.message_id);
+        note(`通知 ${wire.reservation.version} の到着`);
         await inbound.receive(connectionId, wire).catch((error: Error) => {
           if (error.message !== 'stopped') throw error;
         });
@@ -342,15 +365,19 @@ it.each(
         startMs,
         change: (...changes) => change(changes, () => random() < STOPPED),
         changeAndStop: (item) => change([item], () => true),
-        correct: (changes) =>
-          submit(store, {
+        correct: async (changes) => {
+          await submit(store, {
             type: 'reservation.update',
             id,
             changes,
             override: '電話で聞いた',
-          }),
-        press: (action) =>
-          submit(store, { type: 'reservation.action', id, action }),
+          });
+          note(`店の修正 ${JSON.stringify(changes)}`);
+        },
+        press: async (action) => {
+          await submit(store, { type: 'reservation.action', id, action });
+          note(`店の操作 ${action}`);
+        },
         deliver: () => resumeAll(store, id),
         changeAndLose: (item) => void site.change(externalId, item),
         cancelAndLose: () => site.cancel(externalId),
@@ -389,17 +416,29 @@ it.each(
         ]),
       );
     };
-    expect(mismatchesOf(await readLedger(), expected)).toEqual([]);
+    const mismatchesIn = (found: ReadonlyMap<string, Shape>) =>
+      mismatchesOf(found, expected).map((item) => ({
+        ...item,
+        timeline: timeline.of(item.externalId),
+      }));
+    expect(mismatchesIn(await readLedger())).toEqual([]);
     // 送っている途中に客が変えると、サイトには店の前の内容が残る。毎時の照合が 1 回で直す
     await check();
     await resumeAll(store);
-    expect(await check()).toMatchObject({
+    const last = await check();
+    expect(mismatchesIn(await readLedger())).toEqual([]);
+    expect(mismatchesIn(site.shapes())).toEqual([]);
+    expect({
+      ...last,
+      timelines: last?.mismatches.map(({ externalId }) =>
+        timeline.of(externalId),
+      ),
+    }).toMatchObject({
       recovered: 0,
       resent: 0,
       mismatchCount: 0,
+      timelines: [],
     });
-    expect(mismatchesOf(await readLedger(), expected)).toEqual([]);
-    expect(mismatchesOf(site.shapes(), expected)).toEqual([]);
     // 取り込み待ち・登録できなかったものが残っていない
     expect(
       await api.db.inbound_events.count({
@@ -498,10 +537,30 @@ type Held = {
 };
 const statusOf = ({ status, isCancelledByGuest }: Held) =>
   isCancelledByGuest ? 'cancelled' : status;
+/** 起きたことと時刻。処理の時間差で結果が変わるので、種を固定しても同じ失敗は再現しない。落ちた予約の分を出力する */
+class Timeline {
+  private readonly startMs = performance.now();
+  private readonly rows: { externalId: string | null; text: string }[] = [];
+
+  /** 全部の予約に関わることは、`externalId` を null にする */
+  note(externalId: string | null, what: string): void {
+    const atMs = (performance.now() - this.startMs).toFixed(1);
+    this.rows.push({ externalId, text: `${atMs}ms ${what}` });
+  }
+
+  of(externalId: string): string[] {
+    return this.rows
+      .filter((row) => (row.externalId ?? externalId) === externalId)
+      .map(({ text }) => text);
+  }
+}
+
 /** 店の変更を受けて、次の通知に載せて戻すサイト */
 class Site {
   private readonly bookings = new Map<string, Held>();
   private readonly turns = new Map<string, Promise<void>>();
+
+  constructor(private readonly timeline: Timeline) {}
 
   /**
    * 同じ予約の «客の変更と、その通知» と «店の変更の受け取り» を 1 つずつ行う。
@@ -527,6 +586,7 @@ class Site {
       held.status = update.status;
       held.adults = update.partySize;
       held.startMs = update.startMs;
+      this.note(update.externalId, `送信 ${update.version} の到着`);
     });
   }
 
@@ -546,6 +606,7 @@ class Site {
   change(externalId: string, changes: Change): Wire {
     const held = this.bookings.get(externalId)!;
     Object.assign(held, changes, { version: held.version + 1 });
+    this.note(externalId, `客の変更 ${JSON.stringify(changes)}`);
     return wireOf(externalId, held);
   }
 
@@ -554,6 +615,17 @@ class Site {
     const held = this.bookings.get(externalId)!;
     held.version += 1;
     held.isCancelledByGuest = true;
+    this.note(externalId, '客の取り消し');
+  }
+
+  /** サイトの側で起きたことと、その時のサイトの姿 */
+  private note(externalId: string, what: string): void {
+    const held = this.bookings.get(externalId)!;
+    const { version, adults, startMs, memo } = held;
+    this.timeline.note(
+      externalId,
+      `${what} → 版 ${version} ${statusOf(held)} ${adults} 名 ${new Date(startMs).toISOString()} ${memo ?? ''}`,
+    );
   }
 
   shapes(): Map<string, Shape> {
@@ -570,7 +642,10 @@ class Site {
     );
   }
 
-  list(): ChannelBooking[] {
+  list(name: string): ChannelBooking[] {
+    for (const externalId of this.bookings.keys()) {
+      this.note(externalId, `${name} の作成`);
+    }
     return [...this.bookings].map(([externalId, held]) => ({
       externalId,
       revision: held.version,
