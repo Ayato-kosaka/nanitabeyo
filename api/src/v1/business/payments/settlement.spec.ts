@@ -4,6 +4,7 @@ import {
   guestSettlement,
   type MainFacts,
   planSettlement,
+  refundDue,
   type ReservationFacts,
   type SettlementFacts,
 } from './settlement';
@@ -71,6 +72,7 @@ const factsOf = (
           capturedMinor: 0,
           refundedMinor: 0,
           isWaived: false,
+          isSuperseded: false,
           linkExpiresMs: null,
           nextAttemptMs: null,
           ...fee,
@@ -194,6 +196,49 @@ describe('予約の状態 × お金の状態', () => {
       });
     }
   });
+  it('請求額が無くなった予約では、カードを外す前に、開いている請求をやめる', () => {
+    const byStore = { ...byGuest(START - HOUR), cancelledBy: 'store' } as const;
+    for (const status of ['pending', 'requires_action'] as const) {
+      for (const main of ['card_saved', 'released'] as const) {
+        expect(plan(byStore, { status: main }, { fee: { status } })).toEqual({
+          paymentStatus: 'fee_pending',
+          step: { do: 'cancel_fee', isFinal: false },
+        });
+      }
+    }
+    // 戻した予約の客に登録し直してもらう前に、前の請求をやめる
+    expect(
+      plan(
+        {},
+        { status: 'released' },
+        { fee: { status: 'requires_action', linkExpiresMs: START } },
+      ).step,
+    ).toEqual({ do: 'cancel_fee', isFinal: false });
+  });
+  it('請求額が無くなる前に成立した請求は、受け取ったままと示す（返すのは店が決める）', () => {
+    const byStore = { ...byGuest(START - HOUR), cancelledBy: 'store' } as const;
+    const fee = { status: 'succeeded', capturedMinor: 5_000 } as const;
+    expect(plan(byStore, {}, { fee })).toEqual({
+      paymentStatus: 'fee_paid',
+      step: { do: 'release_card' },
+    });
+  });
+  it('請求できなかった後に請求額が無くなったら、«請求できなかった» を残さない', () => {
+    const released = { status: 'released' } as const;
+    const fee = { status: 'failed' } as const;
+    const byStore = { ...byGuest(START - HOUR), cancelledBy: 'store' } as const;
+    expect(plan(byStore, released, { fee }).paymentStatus).toBe('released');
+    expect(plan({ status: 'no_show' }, released, { fee }).paymentStatus).toBe(
+      'fee_failed',
+    );
+  });
+  it('送る予定の無い «請求中» は、やめて店に決め直してもらう', () => {
+    const late = { nowMs: START + DAY, fee: { status: 'pending' } } as const;
+    expect(plan({ status: 'no_show' }, {}, late)).toEqual({
+      paymentStatus: 'fee_pending',
+      step: { do: 'cancel_fee', isFinal: false },
+    });
+  });
   it('キャンセル料の進み', () => {
     const missed = { status: 'no_show' } as const;
     const at = (fee: Partial<FeeFacts>, nowMs = START + 2 * DAY) =>
@@ -235,11 +280,36 @@ describe('予約の状態 × お金の状態', () => {
       ).paymentStatus,
     ).toBe('refunded');
   });
+  it('自動の請求: 前の請求が、こちらの記録なしに終わっていたら、店に決めてもらう', () => {
+    const auto = { autoChargeAfterHours: 24, nowMs: START + 2 * DAY };
+    const missed = { status: 'no_show' } as const;
+    const cancelled = { status: 'cancelled' } as const;
+    const charge = { do: 'charge_fee', amountMinor: 10_000 };
+    expect(plan(missed, {}, auto).step).toEqual(charge);
+    expect(plan(missed, {}, { ...auto, fee: cancelled })).toEqual({
+      paymentStatus: 'fee_pending',
+      step: null,
+    });
+    const superseded = { ...cancelled, isSuperseded: true };
+    expect(plan(missed, {}, { ...auto, fee: superseded }).step).toEqual(charge);
+  });
   it('同意した日数を過ぎたら、請求せずにカードを外す', () => {
     expect(
       plan({ status: 'no_show' }, {}, { nowMs: START + 31 * DAY }),
     ).toEqual({ paymentStatus: 'released', step: { do: 'release_card' } });
   });
+
+  it('請求の結果が分からないまま、同意した日数を過ぎたら、もう送らずにやめる', () => {
+    const fee = { status: 'pending', nextAttemptMs: START } as const;
+    const at = (nowMs: number) =>
+      plan({ status: 'no_show' }, {}, { nowMs, fee }).step;
+    expect(at(START + 30 * DAY)).toEqual({ do: 'retry_fee' });
+    expect(at(START + 30 * DAY + 1)).toEqual({
+      do: 'cancel_fee',
+      isFinal: true,
+    });
+  });
+
   it('前払いの取り消し: 無料なら全額、期限の後は決まりの額を残して返す', () => {
     const refund = (reservation: Partial<ReservationFacts>) =>
       plan(reservation, captured).step;
@@ -262,6 +332,28 @@ describe('予約の状態 × お金の状態', () => {
     expect(
       plan(byGuest(START - HOUR), { ...captured, refundedMinor: 5_000 }),
     ).toEqual({ paymentStatus: 'partially_refunded', step: null });
+  });
+  it('決まりどおりの返金の鍵は、返した額か決まりが変わると変わる', () => {
+    const due = (by: 'guest' | 'store', refundedMinor: number) =>
+      refundDue(
+        factsOf(
+          { ...byGuest(START - HOUR), cancelledBy: by },
+          { ...captured, refundedMinor },
+        ),
+      );
+    expect(due('guest', 0)).toEqual({
+      key: '0-5000',
+      amountMinor: 5_000,
+      by: 'guest',
+    });
+    expect(due('guest', 2_000)).toEqual({
+      key: '2000-5000',
+      amountMinor: 3_000,
+      by: 'guest',
+    });
+    expect(due('store', 0)).toMatchObject({ key: '0-10000', by: 'store' });
+    expect(due('guest', 5_000)).toBeNull();
+    expect(refundDue(factsOf({}, captured))).toBeNull();
   });
   it('前払いで来なかった: 100% なら返さない。差額があれば、戻す時間を置いてから返す', () => {
     const half = { ...terms, noShowRateBp: 5_000 };

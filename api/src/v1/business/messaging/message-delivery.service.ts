@@ -24,6 +24,7 @@ import {
   isNewsToGuest,
   queueGuestNotice,
 } from '../../guest-notices/notice-outbox';
+import { OPEN_STATUSES } from '../payments/settlement';
 import {
   digestOf,
   isBookedOnline,
@@ -238,7 +239,7 @@ export class MessageDeliveryService implements OnModuleInit {
     const queued = await this.transaction.run(async (tx) => {
       const payment = await tx.payments.findUnique({
         where: { id: paymentId },
-        select: { ref_id: true },
+        select: { ref_id: true, status: true },
       });
       const row = payment && (await readContents(tx, payment.ref_id));
       if (!row) return null;
@@ -253,7 +254,11 @@ export class MessageDeliveryService implements OnModuleInit {
         dedupeKey: `payment:${paymentId}:${kind}`,
       });
       if (!id) return null;
-      const isCallNeeded = !chooseChannel(contact) && mustReach(kind);
+      // 登録する前に免除した・支払い済みの請求について、店舗に電話を依頼しない
+      const isCallNeeded =
+        !chooseChannel(contact) &&
+        mustReach(kind) &&
+        OPEN_STATUSES.includes(payment.status);
       return this.queued(tx, { id, storeId: row.store_id, isCallNeeded });
     });
     this.start(queued);

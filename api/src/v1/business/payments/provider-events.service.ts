@@ -1,15 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../../shared/prisma/client';
-import { BusinessTransaction } from '../../../core/business';
+import { BusinessTransaction, type Tx } from '../../../core/business';
 import { AppLoggerService } from '../../../core/logger/logger.service';
-import type { ProviderEvent } from './gateway/payment-gateway';
+import {
+  type GatewayDispute,
+  GatewayUnavailableError,
+  type ProviderEvent,
+} from './gateway/payment-gateway';
 import { PaymentGateways } from './gateway/payment-gateways';
 import { PaymentAccounts } from './payment-accounts';
 import { PaymentNotices } from './payment-notices';
-import { type PaymentRecord, PaymentsStore } from './payments.store';
+import { MAX_TRIES, type PaymentRecord, PaymentsStore } from './payments.store';
 import { Settlement } from './settlement.service';
 
 export const MAX_EVENT_ATTEMPTS = 5;
+/** 決着の付いていない申し立てを、取り直す間隔 */
+const DISPUTE_RECHECK_MS = 24 * 3_600_000;
 /** 決着の付いていない申し立て。これがある間だけ、予約に «申し立て中» を付ける */
 const OPEN_DISPUTES = [
   'warning_needs_response',
@@ -117,7 +123,7 @@ export class ProviderEvents {
       case 'setup':
       case 'payment': {
         const payment = await this.find(accountId, about);
-        if (payment) await this.settlement.sync(payment.id);
+        if (payment) await this.settlement.sync(payment.id, about.id);
         return;
       }
       case 'dispute': {
@@ -125,7 +131,9 @@ export class ProviderEvents {
           kind: 'payment',
           id: about.intentId,
         });
-        if (payment) await this.noteDispute(payment, about.id);
+        if (payment) {
+          await this.noteDispute(payment, about.id, { isRecheck: false });
+        }
         return;
       }
       default:
@@ -157,50 +165,148 @@ export class ProviderEvents {
       intent.paymentId !== null
         ? await this.store.find({ id: intent.paymentId })
         : null;
-    if (!payment || payment.accountId !== accountId) return null;
-    if (payment.intentId === null) {
-      await this.store.applyIntent(payment, intent);
-    }
-    return payment;
+    return payment?.accountId === accountId ? payment : null;
   }
 
-  private async noteDispute(payment: PaymentRecord, id: string): Promise<void> {
-    const dispute = await this.gateways
-      .of(payment.provider)
-      .retrieveDispute(payment.accountId, id);
+  /**
+   * 申し立ての «いまの姿» を写す。読んでから書くまでに別の処理が直していたら、取り直してからもう一度書く
+   * （終わった申し立てを、古い姿で «回答が必要» に戻さない）。
+   */
+  private async noteDispute(
+    payment: PaymentRecord,
+    id: string,
+    { isRecheck }: { isRecheck: boolean },
+  ): Promise<void> {
+    for (let count = 0; count < MAX_TRIES; count++) {
+      const known = await this.findDispute(this.transaction.db, id);
+      const dispute = await this.gateways
+        .of(payment.provider)
+        .retrieveDispute(payment.accountId, id);
+      const isWritten = await this.settlement.commit(
+        payment.storeId,
+        async (tx) => {
+          if (!(await this.writeDispute(tx, payment, dispute, known))) {
+            return null;
+          }
+          const open = await tx.disputes.count({
+            where: {
+              status: { in: OPEN_DISPUTES },
+              payments: { ref_id: payment.reservationId },
+            },
+          });
+          // 予約の状態そのものは動かさない。印だけ
+          const announces = [
+            await this.settlement.note(tx, payment, { isDisputed: open > 0 }),
+          ];
+          // 毎日の取り直しでは、店が片付けた知らせをもう一度置かない
+          const isNews = !isRecheck || known?.status !== dispute.status;
+          if (open === 0) {
+            announces.push(await this.notices.lower(tx, payment, 'disputed'));
+          }
+          if (isNews && dispute.status.endsWith('needs_response')) {
+            announces.push(
+              await this.notices.askStore(tx, payment, 'disputed', {
+                dueMs: dispute.evidenceDueMs,
+              }),
+            );
+          }
+          return announces;
+        },
+      );
+      if (!isWritten) continue;
+      // 申し立てで返金になった分も、もとの支払いを取り直せば写る
+      await this.settlement.sync(payment.id);
+      return;
+    }
+    throw new GatewayUnavailableError('ROW_BUSY');
+  }
+
+  private findDispute(tx: Tx, id: string) {
+    return tx.disputes.findUnique({
+      where: { provider_dispute_id: id },
+      select: { status: true, updated_at: true },
+    });
+  }
+
+  /** 店の行を握ってから呼ぶ。`known` を読んだときから誰かが書いていたら false。版は updated_at で見る */
+  private async writeDispute(
+    tx: Tx,
+    payment: PaymentRecord,
+    dispute: GatewayDispute,
+    known: { updated_at: Date } | null,
+  ): Promise<boolean> {
+    const latest = await this.findDispute(tx, dispute.id);
+    const before = known?.updated_at.getTime() ?? 0;
+    if ((latest?.updated_at.getTime() ?? 0) !== before) return false;
     const columns = {
       amount_minor: dispute.amountMinor,
       status: dispute.status,
       reason: dispute.reason,
       evidence_due_at:
         dispute.evidenceDueMs === null ? null : new Date(dispute.evidenceDueMs),
+      // 同じ瞬間に 2 回書いても、版が必ず変わるようにする
+      updated_at: new Date(Math.max(Date.now(), before + 1)),
     };
-    await this.transaction.db.disputes.upsert({
-      where: { provider_dispute_id: dispute.id },
-      create: {
-        payment_id: payment.id,
-        provider_dispute_id: dispute.id,
-        ...columns,
-      },
-      update: { ...columns, updated_at: new Date(Date.now()) },
-      select: { id: true },
+    if (latest) {
+      await tx.disputes.update({
+        where: { provider_dispute_id: dispute.id },
+        data: columns,
+        select: { id: true },
+      });
+      return true;
+    }
+    const { count } = await tx.disputes.createMany({
+      data: [
+        {
+          payment_id: payment.id,
+          provider_dispute_id: dispute.id,
+          ...columns,
+        },
+      ],
+      skipDuplicates: true,
     });
-    const open = await this.transaction.db.disputes.count({
+    return count === 1;
+  }
+
+  /**
+   * 決着の付いていない申し立てを、1 日 1 回取り直す。通知を受け損ねても «申し立て中» のまま残さない。
+   * 失敗したものも 1 日おく。古い順に選ぶので、時刻を動かさないと、失敗が `limit` 件たまったときに後ろへ進まない
+   */
+  async recheckDisputes(limit: number): Promise<void> {
+    const rows = await this.transaction.db.disputes.findMany({
       where: {
         status: { in: OPEN_DISPUTES },
-        payments: { ref_id: payment.reservationId },
+        updated_at: { lt: new Date(Date.now() - DISPUTE_RECHECK_MS) },
       },
+      select: {
+        provider_dispute_id: true,
+        payment_id: true,
+        updated_at: true,
+      },
+      orderBy: { updated_at: 'asc' },
+      take: limit,
     });
-    // 予約の状態そのものは動かさない。印だけ
-    await this.settlement.note(payment, { isDisputed: open > 0 });
-    const needsAnswer = dispute.status.endsWith('needs_response');
-    if (needsAnswer) {
-      await this.notices.askStore(payment, 'disputed', {
-        dueMs: dispute.evidenceDueMs,
-      });
+    for (const row of rows) {
+      try {
+        const payment = await this.store.find({ id: row.payment_id });
+        await this.noteDispute(payment!, row.provider_dispute_id, {
+          isRecheck: true,
+        });
+      } catch (error) {
+        this.logger.error('DisputeRecheckFailed', 'ProviderEvents', {
+          paymentId: row.payment_id,
+          name: (error as Error).name,
+          code: (error as { reason?: string }).reason ?? null,
+        });
+        await this.transaction.db.disputes.updateMany({
+          where: {
+            provider_dispute_id: row.provider_dispute_id,
+            updated_at: row.updated_at,
+          },
+          data: { updated_at: new Date(Date.now()) },
+        });
+      }
     }
-    // 申し立てで返金になった分も、もとの支払いを取り直せば写る
-    await this.settlement.sync(payment.id);
   }
 
   /** 処理に失敗した通知・受け取った直後に落ちた通知をやり直す */

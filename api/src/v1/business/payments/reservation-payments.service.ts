@@ -17,19 +17,18 @@ import {
   conflict,
   notFound,
   type StoreContext,
+  type Tx,
   unprocessable,
 } from '../../../core/business';
 import { LedgerRepository } from '../../../core/ledger';
 import { AppLoggerService } from '../../../core/logger/logger.service';
 import { askGateway, isGatewayError } from './gateway/ask-gateway';
-import {
-  GatewayRejectedError,
-  GatewayUnavailableError,
-} from './gateway/payment-gateway';
 import { PaymentGateways } from './gateway/payment-gateways';
 import { PaymentAccounts } from './payment-accounts';
 import { payUrl } from './payment-notices';
 import {
+  isPastRefund,
+  manualRefundKey,
   type PaymentRecord,
   PaymentsStore,
   type ReservationMoney,
@@ -139,24 +138,23 @@ export class ReservationPayments {
     const fee = await this.settlement.createFee(money, amountMinor, {
       requestedBy: this.userId(),
       reason,
+      alongside: (tx, paymentId) =>
+        this.audit.record(tx, {
+          organizationId: store.organizationId,
+          storeId: store.storeId,
+          action: 'cancellation_fee.charge_requested',
+          targetType: 'reservation',
+          targetId: money.reservationId,
+          detail: { paymentId, amountMinor, dueMinor: due.feeMinor },
+        }),
     });
     // ほかの人が先に押した・もう済んでいる
     if (!fee) throw conflict('PAYMENT_IN_PROGRESS');
-    await this.transaction.run((tx) =>
-      this.audit.record(tx, {
-        organizationId: store.organizationId,
-        storeId: store.storeId,
-        action: 'cancellation_fee.charge_requested',
-        targetType: 'reservation',
-        targetId: money.reservationId,
-        detail: { paymentId: fee.id, amountMinor, dueMinor: due.feeMinor },
-      }),
-    );
     try {
       await this.settlement.chargeFee(fee, money);
     } catch (error) {
-      if (!(error instanceof GatewayUnavailableError)) throw error;
-      // 通ったかどうか分からない。請求中のまま見せ、見回りが同じ鍵で確かめる
+      if (!isGatewayError(error)) throw error;
+      // 通ったかどうか分からない。請求中のまま見せ、見回りが «いまの姿» を確かめて続ける
       this.logger.warn('FeeChargeUnknown', 'ReservationPayments', {
         paymentId: fee.id,
         reason: error.reason,
@@ -173,42 +171,48 @@ export class ReservationPayments {
     if (money.main?.status !== 'card_saved' || !due || due.feeMinor === 0) {
       throw conflict('PAYMENT_STATE_CHANGED');
     }
-    let { fee } = money;
-    if (fee && ['succeeded', 'processing'].includes(fee.status)) {
-      throw conflict('PAYMENT_IN_PROGRESS');
-    }
-    if (fee && ['cancelled', 'failed'].includes(fee.status)) fee = null;
-    fee ??= await this.settlement.createFee(money, due.feeMinor, {
-      requestedBy: this.userId(),
-      reason,
-    });
-    if (!fee) throw conflict('PAYMENT_IN_PROGRESS');
-    // 客に送ったリンクが生きていると、免除したあとに払えてしまう
-    const open = fee;
-    if (!(await askGateway(() => this.settlement.stopFee(open)))) {
-      throw conflict('PAYMENT_IN_PROGRESS');
-    }
-    await this.transaction.run(async (tx) => {
-      const latest = (await this.store.find({ id: fee.id }, tx))!;
-      const isWritten = await this.store.update(tx, latest, {
-        status: 'cancelled',
-        failure_code: WAIVED,
-        terms_snapshot: {
-          ...(latest.terms as Prisma.InputJsonObject),
-          waived_by: this.userId(),
-          waived_reason: reason,
-        },
-      });
-      if (!isWritten) throw conflict('PAYMENT_IN_PROGRESS');
-      await this.audit.record(tx, {
+    const waiver = { waived_by: this.userId(), waived_reason: reason };
+    const note = (tx: Tx, paymentId: string) =>
+      this.audit.record(tx, {
         organizationId: store.organizationId,
         storeId: store.storeId,
         action: 'cancellation_fee.waived',
         targetType: 'reservation',
         targetId: money.reservationId,
-        detail: { paymentId: fee.id, dueMinor: due.feeMinor },
+        detail: { paymentId, dueMinor: due.feeMinor },
       });
+    const { fee } = money;
+    if (fee && !['cancelled', 'failed'].includes(fee.status)) {
+      const result = await askGateway(() =>
+        this.settlement.closeFee(
+          fee,
+          (latest) => ({
+            status: 'cancelled',
+            failure_code: WAIVED,
+            terms_snapshot: {
+              ...(latest.terms as Prisma.InputJsonObject),
+              ...waiver,
+            },
+          }),
+          async (tx) => {
+            await note(tx, fee.id);
+            return [];
+          },
+        ),
+      );
+      if (result === 'closed') return;
+      // 請求の返事を待っている。免除したことにすると、通った請求が記録に残らない
+      if (result === 'sending') throw conflict('PAYMENT_IN_PROGRESS');
+    }
+    // 開いている請求が無い（ここでやめた請求を、決済会社の通知が先に «やめた» と書いた場合も）。払われていた・
+    // ほかの人が先に免除したなら、行は作られない
+    const waived = await this.settlement.createFee(money, due.feeMinor, {
+      requestedBy: this.userId(),
+      reason,
+      waiver,
+      alongside: note,
     });
+    if (!waived) throw conflict('PAYMENT_IN_PROGRESS');
   }
 
   /** 決まりとは別に、店が選んで返す。同じ id の 2 回目は 1 回目の結果を返す */
@@ -223,7 +227,6 @@ export class ReservationPayments {
     });
     if (!found) throw notFound('NOT_FOUND');
     const money = await this.get(store, found.reservationId);
-    const key = `manual:${input.id}`;
     const isNew = await this.transaction.run(async (tx) => {
       // 2 人が同時に返しても、合わせて受け取った額を越えない
       await this.ledger.lockStore(tx, store.storeId);
@@ -260,17 +263,11 @@ export class ReservationPayments {
           maxMinor,
         });
       }
-      await tx.refunds.create({
-        data: {
-          id: input.id,
-          payment_id: paymentId,
-          idempotency_key: key,
-          amount_minor: input.amountMinor,
-          status: 'pending',
-          reason: input.reason,
-          requested_by: this.userId(),
-        },
-        select: { id: true },
+      await this.store.createRefund(tx, {
+        ...input,
+        paymentId,
+        key: manualRefundKey(input.id),
+        requestedBy: this.userId(),
       });
       await this.audit.record(tx, {
         organizationId: store.organizationId,
@@ -294,35 +291,17 @@ export class ReservationPayments {
 
   private async send(
     payment: PaymentRecord,
-    input: RefundInput,
+    { id, amountMinor }: RefundInput,
   ): Promise<void> {
-    const key = `pay_${payment.id}:refund:${input.id}`;
-    await this.store.noteOperation(payment.id, 'refund', key, {
-      amountMinor: input.amountMinor,
-      requestedBy: this.userId(),
-    });
     try {
-      await this.settlement.refund(payment, {
-        refundId: input.id,
-        amountMinor: input.amountMinor,
-        idempotencyKey: key,
-      });
-      await this.store.finishOperation(key, { status: 'done' });
+      await this.settlement.sendRefund(
+        payment,
+        { id, amountMinor, dueKey: null },
+        { isWatched: true },
+      );
     } catch (error) {
-      // つながらなかっただけなら、見回りが同じ鍵で送り直す
-      if (!(error instanceof GatewayRejectedError)) {
-        if (error instanceof GatewayUnavailableError) return;
-        throw error;
-      }
-      await this.store.finishOperation(key, {
-        status: 'failed',
-        code: error.reason,
-      });
-      await this.transaction.db.refunds.update({
-        where: { id: input.id },
-        data: { status: 'failed', updated_at: new Date(Date.now()) },
-        select: { id: true },
-      });
+      // 結果が分からないだけなら、見回りが確かめて続きをする
+      if (!isGatewayError(error)) throw error;
     }
   }
 
@@ -384,14 +363,16 @@ export class ReservationPayments {
       fee: main && hadMoney(main) ? dueFee(facts) : null,
       main: main && toRow(main),
       feePayment: fee && toRow(fee),
-      refunds: refunds.map((row) => ({
-        id: row.id,
-        paymentId: row.payment_id,
-        amountMinor: Number(row.amount_minor),
-        status: row.status as 'pending' | 'succeeded' | 'failed',
-        reason: row.reason,
-        createdMs: row.created_at.getTime(),
-      })),
+      refunds: refunds
+        .filter((row) => !isPastRefund(row, refunds, money))
+        .map((row) => ({
+          id: row.id,
+          paymentId: row.payment_id,
+          amountMinor: Number(row.amount_minor),
+          status: row.status as 'pending' | 'succeeded' | 'failed',
+          reason: row.reason,
+          createdMs: row.created_at.getTime(),
+        })),
       disputes: disputes.map((row) => ({
         id: row.id,
         amountMinor: Number(row.amount_minor),

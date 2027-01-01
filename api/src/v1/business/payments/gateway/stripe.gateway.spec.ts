@@ -1,6 +1,7 @@
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
+  GatewayAccountHiddenError,
   GatewayRejectedError,
   GatewayUnavailableError,
 } from './payment-gateway';
@@ -126,6 +127,44 @@ describe('決済会社へ送る中身', () => {
     );
   });
 
+  it('キャンセル料の請求は、作るときにはお金を動かさず、番号を指定して送る', async () => {
+    const pay = 'POST /v1/payment_intents/pi_1/confirm';
+    answers = {
+      'POST /v1/payment_intents': { body: payment() },
+      [pay]: { body: payment({ status: 'succeeded', amount_received: 2000 }) },
+    };
+    const created = await gateway.createCharge({
+      accountId: 'acct_1',
+      tags,
+      idempotencyKey: 'create',
+      amountMinor: 2000,
+      currency: 'JPY',
+      customerId: 'cus_1',
+    });
+    expect(created).toMatchObject({ id: 'pi_1', state: 'requires_card' });
+    const paid = await gateway.chargeSaved({
+      accountId: 'acct_1',
+      kind: 'payment',
+      id: created.id,
+      paymentMethodId: 'pm_1',
+      idempotencyKey: 'attempt:1',
+    });
+    expect(paid).toMatchObject({ state: 'succeeded', capturedMinor: 2000 });
+    const [create, confirm] = calls;
+    expect(create.body.get('customer')).toBe('cus_1');
+    for (const name of ['confirm', 'off_session', 'payment_method']) {
+      expect(create.body.has(name)).toBe(false);
+    }
+    expect(Object.fromEntries(confirm.body)).toMatchObject({
+      payment_method: 'pm_1',
+      off_session: 'true',
+    });
+    expect(calls.map((call) => call.headers['idempotency-key'])).toEqual([
+      'create',
+      'attempt:1',
+    ]);
+  });
+
   it('断られた請求は例外にせず、断られた理由の付いた «いまの姿» を返す', async () => {
     const declined = payment({
       last_payment_error: {
@@ -134,7 +173,7 @@ describe('決済会社へ送る中身', () => {
       },
     });
     answers = {
-      'POST /v1/payment_intents': {
+      'POST /v1/payment_intents/pi_1/confirm': {
         status: 402,
         body: {
           error: {
@@ -149,18 +188,15 @@ describe('決済会社へ送る中身', () => {
     };
     const intent = await gateway.chargeSaved({
       accountId: 'acct_1',
-      tags,
-      idempotencyKey: 'k',
-      amountMinor: 2000,
-      currency: 'JPY',
-      customerId: 'cus_1',
+      kind: 'payment',
+      id: 'pi_1',
       paymentMethodId: 'pm_1',
+      idempotencyKey: 'k',
     });
     expect(intent).toMatchObject({
       state: 'requires_card',
       failureCode: 'insufficient_funds',
     });
-    expect(calls[0].body.get('off_session')).toBe('true');
   });
 
   it('押さえた枠の期限・受け取った額・返した額を読む', async () => {
@@ -223,5 +259,35 @@ describe('失敗の分け方', () => {
     for (const error of [down, wrong]) {
       expect(String(error)).not.toContain('@');
     }
+  });
+
+  it.each([
+    [401, 'api_key_expired'],
+    [403, 'account_invalid'],
+    [403, 'more_permissions_required'],
+    [400, 'account_invalid'],
+  ])(
+    '口座が見えない（%i %s）のは «断られた» ではなく «結果が分からない»',
+    async (status, code) => {
+      failing(status, code);
+      const error = await retrieve().catch((caught: Error) => caught);
+      expect(error).toBeInstanceOf(GatewayAccountHiddenError);
+      expect(error).toBeInstanceOf(GatewayUnavailableError);
+      expect(error).not.toBeInstanceOf(GatewayRejectedError);
+      expect(error).toMatchObject({ reason: code });
+    },
+  );
+
+  it('接続の切れた口座の照会は、これまでどおり «切れている» と答える', async () => {
+    answers = {
+      'GET /v2/core/accounts/acct_1': {
+        status: 403,
+        body: { error: { code: 'account_invalid', message: 'revoked' } },
+      },
+    };
+    expect(await gateway.retrieveAccount('acct_1')).toMatchObject({
+      state: 'disconnected',
+      canCharge: false,
+    });
   });
 });
