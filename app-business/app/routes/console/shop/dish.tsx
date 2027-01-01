@@ -174,6 +174,8 @@ function DishForm({
 	/** 変更を取り消した回数。入力欄の開閉も最初の状態に戻す */
 	const [resetCount, setResetCount] = useState(0);
 	const [conflict, setConflict] = useState<Conflict | null>(null);
+	/** 「自分の内容で保存する」を選択した回数 */
+	const [keptCount, setKeptCount] = useState(0);
 	const [leaving, setLeaving] = useState<Leaving | null>(null);
 	/** 写真・動画の送信の完了を待っている操作 */
 	const [waiting, setWaiting] = useState<After | null>(null);
@@ -375,6 +377,11 @@ function DishForm({
 		if (waiting && !isSendingMedia) submit(waiting, { isResumed: true });
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- 送信の完了だけを契機にする
 	}, [isSendingMedia]);
+	// 比較の元を、ほかの担当者の内容に替えた後の描画で、通常の保存を行う
+	useEffect(() => {
+		if (keptCount > 0) submit("leave");
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- 選択だけを契機にする
+	}, [keptCount]);
 
 	/** 変換の状態は保存後も変わるため、一覧の最新の値を表示する */
 	const media = draft.media.map((one) => {
@@ -552,12 +559,16 @@ function DishForm({
 											setConflict(null);
 										}}
 										onKeepMine={() => {
+											// 1 組の項目は、自分が変更していない側も、表示している値を自分の変更とする。比較の元を替えておくと、
+											// 保存に失敗しても、選択した内容がすべて「保存していない変更」として残る
+											const mine = withFields(conflict.theirs, draft, [...fields, ...conflict.fields]);
 											lockNo.current = conflict.lockNo;
+											setBefore(conflict.theirs);
+											setDraft(mine);
+											// 両方の価格を並べて選択したため、残っていたランチの価格を再度確認しない
+											if (!lunchCheck) setCheckedLunch(lunchPriceOf(mine));
 											setConflict(null);
-											setIsSaving(true);
-											// 1 組の項目は、自分が変更していない側も、表示している値で保存する
-											const sent = [...new Set([...fields, ...conflict.fields])];
-											void save(item, sent, conflict.lockNo).finally(() => setIsSaving(false));
+											setKeptCount((count) => count + 1);
 										}}
 									/>
 								)}
