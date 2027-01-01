@@ -248,6 +248,12 @@ export type DialogContextType = {
 	/** 現在表示中を閉じる（理由は system 扱い） */
 	hideDialog: () => void;
 
+	/**
+	 * 戻る操作を受ける。ダイアログを表示していれば true。
+	 * `<Modal>` の中では、戻るキーが BackHandler ではなく Modal の onRequestClose に届くため、そこから呼ぶ（#2403）
+	 */
+	handleBack: () => boolean;
+
 	/** デバッグ：キュー長（任意） */
 	getQueueSize: () => number;
 };
@@ -269,7 +275,17 @@ const useIsMountedRef = () => {
 	return ref;
 };
 
-export const DialogProvider = ({ children }: { children: ReactNode }) => {
+export type DialogProviderProps = {
+	children: ReactNode;
+	/**
+	 * RN の `<Modal>` の中に置く場合に指定する。Modal は別ウィンドウのため、`Portal`（アプリの一番外側）に
+	 * 描画したダイアログは Modal の背面に隠れる。指定すると、置いた場所に描画する（#2403）
+	 */
+	isInModal?: boolean;
+};
+
+export const DialogProvider = ({ children, isInModal = false }: DialogProviderProps) => {
+	const Layer = isInModal ? React.Fragment : Portal;
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
 	const isMountedRef = useIsMountedRef();
@@ -428,22 +444,29 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
 	 * Android 戻るキー
 	 * - backHandlerEnabled が false / confirm中は抑止
 	 */
+	const onBack = (): boolean => {
+		const cur = state.current;
+		if (!state.visible || !cur) return false;
+
+		// confirm中は戻るを無効化（1,6）
+		if (state.confirming) return true;
+
+		if (!cur.backHandlerEnabled) return true;
+
+		// dismiss と同じ扱い
+		handleDismiss();
+		return true;
+	};
+	const onBackRef = useRef(onBack);
+	useEffect(() => {
+		onBackRef.current = onBack;
+	});
+	const handleBack = useCallback(() => onBackRef.current(), []);
+
 	useEffect(() => {
 		if (Platform.OS !== "android") return;
 
-		const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-			const cur = state.current;
-			if (!state.visible || !cur) return false;
-
-			// confirm中は戻るを無効化（1,6）
-			if (state.confirming) return true;
-
-			if (!cur.backHandlerEnabled) return true;
-
-			// dismiss と同じ扱い
-			handleDismiss();
-			return true;
-		});
+		const sub = BackHandler.addEventListener("hardwareBackPress", onBack);
 
 		return () => sub.remove();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -654,9 +677,10 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
 			confirm,
 			prompt,
 			hideDialog,
+			handleBack,
 			getQueueSize,
 		}),
-		[showDialog, confirm, prompt, hideDialog, getQueueSize],
+		[showDialog, confirm, prompt, hideDialog, handleBack, getQueueSize],
 	);
 
 	/**
@@ -874,7 +898,7 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
 		<DialogContext.Provider value={contextValue}>
 			{children}
 
-			<Portal>
+			<Layer>
 				<Dialog
 					visible={visible}
 					style={[styles.dialog, { width: dialogWidth, alignSelf: "center" }]}
@@ -996,7 +1020,7 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
 						</View>
 					)}
 				</Dialog>
-			</Portal>
+			</Layer>
 		</DialogContext.Provider>
 	);
 };

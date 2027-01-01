@@ -16,13 +16,17 @@ import TestRenderer, { type ReactTestRenderer } from "react-test-renderer";
 // ---- 観測対象（通報導線の有無と、シートへ渡す値）以外はすべてスタブ化する ----
 jest.mock("@/lib/i18n", () => ({
 	__esModule: true,
-	default: { t: (key: string) => key },
+	default: { t: (key: string, options?: { count?: number }) => (options ? `${key}:${options.count}` : key) },
 }));
 jest.mock("@/hooks/useHaptics", () => ({ useHaptics: () => ({ lightImpact: jest.fn() }) }));
 jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: jest.fn() }) }));
 jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: jest.fn() }) }));
+let mockCommentsFlag = "false";
 jest.mock("@/lib/remoteConfig", () => ({
-	getRemoteConfig: () => ({ v1_dish_comment_review_show_number: "100" }),
+	getRemoteConfig: () => ({
+		v1_dish_comment_review_show_number: "100",
+		v1_review_comments_enabled: mockCommentsFlag,
+	}),
 }));
 jest.mock("@/components/Stars", () => ({ __esModule: true, default: () => null }));
 jest.mock("expo-linear-gradient", () => {
@@ -43,6 +47,12 @@ jest.mock("react-native-gesture-handler", () => {
 // ロールバック側の挙動は DishReviewsSectionLike.test.tsx が固定している。
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 
+jest.mock("@/features/reviewComments/components/ReviewCommentsSheet", () => {
+	const { View } = require("react-native");
+	return {
+		ReviewCommentsSheet: (props: Record<string, unknown>) => <View testID="comments-sheet-stub" {...props} />,
+	};
+});
 jest.mock("./ReportContentSheet", () => {
 	const { View } = require("react-native");
 	return {
@@ -142,10 +152,7 @@ describe("DishReviewsSection の通報導線", () => {
 	});
 
 	it("自分のと他人のが混ざっていても、出るのは他人のぶんだけ", () => {
-		mockReviews = [
-			review({ id: "own-review", user_id: ME }),
-			review({ id: "other-review", user_id: SOMEONE_ELSE }),
-		];
+		mockReviews = [review({ id: "own-review", user_id: ME }), review({ id: "other-review", user_id: SOMEONE_ELSE })];
 
 		const renderer = render();
 
@@ -200,5 +207,45 @@ describe("DishReviewsSection の通報導線", () => {
 		const renderer = render();
 
 		expect(hasReportButton(renderer, "other-review")).toBe(true);
+	});
+});
+
+describe("#2403 コメントの入口", () => {
+	const text = (renderer: ReactTestRenderer, reviewId: string) =>
+		JSON.stringify(
+			findByTestID(renderer, `review-comments-open-${reviewId}`)
+				?.findAll((node) => (node.type as unknown) === "Text")
+				.map((node) => node.props.children),
+		);
+
+	beforeEach(() => {
+		mockUser = { id: ME };
+		mockReviews = [review({ id: "none" }), review({ id: "some", commentCount: 3 })];
+	});
+	afterEach(() => {
+		mockCommentsFlag = "false";
+	});
+
+	it("公開するまでは、入口も画面も出さない", () => {
+		const renderer = render();
+		expect(findByTestID(renderer, "review-comments-open-some")).toBeUndefined();
+		expect(findByTestID(renderer, "comments-sheet-stub")).toBeUndefined();
+	});
+
+	it("件数を表示する。0 件と、件数の無い応答では「コメントする」にする", () => {
+		mockCommentsFlag = "true";
+		const renderer = render();
+		expect(text(renderer, "some")).toContain("ReviewComments.entryCount:3");
+		expect(text(renderer, "none")).toContain("ReviewComments.entry\"");
+	});
+
+	it("押したレビューのコメントを開き、閉じられる", () => {
+		mockCommentsFlag = "true";
+		const renderer = render();
+		act(() => findByTestID(renderer, "review-comments-open-some").props.onPress());
+		const sheet = () => findByTestID(renderer, "comments-sheet-stub")?.props;
+		expect(sheet()).toMatchObject({ visible: true, reviewId: "some", postId: "dish-media-1" });
+		act(() => sheet().onClose());
+		expect(sheet()?.visible ?? false).toBe(false);
 	});
 });

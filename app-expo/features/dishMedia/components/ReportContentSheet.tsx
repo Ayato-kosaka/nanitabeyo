@@ -98,6 +98,8 @@ interface ReportContentSheetProps {
 	targetLabel: string;
 	/** 閉じる（キャンセル・完了のいずれでも呼ばれる） */
 	onClose: () => void;
+	/** 報告履歴へ移動する前に呼ぶ。別の Modal の中で使う画面が、その Modal も閉じるため（#2403） */
+	onLeave?: () => void;
 }
 
 /** シートの状態。`accepted` まで来たら理由の選択には戻さない */
@@ -106,7 +108,14 @@ type Phase = "form" | "submitting" | "accepted";
 /** シート下端のデザイン上の余白。実際の余白はこれに safe area の inset を足したもの */
 const SHEET_PADDING_BOTTOM = 28;
 
-export function ReportContentSheet({ visible, targetType, targetId, targetLabel, onClose }: ReportContentSheetProps) {
+export function ReportContentSheet({
+	visible,
+	targetType,
+	targetId,
+	targetLabel,
+	onClose,
+	onLeave,
+}: ReportContentSheetProps) {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
 	const { callBackend } = useAPICall();
@@ -216,7 +225,7 @@ export function ReportContentSheet({ visible, targetType, targetId, targetLabel,
 
 				<View style={[styles.sheet, { paddingBottom: sheetPaddingBottom }]} testID="report-sheet">
 					{phase === "accepted" ? (
-						<AcceptedView onClose={handleClose} />
+						<AcceptedView onClose={handleClose} onLeave={onLeave} />
 					) : (
 						<>
 							<View style={styles.header}>
@@ -305,7 +314,7 @@ export function ReportContentSheet({ visible, targetType, targetId, targetLabel,
  * 受付番号（reportId）は出さない。問い合わせ窓口が無い今それを見せても使い道が無く、
  * 「番号があるなら進捗が見られるはず」という誤解だけが残る。
  */
-function AcceptedView({ onClose }: { onClose: () => void }) {
+function AcceptedView({ onClose, onLeave }: { onClose: () => void; onLeave?: () => void }) {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
 	const router = useRouter();
@@ -317,8 +326,9 @@ function AcceptedView({ onClose }: { onClose: () => void }) {
 	 */
 	const handleOpenHistory = useCallback(() => {
 		onClose();
+		onLeave?.();
 		router.push({ pathname: "/[locale]/(tabs)/profile/content-reports", params: { locale } });
-	}, [onClose, router, locale]);
+	}, [onClose, onLeave, router, locale]);
 
 	return (
 		<View style={styles.accepted} testID="report-accepted">

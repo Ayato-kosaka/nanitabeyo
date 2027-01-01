@@ -31,6 +31,7 @@ jest.mock("react-native-gesture-handler", () => {
 	return { ScrollView };
 });
 jest.mock("./ReportContentSheet", () => ({ ReportContentSheet: () => null }));
+jest.mock("@/features/reviewComments/components/ReviewCommentsSheet", () => ({ ReviewCommentsSheet: () => null }));
 
 const mockShowSnackbar = jest.fn();
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));

@@ -43,7 +43,8 @@ jest.mock("react-native-paper", () => {
 
 	return {
 		__esModule: true,
-		Portal: Passthrough,
+		Portal: ({ children }: { children?: React.ReactNode }) =>
+			ReactModule.createElement(RNView, { testID: "dialog-portal" }, children),
 		Dialog,
 		Button: ({ children, ...rest }: { children?: React.ReactNode }) =>
 			ReactModule.createElement(RNView, rest, ReactModule.createElement(RNText, null, children)),
@@ -300,5 +301,46 @@ describe("#1205 DialogProvider の確認アクションの多重実行ガード"
 			expect(result).toBe(false);
 			expect(isDialogVisible()).toBe(false);
 		});
+	});
+});
+
+describe("#2403 Modal の中で使う DialogProvider", () => {
+	let tree: TestRenderer.ReactTestRenderer;
+	const mount = (isInModal: boolean) =>
+		act(async () => {
+			tree = TestRenderer.create(
+				<DialogProvider isInModal={isInModal}>
+					<CaptureDialogApi />
+				</DialogProvider>,
+			);
+		});
+	const has = (testID: string) => tree.root.findAll((node) => node.props?.testID === testID).length > 0;
+	const back = async () => {
+		let isHandled: boolean | undefined;
+		await act(async () => {
+			isHandled = dialog.handleBack();
+		});
+		return isHandled;
+	};
+	afterEach(() => act(async () => tree.unmount()));
+
+	it.each([
+		["Modal の中では、背面に隠れないよう、その場へ描画する", true],
+		["それ以外では、これまでどおり Portal へ描画する", false],
+	])("%s", async (_name, isInModal) => {
+		await mount(isInModal);
+		await act(async () => void dialog.confirm({ message: "ok?" }));
+		expect(has("dialog-root")).toBe(true);
+		expect(has("dialog-portal")).toBe(!isInModal);
+	});
+
+	it("戻る操作は、表示中のダイアログだけを閉じる。表示が無ければ受けない", async () => {
+		await mount(true);
+		expect(await back()).toBe(false);
+		let result: boolean | undefined;
+		await act(async () => void dialog.confirm({ message: "ok?" }).then((value) => (result = value)));
+		expect(await back()).toBe(true);
+		expect(result).toBe(false);
+		expect(has("dialog-root")).toBe(false);
 	});
 });

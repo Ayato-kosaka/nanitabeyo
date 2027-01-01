@@ -81,6 +81,7 @@ const RULES = {
 			"features/dishMedia/components/ActionButtons.tsx": [2, "写真・動画の上の白いアイコンと文字"],
 			"features/dishMedia/components/DishMediaContent.tsx": [7, "写真・動画の上の文字"],
 			"features/dishMedia/components/DishMediaMap.tsx": [2, "地図の上に重なる料理の写真と、そのつまみ"],
+			"features/dishMedia/components/DishReviewsSection.tsx": [1, "写真・動画の上の文字（コメントの入口）"],
 			"features/dishMedia/components/ExternalEmbedPlayer.tsx": [1, "動画の上の文字"],
 			"features/dishMedia/components/ExternalEmbedPlayer.web.tsx": [1, "動画の上の文字"],
 			"features/myDishes/components/MyDishesCalendarView.tsx": [1, "写真の上の日付"],

@@ -182,6 +182,7 @@
 | `components/EmptyState.tsx`                         | 0 件・失敗             | 一覧の中央。地図の上では `variant="overlay"` | 読み込み中                                              |
 | `components/LoadingIndicator`                       | 読み込み中             | 画面・ボタンの中                             | 構成が決まっている一覧（`SkeletonShimmer` を使う）      |
 | `components/RestaurantAvatar.tsx`                   | 店舗の小さい写真       | 行・見出しの左                               | 画面の主役                                              |
+| `components/UserAvatar.tsx`                         | 利用者の丸い画像       | コメント・利用者の行の左                     | 名前を隣に表示しない場所（読み上げないため）            |
 | `features/settings/components/SettingsMenuItem.tsx` | 別の画面へ進む行       | 設定・メニュー                               | その場で値が変わる行（`SettingsToggleItem` を使う）     |
 | `components/LocationAutocomplete.tsx`               | 場所の検索             | 地点・地図の検索                             | 店舗名だけの検索（`RestaurantNameSearch` を使う）       |
 | `components/DishCategoryAutocomplete.tsx`           | 料理カテゴリーの検索   | 料理カテゴリーの選択                         | —                                                       |

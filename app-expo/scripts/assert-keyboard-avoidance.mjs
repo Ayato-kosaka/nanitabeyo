@@ -118,6 +118,12 @@ const EXEMPTIONS = new Map([
 			"どちらも BookingFrame の中にある。BookingFrame は中身を KeyboardAwareForm で包んでいる（#2194）。",
 	],
 
+	[
+		"features/reviewComments/components/CommentComposer.tsx",
+		"入力欄だけを描く部品。置くのは ReviewCommentsSheet の 1 か所だけで、その Modal の中の " +
+			"KeyboardAvoidingView が画面ごと縮める（#2403）。",
+	],
+
 	/*
 	#1629 ⚠️ **ここから下の 4 つは «直っていない» 免除である。**
 

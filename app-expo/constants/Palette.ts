@@ -138,6 +138,7 @@ export const FixedColors = {
 	notificationLike: "#FF3040",
 	notificationSave: "#5856D6",
 	notificationVote: "#34C759",
+	notificationComment: "#007AFF", // #2403 コメントと返信
 	/*
 	#1509 ウォレット（デポジット / 収益）の «状態» を表すチップの地色。
 
