@@ -184,35 +184,37 @@ export class ReservationPayments {
         detail: { paymentId, dueMinor: due.feeMinor },
       });
     const { fee } = money;
-    if (!fee || ['cancelled', 'failed'].includes(fee.status)) {
-      const waived = await this.settlement.createFee(money, due.feeMinor, {
-        requestedBy: this.userId(),
-        reason,
-        waiver,
-        alongside: note,
-      });
-      if (!waived) throw conflict('PAYMENT_IN_PROGRESS');
-      return;
-    }
-    const result = await askGateway(() =>
-      this.settlement.closeFee(
-        fee,
-        (latest) => ({
-          status: 'cancelled',
-          failure_code: WAIVED,
-          terms_snapshot: {
-            ...(latest.terms as Prisma.InputJsonObject),
-            ...waiver,
+    if (fee && !['cancelled', 'failed'].includes(fee.status)) {
+      const result = await askGateway(() =>
+        this.settlement.closeFee(
+          fee,
+          (latest) => ({
+            status: 'cancelled',
+            failure_code: WAIVED,
+            terms_snapshot: {
+              ...(latest.terms as Prisma.InputJsonObject),
+              ...waiver,
+            },
+          }),
+          async (tx) => {
+            await note(tx, fee.id);
+            return [];
           },
-        }),
-        async (tx) => {
-          await note(tx, fee.id);
-          return [];
-        },
-      ),
-    );
-    // 払われていた・請求の返事を待っている・ほかの処理が終わらせた。免除したことにすると、通った請求が記録に残らない
-    if (result !== 'closed') throw conflict('PAYMENT_IN_PROGRESS');
+        ),
+      );
+      if (result === 'closed') return;
+      // 請求の返事を待っている。免除したことにすると、通った請求が記録に残らない
+      if (result === 'sending') throw conflict('PAYMENT_IN_PROGRESS');
+    }
+    // 開いている請求が無い（ここでやめた請求を、決済会社の通知が先に «やめた» と書いた場合も）。払われていた・
+    // ほかの人が先に免除したなら、行は作られない
+    const waived = await this.settlement.createFee(money, due.feeMinor, {
+      requestedBy: this.userId(),
+      reason,
+      waiver,
+      alongside: note,
+    });
+    if (!waived) throw conflict('PAYMENT_IN_PROGRESS');
   }
 
   /** 決まりとは別に、店が選んで返す。同じ id の 2 回目は 1 回目の結果を返す */

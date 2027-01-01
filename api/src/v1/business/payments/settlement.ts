@@ -46,6 +46,12 @@ export type PaymentRowStatus =
   | 'failed'
   | 'cancelled';
 
+/** 客か店の次の操作を待っている支払い。終わらせるまで、払える・送り直せる */
+export const OPEN_STATUSES: readonly string[] = [
+  'pending',
+  'requires_action',
+] satisfies PaymentRowStatus[];
+
 export type ReservationFacts = {
   status: ReservationStatus;
   paymentStatus: ReservationPaymentStatus;
@@ -72,7 +78,7 @@ export type FeeFacts = {
   refundedMinor: number;
   isWaived: boolean;
   linkExpiresMs: number | null;
-  /** 次に試す時刻。null は試す予定なし */
+  /** 次に試す時刻。返事を待つ間は、送り直す時刻。null は試す予定なし */
   nextAttemptMs: number | null;
 };
 export type SettlementFacts = {
@@ -103,7 +109,7 @@ export type SettlementStep =
   | { do: 'reopen' }
   | { do: 'charge_fee'; amountMinor: number }
   | { do: 'retry_fee' }
-  /** 予約が戻った・期限が切れたので、請求をやめる */
+  /** 予約が戻った・請求額が無くなった・期限が切れたので、請求をやめる */
   | { do: 'cancel_fee'; isFinal: boolean };
 export type SettlementPlan = {
   paymentStatus: ReservationPaymentStatus;
@@ -218,11 +224,19 @@ export function planSettlement(facts: SettlementFacts): SettlementPlan {
     case 'succeeded':
       return planCaptured(facts, main, stay);
     case 'released': {
+      const { fee } = facts;
+      // 登録し直しの行を作ると、前の請求は見えなくなる。その前に終わらせる
+      if (isFeeOpen(fee)) {
+        return stay('fee_pending', { do: 'cancel_fee', isFinal: false });
+      }
       const isBack =
         (r.status === 'confirmed' || r.status === 'requested') &&
         r.startMs > facts.nowMs;
       if (isBack) return stay('none', { do: 'reopen' });
-      return stay(feeStatus(facts.fee) ?? 'released');
+      // 請求額が無くなった予約に、前の «請求できなかった» を出さない
+      const isFailedInVain =
+        fee?.status === 'failed' && !dueFee(facts)?.feeMinor;
+      return stay((isFailedInVain ? null : feeStatus(fee)) ?? 'released');
     }
   }
 }
@@ -253,13 +267,10 @@ function planCardSaved(facts: SettlementFacts, stay: Stay): SettlementPlan {
   const { reservation: r, fee, nowMs } = facts;
   const step = advance(facts);
   if (step) return stay('card_saved', step);
-  const isFeeOpen =
-    fee !== null &&
-    (fee.status === 'pending' || fee.status === 'requires_action');
 
   if (LIVE.has(r.status)) {
     // 来なかった・取り消した、が押し間違いだった
-    if (isFeeOpen) {
+    if (isFeeOpen(fee)) {
       return stay('card_saved', { do: 'cancel_fee', isFinal: false });
     }
     const settled = feeStatus(fee);
@@ -273,15 +284,18 @@ function planCardSaved(facts: SettlementFacts, stay: Stay): SettlementPlan {
       : stay('card_saved');
   }
 
-  const due = dueFee(facts);
-  if (!due || due.feeMinor === 0) {
-    return stay('released', { do: 'release_card' });
-  }
   if (
     fee?.status === 'succeeded' ||
     (fee?.status === 'cancelled' && fee.isWaived)
   ) {
     return stay(feeStatus(fee)!, { do: 'release_card' });
+  }
+  const due = dueFee(facts);
+  if (!due || due.feeMinor === 0) {
+    // カードを外すだけでは、客に送ったリンクから払えてしまう
+    return isFeeOpen(fee)
+      ? stay('fee_pending', { do: 'cancel_fee', isFinal: false })
+      : stay('released', { do: 'release_card' });
   }
   if (fee?.status === 'processing') return stay('fee_pending');
   if (fee?.status === 'requires_action') {
@@ -290,7 +304,11 @@ function planCardSaved(facts: SettlementFacts, stay: Stay): SettlementPlan {
       : stay('fee_pending');
   }
   if (fee?.status === 'pending') {
-    const isTime = fee.nextAttemptMs !== null && fee.nextAttemptMs <= nowMs;
+    // 予約が戻って請求をやめる途中で止まり、また «来なかった» になった。やめ切って、もう一度店に決めてもらう
+    if (fee.nextAttemptMs === null) {
+      return stay('fee_pending', { do: 'cancel_fee', isFinal: false });
+    }
+    const isTime = fee.nextAttemptMs <= nowMs;
     return stay('fee_pending', isTime ? { do: 'retry_fee' } : null);
   }
   // 同意の文に書いた日数を過ぎたら、もう請求しない。カードも外す
@@ -368,6 +386,9 @@ function planCaptured(
       })
     : stay(status);
 }
+
+const isFeeOpen = (fee: FeeFacts | null) =>
+  fee !== null && OPEN_STATUSES.includes(fee.status);
 
 /** キャンセル料の行だけから言えること。まだ動いていなければ null */
 function feeStatus(fee: FeeFacts | null): ReservationPaymentStatus | null {

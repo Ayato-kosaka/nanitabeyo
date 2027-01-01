@@ -194,6 +194,49 @@ describe('予約の状態 × お金の状態', () => {
       });
     }
   });
+  it('請求額が無くなった予約では、カードを外す前に、開いている請求をやめる', () => {
+    const byStore = { ...byGuest(START - HOUR), cancelledBy: 'store' } as const;
+    for (const status of ['pending', 'requires_action'] as const) {
+      for (const main of ['card_saved', 'released'] as const) {
+        expect(plan(byStore, { status: main }, { fee: { status } })).toEqual({
+          paymentStatus: 'fee_pending',
+          step: { do: 'cancel_fee', isFinal: false },
+        });
+      }
+    }
+    // 戻した予約の客に登録し直してもらう前に、前の請求をやめる
+    expect(
+      plan(
+        {},
+        { status: 'released' },
+        { fee: { status: 'requires_action', linkExpiresMs: START } },
+      ).step,
+    ).toEqual({ do: 'cancel_fee', isFinal: false });
+  });
+  it('請求額が無くなる前に成立した請求は、受け取ったままと示す（返すのは店が決める）', () => {
+    const byStore = { ...byGuest(START - HOUR), cancelledBy: 'store' } as const;
+    const fee = { status: 'succeeded', capturedMinor: 5_000 } as const;
+    expect(plan(byStore, {}, { fee })).toEqual({
+      paymentStatus: 'fee_paid',
+      step: { do: 'release_card' },
+    });
+  });
+  it('請求できなかった後に請求額が無くなったら、«請求できなかった» を残さない', () => {
+    const released = { status: 'released' } as const;
+    const fee = { status: 'failed' } as const;
+    const byStore = { ...byGuest(START - HOUR), cancelledBy: 'store' } as const;
+    expect(plan(byStore, released, { fee }).paymentStatus).toBe('released');
+    expect(plan({ status: 'no_show' }, released, { fee }).paymentStatus).toBe(
+      'fee_failed',
+    );
+  });
+  it('送る予定の無い «請求中» は、やめて店に決め直してもらう', () => {
+    const late = { nowMs: START + DAY, fee: { status: 'pending' } } as const;
+    expect(plan({ status: 'no_show' }, {}, late)).toEqual({
+      paymentStatus: 'fee_pending',
+      step: { do: 'cancel_fee', isFinal: false },
+    });
+  });
   it('キャンセル料の進み', () => {
     const missed = { status: 'no_show' } as const;
     const at = (fee: Partial<FeeFacts>, nowMs = START + 2 * DAY) =>

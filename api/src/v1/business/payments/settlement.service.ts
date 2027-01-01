@@ -37,6 +37,7 @@ import {
 import {
   dueFee,
   FEE_CLAIM_MS,
+  OPEN_STATUSES,
   planSettlement,
   type SettlementStep,
 } from './settlement';
@@ -90,7 +91,9 @@ export class Settlement {
         toFacts(money, Date.now()),
       );
       if (paymentStatus !== money.reservation.paymentStatus) {
-        await this.notePaymentStatus(money.storeId, reservationId);
+        await this.commit(money.storeId, (tx) =>
+          this.notePaymentStatus(tx, reservationId),
+        );
       }
       const isProgress = step !== null && (await this.take(money, step));
       if (!isProgress) return this.finish(reservationId);
@@ -507,13 +510,14 @@ export class Settlement {
   }
 
   /** 台帳を握ってから読み直して書く。先に読んだ値で書くと、同時に進んだ別の処理の結果を消す */
-  private async notePaymentStatus(storeId: string, reservationId: string) {
-    await this.commit(storeId, async (tx) => {
-      const money = await this.store.load(reservationId, tx);
-      if (!money) return null;
-      const { paymentStatus } = planSettlement(toFacts(money, Date.now()));
-      return [await this.note(tx, money, { paymentStatus })];
-    });
+  private async notePaymentStatus(
+    tx: Tx,
+    reservationId: string,
+  ): Promise<Announce[]> {
+    const money = await this.store.load(reservationId, tx);
+    if (!money?.main) return [];
+    const { paymentStatus } = planSettlement(toFacts(money, Date.now()));
+    return [await this.note(tx, money, { paymentStatus })];
   }
 
   /** 予約に «お金の状態・期限・申し立て中» を書く */
@@ -705,7 +709,8 @@ export class Settlement {
   // ---- キャンセル料 ----
 
   /**
-   * 請求の行を作る。もう動いている請求か免除があれば null（1 つの予約に、生きている請求は 1 つだけ）。
+   * 請求の行を作る。もう動いている請求か免除がある・請求額が無くなっていれば null
+   * （1 つの予約に、生きている請求は 1 つだけ）。
    * 送る予定も一緒に残すので、作った直後に止まっても、見回りが続きをする。
    * `waiver` は «請求しないと決めた» 記録だけを残すとき。一度も請求できる状態にしない
    */
@@ -726,6 +731,8 @@ export class Settlement {
       if (latest.main?.status !== 'card_saved' || isLive || isWaived) {
         return null;
       }
+      // 画面を開いた後に、ほかの人が無断キャンセルを取り消した。請求も免除も残さない
+      if (!isOwed(latest)) return null;
       const waiver = options?.waiver;
       await this.store.create(tx, {
         id,
@@ -828,7 +835,7 @@ export class Settlement {
       fee,
       () =>
         isFinal
-          ? { status: 'failed', failure_code: 'link_expired' }
+          ? LINK_EXPIRED
           : { status: 'cancelled', failure_code: 'superseded' },
       async (tx) =>
         isFinal ? [await this.notices.askStore(tx, money, 'fee_failed')] : [],
@@ -853,18 +860,59 @@ export class Settlement {
     intent: GatewayIntent,
     set?: Parameters<PaymentsStore['applyIntent']>[3],
   ): Promise<Announce[] | null> {
-    const applied = await this.store.applyIntent(tx, record, intent, set);
+    const isExpired = await this.isStoppedByExpiry(tx, record, intent);
+    const applied = await this.store.applyIntent(
+      tx,
+      record,
+      intent,
+      isExpired ? LINK_EXPIRED : set,
+    );
     if (!applied) return null;
-    const announces: Announce[] = [];
+    const isFee = record.purpose === 'cancellation_fee';
+    // 予約の側も一緒に書く。分けると、間で止まったときに «請求していない» と見えたまま残る
+    const announces = await this.notePaymentStatus(tx, record.reservationId);
+    if (isExpired) {
+      announces.push(await this.notices.askStore(tx, record, 'fee_failed'));
+    }
+    // 決済会社の側で先に終わった。見回りが、終わった請求を試し直しの予定として拾い続けないようにする
+    if (isFee && record.status === 'pending' && isOver(intent)) {
+      await this.store.finishOperation(
+        chargeKey(record),
+        { status: 'done' },
+        tx,
+      );
+    }
     // 受け付けられた返金が、後から断られた。客にはまだ戻っていないので、店に伝える
     if (applied.isRefundRefused) {
       announces.push(await this.notices.askStore(tx, record, 'refund_failed'));
     }
     // 行が «払われた» に変わるのは 1 回だけなので、連絡も支払いごとに 1 回だけになる。通知が先に写したときも同じ
-    if (applied.isPaid && record.purpose === 'cancellation_fee') {
+    if (applied.isPaid && isFee) {
       announces.push(await this.notices.feeCharged(tx, record));
     }
     return announces;
+  }
+
+  /**
+   * リンクの期限切れで決済会社の側をやめた後、行に書く前に止まった・取り消しの通知が先に届いた。
+   * «やめた» とだけ写すと、請求できなかったことが店に伝わらない
+   */
+  private async isStoppedByExpiry(
+    tx: Tx,
+    record: PaymentRecord,
+    intent: GatewayIntent,
+  ): Promise<boolean> {
+    if (
+      record.purpose !== 'cancellation_fee' ||
+      record.status !== 'requires_action' ||
+      intent.state !== 'cancelled'
+    ) {
+      return false;
+    }
+    const money = await this.store.load(record.reservationId, tx);
+    if (money?.fee?.id !== record.id) return false;
+    const { step } = planSettlement(toFacts(money, Date.now()));
+    return step?.do === 'cancel_fee' && step.isFinal;
   }
 
   /**
@@ -892,9 +940,12 @@ export const tagsOf = (record: PaymentRecord): PaymentTags => ({
   storeId: record.storeId,
 });
 const chargeKey = (fee: Pick<PaymentRecord, 'id'>) => `pay_${fee.id}:create`;
-/** 客か店の次の操作を待っている。払われても、やめてもいない */
+const LINK_EXPIRED = { status: 'failed', failure_code: 'link_expired' };
 const isOpen = ({ status }: Pick<PaymentRecord, 'status'>) =>
-  status === 'pending' || status === 'requires_action';
+  OPEN_STATUSES.includes(status);
+/** 決済会社の側で、もうカードの入力も試し直しも受け付けない */
+const isOver = ({ state }: GatewayIntent) =>
+  state === 'succeeded' || state === 'processing' || state === 'cancelled';
 /** 請求を決済会社に送り、まだ返事を残していない */
 const isSending = (fee: PaymentRecord) =>
   fee.status === 'pending' && fee.isSending;
