@@ -1809,15 +1809,14 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       id: row.provider_payment_id!,
     });
   /** この支払いについて、まだ終わっていない «頼むこと» の控え */
-  const waitingOperations = async (paymentId: string) =>
-    (
-      await api.db.operations.findMany({
-        where: {
-          payment_id: paymentId,
-          status: { in: ['queued', 'sent'] },
-        },
-      })
-    ).map((row) => row.kind);
+  const waitingOperations = async (paymentId: string) => {
+    // 予約が変わると、続きが後ろでも動く。返金を書いてから控えを終えるまでの間に読まない
+    await drain();
+    const waiting = await api.db.operations.findMany({
+      where: { payment_id: paymentId, status: { in: ['queued', 'sent'] } },
+    });
+    return waiting.map((row) => row.kind);
+  };
 
   let shop: Shop;
   beforeAll(async () => {
@@ -3482,8 +3481,6 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       });
       expect(calls).toHaveBeenCalledTimes(1);
       await tickAt(Date.now() + 25 * HOUR);
-      // 予約が決まったことで動く続きが、見回りと重なることがある。終わるのを待つ
-      await drain();
       expect(calls).toHaveBeenCalledTimes(1);
       const main = await mainOf(booking.id);
       expect(main).toMatchObject({ status: 'succeeded' });
