@@ -180,6 +180,7 @@ export type AlertParams = {
 	actorName?: string | null;
 	action?: string | null;
 	device?: string | null;
+	/** 件名。掲載の停止と解除では、対象の料理名・題名・投稿の URL */
 	subject?: string | null;
 	/** 運営が書いた文（お知らせの本文・掲載を停止した理由） */
 	body?: string | null;
@@ -205,6 +206,22 @@ const CONTENT_NAMES = {
 	news: "お知らせ",
 	reply: "口コミへの返信",
 } as const;
+const contentName = (p: AlertParams) => (p.contentKind ? CONTENT_NAMES[p.contentKind] : "内容");
+/** 空の行を除いて、改行でつなぐ */
+const lines = (...rows: readonly (string | null | undefined)[]) => rows.filter(Boolean).join("\n");
+/** 掲載の停止の後に、店舗が行える操作。写真・動画と投稿は、同じものの登録を API が断る */
+const AFTER_STOP = {
+	menu_photo: "同じ写真・動画は登録できません。「メニュー」の画面から、別の写真・動画を登録できます。",
+	post: "同じ投稿は登録できません。「動画・投稿」の画面から、別の投稿を登録できます。",
+	photo: "「写真」の画面から、別の写真を登録できます。",
+	news: "「お知らせ」の画面で内容を変更すると、再度公開できます。",
+	reply: "「口コミ・修正依頼」の画面から、内容を変更して再度返信できます。",
+} as const;
+/** 停止の解除の後に、店舗が行う操作 */
+const AFTER_LIFT = {
+	menu_photo: "自動では表示に戻りません。掲載する場合は、「メニュー」の画面で料理に登録し直してください。",
+	post: "表示の状態と料理との関連付けを、「動画・投稿」の画面で確認してください。",
+} as const;
 const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> = {
 	"store.verified": (p) => ({
 		title: "店舗の確認が完了しました",
@@ -219,12 +236,22 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 		body: `${p.storeName ?? "店舗"}のネット予約の受付を停止しました。`,
 	}),
 	"content.unpublished": (p) => ({
-		title: `${p.contentKind ? CONTENT_NAMES[p.contentKind] : "内容"}の掲載を停止しました`,
-		body: `${p.storeName ?? "店舗"}で公開中の内容を確認し、なに食べよ運営が掲載を停止しました。理由: ${p.body ?? "お問い合わせください"}\n内容を変更すると、再度公開できます。`,
+		title: `${contentName(p)}の掲載を停止しました`,
+		body: lines(
+			`なに食べよ運営が、${p.storeName ?? "店舗"}の${contentName(p)}の掲載を停止しました。`,
+			p.subject && `対象: ${p.subject}`,
+			`理由: ${p.body ?? "お問い合わせください"}`,
+			p.contentKind && AFTER_STOP[p.contentKind],
+		),
 	}),
 	"content.stop_lifted": (p) => ({
-		title: `${p.contentKind ? CONTENT_NAMES[p.contentKind] : "内容"}の掲載の停止を解除しました`,
-		body: `なに食べよ運営が、${p.storeName ?? "店舗"}の掲載の停止を解除しました。再び掲載できます。`,
+		title: `${contentName(p)}の掲載の停止を解除しました`,
+		body: lines(
+			`なに食べよ運営が、${p.storeName ?? "店舗"}の${contentName(p)}の掲載の停止を解除しました。`,
+			p.subject && `対象: ${p.subject}`,
+			p.body && `停止した理由: ${p.body}`,
+			p.contentKind === "post" ? AFTER_LIFT.post : AFTER_LIFT.menu_photo,
+		),
 	}),
 	"campaign.approved": (p) => ({
 		title: "投稿の募集が承認されました",

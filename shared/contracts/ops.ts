@@ -4,7 +4,9 @@
  * 【設計】
  * - 運営が店舗の設定を確認できるのは、店舗が画面の共有を開始している間だけ（最長 60 分。店舗がいつでも終了できる）。
  *   見る専用で、運営から店舗の設定は変更できない。お客様の氏名・連絡先は、店舗が含めたときだけ表示する。
- * - お客様の投稿・口コミは、この画面から削除しない（削除は、通報の手続きで責任者が決める）。
+ * - お客様の投稿・口コミは、この画面から削除しない（削除は、通報の手続きで責任者が決める）。口コミへのコメントと
+ *   店舗の返信は、通報を確認した上で削除できる。
+ * - 対応した担当者の氏名は、運営の画面だけに示す。店舗への通知には含めない。
  */
 import { z } from "zod";
 import type { ContentReportReasonCode } from "../api/v1/constants/contentReports";
@@ -97,6 +99,7 @@ export type OpsContentStop = {
 	url: string | null;
 	reason: string | null;
 	stoppedMs: number;
+	stoppedByName: string | null;
 };
 
 /** `GET /v1/admin/store-reports`・`GET /v1/admin/content-reports` */
@@ -119,6 +122,8 @@ export const OPS_REPORT_REASONS = [
 	"no_answer",
 ] as const;
 export type OpsReportReason = (typeof OPS_REPORT_REASONS)[number];
+/** 運営の担当者が対応した記録。店舗の回答だけで完了した報告と、記録が無い行では null */
+export type OpsResolved = { resolvedMs: number | null; resolvedByName: string | null };
 /** お客様から届いた店舗情報の誤りの報告のうち、運営が対応するもの */
 export type OpsStoreReport = {
 	id: string;
@@ -135,9 +140,15 @@ export type OpsStoreReport = {
 	createdMs: number;
 	storeAnsweredMs: number | null;
 	status: "pending" | "actioned" | "rejected";
+	/** 店舗が認めた店名・閉店の申請が未処理か。その間は、「店舗の申請」の承認・却下で、この報告も完了する */
+	isRequested: boolean;
+	/** 同じ利用者による、同じ項目の前回の報告の結果。前回の報告が無ければ null */
+	previousStatus: "actioned" | "rejected" | null;
+	/** 一般向けの画面で、閉店として表示している */
+	isShownClosed: boolean;
 	/** 運営のメモ。店舗には見せない */
 	note: string | null;
-};
+} & OpsResolved;
 /** 口コミ・投稿・コメントへの通報。店舗からの確認の依頼と、利用者からの通報 */
 export type OpsContentReport = {
 	id: string;
@@ -153,10 +164,12 @@ export type OpsContentReport = {
 	url: string | null;
 	/** 投稿者または運営が、すでに削除している */
 	isRemoved: boolean;
+	/** 店舗の返信か。削除すると、理由を店舗のオーナーに通知する */
+	isStoreReply: boolean;
 	createdMs: number;
 	status: "pending" | "reviewing" | "actioned" | "rejected";
 	note: string | null;
-};
+} & OpsResolved;
 export const storeReportDecisionInput = z.object({
 	decision: z.enum(["actioned", "rejected"]),
 	note: textSchema(500).optional(),

@@ -45,6 +45,17 @@ export async function addTestMember(
   return { ...user, memberId, call };
 }
 
+/** 一般向けのアカウントの表示名を登録する。運営の担当者の氏名にも使う */
+export const nameTestUser = (api: TestApi, userId: string, name: string) =>
+  api.db.users.create({
+    data: {
+      id: userId,
+      display_name: name,
+      username: `o_${userId.slice(0, 8)}`,
+      preferred_locale: 'ja',
+    },
+  });
+
 /** 二段階を «いま通したばかり» にする。強い操作（公開・招待・返金など）の前に呼ぶ */
 export async function passSecondFactor(
   api: TestApi,

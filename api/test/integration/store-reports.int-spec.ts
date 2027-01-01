@@ -8,11 +8,17 @@ import type { CreateRestaurantReportResponse } from '@shared/v1/res';
 import { lockStoreMedia } from '../../src/v1/dish-media/store-media-writes';
 import { type Caller, startTestApi, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
-import { openShop as openShopOf, type Shop, visitorOf } from './support/menu';
+import {
+  createReader,
+  openShop as openShopOf,
+  type Shop,
+  visitorOf,
+} from './support/menu';
 import { alterAsOwner } from './support/owner';
 import { inOrder } from './support/race';
 import {
   createTestStore,
+  nameTestUser,
   passSecondFactor,
   type TestStore,
 } from './support/store';
@@ -817,6 +823,135 @@ describe('誤り報告に対応した運営の担当者の記録', () => {
       expect(await handledOf(ids[0])).toEqual([[decision, operatorId]]);
     },
   );
+
+  /** 運営の一覧にある報告 */
+  const itemOf = async (id: string, status = 'pending', call = operator) =>
+    (
+      await call<OpsStoreReport[]>(
+        'get',
+        `/v1/admin/store-reports?status=${status}&limit=200`,
+      )
+    ).data.find((item) => item.id === id);
+
+  it('対応済みの一覧に、担当者の氏名と日時を返す。店舗の回答だけで完了した報告と、担当者の記録が無い報告では返さない', async () => {
+    const [free, shop] = [await openShop(false), await openShop()];
+    const user = createTestUser();
+    await api.db.operators.create({
+      data: { user_id: user.userId, role: 'support' },
+    });
+    await passSecondFactor(api, user);
+    const call = api.caller({ authorization: `Bearer ${user.token}` });
+    const [named, old, byStore] = [
+      await reported(free, 'closed'),
+      await reported(free, 'menu', '価格が違う'),
+      await reported(shop, 'menu', '価格が違う'),
+    ];
+    for (const id of [named, old]) {
+      const decided = await call(
+        'post',
+        `/v1/admin/store-reports/${id}/decision`,
+        { decision: 'actioned' },
+      );
+      expect(decided.status).toBe(204);
+    }
+    await change(old, { resolved_by: null });
+    await accepted(shop, byStore);
+    const { resolved_at } = await rowOf(named);
+    // 氏名の登録が無い担当者は、日時だけを返す
+    expect(await itemOf(named, 'done')).toMatchObject({
+      resolvedMs: resolved_at!.getTime(),
+      resolvedByName: null,
+    });
+    await nameTestUser(api, user.userId, '表示名');
+    expect((await itemOf(named, 'done'))?.resolvedByName).toBe('表示名');
+    await api.db.members.create({
+      data: {
+        organization_id: shop.store.organizationId,
+        user_id: user.userId,
+        display_name: '山田 太郎',
+      },
+    });
+    expect((await itemOf(named, 'done'))?.resolvedByName).toBe('山田 太郎');
+    for (const id of [old, byStore])
+      expect(await itemOf(id, 'done')).toMatchObject({
+        status: 'actioned',
+        resolvedMs: null,
+        resolvedByName: null,
+      });
+    // 店舗の画面には、担当者を返さない
+    const own = await shop.store.owner.call(
+      'get',
+      shop.store.path('/voices/reports'),
+    );
+    expect(JSON.stringify(own.body)).not.toContain('山田 太郎');
+  });
+
+  it('店舗が認めた店名・閉店は、申請が未処理の間だけ、申請の画面で処理することを示す', async () => {
+    const shop = await openShop();
+    const { store } = shop;
+    const [name, closed] = [
+      await reported(shop, 'name'),
+      await reported(shop, 'closed'),
+    ];
+    await accepted(shop, name, '店舗が入力した店名');
+    await accepted(shop, closed);
+    expect(await itemOf(name)).toMatchObject({
+      reason: 'store_accepted',
+      isRequested: true,
+      storeAnswer: 'accepted',
+      storeAnswerValue: '店舗が入力した店名',
+    });
+    const requests = await requestsOf(shop);
+    await passSecondFactor(api, store.owner);
+    const withdrawn = await store.owner.call(
+      'post',
+      store.path(
+        `/change-requests/${requests.find(({ kind }) => kind === 'closure')?.id}/withdraw`,
+      ),
+    );
+    expect(withdrawn.status).toBe(204);
+    expect((await itemOf(closed))?.isRequested).toBe(false);
+    expect((await itemOf(name))?.isRequested).toBe(true);
+    expect((await decideReport(name, 'actioned')).code).toBe(
+      'CHANGE_REQUEST_PENDING',
+    );
+    expect((await decideReport(closed, 'actioned')).status).toBe(204);
+  });
+
+  it('同じ利用者による同じ項目の再度の報告には、前回の結果を返す。報告者を特定できる値は返さない', async () => {
+    const shop = await openShop(false);
+    const reader = await createReader(api);
+    const again = (field: string) =>
+      reported(shop, field, '価格が違う', reader.call);
+    const first = await again('menu');
+    expect((await decideReport(first, 'actioned')).status).toBe(204);
+    const [second, other, another] = [
+      await again('menu'),
+      await again('course'),
+      await reported(shop, 'menu', '価格が違う'),
+    ];
+    const item = await itemOf(second);
+    expect(item?.previousStatus).toBe('actioned');
+    for (const id of [other, another])
+      expect((await itemOf(id))?.previousStatus).toBeNull();
+    expect((await itemOf(first, 'done'))?.previousStatus).toBeNull();
+    const { reporter_user_id } = await rowOf(second);
+    expect(JSON.stringify(item)).not.toContain(reporter_user_id);
+  });
+
+  it('閉店として表示している店舗の報告であることを示す', async () => {
+    const shop = await openShop();
+    const closed = await reported(shop, 'closed');
+    await accepted(shop, closed);
+    const menu = await reported(shop, 'menu', '価格が違う');
+    await change(menu, { created_at: daysAgo(8) });
+    expect((await itemOf(menu))?.isShownClosed).toBe(false);
+    await decideOnly(shop, true);
+    expect(await itemOf(menu)).toMatchObject({
+      reason: 'store_closed',
+      isShownClosed: true,
+    });
+  });
 
   it.each([
     ['承認', true, 'actioned'],

@@ -285,6 +285,7 @@ const verificationsOf = (kind: SetupKind): VerificationReview[] =>
 				status: "pending",
 				createdAt: ago(3 - index),
 				reviewedAt: null,
+				reviewedByName: null,
 				rejectCode: null,
 				websiteUrl: null,
 				store: reviewStore(),
@@ -292,7 +293,14 @@ const verificationsOf = (kind: SetupKind): VerificationReview[] =>
 			}));
 const requestsOf = (kind: SetupKind): ChangeRequestReview[] => {
 	if (kind === "bare") return [];
-	const base = { status: "pending" as const, rejectCode: null, reviewedAt: null, createdAt: ago(2) };
+	const base = {
+		status: "pending" as const,
+		rejectCode: null,
+		reviewedAt: null,
+		reviewedByName: null,
+		withdrawn: null,
+		createdAt: ago(2),
+	};
 	return [
 		{
 			...base,
@@ -329,6 +337,8 @@ const disputesOf = (kind: SetupKind): DisputeReview[] =>
 				{
 					id: id(97),
 					status: "open",
+					reviewedAt: null,
+					reviewedByName: null,
 					restaurantName: NAME,
 					current: reviewStore(),
 					claimant: reviewStore({ id: id(81), name: "灯り", organizationName: "見本フーズ" }),

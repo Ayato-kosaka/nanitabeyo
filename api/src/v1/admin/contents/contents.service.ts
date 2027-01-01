@@ -8,6 +8,7 @@ import type {
   OpsContentStop,
   opsContentInput,
   opsQueueInput,
+  OpsResolved,
   OpsStoreReport,
   storeReportDecisionInput,
 } from '@shared/contracts/ops';
@@ -63,6 +64,8 @@ import { personOf } from '../../business/media/photos.service';
 import { toStoreImage } from '../../business/media/store-image-files';
 import { lockStores } from '../../business/stores/store-lock';
 import { STORE_NAME, storeNameOf } from '../../business/stores/store-name';
+import { isNotClosed } from '../../restaurants/store-overrides';
+import { findOperatorNames } from '../operator-names';
 
 type ContentRow = {
   kind: OpsContentKind;
@@ -132,6 +135,30 @@ const PUBLISHED = Prisma.sql`
   UNION ALL
   SELECT 'reply', id, owner_store_id, NULL, body, NULL, NULL, updated_at
   FROM dish_review_comments WHERE owner_store_id IS NOT NULL AND deleted_at IS NULL`;
+
+/** 停止した写真・動画・投稿の行。同じものを複数の料理に登録していた場合は、最初の 1 行とする。`stop` は restaurant_media_stops */
+const STOPPED_MEDIA = Prisma.sql`
+  LEFT JOIN LATERAL (
+    SELECT ${MEDIA_IMAGE_DM} AS image_path, dmee.canonical_url AS url, category.labels ->> 'ja' AS title
+    FROM dish_media dm JOIN dishes dish ON dish.id = dm.dish_id
+    LEFT JOIN dish_categories category ON category.id = dish.category_id
+    LEFT JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
+    WHERE dish.restaurant_id = stop.restaurant_id AND (
+      (dm.owner_store_id = stop.owner_store_id AND dm.media_path = stop.media_path)
+      OR (dmee.provider = stop.provider AND dmee.external_content_id = stop.external_content_id))
+    ORDER BY dm.created_at LIMIT 1
+  ) media ON true`;
+
+/** 店舗への通知に書く対象。返信は題名が無いため、本文の先頭とする */
+const subjectOf = (
+  row:
+    | { title: string | null; url: string | null; body?: string | null }
+    | undefined,
+): string | null =>
+  [row?.title ?? row?.body?.slice(0, SUBJECT_LENGTH), row?.url]
+    .filter(Boolean)
+    .join(' ') || null;
+const SUBJECT_LENGTH = 60;
 
 /**
  * #2194 掲載内容の審査。店舗が公開した内容と、口コミ・投稿・店舗情報への報告。
@@ -207,6 +234,12 @@ export class ContentsService {
     by: { personId: string; reason: string },
   ): Promise<void> {
     const { reason } = by;
+    // 停止すると料理との対応が外れるため、料理名は先に読む
+    const [content] = await tx.$queryRaw<
+      Pick<ContentRow, 'title' | 'body' | 'url'>[]
+    >`
+      SELECT title, body, url FROM (${PUBLISHED}) content
+      WHERE kind = ${kind} AND id = ${id}::uuid LIMIT 1`;
     const storeId = await this.hide(tx, kind, id, by);
     const store = await tx.stores.findUniqueOrThrow({
       where: { id: storeId },
@@ -230,6 +263,7 @@ export class ContentsService {
       params: {
         action: 'content.unpublished',
         contentKind: kind,
+        subject: subjectOf(content),
         body: reason,
       },
       key: `${kind}:${id}:${Date.now()}`,
@@ -250,27 +284,25 @@ export class ContentsService {
         url: string | null;
         reason: string | null;
         stopped_at: Date;
+        stopped_by: string | null;
       }[]
     >`
       SELECT stop.id, CASE WHEN stop.owner_store_id IS NULL THEN 'post' ELSE 'menu_photo' END AS kind,
-        COALESCE(store.display_name, restaurant.name) AS store_name, media.image_path, media.url, stop.reason, stop.stopped_at
+        COALESCE(store.display_name, restaurant.name) AS store_name, media.image_path, media.url, stop.reason,
+        stop.stopped_at, stop.stopped_by
       FROM restaurant_media_stops stop
       JOIN restaurants restaurant ON restaurant.id = stop.restaurant_id
       LEFT JOIN business.stores store ON store.id = stop.owner_store_id
-      LEFT JOIN LATERAL (
-        SELECT ${MEDIA_IMAGE_DM} AS image_path, dmee.canonical_url AS url
-        FROM dish_media dm JOIN dishes dish ON dish.id = dm.dish_id
-        LEFT JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
-        WHERE dish.restaurant_id = stop.restaurant_id AND (
-          (dm.owner_store_id = stop.owner_store_id AND dm.media_path = stop.media_path)
-          OR (dmee.provider = stop.provider AND dmee.external_content_id = stop.external_content_id))
-        ORDER BY dm.created_at LIMIT 1
-      ) media ON true
+      ${STOPPED_MEDIA}
       WHERE NOT ${IS_COVER_OF_STOPPED_VIDEO}
         ${afterCursor(cursor, Prisma.sql`stop.stopped_at`, Prisma.sql`stop.id`)}
       ORDER BY date_trunc('milliseconds', stop.stopped_at) DESC, stop.id DESC LIMIT ${limit + 1}`;
     const page = rows.slice(0, limit);
     const last = page.at(-1);
+    const names = await findOperatorNames(
+      this.transaction.db,
+      page.map((row) => row.stopped_by),
+    );
     return {
       items: page.map((row) => ({
         id: row.id,
@@ -280,6 +312,7 @@ export class ContentsService {
         url: row.url,
         reason: row.reason,
         stoppedMs: row.stopped_at.getTime(),
+        stoppedByName: names.get(row.stopped_by ?? '') ?? null,
       })),
       nextCursor:
         rows.length > limit && last
@@ -312,6 +345,11 @@ export class ContentsService {
           draftsOf: known,
           ids: [externalContentId],
         });
+      const [stopped] = await tx.$queryRaw<
+        { title: string | null; url: string | null; reason: string | null }[]
+      >`
+        SELECT media.title, media.url, stop.reason FROM restaurant_media_stops stop ${STOPPED_MEDIA}
+        WHERE stop.id = ${id}::uuid`;
       if (!(await deleteMediaStop(tx, stop)))
         throw conflict('EDITED_BY_OTHERS');
       // 鍵を待つ間に、解約または運営者の交代が完了した場合は、下書きを登録しない（再開・認証のときに登録する）
@@ -349,7 +387,12 @@ export class ContentsService {
         ...change,
         event: 'store.review',
         memberIds: await findOwnerIds(tx, store.organization_id),
-        params: { action: 'content.stop_lifted', contentKind },
+        params: {
+          action: 'content.stop_lifted',
+          contentKind,
+          subject: subjectOf(stopped),
+          body: stopped?.reason,
+        },
         key: `stop_lifted:${id}`,
       });
     });
@@ -432,6 +475,33 @@ export class ContentsService {
     const names = new Map(
       stores.map((store) => [store.id, storeNameOf(store)]),
     );
+    const requests = await db.store_change_requests.findMany({
+      where: { store_id: { in: [...names.keys()] }, status: 'pending' },
+      select: { store_id: true, kind: true },
+    });
+    const requested = new Set(
+      requests.map((row) => `${row.store_id} ${row.kind}`),
+    );
+    const related = await db.$queryRaw<
+      {
+        id: string;
+        previous_status: OpsStoreReport['previousStatus'];
+        is_shown_closed: boolean;
+      }[]
+    >`
+      SELECT report.id, NOT (${isNotClosed}) AS is_shown_closed,
+        (SELECT before.status FROM restaurant_reports before
+          WHERE before.restaurant_id = report.restaurant_id AND before.field = report.field
+            AND before.reporter_user_id = report.reporter_user_id AND before.created_at < report.created_at
+            AND before.status <> 'pending'
+          ORDER BY before.created_at DESC LIMIT 1) AS previous_status
+      FROM restaurant_reports report JOIN restaurants r ON r.id = report.restaurant_id
+      WHERE report.id = ANY(${rows.map((row) => row.id)}::uuid[])`;
+    const relatedTo = new Map(related.map((row) => [row.id, row]));
+    const operators = await findOperatorNames(
+      db,
+      rows.map((row) => row.resolved_by),
+    );
     return rows.map((row) => ({
       id: row.id,
       reason: reasons.get(row.id) ?? null,
@@ -445,7 +515,13 @@ export class ContentsService {
       createdMs: row.created_at.getTime(),
       storeAnsweredMs: row.store_answered_at?.getTime() ?? null,
       status: row.status as OpsStoreReport['status'],
+      isRequested:
+        row.store_answer === 'accepted' &&
+        requested.has(`${row.store_id} ${changeKindOf(row.field)}`),
+      previousStatus: relatedTo.get(row.id)?.previous_status ?? null,
+      isShownClosed: relatedTo.get(row.id)?.is_shown_closed ?? false,
       note: row.resolution_note,
+      ...toResolved(row, operators),
     }));
   }
 
@@ -524,6 +600,9 @@ export class ContentsService {
         rating: number | null;
         media_id: string | null;
         is_removed: boolean;
+        is_store_reply: boolean;
+        resolved_at: Date | null;
+        resolved_by: string | null;
       }[]
     >`
       SELECT report.id, report.target_type, report.reason_code, report.reason_text, report.status,
@@ -536,7 +615,8 @@ export class ContentsService {
         CASE WHEN reply.id IS NULL THEN review.rating::int END AS rating,
         COALESCE(review.created_dish_media_id, media.id) AS media_id,
         COALESCE(review.id, media.id) IS NULL
-          OR COALESCE(reply.deleted_at, review.deleted_at, media.deleted_at) IS NOT NULL AS is_removed
+          OR COALESCE(reply.deleted_at, review.deleted_at, media.deleted_at) IS NOT NULL AS is_removed,
+        reply.owner_store_id IS NOT NULL AS is_store_reply, report.resolved_at, report.resolved_by
       FROM content_reports report
       LEFT JOIN dish_review_comments reply ON report.target_type = 'dish_review_comments' AND reply.id = report.target_id
       LEFT JOIN dish_reviews review ON review.id = reply.dish_review_id
@@ -553,6 +633,10 @@ export class ContentsService {
     const posts = await this.videos.posts(
       rows.flatMap((row) => row.media_id ?? []),
     );
+    const operators = await findOperatorNames(
+      this.transaction.db,
+      rows.map((row) => row.resolved_by),
+    );
     return rows.map((row) => {
       const post = row.media_id ? posts.get(row.media_id) : undefined;
       return {
@@ -567,9 +651,11 @@ export class ContentsService {
         thumbnailUrl: post?.thumbnailUrl ?? null,
         url: post?.url ?? null,
         isRemoved: row.is_removed,
+        isStoreReply: row.is_store_reply,
         createdMs: row.created_at.getTime(),
         status: row.status as OpsContentReport['status'],
         note: row.resolution_note,
+        ...toResolved(row, operators),
       };
     });
   }
@@ -627,6 +713,15 @@ export class ContentsService {
     });
   }
 }
+
+/** 店舗の回答だけで完了した報告には、完了の日時だけがある。運営の対応として示さない */
+const toResolved = (
+  row: { resolved_at: Date | null; resolved_by: string | null },
+  operators: ReadonlyMap<string, string>,
+): OpsResolved => ({
+  resolvedMs: row.resolved_by ? (row.resolved_at?.getTime() ?? null) : null,
+  resolvedByName: operators.get(row.resolved_by ?? '') ?? null,
+});
 
 const REPORTED_KIND = {
   dish_reviews: 'review',

@@ -8,7 +8,10 @@ import type {
 } from '@shared/contracts/ops';
 import type { AlertList } from '@shared/contracts/alerts';
 import type { ItemPosts, MenuCatalog } from '@shared/contracts/menus';
-import type { ChangeRequest } from '@shared/contracts/stores';
+import type {
+  ChangeRequest,
+  ChangeRequestReview,
+} from '@shared/contracts/stores';
 import type {
   SocialAccountList,
   StoreVideo,
@@ -44,7 +47,11 @@ import {
   visitorOf,
 } from './support/menu';
 import { inOrder } from './support/race';
-import { createTestStore, passSecondFactor } from './support/store';
+import {
+  createTestStore,
+  nameTestUser,
+  passSecondFactor,
+} from './support/store';
 
 /**
  * #2377 店舗マスターの運営者（認証・交代・解約・再開）と、店舗の SNS・投稿、運営による掲載の停止。
@@ -75,6 +82,7 @@ beforeAll(async () => {
     data: { user_id: user.userId, role: 'admin' },
   });
   await passSecondFactor(api, user);
+  await nameTestUser(api, user.userId, '山田 太郎');
   operator = {
     userId: user.userId,
     call: api.caller({ authorization: `Bearer ${user.token}` }),
@@ -130,6 +138,21 @@ const restore = ({ store }: Shop) =>
     'post',
     `/v1/business/me/closed-organizations/${store.organizationId}/restore`,
   );
+/** 閉店を届け出て、運営が承認する */
+async function closeStore({ store }: Shop) {
+  await passSecondFactor(api, store.owner);
+  const { data } = await store.owner.call<ChangeRequest>(
+    'post',
+    store.path('/closure-requests'),
+    { kind: 'closure', closedOn: '2026-12-31', reason: null },
+  );
+  const { status } = await operator.call(
+    'post',
+    `/v1/admin/change-requests/${data.id}/decision`,
+    { decision: 'approve', note: null },
+  );
+  expect(status).toBe(204);
+}
 /** 解約し、猶予期間の中で再開する */
 async function closeAndRestore(shop: Shop) {
   expect((await closeOrganization(shop)).status).toBe(204);
@@ -653,6 +676,17 @@ describe('運営者の交代', () => {
       409,
       'VERIFICATION_NOT_PENDING',
     ]);
+    // 運営の対応済みの一覧で、申請が無くなった理由が分かる
+    const handled = await operator.call<ChangeRequestReview[]>(
+      'get',
+      '/v1/admin/change-requests?status=done&limit=100',
+    );
+    expect(handled.data.find(({ id }) => id === request.id)).toMatchObject({
+      status: 'withdrawn',
+      withdrawn: { reason: 'operator_changed' },
+      reviewedAt: null,
+      reviewedByName: null,
+    });
     expect(await closedAt(after)).toBeNull();
     expect((await requestClosure()).code).toBe('STORE_NOT_VERIFIED');
     expect((await answer(before, 'accepted')).code).toBe('STORE_NOT_VERIFIED');
@@ -1276,6 +1310,20 @@ describe('解約と、猶予期間の中の再開', () => {
     ]);
     for (const { path } of notices)
       expect(path).toBe(`/app/${shop.store.storeId}/videos`);
+    // 対象・理由・店舗が行える操作を書く
+    const bodyOf = (title: string, name: string) =>
+      notices.find(
+        (notice) => notice.title === title && notice.body.includes(urlOf(name)),
+      )?.body;
+    for (const name of ['n-first', 'n-second']) {
+      const stopped = bodyOf('SNS の投稿の掲載を停止しました', name);
+      expect(stopped).toContain(`対象: 唐揚げ ${urlOf(name)}`);
+      expect(stopped).toContain('理由: 権利者から申し出があったため');
+      expect(stopped).toContain('同じ投稿は登録できません');
+      const lifted = bodyOf('SNS の投稿の掲載の停止を解除しました', name);
+      expect(lifted).toContain('停止した理由: 権利者から申し出があったため');
+      expect(lifted).toContain('「動画・投稿」の画面で確認してください');
+    }
     // 運営の担当者は、店舗に知らせない
     expect(JSON.stringify(notices)).not.toContain(operator.userId);
   });
@@ -1532,6 +1580,7 @@ describe('運営による掲載の停止と解除', () => {
     expect(stop).toMatchObject({
       url: urlOf('s-post'),
       reason: '権利者から申し出があったため',
+      stoppedByName: '山田 太郎',
     });
     const record = await api.db.restaurant_media_stops.findUniqueOrThrow({
       where: { id: stop.id },
@@ -1546,6 +1595,85 @@ describe('運営による掲載の停止と解除', () => {
     ]);
     await addPost(shop, 's-post', karaage.id);
     expect(await shown(shop)).toContainEqual(['Q1', '鶏', 'added', 's-post']);
+  });
+
+  it.each<
+    [
+      string,
+      string | null,
+      (shop: Shop, stop: () => Promise<void>) => Promise<void>,
+    ]
+  >([
+    [
+      '閉店の承認の後に停止した',
+      null,
+      async (shop, stop) => {
+        await closeStore(shop);
+        await stop();
+      },
+    ],
+    [
+      '停止の後に閉店が承認された',
+      null,
+      async (shop, stop) => {
+        await stop();
+        await closeStore(shop);
+      },
+    ],
+    [
+      // 店舗の下書きから登録するため、選択していた料理に付く
+      '解約の間に停止し、再開した',
+      '鶏',
+      async (shop, stop) => {
+        expect((await closeOrganization(shop)).status).toBe(204);
+        await stop();
+        expect((await restore(shop)).status).toBe(204);
+      },
+    ],
+  ])(
+    '%s投稿も、停止の解除で表示に戻る。同じ投稿を登録し直しても、解除の前には表示しない',
+    async (_, dishName, prepare) => {
+      const shop = await openShop();
+      const dish = await newDish(shop.store, { name: '鶏' });
+      const name = `f-${randomUUID().slice(0, 8)}`;
+      await addPost(shop, name, dish.id);
+      const [{ id }] = await contentsOf(shop);
+      await prepare(shop, async () => {
+        expect((await stopPost(id)).status).toBe(204);
+      });
+      expect(await shown(shop)).toEqual([]);
+      expect((await add(shop, name, { menuItemIds: [dish.id] })).code).toMatch(
+        /^(VIDEO_NOT_SUPPORTED|STORE_CLOSED)$/,
+      );
+      expect((await importPost(shop, name)).status).toBe(400);
+      expect(await shown(shop)).toEqual([]);
+      const [stop] = await stopsOf('post', 1);
+      expect((await lift(stop)).status).toBe(204);
+      expect(await shown(shop)).toEqual([['Q1', dishName, 'added', name]]);
+    },
+  );
+
+  it('店舗ページが非公開の間に停止を解除した投稿は、ページを公開すると表示に戻る', async () => {
+    const shop = await openShop();
+    const post = await addPost(shop, 'f-page', 'Q1');
+    await passSecondFactor(api, shop.store.owner);
+    const setPage = async (isPublished: boolean) =>
+      expect(
+        (
+          await shop.store.owner.call(
+            'put',
+            shop.store.path('/page/visibility'),
+            { isPublished },
+          )
+        ).status,
+      ).toBe(204);
+    expect((await stopPost(post.id)).status).toBe(204);
+    await setPage(false);
+    const [stop] = await stopsOf('post', 1);
+    expect((await lift(stop)).status).toBe(204);
+    expect(await shown(shop)).toEqual([]);
+    await setPage(true);
+    expect(await shown(shop)).toEqual([['Q1', null, 'added', 'f-page']]);
   });
 
   it('店舗の写真の停止を解除すると、同じ写真を料理に登録し直せる', async () => {
@@ -1566,6 +1694,19 @@ describe('運営による掲載の停止と解除', () => {
     expect(stop.reason).toBe('料理の写真ではないため');
     expect((await lift(stop)).status).toBe(204);
     expect(await shown(shop)).toEqual([]);
+    const { data } = await shop.store.owner.call<AlertList>(
+      'get',
+      '/v1/business/me/alerts',
+    );
+    const notices = data.items.filter(({ event }) => event === 'store.review');
+    expect(notices.map(({ body }) => body).toSorted()).toEqual([
+      expect.stringMatching(
+        /停止を解除しました。\n対象: 唐揚げ\n停止した理由: 料理の写真ではないため\n自動では表示に戻りません。/,
+      ),
+      expect.stringMatching(
+        /停止しました。\n対象: 鶏\n理由: 料理の写真ではないため\n同じ写真・動画は登録できません。/,
+      ),
+    ]);
     expect((await attach()).status).toBe(200);
     await resizes.run();
     expect(await shown(shop)).toEqual([['Q1', '鶏', 'store', '写真']]);

@@ -36,6 +36,7 @@ import {
 import { inOrder } from './support/race';
 import {
   createTestStore,
+  nameTestUser,
   passSecondFactor,
   setPageVisibility,
 } from './support/store';
@@ -954,6 +955,7 @@ describe('コメントの通報と審査', () => {
       restaurantName: '料理の試験の店舗',
       isFromStore: false,
       isRemoved: false,
+      isStoreReply: false,
     });
     expect(
       (await decide(operator, reportId, { decision: 'remove' })).status,
@@ -1025,6 +1027,54 @@ describe('コメントの通報と審査', () => {
     );
   });
 
+  it('会話の途中のコメントを削除しても、残りの順序は変わらず、返信には返信先が無いことを示す', async () => {
+    const { reviewId, author } = await reviewed();
+    const [writer, reader] = [await createPerson(), await createPerson()];
+    const first = (await comment(reader, reviewId, '最初')).data;
+    const bad = (await comment(writer, reviewId, '不適切な内容')).data;
+    const reply = (
+      await comment(author, reviewId, '返信', { parentCommentId: bad.id })
+    ).data;
+    const other = (
+      await comment(author, reviewId, '別の返信', { parentCommentId: first.id })
+    ).data;
+    const { reportId } = (await report(reader.call, bad.id)).data;
+    const operator = await createOperator();
+    await nameTestUser(api, operator.userId, '山田 太郎');
+    const removed = await decide(operator, reportId, {
+      decision: 'remove',
+      note: '規約に反するため',
+    });
+    expect(removed.status).toBe(204);
+    const { data } = await listComments(reader.call, reviewId);
+    expect(data).toMatchObject([
+      { id: first.id, replyTo: null },
+      { id: reply.id, replyTo: { id: bad.id, isAvailable: false } },
+      { id: other.id, replyTo: { id: first.id, isAvailable: true } },
+    ]);
+    expect(JSON.stringify(data)).not.toContain('不適切な内容');
+    const item = await queue(operator, reportId, 'done');
+    expect(item).toMatchObject({
+      status: 'actioned',
+      resolvedByName: '山田 太郎',
+      note: '規約に反するため',
+    });
+    expect(Date.now() - item!.resolvedMs!).toBeLessThan(60_000);
+  });
+
+  it('運営でない利用者と店舗は、通報の一覧の表示も、コメントの削除もできない', async () => {
+    const { store, reviewId } = await reviewed();
+    const [writer, reader] = [await createPerson(), await createPerson()];
+    const { data } = await comment(writer, reviewId, 'コメント');
+    const { reportId } = (await report(reader.call, data.id)).data;
+    for (const call of [reader.call, store.owner.call]) {
+      expect((await call('get', '/v1/admin/content-reports')).status).toBe(404);
+      const removal = { decision: 'remove', note: '規約に反するため' };
+      expect((await decide(call, reportId, removal)).status).toBe(404);
+    }
+    expect(await bodiesFor(reader.call, reviewId)).toEqual(['コメント']);
+  });
+
   it('店舗の返信を削除すると、店舗のオーナーに理由を知らせる。口コミは、ここから削除できない', async () => {
     const shop = await reviewed();
     const { store, reviewId } = shop;
@@ -1033,6 +1083,7 @@ describe('コメントの通報と審査', () => {
     const [row] = await rowsOf(reviewId);
     const operator = await createOperator();
     const { data } = await report(reader.call, row.id);
+    expect((await queue(operator, data.reportId))?.isStoreReply).toBe(true);
     const removal = { decision: 'remove', note: '規約に反するため' };
     expect((await decide(operator, data.reportId, removal)).status).toBe(204);
     expect(await bodiesFor(reader.call, reviewId)).toEqual([]);
@@ -1040,9 +1091,9 @@ describe('コメントの通報と審査', () => {
       'get',
       '/v1/business/me/alerts',
     );
-    expect(alerts.data.items).toMatchObject([
-      { body: expect.stringContaining('規約に反するため') as string },
-    ]);
+    const [{ body }] = alerts.data.items;
+    for (const text of ['不適切な返信', '規約に反するため', '再度返信できます'])
+      expect(body).toContain(text);
     const review = await reader.call<{ reportId: string }>(
       'post',
       '/v1/content-reports',

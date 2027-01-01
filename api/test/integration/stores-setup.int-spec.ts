@@ -23,6 +23,7 @@ import { createTestUser, type TestUser } from './support/auth';
 import {
   createTestRestaurant,
   createTestStore,
+  nameTestUser,
   passSecondFactor,
 } from './support/store';
 
@@ -553,6 +554,17 @@ describe('本人確認', () => {
     expect((await admin.call('post', decide, move)).code).toBe(
       'VERIFICATION_NOT_PENDING',
     );
+    // 対応済みの一覧に、決定した担当者の氏名と日時を返す
+    await nameTestUser(api, admin.userId, '山田 太郎');
+    const handled = await support.call<DisputeReview[]>(
+      'get',
+      '/v1/admin/disputes?status=done&limit=100',
+    );
+    expect(handled.data.find((row) => row.id === dispute.id)).toMatchObject({
+      status: 'moved',
+      reviewedAt: expect.any(String) as string,
+      reviewedByName: '山田 太郎',
+    });
     const closed = await api.db.store_verifications.findUniqueOrThrow({
       where: { id: currentDocumentId! },
       select: { status: true },
@@ -614,6 +626,16 @@ describe('本人確認', () => {
     const decide = (id: string, body: object) =>
       operator.call('post', `/v1/admin/verifications/${id}/decision`, body);
     await decide(first.id, { decision: 'reject', rejectCode: 'unreadable' });
+    await nameTestUser(api, operator.userId, '佐々木 花子');
+    const handled = await operator.call<VerificationReview[]>(
+      'get',
+      '/v1/admin/verifications?status=done&limit=100',
+    );
+    expect(handled.data.find((row) => row.id === first.id)).toMatchObject({
+      status: 'rejected',
+      reviewedAt: expect.any(String) as string,
+      reviewedByName: '佐々木 花子',
+    });
     const state = await store.person.call<VerificationState>(
       'get',
       store.path('/verification'),

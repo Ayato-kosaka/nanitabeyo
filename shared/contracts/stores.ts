@@ -752,6 +752,8 @@ export type VerificationReview = {
 	status: "pending" | "approved" | "rejected" | "expired";
 	createdAt: string;
 	reviewedAt: string | null;
+	/** 対応した運営の担当者 */
+	reviewedByName: string | null;
 	rejectCode: string | null;
 	store: ReviewStore;
 	hasDocument: boolean;
@@ -766,12 +768,21 @@ export type VerificationReview = {
 export type ChangeRequestReview = ChangeRequest & {
 	store: ReviewStore;
 	reviewedAt: string | null;
+	reviewedByName: string | null;
+	/**
+	 * 取り下げ。運営の処理ではないため、reviewedAt は null になる。
+	 * by_store: 店舗が取り消した / operator_changed: 店舗の運営者が替わった。記録から判断できない場合は null
+	 */
+	withdrawn: { at: string; reason: WithdrawReason | null } | null;
 	/** 近くにある似た名前の店。«新しい店» が二重に登録されるのを防ぐ */
 	similar: readonly { id: string; name: string; address: string | null }[];
 };
+export type WithdrawReason = "by_store" | "operator_changed";
 export type DisputeReview = {
 	id: string;
 	status: "open" | "kept" | "moved" | "withdrawn";
+	reviewedAt: string | null;
+	reviewedByName: string | null;
 	restaurantName: string;
 	current: ReviewStore;
 	claimant: ReviewStore;

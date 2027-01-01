@@ -8,6 +8,7 @@ import type {
   reviewListInput,
   ReviewStore,
   VerificationReview,
+  WithdrawReason,
 } from '@shared/contracts/stores';
 import type { z } from 'zod';
 import { Prisma } from '../../../../../shared/prisma/client';
@@ -31,6 +32,7 @@ import {
 import { profileUserId } from '../../business/stores/store-actor';
 import { lockOperator, lockStores } from '../../business/stores/store-lock';
 import { StorePublisher } from '../../business/stores/store-publisher';
+import { findOperatorNames } from '../operator-names';
 
 type ListInput = z.output<typeof reviewListInput>;
 type Decision = z.output<typeof reviewDecisionInput>;
@@ -124,6 +126,10 @@ export class StoreReviewsService {
       counts.map((item) => [item.store_id, item._count._all]),
     );
     const takenIds = new Set(taken.map((store) => store.restaurant_id));
+    const operators = await findOperatorNames(
+      db,
+      rows.map((row) => row.reviewed_by),
+    );
     return rows.map((row) => {
       const evidence = row.evidence as {
         codePassed?: boolean;
@@ -135,6 +141,7 @@ export class StoreReviewsService {
         status: row.status as VerificationReview['status'],
         createdAt: row.created_at.toISOString(),
         reviewedAt: row.reviewed_at?.toISOString() ?? null,
+        reviewedByName: operators.get(row.reviewed_by ?? '') ?? null,
         rejectCode: row.reject_code,
         store: toReviewStore(row.stores),
         hasDocument: row.document_path !== null,
@@ -228,22 +235,68 @@ export class StoreReviewsService {
     const rows = await db.store_change_requests.findMany({
       where: isPending
         ? { status: 'pending', kind: { not: 'transfer' } }
-        : { reviewed_by: { not: null }, kind: { not: 'transfer' } },
-      orderBy: isPending ? { created_at: 'asc' } : { reviewed_at: 'desc' },
+        : {
+            OR: [{ reviewed_by: { not: null } }, { status: 'withdrawn' }],
+            kind: { not: 'transfer' },
+          },
+      // 取り下げには reviewed_at が無い。処理と取り下げのどちらも、最後の更新になる
+      orderBy: isPending ? { created_at: 'asc' } : { updated_at: 'desc' },
       take: input.limit,
       include: { stores: { select: STORE_FOR_REVIEW } },
     });
+    const operators = await findOperatorNames(
+      db,
+      rows.map((row) => row.reviewed_by),
+    );
+    const withdrawReasons = await this.findWithdrawReasons(
+      rows.filter((row) => row.status === 'withdrawn').map((row) => row.id),
+    );
     return Promise.all(
       rows.map(async (row) => ({
         ...toChangeRequest(row),
         store: toReviewStore(row.stores),
         reviewedAt: row.reviewed_at?.toISOString() ?? null,
+        reviewedByName: operators.get(row.reviewed_by ?? '') ?? null,
+        withdrawn:
+          row.status === 'withdrawn'
+            ? {
+                at: row.updated_at.toISOString(),
+                reason: withdrawReasons.get(row.id) ?? null,
+              }
+            : null,
         similar:
           isPending && row.kind === 'new_restaurant'
             ? await this.findSimilar(row)
             : [],
       })),
     );
+  }
+
+  /**
+   * 申請が取り下げになった理由。申請の行には理由が無いため、操作の履歴から判断する。
+   * 店舗の取り消しは、申請ごとに履歴がある。運営者の交代は、申請の取り下げと、新しい運営者の認証の履歴を、
+   * 1 つのトランザクションで残す（OwnershipService.transfer）。時刻が離れている場合は、理由なしとする
+   */
+  private async findWithdrawReasons(
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, WithdrawReason>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.transaction.db.$queryRaw<
+      { id: string; reason: WithdrawReason }[]
+    >`
+      SELECT id, reason FROM (
+        SELECT request.id, CASE
+          WHEN EXISTS (SELECT 1 FROM business.audit_logs log
+            WHERE log.store_id = request.store_id AND log.action = 'store.change_withdrawn'
+              AND log.target_id = request.id::text) THEN 'by_store'
+          WHEN EXISTS (SELECT 1 FROM business.stores asked
+            JOIN business.stores next ON next.restaurant_id = asked.restaurant_id AND next.id <> asked.id
+            JOIN business.audit_logs log ON log.store_id = next.id AND log.action = 'store.verified'
+              AND log.created_at BETWEEN request.updated_at - interval '10 seconds' AND request.updated_at + interval '10 seconds'
+            WHERE asked.id = request.store_id) THEN 'operator_changed' END AS reason
+        FROM business.store_change_requests request WHERE request.id = ANY(${[...ids]}::uuid[])) withdrawn
+      WHERE reason IS NOT NULL`;
+    return new Map(rows.map((row) => [row.id, row.reason]));
   }
 
   async decideChange(
@@ -493,11 +546,17 @@ export class StoreReviewsService {
       select: { id: true, store_id: true },
     });
     const documentOf = new Map(documents.map((row) => [row.store_id, row.id]));
+    const operators = await findOperatorNames(
+      this.transaction.db,
+      rows.map((row) => row.decided_by),
+    );
     return rows.map((row) => ({
       id: row.id,
       currentDocumentId: documentOf.get(row.current_store_id) ?? null,
       claimantDocumentId: documentOf.get(row.claimant_store_id) ?? null,
       status: row.status as DisputeReview['status'],
+      reviewedAt: row.decided_at?.toISOString() ?? null,
+      reviewedByName: operators.get(row.decided_by ?? '') ?? null,
       restaurantName: row.restaurants.name,
       current: toReviewStore(
         row.stores_store_ownership_disputes_current_store_idTostores,

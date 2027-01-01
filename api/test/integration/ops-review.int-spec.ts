@@ -12,12 +12,17 @@ import type {
   SharedStoreView,
   SupportGrantState,
 } from '@shared/contracts/ops';
-import { startTestApi, type TestApi } from './support/api';
+import type {
+  ChangeRequest,
+  ChangeRequestReview,
+} from '@shared/contracts/stores';
+import { type Caller, startTestApi, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
 import {
   createTestRestaurant,
   createTestStore,
   DATE,
+  nameTestUser,
   passSecondFactor,
   type TestStore,
 } from './support/store';
@@ -329,7 +334,7 @@ describe('掲載内容の審査', () => {
     expect(await alertsOf(store.owner)).toMatchObject([
       {
         title: '店舗の写真の掲載を停止しました',
-        body: expect.stringContaining('店舗と関係のない画像のため') as string,
+        body: 'なに食べよ運営が、審査の店の店舗の写真の掲載を停止しました。\n対象: 店内\n理由: 店舗と関係のない画像のため\n「写真」の画面から、別の写真を登録できます。',
         path: `/app/${store.storeId}/photos`,
       },
     ]);
@@ -475,6 +480,122 @@ describe('掲載内容の審査', () => {
     expect(
       await api.db.dish_reviews.findUniqueOrThrow({ where: { id: review.id } }),
     ).toMatchObject({ deleted_at: null, comment: '提供が遅い' });
+  });
+});
+
+describe('店舗の申請の、対応済みの一覧', () => {
+  const ask = async (store: TestStore, name: string) => {
+    const { status, data } = await store.manager.call<ChangeRequest>(
+      'post',
+      store.path('/change-requests'),
+      { kind: 'name', name, reason: null },
+    );
+    expect(status).toBe(201);
+    return data.id;
+  };
+  const withdraw = async (store: TestStore, id: string) =>
+    expect(
+      (
+        await store.manager.call(
+          'post',
+          store.path(`/change-requests/${id}/withdraw`),
+        )
+      ).status,
+    ).toBe(204);
+  const list = async (call: Caller, status = 'done') =>
+    (
+      await call<ChangeRequestReview[]>(
+        'get',
+        `/v1/admin/change-requests?status=${status}&limit=100`,
+      )
+    ).data;
+
+  it('店舗が取り消した申請を、取り下げとして、新しい順に含める。理由が記録に無い場合は返さない', async () => {
+    const { store } = await linkedStore();
+    const operator = await createOperator('support');
+    await nameTestUser(api, operator.userId, '山田 太郎');
+    const cancelled = await ask(store, '取り消し');
+    await withdraw(store, cancelled);
+    const unknown = await ask(store, '記録なし');
+    await api.db.store_change_requests.update({
+      where: { id: unknown },
+      data: { status: 'withdrawn', updated_at: new Date() },
+    });
+    const approved = await ask(store, '承認');
+    const decided = await operator.call(
+      'post',
+      `/v1/admin/change-requests/${approved}/decision`,
+      { decision: 'approve', note: null },
+    );
+    expect(decided.status).toBe(204);
+    const mine = (await list(operator.call)).filter(
+      (item) => item.store.id === store.storeId,
+    );
+    expect(mine).toMatchObject([
+      {
+        id: approved,
+        status: 'approved',
+        reviewedByName: '山田 太郎',
+        withdrawn: null,
+      },
+      { id: unknown, status: 'withdrawn', withdrawn: { reason: null } },
+      {
+        id: cancelled,
+        status: 'withdrawn',
+        reviewedAt: null,
+        reviewedByName: null,
+        withdrawn: { at: expect.any(String) as string, reason: 'by_store' },
+      },
+    ]);
+    expect(
+      (await list(operator.call, 'pending')).filter(
+        (item) => item.store.id === store.storeId,
+      ),
+    ).toEqual([]);
+  });
+
+  it('2 人の担当者が同時に処理すると、後の人には、先に処理されたことが分かる。一覧には、先の人の氏名を返す', async () => {
+    const { store } = await linkedStore();
+    const people = [await createOperator(), await createOperator('support')];
+    const names = ['山田 太郎', '佐々木 花子'];
+    for (const [n, { userId }] of people.entries())
+      await nameTestUser(api, userId, names[n]);
+    const id = await ask(store, '新しい店名');
+    const results = await Promise.all(
+      people.map(({ call }, n) =>
+        call(
+          'post',
+          `/v1/admin/change-requests/${id}/decision`,
+          n === 0
+            ? { decision: 'approve', note: null }
+            : { decision: 'reject', rejectCode: 'other', note: null },
+        ),
+      ),
+    );
+    const winner = results.findIndex(({ status }) => status === 204);
+    expect(results[1 - winner]).toMatchObject({
+      status: 409,
+      code: 'VERIFICATION_NOT_PENDING',
+    });
+    expect(
+      (await list(people[1 - winner].call)).find((item) => item.id === id),
+    ).toMatchObject({
+      status: winner === 0 ? 'approved' : 'rejected',
+      reviewedByName: names[winner],
+    });
+  });
+
+  it('運営でない人は、一覧を表示できない', async () => {
+    const { store } = await linkedStore();
+    for (const path of [
+      'change-requests?status=done',
+      'verifications?status=done',
+      'disputes?status=done',
+      'store-reports?status=done',
+    ])
+      expect((await store.owner.call('get', `/v1/admin/${path}`)).status).toBe(
+        404,
+      );
   });
 });
 
