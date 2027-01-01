@@ -1,5 +1,5 @@
 import { IMPORT_FIELDS, type SkipReason } from "@shared/domain/import";
-import type { ImportAsk, ImportPreview, ImportTarget, PreviewImportInput } from "@shared/contracts/imports";
+import type { ImportAsk, ImportPreview, PreviewImportInput } from "@shared/contracts/imports";
 import { useState } from "react";
 import { useT } from "../../../lib/i18n";
 import { formatPhone } from "../../../lib/phone";
@@ -8,6 +8,7 @@ import { Badge, Button, Checkbox, List, Notice, RadioList, Section } from "../..
 import { FormError } from "../SettingsPage";
 import { CountList } from "./CountList";
 import { importMessages, skipMessages, VALUE_WORDS } from "./messages";
+import type { FileTarget } from "./tasks";
 
 export type Choices = NonNullable<PreviewImportInput["choices"]>;
 export type RestAnswer = NonNullable<PreviewImportInput["answerForRest"]> | null;
@@ -29,7 +30,7 @@ export function ConfirmStep({
 	onAnswer,
 	onRun,
 }: {
-	target: ImportTarget;
+	target: FileTarget;
 	preview: ImportPreview;
 	error: string | null;
 	isBusy: boolean;
@@ -67,8 +68,7 @@ export function ConfirmStep({
 					{summary.keptFields > 0 && <p>{t("planKept", { count: summary.keptFields })}</p>}
 					{preview.missing > 0 && <p>{t("planMissing", { count: preview.missing })}</p>}
 					{target === "future_reservations" && <p>{t("futureNote")}</p>}
-					{target === "menus" && <p>{t("menuNote")}</p>}
-					{hasAllergies && target !== "menus" && <p>{t("allergyNote")}</p>}
+					{hasAllergies && <p>{t("allergyNote")}</p>}
 				</div>
 			</Section>
 			{summary.skip > 0 && (
@@ -198,7 +198,7 @@ function Asks({
 }
 
 const MAX_FIELDS = 6;
-function Samples({ target, samples }: { target: ImportTarget; samples: ImportPreview["samples"] }) {
+function Samples({ target, samples }: { target: FileTarget; samples: ImportPreview["samples"] }) {
 	const t = useT(importMessages);
 	return (
 		<Section title={t("sampleTitle")}>
@@ -255,17 +255,12 @@ const RECORD_FIELDS: Readonly<Record<string, string>> = {
 	partySize: "party",
 	guestRequest: "guest_request",
 	staffNote: "staff_note",
-	servingSlots: "serving_slots",
-	sectionName: "section",
-	priceAmount: "price",
-	lunchPriceAmount: "lunch_price",
-	isAlcohol: "is_alcohol",
 };
 /** 見出しに出している項目 */
 const TITLES = new Set(["name", "guestName"]);
 /** 0 は «書いていない» と同じ意味の項目 */
 const EMPTY_WHEN_ZERO = new Set(["importedVisitCount"]);
-function labelOf(target: ImportTarget, field: string): string | null {
+function labelOf(target: FileTarget, field: string): string | null {
 	const id = RECORD_FIELDS[field] ?? field;
 	return IMPORT_FIELDS[target].find((definition) => definition.id === id)?.label ?? null;
 }

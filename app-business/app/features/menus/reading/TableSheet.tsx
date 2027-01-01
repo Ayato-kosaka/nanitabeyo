@@ -20,9 +20,8 @@ export type PickedTable = {
 
 const UNUSED = "-";
 const HEADER_ROWS = 10;
-/** 登録の画面で決める項目と、ほかの店舗の書き出しにだけある番号は、選択肢に含めない */
-const HIDDEN_FIELDS: readonly string[] = ["item_id", "is_hidden", "is_visible", "extra"];
-const FIELDS = IMPORT_FIELDS.menus.filter(({ id }) => !HIDDEN_FIELDS.includes(id));
+/** 番号は、出力した表を編集して登録し直すときに、登録済みの料理との照合に使う */
+const FIELDS = IMPORT_FIELDS.menus.filter(({ id }) => id !== "extra");
 
 /** 表のファイル・貼り付けた表の、列と項目の対応を確認する */
 export function TableSheet({

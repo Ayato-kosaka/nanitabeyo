@@ -1,11 +1,10 @@
 import type { NoteLevel, RowEdits, RowNote } from "@shared/domain/import";
-import type { ImportTarget } from "@shared/contracts/imports";
 import { useState } from "react";
 import { useT } from "../../../lib/i18n";
-import { Button, ChipGroup, EmptyState, Input, List, RadioList, Section, TimeField } from "../../../ui";
+import { Button, ChipGroup, EmptyState, Input, List, Section, TimeField } from "../../../ui";
 import { CountList } from "./CountList";
 import { importMessages, noteMessages, VALUE_WORDS } from "./messages";
-import { fieldOptions, type Answers, type CheckedFile, type RowToFix } from "./tasks";
+import { fieldOptions, type Answers, type CheckedFile, type FileTarget, type RowToFix } from "./tasks";
 
 type Filter = "all" | "blocked" | "check";
 const levelOf = (row: RowToFix): NoteLevel =>
@@ -21,7 +20,7 @@ export function FixStep({
 	needsStartTime,
 	dayEndHour,
 }: {
-	target: ImportTarget;
+	target: FileTarget;
 	checked: CheckedFile;
 	edits: RowEdits;
 	onEditsChange: (edits: RowEdits) => void;
@@ -65,21 +64,6 @@ export function FixStep({
 							to={dayEndHour * 60}
 							value={answers.defaultStartMinute ?? null}
 							onChange={(defaultStartMinute) => onAnswersChange({ ...answers, defaultStartMinute })}
-						/>
-					</div>
-				</Section>
-			)}
-			{target === "menus" && (
-				<Section title={t("taxTitle")}>
-					<div className="flex max-w-[30rem] flex-col gap-5">
-						<RadioList
-							label={t("taxTitle")}
-							value={answers.priceIncludesTax === true ? "in" : answers.priceIncludesTax === false ? "out" : null}
-							onChange={(value) => onAnswersChange({ ...answers, priceIncludesTax: value === "in" })}
-							options={[
-								{ value: "in", label: t("taxIncluded") },
-								{ value: "out", label: t("taxExcluded") },
-							]}
 						/>
 					</div>
 				</Section>

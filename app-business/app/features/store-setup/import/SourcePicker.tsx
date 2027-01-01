@@ -1,13 +1,11 @@
 import { templateCsv } from "@shared/domain/import";
-import { IMPORT_TARGETS, type ImportContext, type ImportTarget } from "@shared/contracts/imports";
 import { useRef, useState } from "react";
-import { Link } from "react-router";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
-import { Button, Field, RadioList, Section, Textarea } from "../../../ui";
+import { Button, Field, RadioList, Section, Textarea, TextLink } from "../../../ui";
 import { FormError } from "../SettingsPage";
 import { importMessages, targetMessages, targetNotes } from "./messages";
-import type { ImportSource } from "./tasks";
+import { FILE_TARGETS, type FileTarget, type ImportSource } from "./tasks";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
@@ -21,16 +19,14 @@ export function downloadCsv(text: string, fileName: string): void {
 }
 
 export function SourcePicker({
-	context,
 	target,
 	onTargetChange,
 	onPick,
 	isBusy,
 	error,
 }: {
-	context: ImportContext;
-	target: ImportTarget;
-	onTargetChange: (target: ImportTarget) => void;
+	target: FileTarget;
+	onTargetChange: (target: FileTarget) => void;
 	onPick: (source: ImportSource) => void;
 	isBusy: boolean;
 	error: string | null;
@@ -38,7 +34,7 @@ export function SourcePicker({
 	const t = useT(importMessages);
 	const nameOf = useT(targetMessages);
 	const noteOf = useT(targetNotes);
-	const { store } = useStore();
+	const { store, can } = useStore();
 	const input = useRef<HTMLInputElement>(null);
 	const [pasted, setPasted] = useState<string | null>(null);
 	const [sizeError, setSizeError] = useState<string | null>(null);
@@ -53,21 +49,11 @@ export function SourcePicker({
 				label={t("targetLabel")}
 				value={target}
 				onChange={onTargetChange}
-				options={IMPORT_TARGETS.map((value) => ({
-					value,
-					label: nameOf(value),
-					description: noteOf(value),
-					disabledReason: value === "menus" && !context.canImportMenus ? t("menuNeedsStore") : undefined,
-				}))}
+				options={FILE_TARGETS.map((value) => ({ value, label: nameOf(value), description: noteOf(value) }))}
 			/>
-			{target === "menus" && (
+			{can("menu:write") && (
 				<p className="text-body text-ink-2">
-					{t("menuPhoto")}{" "}
-					<Link
-						to={`/app/${store.id}/menus/import`}
-						className="font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
-						{t("menuPhotoLink")}
-					</Link>
+					{t("menuElsewhere")} <TextLink to={`/app/${store.id}/menus/import`}>{t("menuLink")}</TextLink>
 				</p>
 			)}
 			<div className="relative flex flex-col gap-3 pt-3">

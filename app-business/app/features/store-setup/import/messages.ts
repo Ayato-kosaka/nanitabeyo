@@ -1,6 +1,7 @@
 import type { ImportStatus, ImportTarget } from "@shared/contracts/imports";
 import type { NoteCode, ReadError, SkipReason, TableEncoding } from "@shared/domain/import";
 import { defineMessages } from "../../../lib/i18n";
+import type { FileTarget } from "./tasks";
 
 export const importMessages = defineMessages({
 	lead: "現在ご利用の予約台帳や表計算ソフトから出力したファイルを取り込みます。登録の前に内容を確認でき、登録してから14日以内は取り消せます。",
@@ -9,9 +10,9 @@ export const importMessages = defineMessages({
 
 	start: "新しい取り込み",
 	targetLabel: "取り込む内容",
-	menuNeedsStore: "店舗ページの登録が必要です",
-	menuPhoto: "メニュー表の写真・PDF・表計算のファイルからも登録できます。",
-	menuPhotoLink: "まとめて登録する",
+	menuElsewhere: "料理は、写真・PDF・表計算のファイルから登録できます。",
+	menuLink: "料理をまとめて登録する",
+	menuFile: "このファイルは「料理」の内容の可能性があります。料理は、別の画面で登録します。",
 	fileTitle: "ファイル",
 	fileBody:
 		"CSV形式・TSV形式のファイルに対応しています（20MB・5万行まで）。店舗が自ら出力したファイルのみ取り込めます。他社サービスのIDやパスワードは不要です。",
@@ -81,10 +82,6 @@ export const importMessages = defineMessages({
 	apply: "変更する",
 	more: "ほかに{count}行あります。表示中の行を修正すると、続きを表示します。多い場合は、ファイルを修正してから再度取り込んでください。",
 	countRows: "{count}行",
-	taxTitle: "価格の税区分",
-	taxNeeded: "価格の税区分を選択してください",
-	taxIncluded: "税込価格",
-	taxExcluded: "税抜価格",
 	defaultTime: "時刻の記載がない予約の時刻",
 	defaultTimeHint: "来店履歴に表示する時刻です。",
 
@@ -108,8 +105,6 @@ export const importMessages = defineMessages({
 	sampleUpdate: "変更",
 	futureNote:
 		"予約は「来店前」として台帳に登録し、卓は自動で配席します。空席がない予約は、未配席の予約として登録します。お客様への通知は送信しません。",
-	menuNote:
-		"新しい料理は、非公開で登録します。内容を確認してから、料理の一覧で公開してください。登録済みの料理の変更は、公開中の場合、お客様への表示にすぐに反映されます。",
 	allergyNote: "アレルギーの情報を含みます。登録後に、ご本人へ内容を確認してください。",
 
 	askTitle: "同じお客様かどうかの確認",
@@ -166,11 +161,10 @@ export const targetMessages = defineMessages<ImportTarget>({
 	past_reservations: "過去の予約（来店履歴）",
 	menus: "料理",
 });
-export const targetNotes = defineMessages<ImportTarget>({
+export const targetNotes = defineMessages<FileTarget>({
 	guests: "氏名・連絡先・アレルギー・来店回数など",
 	future_reservations: "本日以降の予約を、予約台帳に登録します",
 	past_reservations: "顧客ごとの来店履歴に登録します",
-	menus: "見出し・料理名・価格など",
 });
 export const statusMessages = defineMessages<ImportStatus>({
 	draft: "確認中",
@@ -290,7 +284,7 @@ export const noteMessages = defineMessages<Exclude<NoteCode, HoursNote>>({
 	consent_unclear: "お知らせの同意を判定できないため、「同意なし」にしました",
 	consent_without_evidence: "同意した日がないため、「同意なし」にしました",
 	kept_in_note: "登録する項目がないため、メモに移しました",
-	serving_slots_unknown: "提供の時間帯を判定できないため、終日として登録します",
+	serving_slots_unknown: "提供する時間帯を判定できないため、終日として登録します",
 	too_long: "文字数が上限を超えています",
 	too_many_cells: "見出しより列が多い行です",
 	broken_text: "文字化けしています",

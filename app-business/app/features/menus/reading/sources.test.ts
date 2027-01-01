@@ -1,5 +1,6 @@
 import type { TaxToday } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
+import { NO_EXTRA } from "./draft";
 import { kindOf, problemOf } from "./files";
 import { openPastedTable, openTable, rowsOfTable, rowsOfText, type RowsContext } from "./sources";
 
@@ -21,10 +22,10 @@ describe("貼り付けた文章", () => {
 		]);
 		expect(rows.map(({ issues }) => issues)).toEqual([[], [], ["price_missing"]]);
 	});
-	it("登録済みの料理と同じ料理名・価格は、重複として確認を求める", () => {
+	it("登録済みの料理・ほかの行との重複は、読み取りの確認の理由に含めない（plan.ts が判定する）", () => {
 		const known = rowsOfText("鶏もも炭火焼き 880", context);
 		expect(rowsOfText("鶏もも 炭火焼き 880\n鶏もも炭火焼き 980", { ...context, page: 1, known })).toMatchObject([
-			{ page: 1, issues: ["duplicate"] },
+			{ page: 1, issues: [] },
 			{ page: 1, issues: [] },
 		]);
 	});
@@ -42,19 +43,26 @@ describe("表のファイルと貼り付けた表", () => {
 			price: 900,
 			isTaxIncluded: false,
 			servingSlots: ["lunch"],
-			extra: { translations: { en: { name: "Fried chicken set" } } },
+			extra: { nameEn: "Fried chicken set" },
+			isTaxStated: true,
 		});
 		expect(rows[1]).toMatchObject({ section: "定食", name: "焼き魚定食", isTaxIncluded: false });
 	});
 	it("税の記載がない表は税込として読み取り、確認が必要なことを返す", () => {
 		const { rows, needsTaxAnswer } = read("料理名,価格\n枝豆,380");
-		expect(rows[0].isTaxIncluded).toBe(true);
+		expect(rows[0]).toMatchObject({ isTaxIncluded: true, isTaxStated: false });
 		expect(needsTaxAnswer).toBe(true);
 	});
 	it("酒類の推定は、確認が必要な注意として残す。アレルギーの記載は料理に設定しない", () => {
 		const { rows } = read("見出し,料理名,価格,アレルギー\nドリンク,ハイボール,480,小麦");
 		expect(rows[0].notes.map(({ code }) => code)).toEqual(["alcohol_guessed"]);
-		expect(rows[0].extra).toEqual({});
+		expect(rows[0].extra).toEqual(NO_EXTRA);
+		expect(rows[0].fields).not.toContain("is_alcohol");
+	});
+	it("表にある列と、読み取れなかった欄を区別する。出力した表の番号は、登録済みの料理との照合に使う", () => {
+		const { rows } = read("商品番号,料理名,価格,持ち帰り価格\na1,枝豆,ABC,380");
+		expect(rows[0].fields).toEqual(["item_id", "name", "price", "takeout_price"]);
+		expect(rows[0]).toMatchObject({ price: null, unread: ["price"], extra: { itemId: "a1", takeoutPriceAmount: 380 } });
 	});
 	it("料理名のない行は登録せず、件数を返す", () => {
 		const { rows, skipped } = read("料理名,価格,説明\n枝豆,380,塩ゆで\n,480,説明だけの行");

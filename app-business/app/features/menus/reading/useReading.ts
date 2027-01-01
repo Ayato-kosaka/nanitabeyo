@@ -10,6 +10,7 @@ import { failureMessages } from "../../photos/messages";
 import { sendImage } from "../../photos/upload";
 import { toDraftRow, type DraftRow } from "./draft";
 import { readingMessages } from "./messages";
+import { placeRows } from "./plan";
 import type { RowsContext } from "./sources";
 
 /** 読み取り元の 1 件。写真（PDF のページを含む）・貼り付けた文章・表のファイル */
@@ -34,7 +35,7 @@ type Saved = { sources: Source[]; rows: DraftRow[]; isSample: boolean };
 
 const PARALLEL = 2;
 const EMPTY: Saved = { sources: [], rows: [], isSample: false };
-const keyOf = (storeId: string) => `nb-dish-import-${storeId}`;
+const keyOf = (storeId: string) => `nb-dish-reading-${storeId}`;
 function restore(storeId: string): Saved {
 	try {
 		const saved = JSON.parse(sessionStorage.getItem(keyOf(storeId)) ?? "null") as Saved | null;
@@ -47,7 +48,7 @@ function restore(storeId: string): Saved {
 const countPhotos = (sources: readonly Source[]) => sources.filter(({ kind }) => kind === "photo").length;
 const nextPageOf = (sources: readonly Source[]) => Math.max(-1, ...sources.map(({ page }) => page)) + 1;
 
-/** 登録済みの料理。読み取った料理と同じ料理名・価格のものを、重複として確認を求める */
+/** 登録済みの料理。読み取った価格の桁を、メニューの全体と比べて確かめる */
 const registeredRows = (items: readonly MenuItem[], sections: readonly MenuSection[]): DraftRow[] => {
 	const names = new Map(sections.map(({ id, name }) => [id, name]));
 	return items.map((item) =>
@@ -90,12 +91,25 @@ export function useReading(
 	}, [state]);
 	const files = useRef(new Map<string, File>());
 	const urls = useRef(new Set<string>());
+	const menu = useRef(catalog);
+	menu.current = catalog;
+	/** 行を追加した後に、確認の画面での位置を決める。登録済みの料理を読み込む前は、読み込んだ後に決める */
+	const arrange = useCallback(
+		(rows: readonly DraftRow[], isArranging = false): DraftRow[] =>
+			menu.current ? placeRows(rows, menu.current, isArranging) : [...rows],
+		[],
+	);
 	const registered = useMemo(
 		() => (catalog ? registeredRows(catalog.items, catalog.sections) : []),
-		// 読み取りの途中で一覧が新しくなっても、確認済みの重複を再度確認の対象に戻さない
+		// 読み取りの途中で一覧が新しくなっても、確認済みの価格を再度確認の対象に戻さない
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[catalog === undefined],
 	);
+	useEffect(() => {
+		// 残しておいた行は、現在の登録済みの料理と比べ直す
+		if (catalog) setState((now) => (now.rows.length === 0 ? now : { ...now, rows: arrange(now.rows) }));
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [catalog === undefined]);
 	useEffect(() => {
 		const made = urls.current;
 		return () => made.forEach((url) => URL.revokeObjectURL(url));
@@ -144,7 +158,17 @@ export function useReading(
 							return {
 								isSample: now.isSample || result.isSample,
 								// 先に終わった写真から入るため、追加した順に並べ直す
-								rows: [...others, ...added.map((row) => toDraftRow(row))].sort((a, b) => a.page - b.page),
+								rows: arrange(
+									[
+										...others,
+										...added.map((row, index) =>
+											toDraftRow(row, {
+												isTaxStated:
+													result.reading.isTaxIncluded !== null || result.reading.items[index].priceWithTax !== null,
+											}),
+										),
+									].sort((a, b) => a.page - b.page),
+								),
 								sources: now.sources.map((one) =>
 									one.id === id
 										? {
@@ -174,7 +198,7 @@ export function useReading(
 			};
 			await Promise.all(Array.from({ length: PARALLEL }, work));
 		},
-		[failure, patch, registered, store.id, t],
+		[arrange, failure, patch, registered, store.id, t],
 	);
 
 	const addPhotos = (chosen: readonly PhotoInput[], overLimit = 0) => {
@@ -223,13 +247,28 @@ export function useReading(
 		};
 		setDropped(0);
 		if (rows.length > 0)
-			setState((now) => ({ ...now, sources: [...now.sources, source], rows: [...now.rows, ...rows] }));
+			setState((now) => ({ ...now, sources: [...now.sources, source], rows: arrange([...now.rows, ...rows]) }));
 		return rows.length;
 	};
 	const setRows = useCallback(
 		(update: (rows: readonly DraftRow[]) => DraftRow[]) => setState((now) => ({ ...now, rows: update(now.rows) })),
 		[],
 	);
+	/** 複数の行をまとめて変更し、確認の画面での位置を決め直す */
+	const setAllRows = (update: (row: DraftRow) => DraftRow) =>
+		setState((now) => ({ ...now, rows: arrange(now.rows.map(update), true) }));
+	/** 登録した行を除く。残した行がある場合は、確認を続けられるように読み取り元も残す */
+	const finish = (left: readonly DraftRow[]) => {
+		if (left.length === 0) return setState(EMPTY);
+		setState((now) => ({
+			...now,
+			sources: now.sources.map((source) => ({
+				...source,
+				itemCount: left.filter(({ page }) => page === source.page).length,
+			})),
+			rows: arrange(left, true),
+		}));
+	};
 	return {
 		...state,
 		dropped,
@@ -246,6 +285,8 @@ export function useReading(
 				rows: now.rows.filter((row) => row.page !== source.page),
 			})),
 		setRows,
+		setAllRows,
+		finish,
 		reset: () => {
 			files.current.clear();
 			setDropped(0);

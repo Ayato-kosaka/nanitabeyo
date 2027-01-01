@@ -5,7 +5,6 @@ import {
 	type ImportJob,
 	type ImportJobDetail,
 	type ImportPreview,
-	type ImportTarget,
 } from "@shared/contracts/imports";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router";
@@ -22,7 +21,7 @@ import { ImportHistory, JobResult, pollFor, RunningJob } from "./ImportJobs";
 import { importMessages, problemMessages } from "./messages";
 import { ImportReader } from "./reader";
 import { SourcePicker } from "./SourcePicker";
-import type { Answers, CheckedFile, FileReading, ImportColumn, ImportSource, OpenedFile } from "./tasks";
+import type { Answers, CheckedFile, FileReading, FileTarget, ImportColumn, ImportSource, OpenedFile } from "./tasks";
 
 const UPLOAD_TIMEOUT_MS = 180_000;
 const STEPS = ["columns", "fix", "confirm"] as const;
@@ -64,7 +63,7 @@ function Importer({ context, jobs }: { context: ImportContext; jobs: readonly Im
 	const { store } = useStore();
 	const { send, isBusy } = useStoreSend(store.id);
 	const reader = useImportReader();
-	const [target, setTarget] = useState<ImportTarget>("guests");
+	const [target, setTarget] = useState<FileTarget>("guests");
 	const [draft, setDraft] = useState<Draft | null>(null);
 	const [checked, setChecked] = useState<CheckedFile | null>(null);
 	const [preview, setPreview] = useState<{ id: string; data: ImportPreview; choices: Choices } | null>(null);
@@ -73,7 +72,7 @@ function Importer({ context, jobs }: { context: ImportContext; jobs: readonly Im
 	const [startedId, setStartedId] = useState<string | null>(null);
 	const [isQuitting, setIsQuitting] = useState(false);
 	/** 送信済みのファイル。同じファイルなら送り直さない */
-	const uploaded = useRef<{ source: ImportSource; target: ImportTarget; id: string } | null>(null);
+	const uploaded = useRef<{ source: ImportSource; target: FileTarget; id: string } | null>(null);
 	const step = draft?.step ?? null;
 	const header = useRef<HTMLElement>(null);
 	useEffect(() => {
@@ -84,7 +83,7 @@ function Importer({ context, jobs }: { context: ImportContext; jobs: readonly Im
 	const active = jobs.find(({ status }) => status === "running" || status === "failed");
 	const finished = jobs.find(({ id, status }) => id === startedId && status === "done");
 
-	const open = async (source: ImportSource, kind: ImportTarget, reading: FileReading = {}) => {
+	const open = async (source: ImportSource, kind: FileTarget, reading: FileReading = {}) => {
 		setIsReading(true);
 		setError(null);
 		try {
@@ -98,7 +97,7 @@ function Importer({ context, jobs }: { context: ImportContext; jobs: readonly Im
 				file: result.file,
 				columns: result.file.columns,
 				edits: {},
-				answers: { defaultStartMinute: context.defaultStartMinute, priceIncludesTax: null },
+				answers: { defaultStartMinute: context.defaultStartMinute },
 				step: "columns",
 			});
 		} catch {
@@ -208,7 +207,6 @@ function Importer({ context, jobs }: { context: ImportContext; jobs: readonly Im
 					<RunningJob job={active} />
 				) : (
 					<SourcePicker
-						context={context}
 						target={target}
 						onTargetChange={setTarget}
 						onPick={(source) => void open(source, target)}
@@ -220,7 +218,6 @@ function Importer({ context, jobs }: { context: ImportContext; jobs: readonly Im
 			</>
 		);
 	const at = STEPS.indexOf(draft.step);
-	const needsTax = target === "menus" && draft.answers.priceIncludesTax === null && checked?.needsTaxAnswer === true;
 	return (
 		<>
 			<header ref={header} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -290,11 +287,7 @@ function Importer({ context, jobs }: { context: ImportContext; jobs: readonly Im
 					</Button>
 				)}
 				{draft.step === "fix" && (
-					<Button
-						variant="primary"
-						isBusy={isBusy}
-						disabledReason={needsTax ? t("taxNeeded") : null}
-						onClick={() => void confirm()}>
+					<Button variant="primary" isBusy={isBusy} onClick={() => void confirm()}>
 						{isBusy ? t("checking") : t("next")}
 					</Button>
 				)}

@@ -118,13 +118,13 @@ export function SourceInput({ reading, tax }: { reading: Reading; tax: TaxToday 
 	};
 	const paste = () => {
 		if (text.trim() === "") return setTextError(t("textEmpty"));
+		const names = new Set(reading.sources.map(({ label }) => label));
+		let name = t("textName");
+		for (let n = 2; names.has(name); n += 1) name = t("textNameMore", { n });
 		const table = openPastedTable(text);
 		if (table) {
-			setTables((all) => [
-				...all,
-				{ id: crypto.randomUUID(), name: t("textName"), sheets: [], content: text, opened: table },
-			]);
-		} else if (addText(t("textName"), text) === 0) return setTextError(t("textNone"));
+			setTables((all) => [...all, { id: crypto.randomUUID(), name, sheets: [], content: text, opened: table }]);
+		} else if (addText(name, text) === 0) return setTextError(t("textNone"));
 		setTextError(null);
 		setText("");
 		setIsTextOpen(false);

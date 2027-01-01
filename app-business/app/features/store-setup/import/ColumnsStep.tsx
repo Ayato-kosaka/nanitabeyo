@@ -1,14 +1,21 @@
 import { TABLE_ENCODINGS, type ImportKind, type TableEncoding } from "@shared/domain/import";
-import { IMPORT_TARGETS, type ImportTarget } from "@shared/contracts/imports";
 import { useT } from "../../../lib/i18n";
-import { Badge, Button, Field, List, Notice, Section, Select } from "../../../ui";
+import { useStore } from "../../../lib/store";
+import { Badge, Button, Field, LinkButton, List, Notice, Section, Select } from "../../../ui";
 import { encodingMessages, importMessages, targetMessages } from "./messages";
-import { fieldOptions, type FileReading, type ImportColumn, type OpenedFile } from "./tasks";
+import {
+	FILE_TARGETS,
+	fieldOptions,
+	type FileReading,
+	type FileTarget,
+	type ImportColumn,
+	type OpenedFile,
+} from "./tasks";
 
 const NOT_IMPORTED = "-";
 const HEADER_ROWS = 10;
-const isTarget = (kind: ImportKind | null): kind is ImportTarget =>
-	(IMPORT_TARGETS as readonly (string | null)[]).includes(kind);
+const isTarget = (kind: ImportKind | null): kind is FileTarget =>
+	(FILE_TARGETS as readonly (string | null)[]).includes(kind);
 
 /** 列 → 項目。1 つの項目に割り当てられる列は 1 つなので、移したら元の列を外す（メモへの追記だけは何列でもよい） */
 export function assignField(
@@ -33,7 +40,7 @@ export function ColumnsStep({
 	onReadingChange,
 	onTargetChange,
 }: {
-	target: ImportTarget;
+	target: FileTarget;
 	file: OpenedFile;
 	columns: readonly ImportColumn[];
 	missing: readonly (readonly string[])[];
@@ -41,10 +48,11 @@ export function ColumnsStep({
 	isPasted: boolean;
 	onColumnsChange: (columns: readonly ImportColumn[]) => void;
 	onReadingChange: (reading: FileReading) => void;
-	onTargetChange: (target: ImportTarget) => void;
+	onTargetChange: (target: FileTarget) => void;
 }) {
 	const t = useT(importMessages);
 	const nameOf = useT(targetMessages);
+	const { store } = useStore();
 	const encodingOf = useT(encodingMessages);
 	const fields = fieldOptions(target);
 	const labels = new Map(fields.map(({ id, label }) => [id, label]));
@@ -66,6 +74,11 @@ export function ColumnsStep({
 							<Button onClick={() => onTargetChange(other)}>{t("otherKindAction", { target: nameOf(other) })}</Button>
 						}>
 						{t("otherKind", { target: nameOf(other) })}
+					</Notice>
+				)}
+				{file.guessedKind === "menus" && (
+					<Notice tone="warn" action={<LinkButton to={`/app/${store.id}/menus/import`}>{t("menuLink")}</LinkButton>}>
+						{t("menuFile")}
 					</Notice>
 				)}
 				{file.brokenChars > 0 && <Notice tone="warn">{t("broken", { count: file.brokenChars })}</Notice>}

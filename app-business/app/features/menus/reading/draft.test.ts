@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmRow, editRow, isWaiting, sectionsOf, toDraftRow, toNewItems } from "./draft";
+import { confirmRow, editRow, isWaiting, lacksDinner, priceKeyOf, recordOf, toDraftRow, withSlots } from "./draft";
 
 const row = (part: Partial<Parameters<typeof toDraftRow>[0]> = {}, read?: Parameters<typeof toDraftRow>[1]) =>
 	toDraftRow(
@@ -31,39 +31,56 @@ describe("読み取った行の確認", () => {
 		expect(editRow(row(), { section: "串" }).issues).toHaveLength(2);
 	});
 	it("確認した行は «確認が必要» の一覧に残る", () => {
-		expect(confirmRow(row())).toMatchObject({ issues: [], isDoubted: true });
+		expect(confirmRow({ ...row(), place: "check" })).toMatchObject({ issues: [], place: "check" });
 	});
 	it("表の注意は、その項目を修正するか、確定すると終わる", () => {
 		const notes = [{ field: "is_alcohol", code: "alcohol_guessed", before: "ハイボール" }] as const;
 		const read = row({ issues: [] }, { notes });
-		expect(read.isDoubted).toBe(true);
+		expect(isWaiting(read)).toBe(true);
 		expect(isWaiting(editRow(read, { price: 480 }))).toBe(true);
 		expect(isWaiting(confirmRow(read))).toBe(false);
 	});
 });
 
-describe("登録する料理", () => {
-	it("見出しを読み取った順に 1 つずつにし、料理に結び付ける。見出しの無い料理はそのまま", () => {
-		const rows = [row(), row({ id: "b", section: null }), row({ id: "c", section: " 焼き物 " })];
-		expect(sectionsOf(rows)).toEqual(["焼き物"]);
-		const items = toNewItems(rows, new Map([["焼き物", "s1"]]), false);
-		expect(items.map((item) => [item.id, item.sectionId])).toEqual([
-			["a", "s1"],
-			["b", null],
-			["c", "s1"],
-		]);
+describe("読み取り元に書かれていた項目", () => {
+	it("写真・文章では、書かれていた項目だけを登録済みの料理と比べる", () => {
+		expect(row({ section: null }).fields).toEqual(["name", "price"]);
+		expect(row({ description: "塩", lunchPrice: 580, servingSlots: ["dinner"], priceNote: "1本" }).fields).toEqual(
+			expect.arrayContaining(["section", "description", "lunch_price", "serving_slots", "price_note"]),
+		);
 	});
-	it("税の区分と金額を、読み取ったまま渡す", () => {
-		expect(toNewItems([row()], new Map(), false)[0]).toMatchObject({ priceAmount: 2200, priceIncludesTax: false });
+	it("読み取れなかった価格は、入力するまで «書かれていない» と区別する", () => {
+		const missing = row({ price: null, issues: ["price_missing"] });
+		expect(missing.unread).toEqual(["price"]);
+		expect(editRow(missing, { price: 580 }).unread).toEqual([]);
 	});
-	it("公開するのは、料理の種類を店舗が確定した料理だけ", () => {
-		const decided = { ...row({ id: "b" }), category: { id: "Q1", name: "焼き鳥" } };
-		const published = (isPublishing: boolean) =>
-			toNewItems([row(), decided], new Map(), isPublishing).map((item) => [item.dishCategoryId, item.isPublished]);
-		expect(published(true)).toEqual([
-			[null, false],
-			["Q1", true],
-		]);
-		expect(published(false).map(([, isPublished]) => isPublished)).toEqual([false, false]);
+	it("時間帯をまとめて終日に戻すと、時間帯の指定を外した状態になる。1 行ずつの変更では、終日も指定とする", () => {
+		const lunch = withSlots(row(), ["lunch"]);
+		expect(lunch.fields).toContain("serving_slots");
+		expect(withSlots(lunch, []).fields).not.toContain("serving_slots");
+		expect(editRow(lunch, { servingSlots: [] }).fields).toContain("serving_slots");
+	});
+	it("料理名を変更すると、比べる料理が変わるため、選択した扱いを取り消す", () => {
+		const chosen = { ...row(), choice: "update" as const };
+		expect(editRow(chosen, { price: 220 }).choice).toBe("update");
+		expect(editRow(chosen, { name: "ねぎま" }).choice).toBeNull();
+	});
+});
+
+describe("ランチとディナーの価格", () => {
+	const both = row({ price: 680, lunchPrice: 580 });
+	it("時間帯を変更しても、読み取った価格を失わない。ランチのみの料理では、ランチの価格を登録する", () => {
+		const lunch = withSlots(both, ["lunch"]);
+		expect(priceKeyOf(lunch)).toBe("lunchPrice");
+		expect(recordOf(lunch, null)).toMatchObject({ priceAmount: 580, lunchPriceAmount: null });
+		expect(recordOf(withSlots(both, ["dinner"]), null)).toMatchObject({ priceAmount: 680, lunchPriceAmount: null });
+		expect(recordOf(withSlots(lunch, []), null)).toMatchObject({ priceAmount: 680, lunchPriceAmount: 580 });
+	});
+	it("ランチの価格だけがある料理は、ディナーの価格を入力するまで登録できない", () => {
+		expect(lacksDinner(row({ price: null, lunchPrice: 580 }))).toBe(true);
+		expect(lacksDinner(row({ price: null, lunchPrice: 580, servingSlots: ["lunch"] }))).toBe(false);
+	});
+	it("ランチとディナーが同じ価格なら、ランチの価格を別に登録しない", () => {
+		expect(recordOf(row({ price: 580, lunchPrice: 580 }), null).lunchPriceAmount).toBeNull();
 	});
 });

@@ -16,7 +16,7 @@ import {
 	type ReadError,
 	toColumnMap,
 } from "@shared/domain/import";
-import { MENU_LABELS, parsePastedMenu, type MenuLabel, type TaxToday } from "@shared/domain/menu";
+import { parsePastedMenu, type TaxToday } from "@shared/domain/menu";
 import { type ReadItem, toReadingRows } from "@shared/domain/menuReading";
 import { cutText } from "@shared/domain/storableText";
 import { toDraftRow, type DraftRow, type ExtraValues, type TableNote } from "./draft";
@@ -91,36 +91,20 @@ export function openPastedTable(text: string): OpenedTable | null {
 
 /** アレルギーは登録後に料理ごとに確認する。価格がない料理は、写真と同じ検査で確認を求める */
 const IGNORED_NOTES: readonly NoteCode[] = ["allergen_needs_confirm", "allergen_unknown", "price_missing"];
-const isMenuLabel = (label: string): label is MenuLabel => (MENU_LABELS as readonly string[]).includes(label);
-
-function extraOf(item: ImportedMenuItem): ExtraValues {
-	const labels = item.labels.filter(isMenuLabel);
-	const isAllergenConfirmed = item.allergenStatus !== "unchecked";
-	return {
-		...(item.takeoutPriceAmount === null ? {} : { takeoutPriceAmount: item.takeoutPriceAmount }),
-		...(item.deliveryPriceAmount === null ? {} : { deliveryPriceAmount: item.deliveryPriceAmount }),
-		...(labels.length > 0 ? { labels } : {}),
-		...(item.isSignature ? { isSignature: true } : {}),
-		...(item.nameEn || item.descriptionEn
-			? {
-					translations: {
-						en: {
-							...(item.nameEn ? { name: item.nameEn } : {}),
-							...(item.descriptionEn ? { description: item.descriptionEn } : {}),
-						},
-					},
-				}
-			: {}),
-		...(item.sizes.length > 0 ? { options: item.sizes.map((size) => ({ kind: "size" as const, ...size })) } : {}),
-		...(isAllergenConfirmed
-			? {
-					allergenStatus: item.allergenStatus,
-					allergens: [...item.allergens] as ExtraValues["allergens"],
-					mayContain: [...item.mayContain] as ExtraValues["mayContain"],
-				}
-			: {}),
-	};
-}
+const extraOf = (item: ImportedMenuItem): ExtraValues => ({
+	itemId: item.itemId,
+	nameEn: item.nameEn,
+	descriptionEn: item.descriptionEn,
+	takeoutPriceAmount: item.takeoutPriceAmount,
+	deliveryPriceAmount: item.deliveryPriceAmount,
+	labels: item.labels,
+	isSignature: item.isSignature,
+	sizes: item.sizes,
+	allergenStatus: item.allergenStatus,
+	allergens: item.allergens,
+	mayContain: item.mayContain,
+	isPublished: item.isPublished,
+});
 
 export type TableRows = {
 	/** 必須の項目（料理名）に割り当てた列がない */
@@ -156,12 +140,18 @@ export function rowsOfTable(
 		}),
 	);
 	const reading = { isTaxIncluded: null, problem: null, items };
+	const fields = map.columns.flatMap(({ field }) => field ?? []);
 	const rows = toReadingRows([{ page, reading }], tax, newId, known).map((row, index) => {
 		const { record, notes } = usable[index];
 		return toDraftRow(
 			{ ...row, isTaxIncluded: record.priceIncludesTax ?? true },
 			{
 				extra: extraOf(record),
+				fields,
+				unread: notes.flatMap(({ level, field, before, after }) =>
+					level === "check" && before !== "" && after === null ? field : [],
+				),
+				isTaxStated: record.priceIncludesTax !== null,
 				notes: notes.flatMap(({ level, field, code, before }): TableNote[] =>
 					level === "fixed" || IGNORED_NOTES.includes(code) ? [] : [{ field, code, before }],
 				),

@@ -1,10 +1,8 @@
 import {
 	convertGuests,
-	convertMenus,
 	convertReservations,
 	guessColumns,
 	guessKind,
-	type ImportedMenuItem,
 	IMPORT_FIELDS,
 	type ImportRow,
 	type ImportTable,
@@ -21,7 +19,20 @@ import {
 } from "@shared/domain/import";
 import type { ColumnMap, ImportKind } from "@shared/domain/import";
 import { cutText } from "@shared/domain/storableText";
-import type { ImportContext, ImportReadProblem, ImportTarget, PreviewImportInput } from "@shared/contracts/imports";
+import {
+	IMPORT_TARGETS,
+	type ImportContext,
+	type ImportReadProblem,
+	type ImportTarget,
+	type PreviewImportInput,
+} from "@shared/contracts/imports";
+
+/**
+ * この画面で取り込む内容。料理は、料理の一覧の «まとめて登録する»（menus/import）だけで登録する（#2378）。
+ * 料理の取り込みの API と、過去に取り込んだ料理の履歴・取り消しは、そのまま残す
+ */
+export type FileTarget = Exclude<ImportTarget, "menus">;
+export const FILE_TARGETS = IMPORT_TARGETS.filter((target): target is FileTarget => target !== "menus");
 
 export type ImportSource = { fileName: string; content: Uint8Array | string };
 export type FileReading = Pick<ReadOptions, "encoding" | "delimiter" | "headerRowNo">;
@@ -44,9 +55,9 @@ export type OpenedFile = {
 	unclosedQuoteRowNos: readonly number[];
 	brokenChars: number;
 };
-export type Answers = Pick<PreviewImportInput, "defaultStartMinute" | "priceIncludesTax">;
+export type Answers = Pick<PreviewImportInput, "defaultStartMinute">;
 export type CheckInput = {
-	kind: ImportTarget;
+	kind: FileTarget;
 	columns: readonly { index: number; field: string | null }[];
 	edits: RowEdits;
 	answers: Answers;
@@ -61,8 +72,6 @@ export type RowToFix = {
 export type CheckedFile = {
 	map: ColumnMap;
 	missing: readonly (readonly string[])[];
-	/** 価格はあるが、税込か税抜かがファイルに書かれていない */
-	needsTaxAnswer: boolean;
 	/** 登録する行。除外した行と、修正が必要な行を含まない */
 	ready: number;
 	summary: NoteSummary;
@@ -80,7 +89,7 @@ export class ImportSheet {
 
 	open(
 		content: Uint8Array | string,
-		kind: ImportTarget,
+		kind: FileTarget,
 		reading: FileReading,
 		saved: ColumnMap | null,
 	): { ok: true; file: OpenedFile } | { ok: false; problem: ImportReadProblem } {
@@ -121,7 +130,6 @@ export class ImportSheet {
 		return {
 			map,
 			missing,
-			needsTaxAnswer: kind === "menus" && rows.some(lacksTax),
 			ready: rows.filter(({ record, skipReason }) => record !== null && skipReason === null).length,
 			summary: summarizeNotes(rows),
 			rows: toFix.slice(0, MAX_ROWS).map((row) => ({
@@ -135,18 +143,13 @@ export class ImportSheet {
 
 	private convert(
 		map: ColumnMap,
-		kind: ImportTarget,
+		kind: FileTarget,
 		edits: RowEdits,
 		answers: Answers,
 		context: CheckInput["context"],
 	): readonly ImportRow<object>[] {
 		const table = this.table!;
 		if (kind === "guests") return convertGuests(table, map, { ...context, edits });
-		if (kind === "menus")
-			return convertMenus(table, map, {
-				priceIncludesTax: answers.priceIncludesTax ?? null,
-				edits,
-			});
 		return convertReservations(table, map, {
 			...context,
 			kind,
@@ -157,10 +160,6 @@ export class ImportSheet {
 	}
 }
 
-const lacksTax = ({ record }: ImportRow<object>) => {
-	const { priceAmount, priceIncludesTax } = (record ?? {}) as Partial<ImportedMenuItem>;
-	return typeof priceAmount === "number" && priceIncludesTax === null;
-};
 function samplesOf(table: ImportTable, index: number): string[] {
 	const samples: string[] = [];
 	for (const { cells } of table.rows) {
@@ -175,4 +174,4 @@ function titleOf(record: object | null): string {
 	return name ?? guestName ?? "";
 }
 
-export const fieldOptions = (kind: ImportTarget) => IMPORT_FIELDS[kind].map(({ id, label }) => ({ id, label }));
+export const fieldOptions = (kind: FileTarget) => IMPORT_FIELDS[kind].map(({ id, label }) => ({ id, label }));

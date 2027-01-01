@@ -93,8 +93,8 @@ export type MenuPlanInput = {
 
 type MenuField = keyof ImportedMenuItem & string;
 
-/** 項目 ← それを運ぶ列 */
-const COLUMNS: Readonly<Partial<Record<MenuField, readonly string[]>>> = {
+/** 項目 ← それを運ぶ列。画面は、読み取り元に無い項目を登録済みの値のまま残すために使う（app-business の reading/plan.ts） */
+export const MENU_COLUMNS: Readonly<Partial<Record<MenuField, readonly string[]>>> = {
 	sectionName: ["section"],
 	name: ["name"],
 	nameEn: ["name_en"],
@@ -132,7 +132,7 @@ type MenuRules = { -readonly [K in keyof FieldRules<ImportedMenuItem>]: FieldRul
 function rulesFor(map: ColumnMap): MenuRules {
 	const used = new Set(map.columns.map(({ field }) => field));
 	const rules: MenuRules = {};
-	for (const [field, columns] of Object.entries(COLUMNS) as [MenuField, readonly string[]][])
+	for (const [field, columns] of Object.entries(MENU_COLUMNS) as [MenuField, readonly string[]][])
 		if (columns.some((column) => used.has(column))) rules[field] = { how: "value", group: GROUPS[field] };
 	return rules;
 }
@@ -382,7 +382,7 @@ class MenuPlanner {
 			},
 			from,
 			notes,
-			COLUMNS,
+			MENU_COLUMNS,
 		);
 		if (isPartial) for (const field of FILLED) if (isEmptyValue(next[field])) Object.assign(next, pick(from, [field]));
 		const rules = { ...this.rules };
