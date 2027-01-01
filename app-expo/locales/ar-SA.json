@@ -1832,7 +1832,6 @@
 		"noName": "بدون اسم",
 		"store": "المطعم",
 		"replyTo": "رد على {{name}}",
-		"deletedReply": "رد محذوف",
 		"reply": "رد",
 		"replyingTo": "الرد على {{name}}",
 		"placeholder": "اكتب تعليقًا",

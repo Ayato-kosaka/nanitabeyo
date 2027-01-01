@@ -1832,7 +1832,6 @@
 		"noName": "No name",
 		"store": "Restaurant",
 		"replyTo": "Reply to {{name}}",
-		"deletedReply": "Deleted reply",
 		"reply": "Reply",
 		"replyingTo": "Replying to {{name}}",
 		"placeholder": "Write a comment",

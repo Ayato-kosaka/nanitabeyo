@@ -1832,7 +1832,6 @@
 		"noName": "未设置名称",
 		"store": "店铺",
 		"replyTo": "回复{{name}}",
-		"deletedReply": "已删除的回复",
 		"reply": "回复",
 		"replyingTo": "正在回复{{name}}",
 		"placeholder": "输入评论",

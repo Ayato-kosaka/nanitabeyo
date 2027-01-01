@@ -345,6 +345,17 @@ describe("返信・削除・ブロック", () => {
 		expect(shownIds()).toEqual(["c1", "c2", "c3"]);
 	});
 
+	it("表示できない返信先の位置に、削除されたとは書かない。ブロックでも表示されなくなるため", async () => {
+		saved = [comment(1), comment(2), comment(3, { replyTo: { id: "c2", isAvailable: true } })];
+		await render();
+		expect(find("review-comment-missing")).toBeUndefined();
+		await press("review-comment-more-c2");
+		await press("review-comment-menu-block");
+		expect(shownIds()).toEqual(["c1", "c3"]);
+		const [text] = find("review-comment-missing").findAll((node) => (node.type as unknown) === "Text");
+		expect(text.props.children).toBe("ReviewComments.unavailable");
+	});
+
 	it("レビューを書いた人をブロックしたら、画面を閉じて、後ろの画面で伝える", async () => {
 		await render();
 		await press("review-comments-target-more");

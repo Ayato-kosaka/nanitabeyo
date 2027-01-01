@@ -1832,7 +1832,6 @@
 		"noName": "名前未設定",
 		"store": "店舗",
 		"replyTo": "{{name}}さんへの返信",
-		"deletedReply": "削除された返信",
 		"reply": "返信",
 		"replyingTo": "{{name}}さんに返信",
 		"placeholder": "コメントを入力",

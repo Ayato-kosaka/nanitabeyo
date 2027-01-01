@@ -92,13 +92,16 @@ export function CommentItem({ comment, isReply, replyToName, isFocused, onReply,
 	);
 }
 
-/** 返信先が表示されていない返信の、返信先の位置 */
+/**
+ * 返信先が表示されていない返信の、返信先の位置。
+ * 削除とブロックのどちらであるかは書かない。API の応答からは区別できず、ブロックされた人に、ブロックされたことを伝えないため
+ */
 export function MissingComment() {
 	const styles = useThemedStyles(createStyles);
 	const { locale } = useLocale();
 	return (
-		<View style={styles.row}>
-			<Text {...localeTextProps(locale, styles.missing)}>{i18n.t("ReviewComments.deletedReply")}</Text>
+		<View style={styles.row} testID="review-comment-missing">
+			<Text {...localeTextProps(locale, styles.missing)}>{i18n.t("ReviewComments.unavailable")}</Text>
 		</View>
 	);
 }

@@ -1832,7 +1832,6 @@
 		"noName": "Sin nombre",
 		"store": "Restaurante",
 		"replyTo": "Respuesta a {{name}}",
-		"deletedReply": "Respuesta eliminada",
 		"reply": "Responder",
 		"replyingTo": "Respondiendo a {{name}}",
 		"placeholder": "Escribe un comentario",

@@ -1832,7 +1832,6 @@
 		"noName": "이름 없음",
 		"store": "매장",
 		"replyTo": "{{name}}님에게 남긴 답글",
-		"deletedReply": "삭제된 답글",
 		"reply": "답글",
 		"replyingTo": "{{name}}님에게 답글",
 		"placeholder": "댓글 입력",
