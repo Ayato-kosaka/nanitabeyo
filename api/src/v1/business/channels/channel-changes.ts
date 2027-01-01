@@ -86,15 +86,16 @@ export type Written = {
  * サイトの姿は、前の通知か、その後に届いた店の変更である。店が送った人数が次の通知に載って戻っても、客の変更ではない。
  * 店が直した項目は、直した後に客が変えたときだけ上書きする。
  * 途中で変わって元に戻ったものも «変わった» に数える（2 名 → 1 名 → 2 名の最後の 2 名を、落とさない）。
- * 入れるのは、客が最後に変えた値が、最後の通知にも載っているときだけ。違っていれば、載っているのは後から届いた店の値である。
+ * 入れるのは、項目ごとに、客が最後に変えた値。最後の通知に違う値が載っていれば、それは後から届いた店の値である。
+ * 店がその修正を元に戻した後に、載っている値のほうを入れると、店が取り消した値が戻り、客の変更は消える。
  *
- * @param notices 新しい版から順。先頭が、台帳に入れる姿
+ * @param notices 新しい版から順
  * @param history 書いた順
  * @param sent 新しい版から順
  * @param toldAt この時刻までに届いた通知は、値が決まった時点によらず数えない
  */
 export function changesOf(
-  notices: readonly [Notice, ...Notice[]],
+  notices: readonly Notice[],
   history: readonly Written[],
   row: reservations & {
     reservation_courses: { course_id: string | null; quantity: number }[];
@@ -104,7 +105,6 @@ export function changesOf(
     toldAt = -Infinity,
   }: { sent?: readonly Sent[]; toldAt?: number } = {},
 ): ReservationChanges | null {
-  const [{ wish: next }] = notices;
   const current: Wish = {
     startMs: row.start_at.getTime(),
     partySize: row.party_size,
@@ -123,32 +123,28 @@ export function changesOf(
     guestRequest: row.guest_request,
   };
   const steps = stepsOf(notices, sent);
-  const hasMoved = (key: keyof Wish) => {
+  /** 客が最後に変えた値。台帳に入れるものが無ければ undefined */
+  const wanted = (key: keyof Wish) => {
     const last = steps.findLastIndex(
       ({ wish, before }) =>
         !before.some((held) => isSame(held[key], wish[key])),
     );
-    if (last < 0 || !isSame(steps[last].wish[key], next[key])) return false;
-    const { at, isListed } = steps[last];
-    if (at <= toldAt) return false;
+    if (last < 0) return undefined;
+    const { wish, at, isListed } = steps[last];
+    if (at <= toldAt || isSame(wish[key], current[key])) return undefined;
     const settled = settledOf(history, key);
-    if (!settled || at > settled.at) return true;
-    if (!isListed || !settled.isMedia) return false;
+    if (!settled || at > settled.at) return wish[key];
+    if (!isListed || !settled.isMedia) return undefined;
     // 一覧を待つ間に前の通知を台帳に入れると、その時刻は一覧を頼んだ時刻より後になる。時刻ではなく、版の順で比べる
-    const taken = steps.findLastIndex(({ wish }) =>
-      isSame(wish[key], current[key]),
+    const taken = steps.findLastIndex((step) =>
+      isSame(step.wish[key], current[key]),
     );
-    return 0 <= taken && taken < last;
+    return 0 <= taken && taken < last ? wish[key] : undefined;
   };
-  const changed = (Object.keys(next) as (keyof Wish)[]).filter(
-    (key) =>
-      next[key] !== undefined &&
-      !isSame(next[key], current[key]) &&
-      hasMoved(key),
-  );
-  return changed.length === 0
-    ? null
-    : Object.fromEntries(changed.map((key) => [key, next[key]]));
+  const changed = (Object.keys(current) as (keyof Wish)[])
+    .map((key) => [key, wanted(key)] as const)
+    .filter(([, value]) => value !== undefined);
+  return changed.length === 0 ? null : Object.fromEntries(changed);
 }
 
 /**

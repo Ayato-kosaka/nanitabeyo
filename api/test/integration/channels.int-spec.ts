@@ -804,15 +804,30 @@ describe('店の修正とサイトの変更が重なる', () => {
       expect(await results()).toEqual(['processed', 'processed']);
     });
 
-    it('サイトへ届いていた店の人数が次の通知に載って戻っても、客の人数に数えない', async () => {
-      await settle();
-      await submit({ type: 'batch.undo', batchId });
-      await receive({ version: 3, adults: 4, memo: '窓側で' });
-      await settle();
-      const { party_size: partySize, guest_request: request } = await find();
-      expect(request).toBe('窓側で');
-      expect(partySize).not.toBe(4);
-    });
+    it.each(['通知の前', '通知の後'])(
+      'サイトへ届いていた店の人数が次の通知に載って戻っても、客が最後に変えた人数になる（元に戻すのは%s）',
+      async (when) => {
+        const push = jest.spyOn(api.get(PracticeSiteAdapter), 'pushStatus');
+        await settle();
+        const undo = () => submit({ type: 'batch.undo', batchId });
+        if (when === '通知の前') await undo();
+        await receive({ version: 3, adults: 4, memo: '窓側で' });
+        if (when === '通知の後') {
+          // 店が元に戻すまでは、店の人数が残る
+          expect(await find()).toMatchObject({
+            party_size: 4,
+            guest_request: '窓側で',
+          });
+          await undo();
+        }
+        await settle();
+        expect(await find()).toMatchObject({
+          party_size: 3,
+          guest_request: '窓側で',
+        });
+        expect(push.mock.calls.at(-1)?.[1]).toMatchObject({ partySize: 3 });
+      },
+    );
   });
 
   it('切れていた端末の修正が後から届いても、押した時刻より後のサイトの変更を残す', async () => {

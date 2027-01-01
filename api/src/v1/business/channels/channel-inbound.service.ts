@@ -481,26 +481,26 @@ export class ChannelInboundService implements OnModuleInit {
     };
   }
 
-  /** 客がサイトで変えた項目のうち、台帳とまだ違うもの。`seen` の先頭は、予約の内容が残っている通知 */
+  /** 客がサイトで変えた項目のうち、台帳とまだ違うもの */
   private async changesFrom(
     db: Tx,
     connection: channel_connections,
     target: Parameters<typeof changesOf>[2],
-    [latest, ...earlier]: readonly Seen[],
+    seen: readonly Seen[],
     toldAt?: number,
   ): Promise<ReservationChanges | null> {
     const mapped = await this.links.allMappings(connection, db);
-    const toNotice = ({ booking, at, isListed }: Seen): Notice => ({
-      wish: wishOf(booking, mapped),
-      at,
-      isListed,
-    });
-    return changesOf(
-      [toNotice(latest), ...earlier.filter(isReadable).map(toNotice)],
-      await this.historyOf(db, target.id),
-      target,
-      { sent: await this.sentOf(db, connection, target.external_id!), toldAt },
+    const notices = seen.filter(isReadable).map(
+      ({ booking, at, isListed }): Notice => ({
+        wish: wishOf(booking, mapped),
+        at,
+        isListed,
+      }),
     );
+    return changesOf(notices, await this.historyOf(db, target.id), target, {
+      sent: await this.sentOf(db, connection, target.external_id!),
+      toldAt,
+    });
   }
 
   /** この予約についてサイトから届いた姿の全部。新しい版から順。つなぎ直す前の接続で届いたものも入る */

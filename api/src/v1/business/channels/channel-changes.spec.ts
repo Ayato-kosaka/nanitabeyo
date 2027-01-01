@@ -281,7 +281,7 @@ describe('サイトの側で変わった項目', () => {
       ).toEqual({ guestRequest: '窓側' });
     });
 
-    it('店が元に戻した後も、載って戻った店の人数を、その前の客の変更と取り違えない', () => {
+    it('店が元に戻した後は、載って戻った店の人数ではなく、客が最後に変えた人数を入れる', () => {
       const undone = [
         created(2),
         wrote(12, 'partySize', 2, 4),
@@ -291,12 +291,20 @@ describe('サイトの側で変わった項目', () => {
       const sentLater = { sent: [sent(13, 14, 4)] };
       expect(
         changesOf([notice(20, memo), ...earlier], undone, row(2), sentLater),
+      ).toEqual({ partySize: 3, guestRequest: '窓側' });
+      // 客が人数を変えていなければ、店の人数を客の人数として入れない
+      expect(
+        changesOf([notice(20, memo), notice(1)], undone, row(2), sentLater),
       ).toEqual({ guestRequest: '窓側' });
-      // 客がもう一度 3 名にしていれば、入れる
-      const again = notice(20, { partySize: 3 });
-      expect(changesOf([again, ...earlier], undone, row(2), sentLater)).toEqual(
-        { partySize: 3 },
-      );
+      // 店が元に戻さず、自分で直したのなら、店の人数が新しい
+      const corrected = [
+        created(2),
+        wrote(12, 'partySize', 2, 4),
+        wrote(18, 'partySize', 4, 2),
+      ];
+      expect(
+        changesOf([notice(20, memo), ...earlier], corrected, row(2), sentLater),
+      ).toEqual({ guestRequest: '窓側' });
     });
 
     it('通知より前に移した予約でも、送った人数と同じなら客の変更に数えない', () => {
