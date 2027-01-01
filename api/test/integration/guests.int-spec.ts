@@ -12,13 +12,19 @@ import type {
   BroadcastList,
   MessageList,
 } from '@shared/contracts/messaging';
+import type { ReservationChanges } from '@shared/domain/ledger/commands';
 import { PERSONAL_FIELDS } from '@shared/domain/ledger/types';
 import { addDays } from '@shared/domain/serviceDate';
 import { BusinessTransaction } from '../../src/core/business';
-import { OutboxDispatcher, PracticeStore } from '../../src/core/ledger';
+import {
+  LedgerWriter,
+  OutboxDispatcher,
+  PracticeStore,
+} from '../../src/core/ledger';
 import { GuestLinkerService } from '../../src/v1/business/guests/guest-linker.service';
 import { GuestRetentionService } from '../../src/v1/business/guests/guest-retention.service';
 import { ERASED_NAME } from '../../src/v1/business/guests/guest-eraser.service';
+import { GuestsRepository } from '../../src/v1/business/guests/guests.repository';
 import { startTestApi, type TestApi } from './support/api';
 import {
   createTestStore,
@@ -177,6 +183,371 @@ describe('予約と顧客の結び付け', () => {
     expect(ids[0]).not.toBeNull();
     expect(ids[1]).toBe(ids[0]);
   });
+});
+
+// #2364 自動の処理が予約を読んでから書き込むまでの間に、担当者が同じ予約を保存する
+describe('結び付けの途中で、店が予約と顧客を直す', () => {
+  afterEach(() => jest.restoreAllMocks());
+  /** 自動の処理が予約に書き込む直前に、1 回だけ `work` を行う */
+  const beforeLink = (work: () => Promise<unknown>) => {
+    const writer = api.get(LedgerWriter);
+    const write = writer.write.bind(writer);
+    let isDone = false;
+    jest.spyOn(writer, 'write').mockImplementation(async (input) => {
+      const { actor } = input;
+      if (!isDone && actor?.kind === 'system' && actor.job === 'guest_link') {
+        isDone = true;
+        await work();
+      }
+      return write(input);
+    });
+    return () => isDone;
+  };
+  /** 送信の終わりは待たない（自動の処理の途中から呼ぶため） */
+  const save = async (command: Parameters<TestStore['mutation']>[0]) => {
+    const reply = await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(command),
+    );
+    expect(reply.data.results[0].reason).toBeNull();
+  };
+  const choose = (id: string, changes: object) =>
+    save({ type: 'reservation.update', id, changes });
+  /** 画面と同じ形の保存。登録した直後の画面（結び付けの前の版と値）で、`occurredMs` に押した */
+  const press = async (
+    id: string,
+    changes: ReservationChanges,
+    values: ReservationChanges,
+    occurredMs = Date.now(),
+  ) => {
+    const reply = await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(
+        {
+          type: 'reservation.update',
+          id,
+          changes,
+          base: { lockNo: 0, values },
+        },
+        { occurredMs },
+      ),
+    );
+    return reply.data.results[0];
+  };
+  const CALLER = { guestName: '山田 花子', guestPhoneE164: '+819000000000' };
+  const visitsOf = async (id: string) => {
+    const { data } = await store.manager.call<GuestVisits>(
+      'get',
+      store.path(`/guests/${id}/visits`),
+    );
+    return data.items.map(({ reservationId }) => reservationId);
+  };
+
+  it('担当者が選んだ顧客のまま残り、予約のアレルギーと同意も、選んだ顧客だけに付く', async () => {
+    const caller = await addGuest({
+      name: '山田 花子',
+      phoneE164: '+819000000000',
+    });
+    const chosen = await addGuest({
+      name: '見本 一郎',
+      phoneE164: '+819011113333',
+    });
+    const command = store.newReservation({
+      details: { ...CALLER, allergies: ['えび'] },
+    });
+    const isMixed = beforeLink(async () => {
+      await api.db.guest_consents.create({
+        data: {
+          store_id: store.storeId,
+          reservation_id: command.id,
+          kind: 'marketing',
+          version: '1',
+          is_granted: true,
+          channel: 'web',
+        },
+      });
+      await choose(command.id, { guestId: chosen.id });
+    });
+    await save(command);
+    await settle();
+    expect(isMixed()).toBe(true);
+
+    expect(await guestOf(command.id)).toBe(chosen.id);
+    expect(await visitsOf(chosen.id)).toEqual([command.id]);
+    expect(await visitsOf(caller.id)).toEqual([]);
+    expect((await detail(chosen.id)).data).toMatchObject({
+      allergies: ['えび'],
+      marketingOptIn: true,
+    });
+    expect((await detail(caller.id)).data).toMatchObject({
+      allergies: [],
+      marketingOptIn: false,
+    });
+  });
+
+  it('顧客の決まっていた予約で、担当者が別の顧客に替えても、前の顧客には何も足さない', async () => {
+    const before = await addGuest({
+      name: '山田 花子',
+      phoneE164: '+819000000000',
+    });
+    const after = await addGuest({
+      name: '見本 一郎',
+      phoneE164: '+819011113333',
+    });
+    const command = store.newReservation({ details: CALLER });
+    await save(command);
+    await settle();
+    expect(await guestOf(command.id)).toBe(before.id);
+    await api.db.reservations.update({
+      where: { id: command.id },
+      data: { allergies: ['えび'] },
+    });
+    const transaction = api.get(BusinessTransaction);
+    const run = transaction.run.bind(transaction);
+    // 自動の処理が予約を読んだ後、書き込みを始める直前に、店が保存する
+    const spy = jest
+      .spyOn(transaction, 'run')
+      .mockImplementationOnce(async (work, options) => {
+        await choose(command.id, { guestId: after.id });
+        return run(work, options);
+      });
+    await api.get(GuestLinkerService).link(command.id);
+    expect(spy).toHaveBeenCalled();
+    await settle();
+    expect(await guestOf(command.id)).toBe(after.id);
+    expect((await detail(before.id)).data.allergies).toEqual([]);
+    expect((await detail(after.id)).data.allergies).toEqual(['えび']);
+  });
+
+  it('誤登録として消した予約からは顧客を作らない。元に戻したら結び付ける', async () => {
+    const command = store.newReservation({ details: CALLER });
+    const removal = store.mutation({
+      type: 'reservation.action',
+      id: command.id,
+      action: 'delete',
+    });
+    const isMixed = beforeLink(async () => {
+      const { data } = await store.manager.call(
+        'post',
+        store.path('/mutations'),
+        removal,
+      );
+      expect(data.results[0].reason).toBeNull();
+    });
+    await save(command);
+    await settle();
+    expect(isMixed()).toBe(true);
+    expect((await list()).data.items).toEqual([]);
+    const [{ mutationId: batchId }] = removal.mutations;
+    await store.manager.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation({ type: 'batch.undo', batchId }),
+    );
+    await settle();
+    expect(await guestOf(command.id)).not.toBeNull();
+    expect((await list()).data.items).toHaveLength(1);
+  });
+
+  it('初めての番号の予約でも、使わない顧客を一覧に増やさない', async () => {
+    const chosen = await addGuest();
+    const command = store.newReservation({ details: CALLER });
+    const isMixed = beforeLink(() =>
+      choose(command.id, { guestId: chosen.id }),
+    );
+    await save(command);
+    await settle();
+    expect(isMixed()).toBe(true);
+    expect(await guestOf(command.id)).toBe(chosen.id);
+    expect((await list()).data.items.map(({ id }) => id)).toEqual([chosen.id]);
+  });
+
+  it('聞き違えた電話番号を直した予約は、直した後の番号の顧客に付く', async () => {
+    const wrong = await addGuest({
+      name: '山田 花子',
+      phoneE164: '+819000000000',
+    });
+    const right = await addGuest({
+      name: '山田 花子',
+      phoneE164: '+819000000009',
+    });
+    const command = store.newReservation({ details: CALLER });
+    const isMixed = beforeLink(() =>
+      choose(command.id, { guestPhoneE164: '+819000000009' }),
+    );
+    await save(command);
+    await settle();
+    expect(isMixed()).toBe(true);
+    expect(await guestOf(command.id)).toBe(right.id);
+    expect(await visitsOf(wrong.id)).toEqual([]);
+  });
+
+  it('店が顧客に入れた電話番号を、予約の番号で上書きしない', async () => {
+    const email = 'hana@example.com';
+    const known = await addGuest({ name: '山田 花子', phoneE164: null, email });
+    const repository = api.get(GuestsRepository);
+    const findByContact = repository.findByContact.bind(repository);
+    const typed: string[] = [];
+    let isTyping = false;
+    // 自動の処理が顧客を探し終えるたびに、店が番号を入れ直す
+    jest
+      .spyOn(repository, 'findByContact')
+      .mockImplementation(async (...args) => {
+        const groups = await findByContact(...args);
+        // 店の操作の中でも、重複を調べるために呼ばれる
+        if (isTyping) return groups;
+        isTyping = true;
+        const phoneE164 = `+81901111000${typed.length}`;
+        const { lock_no: lockNo } = await api.db.guests.findUniqueOrThrow({
+          where: { id: known.id },
+        });
+        const saved = await store.manager.call(
+          'patch',
+          store.path(`/guests/${known.id}`),
+          { lockNo, phoneE164 },
+        );
+        expect(saved.status).toBe(200);
+        typed.push(phoneE164);
+        isTyping = false;
+        return groups;
+      });
+    const command = store.newReservation({
+      details: { ...CALLER, guestEmail: email },
+    });
+    await save(command);
+    await settle();
+    expect(typed.length).toBeGreaterThan(0);
+    expect(await guestOf(command.id)).toBe(known.id);
+    const row = await api.db.guests.findUniqueOrThrow({
+      where: { id: known.id },
+    });
+    expect(row.phone_e164).toBe(typed[typed.length - 1]);
+  });
+
+  // 押した保存がサーバーに届く前に、自動の処理が確定する
+  it.each([
+    ['すぐに届いた', 1],
+    ['切れていた端末から後で届いた', 60_000],
+  ])(
+    '自動の結び付けが先に確定しても、担当者が選んだ顧客になる（保存は%s）',
+    async (_, lateMs) => {
+      const caller = await addGuest({
+        name: '山田 花子',
+        phoneE164: '+819000000000',
+      });
+      const chosen = await addGuest({
+        name: '見本 一郎',
+        phoneE164: '+819011113333',
+        allergies: ['そば'],
+      });
+      const command = store.newReservation({ details: CALLER });
+      await save(command);
+      await settle();
+      expect(await guestOf(command.id)).toBe(caller.id);
+      const linked = await api.db.reservation_events.findFirstOrThrow({
+        where: { reservation_id: command.id, actor_name: 'guest_link' },
+      });
+      const result = await press(
+        command.id,
+        { guestId: chosen.id, guestName: '見本 一郎', allergies: ['そば'] },
+        { guestId: null, guestName: '山田 花子', allergies: [] },
+        linked.occurred_at.getTime() - lateMs,
+      );
+      await settle();
+      expect(result).toMatchObject({
+        outcome: 'merged',
+        code: 'fields_merged',
+      });
+      expect(await guestOf(command.id)).toBe(chosen.id);
+      expect(await visitsOf(chosen.id)).toEqual([command.id]);
+      expect(await visitsOf(caller.id)).toEqual([]);
+      expect((await detail(caller.id)).data.allergies).toEqual([]);
+      expect(
+        await api.db.inbox_items.count({
+          where: { store_id: store.storeId, kind: 'offline_conflict' },
+        }),
+      ).toBe(0);
+    },
+  );
+
+  // 替えた時刻によって結果が変わらないように、途中で替えたときと同じものを、選んだ顧客に足す
+  it('結び付けが終わった後に別の顧客へ替えても、予約のアレルギーが選んだ顧客に付く', async () => {
+    const chosen = await addGuest({
+      name: '見本 一郎',
+      phoneE164: '+819011113333',
+    });
+    const id = await book({ details: { ...CALLER, allergies: ['えび'] } });
+    expect(await guestOf(id)).not.toBe(chosen.id);
+    await choose(id, { guestId: chosen.id });
+    await settle();
+    expect(await guestOf(id)).toBe(chosen.id);
+    expect(await visitsOf(chosen.id)).toEqual([id]);
+    expect((await detail(chosen.id)).data.allergies).toEqual(['えび']);
+  });
+
+  it('やり直しても書けなかったときは、何が起きたかが分かる名前を送信の記録に残す', async () => {
+    const command = store.newReservation({ details: CALLER });
+    const writer = api.get(LedgerWriter);
+    const write = writer.write.bind(writer);
+    let memo = 0;
+    // 自動の処理が書き込む直前に、毎回、店が予約のメモを直す
+    const spy = jest
+      .spyOn(writer, 'write')
+      .mockImplementation(async (input) => {
+        const { actor } = input;
+        if (actor?.kind === 'system' && actor.job === 'guest_link') {
+          memo += 1;
+          await choose(command.id, { staffNote: `メモ ${memo}` });
+        }
+        return write(input);
+      });
+    await save(command);
+    await settle();
+    const failed = await api.db.outbox.findFirstOrThrow({
+      where: { store_id: store.storeId, topic: 'guest.link' },
+      orderBy: { id: 'desc' },
+    });
+    expect(failed).toMatchObject({
+      status: 'pending',
+      last_error: 'GuestLinkChanged',
+    });
+    // 店が直し終えれば、送信待ちの列のやり直しで結び付く
+    spy.mockRestore();
+    await api.db.outbox.update({
+      where: { id: failed.id },
+      data: { next_attempt_at: new Date() },
+    });
+    await settle();
+    expect(await guestOf(command.id)).not.toBeNull();
+  });
+
+  it.each([
+    ['画面と同じ形の', true],
+    ['直す前の値を送らない', false],
+  ])(
+    '登録の直後に%s保存を続けても、12 件すべてが選んだ顧客になる',
+    async (_, isScreen) => {
+      const chosen = await addGuest();
+      const commands = Array.from({ length: 12 }, (_, index) =>
+        store.newReservation({
+          startMs: store.at(index < 6 ? 17 : 19, 30),
+          details: { ...CALLER, guestPhoneE164: `+8190000001${10 + index}` },
+        }),
+      );
+      await Promise.all(
+        commands.map(async (command) => {
+          await save(command);
+          if (!isScreen) return choose(command.id, { guestId: chosen.id });
+          await press(command.id, { guestId: chosen.id }, { guestId: null });
+        }),
+      );
+      await settle();
+      const ids = await Promise.all(commands.map(({ id }) => guestOf(id)));
+      expect(ids).toEqual(commands.map(() => chosen.id));
+    },
+  );
 });
 
 describe('一覧と検索', () => {

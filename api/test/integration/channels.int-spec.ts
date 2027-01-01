@@ -7,6 +7,7 @@ import type {
   PracticeSite,
   PracticeSiteInput,
 } from '@shared/contracts/channels';
+import type { InboxList } from '@shared/contracts/inbox';
 import { BusinessTransaction } from '../../src/core/business';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
@@ -78,11 +79,14 @@ const events = async () =>
 const connectionId = async () => (await overview())!.id;
 const reservations = async (date = DATE) =>
   Object.values((await store.readLedger(date)).reservations);
-const submit = async (command: Parameters<TestStore['mutation']>[0]) => {
+const submit = async (
+  command: Parameters<TestStore['mutation']>[0],
+  serviceDate = DATE,
+) => {
   const reply = await store.manager.call(
     'post',
     store.path('/mutations'),
-    store.mutation(command),
+    store.mutation(command, { serviceDate }),
   );
   expect(reply.data.results[0].reason).toBeNull();
 };
@@ -225,6 +229,50 @@ describe('サイトから届いた予約', () => {
     });
     expect(await reservations(nextDay(DATE))).toMatchObject([
       { externalId: 'S-1', status: 'confirmed' },
+    ]);
+  });
+
+  // #2364 元の日に戻した時点では満席なので、卓の案内が 1 件出る。取り直した日で卓が決まれば、もう要らない
+  it('満席の日から別の日に取り直して卓が決まると、«空いている卓が無い» の案内は残らない', async () => {
+    const id = await connectionId();
+    const inbound = api.get(ChannelInboundService);
+    const openSeating = async () =>
+      (
+        await store.manager.call<InboxList>('get', store.path('/inbox'))
+      ).data.items.filter(({ kind }) => kind === 'overlap');
+    await inbound.receive(id, wire({ version: 1, adults: 4 }));
+    await inbound.receive(id, wire({ version: 2, state: 'CANCEL' }));
+    for (let i = 0; i < 2; i++) await book({ partySize: 4 });
+    const visit_at = new Date(store.at(18, 0, nextDay(DATE))).toISOString();
+    await inbound.receive(id, wire({ version: 3, adults: 4, visit_at }));
+    const [moved] = await reservations(nextDay(DATE));
+    expect(moved).toMatchObject({ externalId: 'S-1', isUnassigned: false });
+    expect(await openSeating()).toEqual([]);
+  });
+
+  it('取り直した日も満席なら、案内はその日の 1 件だけになる', async () => {
+    const id = await connectionId();
+    const inbound = api.get(ChannelInboundService);
+    await inbound.receive(id, wire({ version: 1, adults: 4 }));
+    await inbound.receive(id, wire({ version: 2, state: 'CANCEL' }));
+    for (let i = 0; i < 2; i++) await book({ partySize: 4 });
+    const startMs = store.at(18, 0, nextDay(DATE));
+    for (let i = 0; i < 2; i++)
+      await submit(
+        store.newReservation({ startMs, partySize: 4 }),
+        nextDay(DATE),
+      );
+    const visit_at = new Date(startMs).toISOString();
+    await inbound.receive(id, wire({ version: 3, adults: 4, visit_at }));
+    const moved = (await reservations(nextDay(DATE))).find(
+      ({ externalId }) => externalId === 'S-1',
+    );
+    expect(moved).toMatchObject({ startMs, isUnassigned: true });
+    const open = await api.db.inbox_items.findMany({
+      where: { store_id: store.storeId, kind: 'overlap', status: 'open' },
+    });
+    expect(open.map(({ payload }) => payload)).toEqual([
+      expect.objectContaining({ code: 'unassigned', startMs }),
     ]);
   });
 
