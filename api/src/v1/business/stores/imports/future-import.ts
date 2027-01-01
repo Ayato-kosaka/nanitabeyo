@@ -13,6 +13,7 @@ import {
   reconcileAll,
 } from '@shared/domain/ledger/merge';
 import type { LedgerState } from '@shared/domain/ledger/types';
+import type { Prisma } from '../../../../../../shared/prisma/client';
 import {
   type ActorContext,
   BusinessTransaction,
@@ -22,6 +23,7 @@ import { uuidFrom } from '../../../../core/business/content-hash';
 import { humanCodeFrom } from '../../../../core/business/secrets';
 import { LedgerRepository, LedgerWriter } from '../../../../core/ledger';
 import {
+  type Applied,
   createdIdOf,
   guestIdOf,
   type ImportStore,
@@ -41,6 +43,10 @@ import {
 
 export const IMPORT_ACTOR: ActorContext = { kind: 'system', job: 'import' };
 type Action = WriteAction<ImportedReservation>;
+type ResultRow = Prisma.import_rowsCreateManyInput;
+const saveRow = async (db: Tx, row: ResultRow): Promise<void> => {
+  await db.import_rows.createMany({ data: [row], skipDuplicates: true });
+};
 type Changes = Extract<
   LedgerCommand,
   { type: 'reservation.update' }
@@ -69,29 +75,19 @@ export class FutureImport implements ImportWriter {
   }
 
   private async applyOne(job: RunningJob, action: Action): Promise<void> {
-    const failure =
+    const row =
       action.type === 'create'
         ? await this.create(job, action)
         : action.type === 'update'
           ? await this.update(job, action)
-          : null;
+          : toRowData(job.id, action);
     // 台帳への登録は同じ番号で 2 回呼んでも 1 回しか効かないので、結果を後から残してよい。
     // 更新した行の結果は、更新と一緒に残してある
-    await this.transaction.db.import_rows.createMany({
-      data: [
-        failure
-          ? toFailedRow(job.id, action, failure)
-          : toRowData(job.id, action),
-      ],
-      skipDuplicates: true,
-    });
+    await saveRow(this.transaction.db, row);
   }
 
-  /** 断られたときは、その理由 */
-  private async create(
-    job: RunningJob,
-    action: Action,
-  ): Promise<string | null> {
+  /** 行の結果を返す */
+  private async create(job: RunningJob, action: Action): Promise<ResultRow> {
     const result = await this.writer.write({
       storeId: job.store.storeId,
       mutationId: uuidFrom('import', job.id, action.rowNo, 0),
@@ -102,29 +98,31 @@ export class FutureImport implements ImportWriter {
       isReplay: true,
     });
     return result.outcome === 'rejected'
-      ? (result.reason?.code ?? 'rejected')
-      : null;
+      ? toFailedRow(job.id, action, result.reason?.code ?? 'rejected')
+      : toRowData(job.id, action);
   }
 
   /**
    * 登録済みの予約の更新。確認の画面を開いた後に店舗が変更した項目は、上書きしない（#2393）。
-   * 何を更新したかは書き込みの中で決まるため、行の結果も同じトランザクションで残す
+   * 何を更新したかは書き込みの中で決まるため、行の結果も同じトランザクションで残す。断られた行も同じで、
+   * 更新しなかった項目を、断られた理由と一緒に残す
    */
   private async update(
     job: RunningJob,
     action: ReservationUpdate,
-  ): Promise<string | null> {
+  ): Promise<ResultRow> {
     const { targetId: id } = action;
     const [command] = toCommands(
       id,
       action.patch,
       guestIdOf(job, action.rowNo),
     );
-    if (!command) return null;
+    let row = toRowData(job.id, action);
+    if (!command) return row;
     const read = async (db: Tx) =>
       (await readReservations(db, job.store, { ids: [id] }))[0];
     const seen = await read(this.transaction.db);
-    let row = toRowData(job.id, action);
+    let kept: readonly string[] = [];
     const result = await this.writer.write({
       storeId: job.store.storeId,
       mutationId: uuidFrom('import', job.id, action.rowNo, 0),
@@ -138,34 +136,40 @@ export class FutureImport implements ImportWriter {
       actor: IMPORT_ACTOR,
       judge: async (tx, state, ctx) => {
         const now = await read(tx);
-        // 削除された予約は、台帳が断る
-        if (!now) return reconcile(state, command, ctx);
-        const left = await withoutStoreEdits(tx, this.ledger, job, action, now);
+        // 店舗が削除した予約は、台帳が断る
+        const left =
+          now && (await withoutStoreEdits(tx, this.ledger, job, action, now));
         // 取り消す行では、取り消しだけを行う。取り消せないときに、ほかの項目だけを変えない
         const isCancelKept =
-          action.patch.status === 'cancelled' && !left.patch.status;
-        const commands = isCancelKept
-          ? []
-          : toCommands(id, left.patch, left.guestId);
+          left && action.patch.status === 'cancelled' && !left.patch.status;
+        const commands = !left
+          ? [command]
+          : isCancelKept
+            ? []
+            : toCommands(id, left.patch, left.guestId);
+        const applied: Applied =
+          left && !isCancelKept
+            ? left.applied
+            : {
+                patch: {},
+                before: {},
+                kept: isCancelKept ? ['status'] : Object.keys(action.patch),
+              };
+        kept = applied.kept ?? [];
         const { reconciled, failure } = reconcileBoth(state, commands, ctx);
-        row = failure
-          ? toFailedRow(job.id, action, failure)
-          : toRowData(
-              job.id,
-              action,
-              isCancelKept
-                ? { patch: {}, before: {}, kept: ['status'] }
-                : left.applied,
-            );
+        const refused = reconciled.decision.ok ? failure : reconciled.code;
+        row = refused
+          ? toFailedRow(job.id, action, refused, kept)
+          : toRowData(job.id, action, applied);
+        // 断られたときは alongside が呼ばれない
+        if (!reconciled.decision.ok) await saveRow(tx, row);
         return reconciled;
       },
-      alongside: async (tx) => {
-        await tx.import_rows.createMany({ data: [row], skipDuplicates: true });
-      },
+      alongside: (tx) => saveRow(tx, row),
     });
     return result.outcome === 'rejected'
-      ? (result.reason?.code ?? 'rejected')
-      : null;
+      ? toFailedRow(job.id, action, result.reason?.code ?? 'rejected', kept)
+      : row;
   }
 
   private toCreate(job: RunningJob, action: Action): LedgerCommand {

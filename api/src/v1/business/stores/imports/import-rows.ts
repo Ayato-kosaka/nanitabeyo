@@ -69,6 +69,10 @@ const json = (value: object) => value as Prisma.InputJsonObject;
 export const UNPUBLISHED_ROW = [{ code: 'UNPUBLISHED' }];
 /** #2393 確認の画面を開いた後に店舗が変更したため、更新しなかった項目がある行。項目の名前は `fields` に残す */
 export const KEPT_ROW = [{ code: 'STORE_EDITED' }];
+/** `targetId` は、失敗した行だけに残す（失敗した行の `target_id` は、表の制約で空にする） */
+type KeptIssue = { code: string; fields?: string[]; targetId?: string };
+export const keptIssueOf = (issues: Prisma.JsonValue): KeptIssue | undefined =>
+  (issues as KeptIssue[]).find(({ code }) => code === KEPT_ROW[0].code);
 /** 実際に書いた内容。`record` はファイルの内容のまま残し、次に取り込むときの比較に使う */
 export type Applied = {
   patch: object;
@@ -115,16 +119,23 @@ export function toRowData(
   };
 }
 
+/** 登録できなかった行。店舗の変更を残した項目（`kept`）は、失敗の理由と別に残す */
 export const toFailedRow = (
   jobId: string,
   action: WriteAction,
   code: string,
+  kept: readonly string[] = [],
 ): Prisma.import_rowsCreateManyInput => ({
   job_id: jobId,
   row_no: action.rowNo,
   row_key: action.key,
   outcome: 'error',
-  issues: [{ code }],
+  issues: [
+    { code },
+    ...(action.type === 'update' && kept.length > 0
+      ? [{ ...KEPT_ROW[0], fields: [...kept], targetId: action.targetId }]
+      : []),
+  ],
 });
 
 /** 登録しない行（前の行とまとめた・取り込まない）の結果 */

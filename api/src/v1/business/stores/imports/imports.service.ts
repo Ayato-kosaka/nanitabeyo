@@ -37,6 +37,7 @@ import {
   isoDate,
   type JobSummary,
   KEPT_ROW,
+  keptIssueOf,
   UNPUBLISHED_ROW,
 } from './import-rows';
 import { ImportRunner } from './import-runner';
@@ -99,7 +100,7 @@ export class ImportsService {
     const row = await this.find(store, id);
     const { db } = this.transaction;
     const isKept = { job_id: id, issues: { array_contains: KEPT_ROW } };
-    const [failures, unpublishedItems, keptRows, kept] = await Promise.all([
+    const [failures, unpublishedItems, keptRows, lines] = await Promise.all([
       db.import_rows.findMany({
         where: { job_id: id, outcome: 'error' },
         orderBy: { row_no: 'asc' },
@@ -117,8 +118,16 @@ export class ImportsService {
         select: { row_no: true, issues: true, target_id: true },
       }),
     ]);
+    const kept = lines.map((line) => {
+      const issue = keptIssueOf(line.issues);
+      return {
+        rowNo: line.row_no,
+        fields: issue?.fields ?? [],
+        targetId: line.target_id ?? issue?.targetId,
+      };
+    });
     const bookings = await db.reservations.findMany({
-      where: { id: { in: kept.flatMap((line) => line.target_id ?? []) } },
+      where: { id: { in: kept.flatMap(({ targetId }) => targetId ?? []) } },
       select: {
         id: true,
         guest_name: true,
@@ -131,16 +140,16 @@ export class ImportsService {
       ...(await this.toJob(row)),
       unpublishedItems,
       keptRows,
-      kept: kept.flatMap((line) => {
-        const booking = bookingOf.get(line.target_id ?? '');
+      kept: kept.flatMap(({ rowNo, fields, targetId }) => {
+        const booking = bookingOf.get(targetId ?? '');
         if (!booking) return [];
         return [
           {
-            rowNo: line.row_no,
+            rowNo,
             guestName: booking.guest_name,
             serviceDate: isoDate(booking.service_date)!,
             startMs: booking.start_at.getTime(),
-            fields: (line.issues as { fields?: string[] }[])[0]?.fields ?? [],
+            fields,
           },
         ];
       }),

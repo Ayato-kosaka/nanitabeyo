@@ -8,7 +8,7 @@ import type {
 } from '@shared/contracts/imports';
 import { guessColumns, readTable, toColumnMap } from '@shared/domain/import';
 import { BusinessTransaction, type Tx } from '../../src/core/business';
-import { OutboxDispatcher } from '../../src/core/ledger';
+import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import { ImportRunner } from '../../src/v1/business/stores/imports/import-runner';
 import { startTestApi, type TestApi } from './support/api';
 import {
@@ -482,13 +482,17 @@ describe('取り込みの実行中に、店舗が予約を変更する', () => {
     store: TestStore,
     kind: Kind,
     command: Parameters<TestStore['mutation']>[0],
+    { call } = store.staff,
   ) => {
-    const reply = await store.staff.call(
+    const reply = await call(
       'post',
       store.path('/mutations'),
       store.mutation(command, { serviceDate: DAYS[kind] }),
     );
-    expect(reply.data.results[0].reason).toBeNull();
+    expect(reply.data.results[0]).toMatchObject({
+      outcome: 'applied',
+      reason: null,
+    });
   };
 
   it.each(['future_reservations', 'past_reservations'] as const)(
@@ -636,6 +640,167 @@ describe('取り込みの実行中に、店舗が予約を変更する', () => {
       [2, ['status']],
       [3, ['tableIds']],
     ]);
+  });
+
+  it('ファイルの卓が使えない行でも、店舗の変更を残して更新しなかった項目を、失敗の理由と一緒に結果で返す', async () => {
+    const kind = 'future_reservations';
+    const store = await openStore();
+    await importOnce(store, kind, FIRST);
+    const { id } = await bookingOf(store, 'E-1');
+    const job = await importWhile(
+      store,
+      kind,
+      ['E-1,DAY,18:00,4,青木 花,090-6666-0001,個室,,T2,', FIRST[1]],
+      () =>
+        save(store, kind, {
+          type: 'reservation.update',
+          id,
+          changes: { staffNote: '席の希望を確認済み' },
+        }),
+    );
+    const row = await bookingOf(store, 'E-1');
+    expect(row).toMatchObject({
+      party_size: 4,
+      staff_note: '席の希望を確認済み',
+      reservation_tables: [{ table_id: store.tableIds[0] }],
+    });
+    expect(job).toMatchObject({
+      status: 'done',
+      failedRows: 1,
+      failures: [{ rowNo: 2, code: 'table_occupied' }],
+      keptRows: 1,
+      kept: [
+        {
+          rowNo: 2,
+          guestName: '青木 花',
+          serviceDate: DATE,
+          startMs: row.start_at.getTime(),
+          fields: ['staffNote'],
+        },
+      ],
+    });
+  });
+
+  it('ファイルの卓が使えない行で結び付けなかった新しい顧客を、予約の無いまま一覧に残さない', async () => {
+    const kind = 'future_reservations';
+    const store = await openStore();
+    await importOnce(store, kind, FIRST);
+    const chosen = await api.db.guests.create({
+      data: {
+        organization_id: store.organizationId,
+        name: '江口 実',
+        phone_e164: '+819066660009',
+      },
+    });
+    const { id } = await bookingOf(store, 'E-1');
+    const job = await importWhile(
+      store,
+      kind,
+      ['E-1,DAY,18:00,4,青木 花子,090-6666-0011,個室,,T2,', FIRST[1]],
+      () =>
+        save(store, kind, {
+          type: 'reservation.update',
+          id,
+          changes: { guestId: chosen.id },
+        }),
+    );
+    expect(await bookingOf(store, 'E-1')).toMatchObject({
+      party_size: 4,
+      guest_id: chosen.id,
+      guest_name: '青木 花子',
+    });
+    expect((await guestsOf(store)).map(({ name }) => name)).toEqual([
+      '江口 実',
+      '石田 進',
+      '青木 花',
+    ]);
+    expect(job).toMatchObject({
+      failures: [{ rowNo: 2, code: 'table_occupied' }],
+      keptRows: 1,
+      kept: [{ rowNo: 2, fields: ['guestId'] }],
+    });
+  });
+
+  it.each([
+    ['', false],
+    ['（断られた直後に接続が切れて、やり直したとき）', true],
+  ])(
+    '店舗の変更を残した結果、卓の変更だけになった行が断られたときも、更新しなかった項目を結果で返す%s',
+    async (_, isCut) => {
+      const kind = 'future_reservations';
+      const store = await openStore();
+      await importOnce(store, kind, FIRST);
+      const { id } = await bookingOf(store, 'E-1');
+      const writer = api.get(LedgerWriter);
+      const write = writer.write.bind(writer);
+      let cuts = isCut ? 1 : 0;
+      jest.spyOn(writer, 'write').mockImplementation(async (input) => {
+        const result = await write(input);
+        if (result.outcome === 'rejected' && cuts > 0) {
+          cuts -= 1;
+          throw new Error('DB_LOST');
+        }
+        return result;
+      });
+      const job = await importWhile(
+        store,
+        kind,
+        ['E-1,DAY,18:00,2,青木 花,090-6666-0001,個室,,T2,', FIRST[1]],
+        () =>
+          save(store, kind, {
+            type: 'reservation.update',
+            id,
+            changes: { staffNote: '席の希望を確認済み' },
+          }),
+      );
+      expect((await bookingOf(store, 'E-1')).staff_note).toBe(
+        '席の希望を確認済み',
+      );
+      expect(job).toMatchObject({
+        failedRows: 1,
+        failures: [{ rowNo: 2, code: 'table_occupied' }],
+        keptRows: 1,
+        kept: [{ rowNo: 2, guestName: '青木 花', fields: ['staffNote'] }],
+      });
+      expect(cuts).toBe(0);
+    },
+  );
+
+  it('店舗が削除した予約は更新せず、結び付けなかった新しい顧客を、予約の無いまま一覧に残さない', async () => {
+    const kind = 'future_reservations';
+    const store = await openStore();
+    await importOnce(store, kind, FIRST);
+    const { id } = await bookingOf(store, 'E-1');
+    const job = await importWhile(
+      store,
+      kind,
+      ['E-1,DAY,18:00,4,青木 花子,090-6666-0011,窓側,,T1,', FIRST[1]],
+      () =>
+        // 削除は、店長が行う
+        save(
+          store,
+          kind,
+          { type: 'reservation.action', id, action: 'delete' },
+          store.manager,
+        ),
+    );
+    expect(await bookingOf(store, 'E-1')).toMatchObject({
+      status: 'deleted',
+      party_size: 2,
+      guest_name: '青木 花',
+    });
+    expect((await guestsOf(store)).map(({ name }) => name)).toEqual([
+      '石田 進',
+      '青木 花',
+    ]);
+    expect(job).toMatchObject({
+      status: 'done',
+      failures: [{ rowNo: 2, code: 'not_editable' }],
+      keptRows: 1,
+      kept: [
+        { rowNo: 2, fields: ['partySize', 'guestName', 'guestPhoneE164'] },
+      ],
+    });
   });
 
   it('更新しなかった項目は、取り消しても店舗の変更のまま残る', async () => {
