@@ -17,6 +17,7 @@ import {
 	type VerificationReview,
 	type VerificationState,
 } from "@shared/contracts/stores";
+import { SERVING_SLOTS, type ServingSlot } from "@shared/domain/menu";
 import { BUSINESS_PERMISSIONS, type BusinessPermission } from "@shared/domain/permissions";
 import { addDays } from "@shared/domain/serviceDate";
 import { PUBLISH_CHECKS, SETUP_STEPS } from "@shared/domain/storeSetup";
@@ -27,6 +28,7 @@ import { TODAY } from "./test";
  * 店舗の登録と設定・運営の審査の API の代わり。`openStore` のあとに重ねる。
  * full = すべて登録済みで名前の長い店舗、bare = 作成した直後で何も登録していない店舗。
  * 書き込みは受け取るだけで中身は変えない（中身の正しさは api の結合テストが本物の DB で見ている）。
+ * メニュー全体の提供の停止だけは、停止した後の表示を確認するため、状態を保持する。
  */
 export type SetupKind = "full" | "bare";
 type Options = {
@@ -417,10 +419,11 @@ export async function openSetup(page: Page, options: Options = {}): Promise<{ se
 	const me: Me = { ...store.me(), isOperator: options.isOperator ?? false };
 	const status = options.isClosed ? "closed" : kind === "full" ? "active" : "unverified";
 	me.stores = me.stores.map((item) => ({ ...item, name: NAME, status }));
+	let pausedSlots: StorePage["pausedSlots"] = [];
 	const read: Record<string, (query: URLSearchParams) => unknown> = {
 		[`${base}/setup`]: () => setupOf(kind),
 		[`${base}/setup/agreement`]: () => [],
-		[`${base}/page`]: () => pageOf(kind),
+		[`${base}/page`]: () => ({ ...pageOf(kind), pausedSlots }),
 		[`${base}/hours`]: () => hoursOf(kind),
 		[`${base}/special-days`]: (query) => calendarOf(kind, query.get("from")!, query.get("to")!),
 		[`${base}/reception`]: () => receptionOf(kind),
@@ -463,6 +466,11 @@ export async function openSetup(page: Page, options: Options = {}): Promise<{ se
 		const body = isJson ? request.postDataJSON() : null;
 		sent.push({ method, path: pathname, body });
 		const refused = options.refuse?.[key];
+		if (key === "PUT /page/slots/visibility" && !refused) {
+			const { slot, isPaused } = body as { slot: ServingSlot; isPaused: boolean };
+			pausedSlots = SERVING_SLOTS.filter((one) => (one === slot ? isPaused : pausedSlots.includes(one)));
+			return route.fulfill({ status: 204 });
+		}
 		// 保存した内容を返す（本物の API と同じ）
 		const saved =
 			method === "PUT" && pathname in read ? { ...(read[pathname]!(searchParams) as object), ...body } : null;

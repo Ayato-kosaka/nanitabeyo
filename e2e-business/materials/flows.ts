@@ -454,7 +454,7 @@ export const FLOWS: readonly Flow[] = [
 	{
 		id: "flow-menu-stock",
 		title: "料理の売り切れ",
-		text: "売り切れの料理を 1 回の操作で変更する。「本日売り切れ」は、次の営業日に自動で解除される。",
+		text: "料理の一覧で、販売状況を変更する。「本日は売り切れ」は、次の営業日に自動で解除される。",
 		chapter: "store",
 		device: "pc",
 		poster: 1,
@@ -465,20 +465,24 @@ export const FLOWS: readonly Flow[] = [
 			await openSampleDishes(page);
 			await page.goto(`${SHOP}/menus`);
 			await button(page, `${item}を編集する`).first().waitFor();
-			const soldOut = button(page, `${item}を本日売り切れにする`);
+			const stock = button(page, new RegExp(`^${item}の販売状況を変更する`));
+			const soldOut = page.getByRole("menuitemradio", { name: /^本日は売り切れ/ });
 			return async (scene) => {
 				await scene.start();
-				scene.say("料理の一覧で「売り切れにする」を選択します");
+				scene.say("料理の一覧で、販売状況を選択します");
 				scene.hold(0.8);
-				await scene.zoom(button(page, `${item}を編集する`).first(), soldOut);
+				await scene.zoom(button(page, `${item}を編集する`).first(), stock);
 				scene.hold(1);
+				await scene.tap(stock, { wait: soldOut });
 				await scene.tap(soldOut, { wait: page.getByTestId("toast") });
-				scene.say("「本日売り切れ」は、次の営業日に自動で解除されます");
+				scene.say("「本日は売り切れ」は、次の営業日に自動で解除されます");
 				scene.hold(2.4);
 				await scene.still("変更した内容は、すぐに料理の一覧へ反映する。");
 				await scene.zoom();
 				scene.say("「元に戻す」を選択すると、変更を取り消せます");
-				await scene.tap(button(page.getByTestId("toast"), "元に戻す"), { wait: soldOut });
+				await scene.tap(button(page.getByTestId("toast"), "元に戻す"), {
+					wait: button(page, `${item}の販売状況を変更する（現在: 販売中）`),
+				});
 				scene.hold(1.4);
 			};
 		},

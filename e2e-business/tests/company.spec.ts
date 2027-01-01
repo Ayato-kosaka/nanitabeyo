@@ -212,6 +212,8 @@ test("店舗の設定をコピーする前に、変更される内容を一覧�
 	await inspect(page, info.project.name, "store-copy/choose");
 	await sheet.getByRole("button", { name: /確認する/ }).click();
 	await expect(sheet.getByText(/1〜12名/)).toBeVisible();
+	// コースの席種・時間帯の条件は、コピー先に同じ名前が無いと設定されない
+	await expect(sheet.getByText(/同じ名前の席種・受付の時間帯が無いコースは、その条件が設定されず/)).toBeVisible();
 	await inspect(page, info.project.name, "store-copy/preview");
 	await sheet
 		.getByRole("button", { name: /コピーする/ })

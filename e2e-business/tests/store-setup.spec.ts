@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
+import type { ImportContext } from "@shared/contracts/imports";
 import { expectAccessible, expectTidy } from "../support/checks";
 import { claiming, disputed, openSetup, waitingCode, type SetupKind } from "../support/storeSetup";
 import { STORE_ID } from "../support/store";
-import { expect, NETWORK_NOISE, test } from "../support/test";
+import { expect, NETWORK_NOISE, test, TODAY } from "../support/test";
 
 /** 店の登録と設定・運営の審査。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
 type State = SetupKind | "error" | "offline" | "forbidden";
@@ -301,4 +302,65 @@ test("運営でない人には、運営の画面があることも教えない",
 	await openSetup(page);
 	await page.goto("/ops");
 	await expect(page.getByText("ページが見つかりません")).toBeVisible();
+});
+
+test("ランチのメニュー全体の提供を、確認してから停止し、再開できる", async ({ page }) => {
+	const { sent } = await openSetup(page);
+	await page.goto(`${store}/page`);
+	const slots = page.getByRole("list", { name: "メニュー全体の提供" }).getByRole("listitem");
+	await expect(slots).toContainText(["提供中", "提供中"]);
+	await page.getByRole("button", { name: "ランチのメニューの提供を停止する" }).click();
+	const dialog = page.getByRole("alertdialog", { name: "ランチのメニューの提供を停止しますか？" });
+	await expect(dialog).toContainText("再開するまで停止したままです");
+	expect(sent).toHaveLength(0);
+	await dialog.getByRole("button", { name: "停止する" }).click();
+	await expect(seen(page, "ランチのメニューの提供を停止しました")).toBeVisible();
+	await expect(slots).toContainText(["停止中", "提供中"]);
+	expect(sent.at(-1)).toMatchObject({ method: "PUT", body: { slot: "lunch", isPaused: true } });
+	await expectTidy(page);
+	await expectAccessible(page);
+	await page.getByRole("button", { name: "ランチのメニューの提供を再開する" }).click();
+	await expect(seen(page, "ランチのメニューの提供を再開しました")).toBeVisible();
+	await expect(slots).toContainText(["提供中", "提供中"]);
+});
+
+test("公開の権限が無い担当者には、メニュー全体の提供の状態だけを示す", async ({ page }) => {
+	await openSetup(page, { permissions: ["store_profile:write", "reservation:read"] });
+	await page.goto(`${store}/page`);
+	await expect(page.getByRole("list", { name: "メニュー全体の提供" })).toContainText("提供中");
+	await expect(page.getByRole("button", { name: /のメニューの提供を停止する$/ })).toHaveCount(0);
+});
+
+test("データの取り込みでは料理を選択できず、料理をまとめて登録する画面へ移動できる", async ({ page }) => {
+	const context: ImportContext = {
+		today: TODAY,
+		timeZone: "Asia/Tokyo",
+		dayEndHour: 29,
+		areaCode: "03",
+		courses: [],
+		tables: [],
+		defaultStartMinute: 1080,
+		lastColumnMaps: {},
+		canImportMenus: true,
+		isPractice: false,
+	};
+	await openSetup(page, { answers: { "GET /imports/context": context, "GET /imports": [] } });
+	await page.goto(`${store}/settings/import`);
+	await expect(page.getByRole("radio")).toHaveCount(3);
+	await expect(page.getByRole("radio", { name: /料理/ })).toHaveCount(0);
+	await expectTidy(page);
+	await expectAccessible(page);
+	// 料理の表を選択した場合も、登録する画面を案内する
+	await page
+		.locator("input[type=file]")
+		.first()
+		.setInputFiles({
+			name: "menu.csv",
+			mimeType: "text/csv",
+			buffer: Buffer.from("見出し,料理名,価格\n揚げ物,鶏の唐揚げ,680\n"),
+		});
+	await expect(seen(page, /このファイルは「料理」の内容の可能性があります/)).toBeVisible();
+	await page.getByRole("link", { name: "料理をまとめて登録する" }).first().click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "取り込みを中止する" }).click();
+	await expect(page).toHaveURL(/\/menus\/import$/);
 });

@@ -154,6 +154,7 @@ export function catalogOf(count: number): MenuCatalog {
 		),
 		tax: { standard: 1000, food: 800 },
 		serviceDate: TODAY,
+		pausedSlots: [],
 		canPublish: true,
 		isLinked: true,
 	};
@@ -304,6 +305,8 @@ export class FakeDishes {
 				.filter(({ id }) => !isRemoving || id !== sectionId)
 				.map((section) => (section.id === sectionId ? { ...section, ...(body as object) } : section));
 			this.catalog = { ...this.catalog, sections };
+			// 見出しを削除しても、料理は見出しの無い料理として残る
+			if (isRemoving) this.replace((item) => (item.sectionId === sectionId ? { ...item, sectionId: null } : item));
 			return ok(isRemoving ? null : sections.find(({ id }) => id === sectionId));
 		}
 		switch (`${method} ${path}`) {

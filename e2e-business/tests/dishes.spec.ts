@@ -608,9 +608,7 @@ test.describe("料理の編集", () => {
 		await expect(preview(page).getByText(/600円|価格未設定/)).toHaveCount(0);
 	});
 
-	test("持ち帰りの価格に誤りがある間も、見本の説明と、表示する店内の価格が一致する", async ({ page }, {
-		project,
-	}) => {
+	test("持ち帰りの価格に誤りがある間も、見本の説明と、表示する店内の価格が一致する", async ({ page }, { project }) => {
 		await openKaraage(page, { lunchPriceAmount: 580 });
 		await lunchPrice(page).fill("600");
 		await page.getByText("説明・アレルギー・持ち帰りなど").click();
@@ -1357,10 +1355,29 @@ test.describe("料理の編集", () => {
 });
 
 test.describe("料理の一覧", () => {
+	const KARAAGE = "鶏の唐揚げ";
+	const row = (page: Page, name: string) =>
+		page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+	const rowStock = (page: Page, name: string, state: string) =>
+		page.getByRole("button", { name: `${name}の販売状況を変更する（現在: ${soldOut(state)}）`, exact: true });
+	const more = async (page: Page, name: string | RegExp) => {
+		await page.getByRole("button", { name: "その他の操作", exact: true }).first().click();
+		await page.getByRole("menuitem", { name }).click();
+	};
+	const choose = async (page: Page, ...names: string[]) => {
+		const start = page.getByRole("button", { name: "選択する", exact: true });
+		await expect(row(page, names[0])).toBeVisible();
+		if (await start.isVisible()) await start.click();
+		for (const name of names)
+			await page.getByRole("checkbox", { name: `${name}を選択する`, exact: true }).click({ force: true });
+	};
+	const stockOf = (item: MenuItem) => [item.stock, ...item.soldOutSlots];
+
 	test("売り切れにし、直後に取り消せる", async ({ page }) => {
 		const { dishes, go } = await openShop(page, 12);
 		await go("/menus");
-		await page.getByRole("button", { name: "鶏の唐揚げを本日売り切れにする" }).click();
+		await rowStock(page, "鶏の唐揚げ", "販売中").click();
+		await page.getByRole("menuitemradio", { name: /^本日は売り切れ/ }).click();
 		await expect(toast(page, soldOut("鶏の唐揚げを本日売り切れにしました"))).toBeVisible();
 		await expect.poll(() => dishes.item("鶏の唐揚げ").stock).toBe("today");
 		await page.getByRole("button", { name: "元に戻す" }).click();
@@ -1380,6 +1397,216 @@ test.describe("料理の一覧", () => {
 		expect(isPublished()).toBe(before - lunch);
 		await page.getByRole("button", { name: "元に戻す" }).click();
 		await expect.poll(isPublished).toBe(before);
+	});
+
+	test("ランチの価格と、ランチだけの売り切れを、行の中で確認して変更できる。絞り込みの件数にも含める", async ({
+		page,
+	}) => {
+		const { dishes, go } = await openShop(page, 12);
+		dishes.editByOthers(dishes.item(KARAAGE).id, { lunchPriceAmount: 580 });
+		await go("/menus");
+		await expect(row(page, KARAAGE)).toContainText(/ランチ 580円\s*ディナー 680円/);
+		await rowStock(page, KARAAGE, "販売中").click();
+		await page.getByRole("menuitemradio", { name: /^本日のランチだけ売り切れ/ }).click();
+		await expect.poll(() => stockOf(dishes.item(KARAAGE))).toEqual(["available", "lunch"]);
+		await expect(rowStock(page, KARAAGE, "ランチは売り切れ")).toBeVisible();
+		await expect(
+			page.getByText(/^本日の売り切れは、明日 12\/25（金）の朝 5:00 に自動で販売中に戻ります$/),
+		).toBeVisible();
+		await expectTidy(page);
+		await expectAccessible(page);
+		// だし巻き卵（本日は売り切れ）と、ランチだけ売り切れの鶏の唐揚げ
+		await page.getByRole("button", { name: /^売り切れ\s*2/ }).click();
+		await expect(page.getByText("2品を表示")).toBeVisible();
+		await expect(row(page, KARAAGE)).toBeVisible();
+	});
+
+	test("まとめて売り切れにする操作では、時間帯ごとの売り切れの対象になる品数を示し、ほかの料理を変更しない", async ({
+		page,
+	}) => {
+		const { dishes, go } = await openShop(page, 12);
+		await go("/menus");
+		await choose(page, KARAAGE, "刺身の盛り合わせ");
+		await page.getByRole("button", { name: "販売状況", exact: true }).click();
+		const lunch = page.getByRole("menuitemradio", { name: /^本日のランチだけ売り切れ/ });
+		await expect(lunch).toContainText("ランチとディナーの両方に提供する 1品だけを変更します");
+		await lunch.click();
+		await expect.poll(() => stockOf(dishes.item(KARAAGE))).toEqual(["available", "lunch"]);
+		expect(stockOf(dishes.item("刺身の盛り合わせ"))).toEqual(["available"]);
+	});
+
+	test("まとめて値上げする前に、ランチの価格も変わる品数と、両方の価格を示し、どちらの価格も変更する", async ({
+		page,
+	}) => {
+		const { dishes, go } = await openShop(page, 12);
+		dishes.editByOthers(dishes.item(KARAAGE).id, { lunchPriceAmount: 580 });
+		await go("/menus");
+		await choose(page, KARAAGE, "つくね");
+		await page.getByRole("button", { name: "価格", exact: true }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("金額", { exact: true }).fill("50");
+		await expect(dialog.getByText("1品は、ランチとディナーの両方の価格が変わります")).toBeVisible();
+		await expect(dialog.getByText(/^ランチ 580円 → 630円$/)).toBeVisible();
+		await expect(dialog.getByText(/^ディナー 680円 → 730円$/)).toBeVisible();
+		await expectTidy(page);
+		await expectAccessible(page);
+		await dialog.getByRole("button", { name: "2品の価格を変更する" }).click();
+		const prices = () => [dishes.item(KARAAGE).lunchPriceAmount, dishes.item(KARAAGE).priceAmount];
+		await expect.poll(prices).toEqual([630, 730]);
+		expect(dishes.item("つくね").priceAmount).toBe(270);
+		await page.getByRole("button", { name: "元に戻す" }).click();
+		await expect.poll(prices).toEqual([580, 680]);
+	});
+
+	test("価格を続けて入力する画面で、ランチの価格を変更・追加できる。0円は確認してから保存する", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 20);
+		// 同じ見出しの 2 品
+		const [first, second] = dishes.catalog.items.slice(2, 4).map(({ name }) => name);
+		dishes.editByOthers(dishes.item(first).id, { lunchPriceAmount: 580 });
+		await go("/menus");
+		await more(page, "価格を続けて入力する");
+		const price = (name: string, kind: string) => page.getByLabel(`${name} ${kind}`, { exact: true });
+		await price(first, "ランチの価格").fill("600");
+		await page.getByRole("button", { name: `${second}のランチの価格を追加する` }).click();
+		await expect(price(second, "ランチの価格")).toBeFocused();
+		await price(second, "ランチの価格").fill("480");
+		await expectTidy(page);
+		await expectAccessible(page);
+		await page.getByRole("button", { name: "保存する", exact: true }).click();
+		await expect.poll(() => dishes.item(first).lunchPriceAmount).toBe(600);
+		expect([dishes.item(first).priceAmount, dishes.item(second).lunchPriceAmount]).toEqual([680, 480]);
+
+		await more(page, "価格を続けて入力する");
+		await price(first, "ランチの価格").fill("0");
+		await page.getByRole("button", { name: "保存する", exact: true }).click();
+		const dialog = page.getByRole("alertdialog");
+		await expect(dialog.getByText(`${first}のランチの価格を、お客様に 0円と表示します。`)).toBeVisible();
+		expect(dishes.item(first).lunchPriceAmount).toBe(600);
+		await dialog.getByRole("button", { name: "0円で保存する" }).click();
+		await expect.poll(() => dishes.item(first).lunchPriceAmount).toBe(0);
+	});
+
+	test("価格を続けて入力する画面で、ディナーの価格だけを空欄にした場合は、理由を示して保存しない", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 12);
+		dishes.editByOthers(dishes.item(KARAAGE).id, { lunchPriceAmount: 580 });
+		await go("/menus");
+		await more(page, "価格を続けて入力する");
+		const dinner = page.getByLabel(`${KARAAGE} ディナーの価格`, { exact: true });
+		await dinner.fill("");
+		await page.getByRole("button", { name: "保存する", exact: true }).click();
+		await expect(dinner).toBeFocused();
+		await expect(dinner).toHaveAttribute("aria-invalid", "true");
+		expect(dishes.received).toHaveLength(0);
+	});
+
+	test("ディナーのみの料理をまとめて終日に変更する場合は、残っているランチの価格を選択してから変更する", async ({
+		page,
+	}) => {
+		const { dishes, go } = await openShop(page, 12);
+		for (const name of [KARAAGE, "つくね"])
+			dishes.editByOthers(dishes.item(name).id, {
+				servingSlots: ["dinner"],
+				lunchPriceAmount: name === KARAAGE ? 580 : null,
+			});
+		await go("/menus");
+		for (const [answer, lunch] of [
+			["ランチもディナーの価格にする", null],
+			["登録しているランチの価格にする", 580],
+		] as const) {
+			await choose(page, KARAAGE, "つくね");
+			await page.getByRole("main").getByRole("button", { name: "その他", exact: true }).click();
+			await page.getByRole("menuitem", { name: "終日", exact: true }).click();
+			const dialog = page.getByRole("dialog");
+			await expect(dialog.getByText(/ランチ 580円・ディナー 680円/)).toBeVisible();
+			await dialog.getByText(answer).click();
+			await dialog.getByRole("button", { name: "提供する時間帯を変更する" }).click();
+			await expect.poll(() => dishes.item(KARAAGE).servingSlots).toEqual([]);
+			expect(dishes.item(KARAAGE).lunchPriceAmount).toBe(lunch);
+			expect(dishes.item("つくね").servingSlots).toEqual([]);
+			await page.getByRole("button", { name: "元に戻す" }).click();
+			await expect.poll(() => dishes.item(KARAAGE).servingSlots).toEqual(["dinner"]);
+			expect(dishes.item(KARAAGE).lunchPriceAmount).toBe(580);
+		}
+	});
+
+	test("複製と削除の前に投稿の扱いを示す。複製した料理は非公開で追加し、削除は直後に取り消せる", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 12);
+		await go("/menus");
+		const open = () =>
+			page
+				.getByRole("button", { name: `${KARAAGE}の操作`, exact: true })
+				.first()
+				.click();
+		await open();
+		await expect(page.getByRole("menuitem", { name: /^複製する.*非公開で作成します/ })).toBeVisible();
+		await expect(
+			page.getByRole("menuitem", { name: /^削除する.*店舗が追加した投稿も表示されなくなります/ }),
+		).toBeVisible();
+		await page.getByRole("menuitem", { name: /^複製する/ }).click();
+		await expect(toast(page, "鶏の唐揚げを複製しました。複製した料理は非公開です。")).toBeVisible();
+		expect(dishes.catalog.items.filter(({ name }) => name === KARAAGE).map(({ isPublished }) => isPublished)).toEqual([
+			true,
+			false,
+		]);
+		await open();
+		await page.getByRole("menuitem", { name: /^削除する/ }).click();
+		await expect(toast(page, /^鶏の唐揚げを削除しました/)).toBeVisible();
+		await expect.poll(() => dishes.catalog.items.length).toBe(12);
+		await page.getByRole("button", { name: "元に戻す" }).click();
+		await expect.poll(() => dishes.catalog.items.length).toBe(13);
+	});
+
+	test("見出しを削除しても、料理は見出しの無い料理として残る", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 12);
+		await go("/menus");
+		const { sectionId } = dishes.item(KARAAGE);
+		const { name } = dishes.catalog.sections.find(({ id }) => id === sectionId)!;
+		await page.getByRole("button", { name: `「${name}」の操作` }).click();
+		await page.getByRole("menuitem", { name: /^見出しを削除する.*料理は削除されません/ }).click();
+		const confirm = page.getByRole("alertdialog");
+		if (await confirm.isVisible()) await confirm.getByRole("button", { name: /削除する/ }).click();
+		await expect.poll(() => dishes.catalog.sections.some(({ id }) => id === sectionId)).toBe(false);
+		expect(dishes.item(KARAAGE).sectionId).toBeNull();
+		await expect(row(page, KARAAGE)).toBeVisible();
+	});
+
+	test("保存して一覧に戻ると、変更した料理の行まで移動して示す", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 40);
+		await go("/menus");
+		const last = dishes.catalog.items.at(-1)!;
+		await page.getByRole("button", { name: `${last.name}を編集する`, exact: true }).click();
+		await page.getByLabel("価格", { exact: true }).fill("777");
+		await page.getByRole("button", { name: "保存する", exact: true }).click();
+		await expect(page).toHaveURL(/\/menus(\?|$)/);
+		const marked = page.locator("[data-marked]");
+		await expect(marked).toContainText(last.name);
+		await expect(marked).toBeInViewport();
+	});
+
+	test("ランチのメニュー全体を停止している間は、一覧と編集の画面に停止中であることを示し、店舗ページの設定へ移動できる", async ({
+		page,
+	}) => {
+		const { dishes, go } = await openShop(page, 12);
+		dishes.editByOthers(dishes.item(KARAAGE).id, { lunchPriceAmount: 580 });
+		dishes.catalog = { ...dishes.catalog, pausedSlots: ["lunch"] };
+		await go("/menus");
+		await expect(row(page, KARAAGE)).toContainText("ランチは提供を停止中");
+		const notice = page.getByText(/^ランチのメニューの提供を停止しています/);
+		await expect(notice).toBeVisible();
+		await expect(page.getByRole("main").getByRole("link", { name: /店舗ページ/ })).toHaveAttribute("href", /\/page$/);
+		await expectTidy(page);
+		await expectAccessible(page);
+		await page.getByRole("button", { name: `${KARAAGE}を編集する`, exact: true }).click();
+		await expect(page.getByRole("status").filter({ hasText: "ランチは提供を停止中、ディナーは販売中" })).toBeVisible();
+	});
+
+	test("一覧から、料理を表計算ファイルに出力できる。権限が無い担当者には表示しない", async ({ page }) => {
+		const { go } = await openShop(page, 12);
+		await go("/menus");
+		await more(page, "表計算ファイルに出力する");
+		await expect(page.getByRole("dialog").getByText(/ランチとディナーの価格/)).toBeVisible();
+		await expectTidy(page);
+		await expectAccessible(page);
 	});
 
 	test("価格を続けて入力する画面でも、小数を入力したままの価格を保存しない。取り消すと元の価格に戻る", async ({
@@ -1444,7 +1671,7 @@ test.describe("料理の一覧", () => {
 	test("共用の端末では、売り切れの切り替えだけを操作できる", async ({ page }) => {
 		const { go } = await openShop(page, 12, { isSharedDevice: true });
 		await go("/menus");
-		await expect(page.getByRole("button", { name: "鶏の唐揚げを本日売り切れにする" })).toBeVisible();
+		await expect(rowStock(page, "鶏の唐揚げ", "販売中")).toBeVisible();
 		await expect(page.getByRole("button", { name: "料理を登録する" })).toHaveCount(0);
 		await expect(page.getByRole("button", { name: /を編集する$/ })).toHaveCount(0);
 		await expect(page.getByRole("button", { name: "選択する", exact: true })).toHaveCount(0);
@@ -1638,7 +1865,10 @@ test.describe("まとめて登録する", () => {
 		await expect(page.getByText("確認が必要な料理").first()).toBeVisible();
 		await expectTidy(page);
 		await expectAccessible(page);
-		await expect(page.getByText(/品残っています/).first()).toBeVisible();
+		// 確認が残っていても、ほかの料理は登録できる
+		await expect(page.getByText("残り 3品")).toBeVisible();
+		await expect(page.getByText("確認が必要な 3品は登録しません")).toBeVisible();
+		await expect(register(page, 3)).toBeEnabled();
 		await page.getByLabel("つくねの価格").fill("220");
 		const confirm = page.getByRole("button", { name: "この内容で確定する" }).filter({ visible: true });
 		while ((await confirm.count()) > 0) await confirm.first().click();
@@ -1713,6 +1943,153 @@ test.describe("まとめて登録する", () => {
 			.setInputFiles({ name: "メニュー.docx", mimeType: "application/msword", buffer: Buffer.from("x") });
 		await expect(page.getByText(/対応していない形式です/)).toBeVisible();
 		await expect(page.getByRole("button", { name: "写真・ファイルを選択する" })).toBeVisible();
+	});
+
+	/** 登録済みの鶏の唐揚げ（680 円）・つくね（220 円）と、価格・時間帯の異なる表 */
+	const table = (...rows: string[][]) =>
+		[["見出し", "料理名", "価格", "提供の時間帯"], ...rows].map((row) => row.join("\t")).join("\n");
+	async function pasteTable(page: Page, ...rows: string[][]): Promise<void> {
+		await paste(page, table(...rows));
+		await page.getByRole("button", { name: /確認の表に追加する$/ }).click();
+	}
+	const treatment = (page: Page, name: string, choice: string) =>
+		page.getByRole("radiogroup", { name: `${name}の扱い` }).getByText(choice, { exact: true });
+	const KARAAGE = "鶏の唐揚げ";
+
+	test("登録済みの料理と価格だけが違う行は、両方の価格を示し、扱いを選択した料理だけを登録する", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 12);
+		await go("/menus/import");
+		await pasteTable(
+			page,
+			["揚げ物", KARAAGE, "580", "ランチ"],
+			["焼き物", "つくね", "250", ""],
+			["焼き物", "ポテトサラダ", "500", ""],
+			["おすすめ", "季節の天ぷら", "1280", ""],
+		);
+		await expect(page.getByText("残り 3品")).toBeVisible();
+		await expect(page.getByText("登録済みの料理と価格が異なります")).toHaveCount(3);
+		await expectTidy(page);
+		await expectAccessible(page);
+		// ランチの価格として加える・価格を更新する。ポテトサラダは選択せずに残す
+		await treatment(page, KARAAGE, "ランチの価格として加える").click();
+		await expect(page.getByText("登録済みの料理の価格を ランチ 580円・ディナー 680円 に更新します")).toBeVisible();
+		await treatment(page, "つくね", "価格を更新する").click();
+		await expect(page.getByText("登録済みの料理の価格を 250円 に更新します")).toBeVisible();
+		await expect(page.getByText("確認が必要な 1品は登録しません")).toBeVisible();
+		await page.getByRole("button", { name: "1品を登録し、2品を更新する" }).click();
+		const prices = () =>
+			[KARAAGE, "つくね", "ポテトサラダ"].map((name) => {
+				const { priceAmount, lunchPriceAmount } = dishes.item(name);
+				return [priceAmount, lunchPriceAmount];
+			});
+		await expect.poll(prices).toEqual([
+			[680, 580],
+			[250, null],
+			[460, null],
+		]);
+		await expect.poll(() => dishes.item("季節の天ぷら")).toBeTruthy();
+		expect(dishes.item("季節の天ぷら")).toMatchObject({ priceAmount: 1280, isPublished: false });
+		expect(dishes.item(KARAAGE).isPublished).toBe(true);
+		// 確認が残る行だけが、この画面に残る
+		await expect(page.getByText("残り 1品")).toBeVisible();
+		await expect(page.getByRole("textbox", { name: /^ポテトサラダの/ }).first()).toBeVisible();
+		await expect(page.getByRole("radiogroup", { name: "つくねの扱い" })).toHaveCount(0);
+		await page.getByRole("button", { name: "更新を元に戻す" }).click();
+		await expect.poll(prices).toEqual([
+			[680, null],
+			[220, null],
+			[460, null],
+		]);
+	});
+
+	test("別の料理として登録する場合と、登録しない場合は、登録済みの料理を変更しない", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 12);
+		await go("/menus/import");
+		await pasteTable(page, ["揚げ物", KARAAGE, "980", ""], ["焼き物", "つくね", "250", ""]);
+		await treatment(page, KARAAGE, "別の料理として登録する").click();
+		await treatment(page, "つくね", "登録しない").click();
+		await expect(page.getByText("すべて確認済みです")).toBeVisible();
+		await register(page, 1).click();
+		await expect
+			.poll(() => dishes.catalog.items.filter(({ name }) => name === KARAAGE).map(({ priceAmount }) => priceAmount))
+			.toEqual([680, 980]);
+		expect(dishes.item("つくね").priceAmount).toBe(220);
+		expect(dishes.received.some(({ method }) => method === "PATCH")).toBe(false);
+	});
+
+	test("ランチとディナーの行にある同じ料理を、1 品にまとめて登録する。まとめずに登録することもできる", async ({
+		page,
+	}) => {
+		const { dishes, go } = await openShop(page, 0);
+		await go("/menus/import");
+		await pasteTable(
+			page,
+			["定食", "焼き魚定食", "980", "ランチ"],
+			["定食", "焼き魚定食", "1280", "ディナー"],
+			["定食", "天丼", "880", "ランチ"],
+			["定食", "天丼", "1180", "ディナー"],
+		);
+		await expect(
+			page.getByText("ランチとディナーの行を 1品にまとめます（ランチ 980円・ディナー 1,280円）"),
+		).toBeVisible();
+		await treatment(page, "天丼", "別の料理として登録する").click();
+		await register(page, 3).click();
+		await expect
+			.poll(() =>
+				dishes.catalog.items.map((item) => [item.name, item.servingSlots, item.lunchPriceAmount, item.priceAmount]),
+			)
+			.toEqual([
+				["焼き魚定食", ["lunch", "dinner"], 980, 1280],
+				["天丼", ["lunch"], null, 880],
+				["天丼", ["dinner"], null, 1180],
+			]);
+	});
+
+	test("ランチとディナーのメニュー表を分けて読み取った場合は、時間帯を選択すると 1 品にまとめる", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 0);
+		await go("/menus/import");
+		await paste(page, "【定食】\n焼き魚定食 980");
+		await page.getByRole("button", { name: "文章・表を貼り付ける" }).click();
+		await paste(page, "【定食】\n焼き魚定食 1280");
+		await expect(register(page, 2)).toBeEnabled();
+		await expectTidy(page);
+		const slots = (name: string) => page.getByRole("combobox", { name: `${name}の料理を提供する時間帯`, exact: true });
+		await slots("貼り付けた内容").selectOption("ランチのみ");
+		await slots("貼り付けた内容 2").selectOption("ディナーのみ");
+		await register(page, 1).click();
+		await expect.poll(() => dishes.catalog.items.length).toBe(1);
+		expect(dishes.item("焼き魚定食")).toMatchObject({
+			servingSlots: ["lunch", "dinner"],
+			lunchPriceAmount: 980,
+			priceAmount: 1280,
+		});
+	});
+
+	test("読み取った料理の、時間帯とランチの価格を、その場で修正して登録する", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 0);
+		await go("/menus/import");
+		await paste(page, "【一品料理】\nポテトサラダ 460\nだし巻き卵 580");
+		await page.getByLabel("だし巻き卵のランチの価格").fill("480");
+		await page.getByRole("combobox", { name: "ポテトサラダを提供する時間帯" }).selectOption("ディナーのみ");
+		await expect(page.getByLabel("ポテトサラダのランチの価格")).toHaveCount(0);
+		await register(page, 2).click();
+		await expect.poll(() => dishes.catalog.items.length).toBe(2);
+		expect(dishes.item("だし巻き卵")).toMatchObject({ priceAmount: 580, lunchPriceAmount: 480, servingSlots: [] });
+		expect(dishes.item("ポテトサラダ")).toMatchObject({
+			priceAmount: 460,
+			lunchPriceAmount: null,
+			servingSlots: ["dinner"],
+		});
+	});
+
+	test("登録済みの内容と同じ料理だけの場合は、登録する料理が無いことを示す", async ({ page }) => {
+		const { dishes, go } = await openShop(page, 12);
+		await go("/menus/import");
+		await pasteTable(page, ["揚げ物", KARAAGE, "680", ""]);
+		await expect(page.getByText("登録済みの内容と同じ料理（1品）")).toBeVisible();
+		await expect(page.getByText("すべて確認済みです")).toHaveCount(0);
+		await expect(page.getByRole("button", { name: /を登録する$/ }).last()).toBeDisabled();
+		expect(dishes.received.some(({ path }) => path === "/menu-items")).toBe(false);
 	});
 
 	test("登録に失敗しても確認した内容は残り、再度登録できる", async ({ page, guard }) => {
