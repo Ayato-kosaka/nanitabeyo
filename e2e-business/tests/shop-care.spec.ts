@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import type { StoreCourse } from "@shared/contracts/courses";
+import { BUSINESS_PERMISSIONS, type BusinessPermission } from "@shared/domain/permissions";
 import { expectAccessible, expectTidy } from "../support/checks";
 import { shopData } from "../support/shop";
 import { commentOf, DISH, openCare, reportOf, reviewOf, videoOf, type FakeCare } from "../support/shopCare";
@@ -427,4 +428,40 @@ test("コースの一覧と編集画面に、先に表示する料理を示す�
 	await expect(area.getByRole("status")).toContainText("変更した内容は、保存した後に判定します");
 	await expectTidy(page);
 	await expectAccessible(page);
+});
+
+test.describe("操作の一部だけを許可された担当者", () => {
+	const without = (...denied: BusinessPermission[]) => BUSINESS_PERMISSIONS.filter((item) => !denied.includes(item));
+
+	test("料理の変更と返信を許可されていない場合は、行えない操作と、読み込めない項目を表示しない", async ({ page }) => {
+		const { root } = await openSetup(page, { permissions: without("menu:write", "post:reply") });
+		const care = await openCare(page);
+		care.voices = [reviewOf(1)];
+		care.comments = { [reviewOf(1).id]: [commentOf(1)] };
+		care.reports = [reportOf(1), reportOf(2, { field: "menu" }), reportOf(3, { field: "course" })];
+		await page.goto(`${root}/page/basic`);
+		await expect(page.getByLabel("公式サイト")).toBeVisible();
+		await expect(page.getByRole("heading", { name: "SNS アカウント" })).toHaveCount(0);
+		await page.goto(`${root}/voices`);
+		await button(page, "お客様のコメント 1件").click();
+		const sheet = page.getByRole("dialog", { name: "お客様のコメントと返信" });
+		await expect(sheet.getByText(commentOf(1).body)).toBeVisible();
+		await expect(page.getByRole("button", { name: /^(返信|運営に通報)する$/ })).toHaveCount(0);
+		await page.goto(`${root}/voices?tab=reports`);
+		await expect(page.getByRole("link", { name: "営業時間を変更する" })).toBeVisible();
+		await expect(page.getByRole("link", { name: /^(メニュー|コース)を変更する$/ })).toHaveCount(0);
+		await expect(button(page, "修正したと回答する")).toHaveCount(3);
+	});
+
+	test("店舗ページの公開の状態を確認できない場合は、表示中と書かない", async ({ page, guard }) => {
+		guard.allow(NETWORK_NOISE);
+		const { care, go } = await openShop(page, { permissions: without("store_profile:write") });
+		care.videos = [videoOf(1, { menuItemIds: [DISH.first] })];
+		await page.route(`**/stores/${STORE_ID}/page`, (route) =>
+			route.fulfill({ status: 403, json: { success: false, data: null, code: "FORBIDDEN", errorCode: "FORBIDDEN" } }),
+		);
+		await go("/videos");
+		await expect(section(page, "追加した投稿").getByText("1件")).toBeVisible();
+		await expect(page.getByText("お客様に表示中の投稿")).toHaveCount(0);
+	});
 });

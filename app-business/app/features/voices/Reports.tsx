@@ -94,11 +94,13 @@ function Values({ report }: { report: StoreReport }) {
 function Waiting({ report, isAgain }: { report: StoreReport; isAgain: boolean }) {
 	const t = useT(voiceMessages);
 	const day = useDay();
-	const { store } = useStore();
+	const { store, can } = useStore();
 	const { send, isBusy } = useVoiceActions();
 	const [asking, setAsking] = useState<ReportAnswer | null>(null);
 	const { field, proposedValue } = report;
 	const isClosed = field === "closed";
+	// メニューとコースの変更は、店舗情報とは別の権限で行う
+	const canOpen = (field !== "menu" && field !== "course") || can("menu:write");
 	const answer = async (value: ReportAnswer, name?: string) => {
 		const body = { answer: value, ...(name && { name }) };
 		const { ok } = await send("POST", `/voices/reports/${report.id}/answer`, body);
@@ -120,7 +122,7 @@ function Waiting({ report, isAgain }: { report: StoreReport; isAgain: boolean })
 				<p className="max-w-[60ch] text-note text-ink-2">{t(`before_${field}`)}</p>
 			</div>
 			<div className="flex flex-wrap gap-2">
-				<LinkButton to={`/app/${store.id}/${REPORT_PATHS[field]}`}>{t(`to_${field}`)}</LinkButton>
+				{canOpen && <LinkButton to={`/app/${store.id}/${REPORT_PATHS[field]}`}>{t(`to_${field}`)}</LinkButton>}
 				<Button
 					isBusy={isBusy && asking === null}
 					onClick={() => (isReviewed(field) ? setAsking("accepted") : void answer("accepted"))}>

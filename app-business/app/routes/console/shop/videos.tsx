@@ -64,7 +64,12 @@ export default function VideosScreen() {
 						value={tab}
 						onChange={setTab}>
 						{tab === "added" ? (
-							<AddedPosts list={list} videos={videos} isPageHidden={isPageHidden} onAdd={() => setIsAdding(true)} />
+							<AddedPosts
+								list={list}
+								videos={videos}
+								isPublished={page.isPending ? null : page.data?.isPublished === true}
+								onAdd={() => setIsAdding(true)}
+							/>
 						) : (
 							<GuestPosts list={list} videos={videos} />
 						)}
@@ -83,12 +88,13 @@ export default function VideosScreen() {
 function AddedPosts({
 	list,
 	videos,
-	isPageHidden,
+	isPublished,
 	onAdd,
 }: {
 	list: VideoList;
 	videos: Videos;
-	isPageHidden: boolean;
+	/** 店舗ページを公開しているか。確認中は null */
+	isPublished: boolean | null;
 	onAdd: () => void;
 }) {
 	const t = useT(videoMessages);
@@ -98,8 +104,8 @@ function AddedPosts({
 		return (
 			<EmptyState title={t("emptyTitle")} body={t("emptyBody")} action={<Button onClick={onAdd}>{t("add")}</Button>} />
 		);
-	// 料理を表示しているかを確認するまで、件数を示さない。読み込めなかった場合は、表示中とは書かない
-	if (catalog.isPending) return <SkeletonRows />;
+	// 店舗ページと料理を表示しているかを確認するまで、件数を示さない。読み込めなかった場合は、表示中とは書かない
+	if (catalog.isPending || isPublished === null) return <SkeletonRows />;
 	const names = new Map(list.menuItems.map((item) => [item.id, item.name]));
 	const itemsOf = (video: StoreVideo) => video.menuItemIds.flatMap((id) => names.get(id) ?? []).join("、");
 	const rows = list.videos.map((video) => ({ video, reason: hiddenReasonOf(video, catalog.data) }));
@@ -115,7 +121,7 @@ function AddedPosts({
 				],
 	);
 	const groups = [
-		{ title: t(isPageHidden || !catalog.data ? "addedTitle" : "shownTitle"), reason: null },
+		{ title: t(isPublished && catalog.data ? "shownTitle" : "addedTitle"), reason: null },
 		{ title: t("pendingTitle"), reason: "pending" },
 	].map(({ title, reason }) => ({
 		title,
