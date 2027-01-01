@@ -25,6 +25,7 @@ import {
   unprocessable,
 } from '../../../core/business';
 import type { TakenImage } from './image-intake';
+import { isStoppedPhoto, lockPhotos } from './photo-stops';
 import { StoreImageFiles, toStoreImage } from './store-image-files';
 
 type PhotoRow = {
@@ -108,6 +109,8 @@ export class PhotosService {
     const row = await this.transaction.run(async (tx) => {
       await lockPhotos(tx, store.storeId);
       const before = await this.find(tx, store.storeId, photoId);
+      if (input.isPublished)
+        await assertNotStopped(tx, store.storeId, before.image_path);
       return tx.restaurant_photos.update({
         where: { id: photoId },
         data: {
@@ -133,6 +136,7 @@ export class PhotosService {
     const row = await this.transaction.run(async (tx) => {
       await lockPhotos(tx, store.storeId);
       const source = await this.find(tx, store.storeId, input.photoId);
+      await assertNotStopped(tx, store.storeId, source.image_path);
       await tx.restaurant_photos.deleteMany({
         where: { owner_store_id: store.storeId, kind: 'cover' },
       });
@@ -223,9 +227,15 @@ export class PhotosService {
     });
 }
 
-/** 並び順と «代表は 1 枚» を、同時に来た 2 つの操作で崩さない */
-const lockPhotos = (tx: Tx, storeId: string) =>
-  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`photos:${storeId}`}, 0))`;
+/** 運営が掲載を停止した写真は、停止が解除されるまで公開できない。新しく送信した写真は、別のファイルになるため照合しない */
+async function assertNotStopped(
+  tx: Tx,
+  storeId: string,
+  path: string,
+): Promise<void> {
+  if (await isStoppedPhoto(tx, storeId, path))
+    throw unprocessable('PHOTO_STOPPED');
+}
 
 /** 写真とメニューは店舗マスターの行に付く。まだ結び付いていない店は持てない */
 export function linkedRestaurant(

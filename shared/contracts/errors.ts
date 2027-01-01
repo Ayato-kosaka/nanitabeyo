@@ -180,6 +180,8 @@ export const API_ERROR_STATUS = {
 	/** 画像として読めない（壊れている・画像ではない） */
 	IMAGE_UNREADABLE: 422,
 	IMAGE_TOO_LARGE: 422,
+	/** 運営が掲載を停止した店舗の写真。停止が解除されるまで公開できない */
+	PHOTO_STOPPED: 422,
 	/** 録音として読めない・長すぎる */
 	RECORDING_UNREADABLE: 422,
 	RECORDING_TOO_LARGE: 422,

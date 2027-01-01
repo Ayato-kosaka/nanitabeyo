@@ -921,8 +921,12 @@ describe('コメントの通報と審査', () => {
         `/v1/admin/content-reports?status=${status}&limit=200`,
       )
     ).data.find((item) => item.id === id);
+  /** `status` は、操作した画面が表示していた状態 */
   const decide = (operator: Caller, id: string, input: object) =>
-    operator('post', `/v1/admin/content-reports/${id}/decision`, input);
+    operator('post', `/v1/admin/content-reports/${id}/decision`, {
+      status: 'pending',
+      ...input,
+    });
 
   it('利用者と店舗がコメントを通報できる。運営が確認し、理由を付けて削除する', async () => {
     const { store, reviewId } = await reviewed();
@@ -1010,9 +1014,14 @@ describe('コメントの通報と審査', () => {
       status: 'reviewing',
       resolved_by: null,
     });
+    const status = 'reviewing';
     const results = await Promise.all([
-      decide(first, reportId, { decision: 'keep' }),
-      decide(second, reportId, { decision: 'remove', note: '規約に反する' }),
+      decide(first, reportId, { decision: 'keep', status }),
+      decide(second, reportId, {
+        decision: 'remove',
+        note: '規約に反する',
+        status,
+      }),
     ]);
     const statuses = results.map((result) => result.status);
     expect([...statuses].sort()).toEqual([204, 409]);
@@ -1025,6 +1034,69 @@ describe('コメントの通報と審査', () => {
     expect(await bodiesFor(reader.call, reviewId)).toEqual(
       isKept ? ['確認が必要な内容'] : [],
     );
+  });
+
+  it('先の担当者が責任者に確認を依頼した後は、依頼の前の一覧からの継続・削除を断る。コメントは残る', async () => {
+    const { reviewId } = await reviewed();
+    const [writer, reader] = [await createPerson(), await createPerson()];
+    const { data } = await comment(writer, reviewId, '確認が必要な内容');
+    const { reportId } = (await report(reader.call, data.id)).data;
+    const [first, second] = [await createOperator(), await createOperator()];
+    const removal = { decision: 'remove', note: '規約に反するため' };
+    const escalated = await decide(first, reportId, { decision: 'escalate' });
+    expect(escalated.status).toBe(204);
+    for (const input of [removal, { decision: 'keep' }])
+      expect(await decide(second, reportId, input)).toMatchObject({
+        status: 409,
+        code: 'EDITED_BY_OTHERS',
+      });
+    expect(await queue(second, reportId)).toMatchObject({
+      status: 'reviewing',
+      isRemoved: false,
+    });
+    expect(await bodiesFor(reader.call, reviewId)).toEqual([
+      '確認が必要な内容',
+    ]);
+    // 読み直した一覧からは、対応できる
+    const again = { ...removal, status: 'reviewing' };
+    expect((await decide(second, reportId, again)).status).toBe(204);
+    expect(await bodiesFor(reader.call, reviewId)).toEqual([]);
+
+    // 完全に同時の場合も、成功するのは 1 人だけで、結果は成功した操作と一致する
+    const next = await comment(writer, reviewId, '同時に対応する内容');
+    const other = (await report(reader.call, next.data.id)).data.reportId;
+    const results = await Promise.all([
+      decide(first, other, { decision: 'escalate' }),
+      decide(second, other, removal),
+    ]);
+    const statuses = results.map(({ status }) => status);
+    expect([...statuses].sort()).toEqual([204, 409]);
+    expect(await bodiesFor(reader.call, reviewId)).toEqual(
+      statuses[0] === 204 ? ['同時に対応する内容'] : [],
+    );
+  });
+
+  it('確認を依頼したときの運営用メモを、削除の後も残す。店舗への通知には、今回入力した理由だけを書く', async () => {
+    const shop = await reviewed();
+    const reader = await createPerson();
+    await reply(shop, shop.reviewId, '不適切な返信');
+    const [row] = await rowsOf(shop.reviewId);
+    const operator = await createOperator();
+    const { reportId } = (await report(reader.call, row.id)).data;
+    for (const input of [
+      { decision: 'escalate', note: '店舗に電話で確認した' },
+      { decision: 'remove', note: '規約に反するため', status: 'reviewing' },
+    ])
+      expect((await decide(operator, reportId, input)).status).toBe(204);
+    expect((await queue(operator, reportId, 'done'))?.note).toBe(
+      '店舗に電話で確認した\n規約に反するため',
+    );
+    const { data } = await shop.store.owner.call<AlertList>(
+      'get',
+      '/v1/business/me/alerts',
+    );
+    expect(data.items[0].body).toContain('理由: 規約に反するため');
+    expect(data.items[0].body).not.toContain('店舗に電話で確認した');
   });
 
   it('会話の途中のコメントを削除しても、残りの順序は変わらず、返信には返信先が無いことを示す', async () => {

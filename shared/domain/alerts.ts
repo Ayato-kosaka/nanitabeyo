@@ -213,7 +213,7 @@ const lines = (...rows: readonly (string | null | undefined)[]) => rows.filter(B
 const AFTER_STOP = {
 	menu_photo: "同じ写真・動画は登録できません。「メニュー」の画面から、別の写真・動画を登録できます。",
 	post: "同じ投稿は登録できません。「動画・投稿」の画面から、別の投稿を登録できます。",
-	photo: "「写真」の画面から、別の写真を登録できます。",
+	photo: "同じ写真は公開できません。「写真」の画面から、別の写真を登録できます。",
 	news: "「お知らせ」の画面で内容を変更すると、再度公開できます。",
 	reply: "「口コミ・修正依頼」の画面から、内容を変更して再度返信できます。",
 } as const;
@@ -221,6 +221,8 @@ const AFTER_STOP = {
 const AFTER_LIFT = {
 	menu_photo: "自動では表示に戻りません。掲載する場合は、「メニュー」の画面で料理に登録し直してください。",
 	post: "表示の状態と料理との関連付けを、「動画・投稿」の画面で確認してください。",
+	photo:
+		"自動では表示に戻りません。掲載する場合は、「写真」の画面で公開してください。メイン写真に使用する場合は、設定し直してください。",
 } as const;
 const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> = {
 	"store.verified": (p) => ({
@@ -250,7 +252,7 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 			`なに食べよ運営が、${p.storeName ?? "店舗"}の${contentName(p)}の掲載の停止を解除しました。`,
 			p.subject && `対象: ${p.subject}`,
 			p.body && `停止した理由: ${p.body}`,
-			p.contentKind === "post" ? AFTER_LIFT.post : AFTER_LIFT.menu_photo,
+			AFTER_LIFT[p.contentKind === "post" || p.contentKind === "photo" ? p.contentKind : "menu_photo"],
 		),
 	}),
 	"campaign.approved": (p) => ({

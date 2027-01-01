@@ -60,6 +60,11 @@ import {
   VideosService,
   writeCursor,
 } from '../../business/content/videos.service';
+import {
+  IS_STOP_OF_STORE_PHOTO,
+  photoFileSql,
+  stopStorePhoto,
+} from '../../business/media/photo-stops';
 import { personOf } from '../../business/media/photos.service';
 import { toStoreImage } from '../../business/media/store-image-files';
 import { lockStores } from '../../business/stores/store-lock';
@@ -139,15 +144,22 @@ const PUBLISHED = Prisma.sql`
 /** 停止した写真・動画・投稿の行。同じものを複数の料理に登録していた場合は、最初の 1 行とする。`stop` は restaurant_media_stops */
 const STOPPED_MEDIA = Prisma.sql`
   LEFT JOIN LATERAL (
-    SELECT ${MEDIA_IMAGE_DM} AS image_path, dmee.canonical_url AS url, category.labels ->> 'ja' AS title
+    SELECT ${MEDIA_IMAGE_DM} AS image_path, dmee.canonical_url AS url, category.labels ->> 'ja' AS title, dm.created_at
     FROM dish_media dm JOIN dishes dish ON dish.id = dm.dish_id
     LEFT JOIN dish_categories category ON category.id = dish.category_id
     LEFT JOIN dish_media_external_embeddings dmee ON dmee.dish_media_id = dm.id
     WHERE dish.restaurant_id = stop.restaurant_id AND (
       (dm.owner_store_id = stop.owner_store_id AND dm.media_path = stop.media_path)
       OR (dmee.provider = stop.provider AND dmee.external_content_id = stop.external_content_id))
-    ORDER BY dm.created_at LIMIT 1
+    UNION ALL
+    SELECT photo.image_path, NULL, photo.caption, photo.created_at FROM restaurant_photos photo
+    WHERE photo.owner_store_id = stop.owner_store_id AND ${photoFileSql(Prisma.sql`photo.image_path`)} = stop.media_path
+    ORDER BY created_at LIMIT 1
   ) media ON true`;
+const STOPPED_KIND = Prisma.sql`
+  CASE WHEN stop.owner_store_id IS NULL THEN 'post' WHEN ${IS_STOP_OF_STORE_PHOTO} THEN 'photo' ELSE 'menu_photo' END`;
+/** 店舗が送信できる動画の形式（menu-media.service.ts の isOwnUpload） */
+const VIDEO_FILE = /\.(mp4|mov)$/;
 
 /** 店舗への通知に書く対象。返信は題名が無いため、本文の先頭とする */
 const subjectOf = (
@@ -270,7 +282,7 @@ export class ContentsService {
     });
   }
 
-  /** 停止中の写真・動画と、SNS の投稿 */
+  /** 停止中の料理の写真・動画、店舗の写真、SNS の投稿 */
   async stops({
     cursor,
     limit,
@@ -280,21 +292,23 @@ export class ContentsService {
         id: string;
         kind: OpsContentStop['kind'];
         store_name: string;
+        title: string | null;
         image_path: string | null;
+        media_path: string | null;
         url: string | null;
         reason: string | null;
         stopped_at: Date;
         stopped_by: string | null;
       }[]
     >`
-      SELECT stop.id, CASE WHEN stop.owner_store_id IS NULL THEN 'post' ELSE 'menu_photo' END AS kind,
-        COALESCE(store.display_name, restaurant.name) AS store_name, media.image_path, media.url, stop.reason,
-        stop.stopped_at, stop.stopped_by
+      SELECT stop.id, ${STOPPED_KIND} AS kind, COALESCE(store.display_name, restaurant.name) AS store_name,
+        media.title, media.image_path, stop.media_path, media.url, stop.reason, stop.stopped_at, stop.stopped_by
       FROM restaurant_media_stops stop
       JOIN restaurants restaurant ON restaurant.id = stop.restaurant_id
       LEFT JOIN business.stores store ON store.id = stop.owner_store_id
       ${STOPPED_MEDIA}
       WHERE NOT ${IS_COVER_OF_STOPPED_VIDEO}
+        AND NOT (${IS_STOP_OF_STORE_PHOTO} AND media.image_path IS NULL)
         ${afterCursor(cursor, Prisma.sql`stop.stopped_at`, Prisma.sql`stop.id`)}
       ORDER BY date_trunc('milliseconds', stop.stopped_at) DESC, stop.id DESC LIMIT ${limit + 1}`;
     const page = rows.slice(0, limit);
@@ -304,16 +318,30 @@ export class ContentsService {
       page.map((row) => row.stopped_by),
     );
     return {
-      items: page.map((row) => ({
-        id: row.id,
-        kind: row.kind,
-        storeName: row.store_name,
-        imageUrl: this.imageUrlOf(row),
-        url: row.url,
-        reason: row.reason,
-        stoppedMs: row.stopped_at.getTime(),
-        stoppedByName: names.get(row.stopped_by ?? '') ?? null,
-      })),
+      items: page.map((row) => {
+        const isVideo = VIDEO_FILE.test(row.media_path ?? '');
+        // 料理の写真の行が無い場合も、停止したファイルは記録から特定できる
+        const image_path = row.image_path ?? (isVideo ? null : row.media_path);
+        const imageUrl = this.imageUrlOf({ kind: row.kind, image_path });
+        return {
+          id: row.id,
+          kind: row.kind,
+          storeName: row.store_name,
+          title: row.title,
+          imageUrl,
+          url: row.url,
+          fileUrl:
+            row.kind === 'menu_photo'
+              ? this.imageUrlOf({ kind: row.kind, image_path: row.media_path })
+              : row.kind === 'photo'
+                ? imageUrl
+                : null,
+          isVideo,
+          reason: row.reason,
+          stoppedMs: row.stopped_at.getTime(),
+          stoppedByName: names.get(row.stopped_by ?? '') ?? null,
+        };
+      }),
       nextCursor:
         rows.length > limit && last
           ? writeCursor(last.stopped_at, last.id)
@@ -346,9 +374,15 @@ export class ContentsService {
           ids: [externalContentId],
         });
       const [stopped] = await tx.$queryRaw<
-        { title: string | null; url: string | null; reason: string | null }[]
+        {
+          kind: OpsContentStop['kind'];
+          title: string | null;
+          url: string | null;
+          reason: string | null;
+        }[]
       >`
-        SELECT media.title, media.url, stop.reason FROM restaurant_media_stops stop ${STOPPED_MEDIA}
+        SELECT ${STOPPED_KIND} AS kind, media.title, media.url, stop.reason
+        FROM restaurant_media_stops stop ${STOPPED_MEDIA}
         WHERE stop.id = ${id}::uuid`;
       if (!(await deleteMediaStop(tx, stop)))
         throw conflict('EDITED_BY_OTHERS');
@@ -372,7 +406,7 @@ export class ContentsService {
           })
         : null;
       if (!known || !store) return;
-      const contentKind = ownerStoreId ? 'menu_photo' : 'post';
+      const contentKind = stopped.kind;
       const change = {
         organizationId: store.organization_id,
         storeId: known,
@@ -391,7 +425,7 @@ export class ContentsService {
           action: 'content.stop_lifted',
           contentKind,
           subject: subjectOf(stopped),
-          body: stopped?.reason,
+          body: stopped.reason,
         },
         key: `stop_lifted:${id}`,
       });
@@ -431,16 +465,17 @@ export class ContentsService {
       if (!stopped?.storeId) throw conflict('EDITED_BY_OTHERS');
       return stopped.storeId;
     }
+    if (kind === 'photo') {
+      const storeId = await stopStorePhoto(tx, id, by);
+      if (!storeId) throw conflict('EDITED_BY_OTHERS');
+      return storeId;
+    }
     const [row] =
-      kind === 'photo'
+      kind === 'news'
         ? await tx.$queryRaw<{ store_id: string }[]>`
-          UPDATE restaurant_photos SET is_published = false
-          WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`
-        : kind === 'news'
-          ? await tx.$queryRaw<{ store_id: string }[]>`
           UPDATE restaurant_news SET is_published = false, updated_at = now(), lock_no = lock_no + 1
           WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`
-          : await tx.$queryRaw<{ store_id: string }[]>`
+        : await tx.$queryRaw<{ store_id: string }[]>`
           UPDATE dish_review_comments SET deleted_at = now(), updated_at = now(), lock_no = lock_no + 1
           WHERE id = ${id}::uuid AND owner_store_id IS NOT NULL AND deleted_at IS NULL
           RETURNING owner_store_id AS store_id`;
@@ -663,7 +698,7 @@ export class ContentsService {
   async decideContentReport(
     id: string,
     actor: ActorContext,
-    { decision, note }: z.output<typeof contentReportDecisionInput>,
+    { decision, status, note }: z.output<typeof contentReportDecisionInput>,
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
       const report = await tx.content_reports.findUnique({ where: { id } });
@@ -675,13 +710,16 @@ export class ContentsService {
       }
       const isDecided = decision !== 'escalate';
       const { count } = await tx.content_reports.updateMany({
+        // 確認の依頼は 1 回だけとする
         where: {
           id,
-          status: { in: isDecided ? ['pending', 'reviewing'] : ['pending'] },
+          AND: [{ status }, isDecided ? {} : { status: 'pending' }],
         },
         data: {
           status: REPORT_STATUS_AFTER[decision],
-          resolution_note: note ?? report.resolution_note,
+          // 確認を依頼したときのメモは、責任者に渡した経緯である。後の対応で上書きしない
+          resolution_note:
+            [report.resolution_note, note].filter(Boolean).join('\n') || null,
           resolved_at: isDecided ? new Date() : null,
           resolved_by: isDecided ? personOf(actor) : null,
           updated_at: new Date(),

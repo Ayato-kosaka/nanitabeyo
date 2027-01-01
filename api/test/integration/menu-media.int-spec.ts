@@ -997,6 +997,8 @@ describe('動画の登録', () => {
 
       const [first, ...others] = await stopsOf(operator, shop);
       expect(others).toEqual([]);
+      expect(first).toMatchObject({ isVideo: false, fileUrl: first.imageUrl });
+      expect(fileOf(first.fileUrl)).toContain(uploadPath.split('/').at(-1));
       await lift(operator, first);
       expect(await attempts(shop, photo.id, { uploadPath })).toEqual([
         200, 201,
@@ -1034,6 +1036,9 @@ describe('動画の登録', () => {
       const [listed, ...others] = await stopsOf(operator, shop);
       expect(others).toEqual([]);
       expect(fileOf(listed.imageUrl)).toContain(uploadPath.split('/').at(-1));
+      // 表紙の画像ではなく、停止した動画を開ける
+      expect(listed).toMatchObject({ kind: 'menu_photo', isVideo: true });
+      expect(fileOf(listed.fileUrl)).toContain(videoPath.split('/').at(-1));
       await lift(operator, listed);
       expect(await stopsOf(operator, shop)).toEqual([]);
       for (const media of [{ uploadPath }, { videoPath, uploadPath }])

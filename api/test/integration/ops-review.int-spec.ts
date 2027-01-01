@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { AlertList } from '@shared/contracts/alerts';
 import type { Page } from '@shared/contracts/common';
+import type { PublicPhotos } from '@shared/contracts/menus';
 import type {
   Announcement,
   AnnouncementAudience,
   OpsContent,
   OpsContentReport,
+  OpsContentStop,
   OpsStoreReport,
   OrganizationHit,
   SharedStore,
@@ -16,14 +18,17 @@ import type {
   ChangeRequest,
   ChangeRequestReview,
 } from '@shared/contracts/stores';
+import { storeImageDirectory, storeImagePath } from '@shared/domain/storeImage';
 import { type Caller, startTestApi, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
+import { visitorOf } from './support/menu';
 import {
   createTestRestaurant,
   createTestStore,
   DATE,
   nameTestUser,
   passSecondFactor,
+  setPageVisibility,
   type TestStore,
 } from './support/store';
 
@@ -224,7 +229,9 @@ describe('掲載内容の審査', () => {
       data: {
         restaurant_id: restaurantId,
         owner_store_id: store.storeId,
-        image_path: `stores/${store.storeId}/${randomUUID()}.webp`,
+        image_path: storeImagePath(
+          storeImageDirectory('test', store.storeId, randomUUID()),
+        ),
         caption: '店内',
         is_published: isPublished,
         uploaded_by: randomUUID(),
@@ -334,7 +341,7 @@ describe('掲載内容の審査', () => {
     expect(await alertsOf(store.owner)).toMatchObject([
       {
         title: '店舗の写真の掲載を停止しました',
-        body: 'なに食べよ運営が、審査の店の店舗の写真の掲載を停止しました。\n対象: 店内\n理由: 店舗と関係のない画像のため\n「写真」の画面から、別の写真を登録できます。',
+        body: 'なに食べよ運営が、審査の店の店舗の写真の掲載を停止しました。\n対象: 店内\n理由: 店舗と関係のない画像のため\n同じ写真は公開できません。「写真」の画面から、別の写真を登録できます。',
         path: `/app/${store.storeId}/photos`,
       },
     ]);
@@ -351,6 +358,98 @@ describe('掲載内容の審査', () => {
         )
       ).status,
     ).toBe(404);
+  });
+
+  it('停止した店舗の写真は、公開の設定とメイン写真の設定のどちらでも表示に戻せない。解除の後は、店舗が公開できる', async () => {
+    const { store, restaurantId } = await linkedStore();
+    await setPageVisibility(
+      api,
+      { storeId: store.storeId, restaurantId },
+      true,
+    );
+    const operator = await createOperator('support');
+    const other = await addPhoto(store, restaurantId);
+    const photo = await addPhoto(store, restaurantId);
+    const setCover = () =>
+      store.manager.call<{ id: string }>('put', store.path('/photos/cover'), {
+        photoId: photo.id,
+        focal: { x: 20, y: 80 },
+      });
+    const change = (input: object) =>
+      store.manager.call('patch', store.path(`/photos/${photo.id}`), input);
+    /** 一般向けの店舗ページに表示している画像の数 */
+    const shown = async () => {
+      const { data } = await visitorOf(api)<PublicPhotos>(
+        'get',
+        `/v1/restaurants/${restaurantId}/photos`,
+      );
+      return [...(data.cover ? [data.cover] : []), ...data.photos].map(
+        ({ image }) => image.path,
+      );
+    };
+    const stop = (id: string) =>
+      operator.call('post', `/v1/admin/contents/photo/${id}/unpublish`, {
+        reason: '店舗と関係のない画像のため',
+      });
+    const stops = async () =>
+      (
+        await operator.call<Page<OpsContentStop>>(
+          'get',
+          '/v1/admin/content-stops?limit=100',
+        )
+      ).data.items.filter((item) => item.fileUrl?.includes(store.storeId));
+    const cover = await setCover();
+    expect(await shown()).toHaveLength(2);
+
+    // メイン写真は、元の写真と同じ画像である。片方の停止で、両方の表示を止める
+    expect((await stop(cover.data.id)).status).toBe(204);
+    expect(await shown()).toEqual([other.image_path]);
+    expect(
+      (await published(operator, store.storeId)).map(({ id }) => id),
+    ).toEqual([other.id]);
+    expect((await stop(photo.id)).code).toBe('EDITED_BY_OTHERS');
+
+    for (const refused of [
+      await change({ isPublished: true }),
+      await change({ isPublished: true, focal: { x: 0, y: 0 } }),
+      await setCover(),
+    ])
+      expect([refused.status, refused.code]).toEqual([422, 'PHOTO_STOPPED']);
+    // 公開しない変更は受け付ける
+    expect((await change({ caption: '店内の様子' })).status).toBe(200);
+    expect(await shown()).toEqual([other.image_path]);
+
+    const [item, ...rest] = await stops();
+    expect(rest).toEqual([]);
+    expect(item).toMatchObject({
+      kind: 'photo',
+      storeName: '審査の店',
+      title: '店内の様子',
+      reason: '店舗と関係のない画像のため',
+      isVideo: false,
+    });
+    expect(item.fileUrl).toContain(
+      photo.image_path.slice(0, photo.image_path.lastIndexOf('/')),
+    );
+    const lift = ({ id }: OpsContentStop) =>
+      operator.call('delete', `/v1/admin/content-stops/${id}`);
+    expect((await lift(item)).status).toBe(204);
+    const [notice] = await alertsOf(store.owner);
+    expect(notice).toMatchObject({
+      title: '店舗の写真の掲載の停止を解除しました',
+      path: `/app/${store.storeId}/photos`,
+    });
+    expect(notice.body).toContain('「写真」の画面で公開してください。');
+    // 自動では表示に戻らない
+    expect(await shown()).toEqual([other.image_path]);
+    expect((await change({ isPublished: true })).status).toBe(200);
+    expect(await shown()).toHaveLength(2);
+
+    // 店舗が削除した写真は、解除しても表示に戻せないため、停止中の一覧に含めない
+    expect((await stop(photo.id)).status).toBe(204);
+    expect(await stops()).toHaveLength(1);
+    await store.manager.call('delete', store.path(`/photos/${photo.id}`));
+    expect(await stops()).toEqual([]);
   });
 
   it('店舗情報の誤りの報告は、運営の対応が必要な回答か、期限の経過の後に、運営の一覧に入る', async () => {
@@ -465,16 +564,17 @@ describe('掲載内容の審査', () => {
       isRemoved: false,
       status: 'pending',
     });
-    const decide = (decision: string) =>
+    const decide = (decision: string, status = 'pending') =>
       operator.call(
         'post',
         `/v1/admin/content-reports/${report?.id}/decision`,
-        { decision },
+        { decision, status },
       );
     expect((await decide('escalate')).status).toBe(204);
     expect(await find()).toMatchObject({ status: 'reviewing' });
-    expect((await decide('escalate')).status).toBe(409);
-    expect((await decide('keep')).status).toBe(204);
+    for (const status of ['pending', 'reviewing'])
+      expect((await decide('escalate', status)).status).toBe(409);
+    expect((await decide('keep', 'reviewing')).status).toBe(204);
     expect(await find()).toBeUndefined();
     expect(await find('done')).toMatchObject({ status: 'rejected' });
     expect(
