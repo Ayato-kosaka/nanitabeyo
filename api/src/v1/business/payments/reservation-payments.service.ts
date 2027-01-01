@@ -28,7 +28,8 @@ import { PaymentGateways } from './gateway/payment-gateways';
 import { PaymentAccounts } from './payment-accounts';
 import { payUrl } from './payment-notices';
 import {
-  MANUAL_REFUND,
+  isPastRefund,
+  manualRefundKey,
   type PaymentRecord,
   PaymentsStore,
   type ReservationMoney,
@@ -36,7 +37,7 @@ import {
   WAIVED,
 } from './payments.store';
 import { dueFee, FEE_CLAIM_MS, hadMoney, MIN_CHARGE_MINOR } from './settlement';
-import { claimEndMs, manualRefundKey, Settlement } from './settlement.service';
+import { claimEndMs, Settlement } from './settlement.service';
 
 const LIVE_FEE = ['pending', 'requires_action', 'processing', 'succeeded'];
 
@@ -263,26 +264,12 @@ export class ReservationPayments {
           maxMinor,
         });
       }
-      await tx.refunds.create({
-        data: {
-          id: input.id,
-          payment_id: paymentId,
-          idempotency_key: `${MANUAL_REFUND}${input.id}`,
-          amount_minor: input.amountMinor,
-          status: 'pending',
-          reason: input.reason,
-          requested_by: this.userId(),
-        },
-        select: { id: true },
-      });
-      // 受け付けた直後に止まっても、見回りが続きから送る
-      await this.store.noteOperation(
+      await this.store.createRefund(tx, {
+        ...input,
         paymentId,
-        'refund',
-        manualRefundKey(paymentId, input.id),
-        { amountMinor: input.amountMinor, requestedBy: this.userId() },
-        tx,
-      );
+        key: manualRefundKey(input.id),
+        requestedBy: this.userId(),
+      });
       await this.audit.record(tx, {
         organizationId: store.organizationId,
         storeId: store.storeId,
@@ -305,13 +292,17 @@ export class ReservationPayments {
 
   private async send(
     payment: PaymentRecord,
-    input: RefundInput,
+    { id, amountMinor }: RefundInput,
   ): Promise<void> {
     try {
-      await this.settlement.sendRefund(payment, input);
+      await this.settlement.sendRefund(
+        payment,
+        { id, amountMinor, dueKey: null },
+        { isWatched: true },
+      );
     } catch (error) {
-      // つながらなかっただけなら、見回りが同じ鍵で送り直す
-      if (!(error instanceof GatewayUnavailableError)) throw error;
+      // 結果が分からないだけなら、見回りが確かめて続きをする
+      if (!isGatewayError(error)) throw error;
     }
   }
 
@@ -373,14 +364,16 @@ export class ReservationPayments {
       fee: main && hadMoney(main) ? dueFee(facts) : null,
       main: main && toRow(main),
       feePayment: fee && toRow(fee),
-      refunds: refunds.map((row) => ({
-        id: row.id,
-        paymentId: row.payment_id,
-        amountMinor: Number(row.amount_minor),
-        status: row.status as 'pending' | 'succeeded' | 'failed',
-        reason: row.reason,
-        createdMs: row.created_at.getTime(),
-      })),
+      refunds: refunds
+        .filter((row) => !isPastRefund(row, refunds, money))
+        .map((row) => ({
+          id: row.id,
+          paymentId: row.payment_id,
+          amountMinor: Number(row.amount_minor),
+          status: row.status as 'pending' | 'succeeded' | 'failed',
+          reason: row.reason,
+          createdMs: row.created_at.getTime(),
+        })),
       disputes: disputes.map((row) => ({
         id: row.id,
         amountMinor: Number(row.amount_minor),

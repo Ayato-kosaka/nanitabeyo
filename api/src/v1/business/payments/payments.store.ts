@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   type CancellationTerms,
@@ -12,10 +13,12 @@ import { Prisma } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { payLinkToken, hashSecret } from '../../../core/business/secrets';
 import type { GatewayIntent, GatewayProvider } from './gateway/payment-gateway';
-import type {
-  PaymentRowStatus,
-  ReservationFacts,
-  SettlementFacts,
+import {
+  type PaymentRowStatus,
+  refundDue,
+  type RefundDue,
+  type ReservationFacts,
+  type SettlementFacts,
 } from './settlement';
 
 export const MAIN_PURPOSES = [
@@ -27,8 +30,6 @@ export type MainPurpose = (typeof MAIN_PURPOSES)[number];
 export type ReservationPurpose = MainPurpose | 'cancellation_fee';
 export const WAIVED = 'waived';
 export const SUPERSEDED = 'superseded';
-/** 店の人が選んだ返金の行の鍵。決まりどおりの返金（openRefund）と分ける */
-export const MANUAL_REFUND = 'manual:';
 /** 練習用の店の口座。実在しない */
 export const PRACTICE_ACCOUNT = 'acct_mock_practice';
 
@@ -105,8 +106,19 @@ export type AppliedIntent = {
   isRefundRefused: boolean;
 };
 
-/** 店の人が選び、決済会社が受け付けたかどうかが、まだ分からない返金 */
-export type WaitingRefund = { id: string; amountMinor: number };
+/** 決済会社が受け付けたかどうかが、まだ分からない返金 */
+export type WaitingRefund = {
+  id: string;
+  amountMinor: number;
+  /** 決まりどおりの返金なら、頼んだときの `RefundDue.key`。店の人が選んだ返金は null */
+  dueKey: string | null;
+};
+type RefundRow = {
+  payment_id: string;
+  status: string;
+  idempotency_key: string;
+  created_at: Date;
+};
 
 type Row = {
   store_id: string;
@@ -441,81 +453,121 @@ export class PaymentsStore {
     };
   }
 
+  // ---- 返金。1 件 = refunds の 1 行 = operations の 1 行 = 決済会社に渡す鍵 1 つ ----
+
+  /** 返金の行と、送る控えを一緒に残す。送る前に止まっても、見回りが続きから送る */
+  async createRefund(
+    tx: Tx,
+    row: {
+      id: string;
+      paymentId: string;
+      key: string;
+      amountMinor: number;
+      reason: string;
+      requestedBy: string | null;
+    },
+  ): Promise<void> {
+    const { id, paymentId, amountMinor, requestedBy } = row;
+    await tx.refunds.create({
+      data: {
+        id,
+        payment_id: paymentId,
+        idempotency_key: row.key,
+        amount_minor: amountMinor,
+        status: 'pending',
+        reason: row.reason,
+        requested_by: requestedBy,
+        created_at: new Date(Date.now()),
+      },
+      select: { id: true },
+    });
+    const key = refundKey(paymentId, id);
+    const options = { amountMinor, requestedBy };
+    await this.noteOperation(paymentId, 'refund', key, options, tx);
+  }
+
   /**
-   * 返金の行を開く。同じ «いくらからいくらまで» なら同じ行を使う。
-   * 前の返金が後から断られていたら（店の残高が足りないまま時間が切れた、など）、間をおいて新しい行にする。
-   * 間をおいている間は null
+   * 決まりどおりの返金を 1 件開く。断られた返金は «失敗» のまま残し、間をおいて新しい 1 件にする
+   * （断られた鍵でもう一度頼むと、決済会社は同じ «断り» を返し続ける）。間をおいている間は null。
+   * 店の行を握り、結果の分からない返金が無いことを確かめてから呼ぶ
    */
-  async openRefund(
+  async openDueRefund(
+    tx: Tx,
     paymentId: string,
-    key: string,
-    input: { amountMinor: number; reason: string },
-    retryAfterMs: number,
-  ): Promise<{ id: string; key: string } | null> {
-    const { refunds } = this.transaction.db;
-    const rows = await refunds.findMany({
+    due: RefundDue,
+    wait: { retryAfterMs: number; decidedMs: number | null },
+  ): Promise<WaitingRefund | null> {
+    const rows = await tx.refunds.findMany({
       where: {
         payment_id: paymentId,
         OR: [
-          { idempotency_key: key },
-          { idempotency_key: { startsWith: `${key}:` } },
+          { idempotency_key: due.key },
+          { idempotency_key: { startsWith: `${due.key}:` } },
         ],
       },
       orderBy: { created_at: 'desc' },
-      select: {
-        id: true,
-        status: true,
-        idempotency_key: true,
-        updated_at: true,
-      },
+      select: { status: true, updated_at: true },
     });
     const last = rows.at(0);
-    if (last && last.status !== 'failed') {
-      return { id: last.id, key: last.idempotency_key };
+    if (last?.status === 'failed') {
+      const failedMs = last.updated_at.getTime();
+      // 断られた後に取り消し直したのなら、前の断りを待たない
+      const isSameDecision = failedMs >= (wait.decidedMs ?? 0);
+      if (isSameDecision && Date.now() < failedMs + wait.retryAfterMs) {
+        return null;
+      }
     }
-    if (last && Date.now() < last.updated_at.getTime() + retryAfterMs) {
-      return null;
-    }
-    const nextKey = last ? `${key}:${rows.length}` : key;
-    await refunds.createMany({
-      data: [
-        {
-          payment_id: paymentId,
-          idempotency_key: nextKey,
-          amount_minor: input.amountMinor,
-          status: 'pending',
-          reason: input.reason,
-          created_at: new Date(Date.now()),
-        },
-      ],
-      skipDuplicates: true,
+    const id = randomUUID();
+    await this.createRefund(tx, {
+      id,
+      paymentId,
+      key: rows.length > 0 ? `${due.key}:${rows.length}` : due.key,
+      amountMinor: due.amountMinor,
+      reason: due.by === 'guest' ? 'guest_cancelled' : 'store_cancelled',
+      requestedBy: null,
     });
-    const { id } = await refunds.findFirstOrThrow({
-      where: { payment_id: paymentId, idempotency_key: nextKey },
-      select: { id: true },
-    });
-    return { id, key: nextKey };
+    return { id, amountMinor: due.amountMinor, dueKey: due.key };
   }
 
-  /** 古い順 */
-  async waitingRefunds(paymentId: string): Promise<WaitingRefund[]> {
-    const rows = await this.transaction.db.refunds.findMany({
-      where: {
-        payment_id: paymentId,
-        status: 'pending',
-        provider_refund_id: null,
-        idempotency_key: { startsWith: MANUAL_REFUND },
-      },
-      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-      select: { id: true, amount_minor: true },
-    });
+  /** 結果が分からない返金。古い順。控えが «済み» なら、番号を写せていなくても受け付けられている */
+  async waitingRefunds(
+    paymentId: string,
+    tx: Tx = this.transaction.db,
+  ): Promise<WaitingRefund[]> {
+    const rows = await tx.$queryRaw<
+      { id: string; amount_minor: bigint; idempotency_key: string }[]
+    >`
+      SELECT r.id, r.amount_minor, r.idempotency_key FROM payments.refunds r
+      LEFT JOIN payments.operations o ON o.idempotency_key = ${refundKey(paymentId, '')} || r.id::text
+      WHERE r.payment_id = ${paymentId}::uuid AND r.status = 'pending' AND r.provider_refund_id IS NULL
+        AND o.status IS DISTINCT FROM 'done'
+      ORDER BY r.created_at, r.id`;
     return rows.map((row) => ({
       id: row.id,
       amountMinor: Number(row.amount_minor),
+      dueKey: dueKeyIn(row.idempotency_key),
     }));
   }
 
-  /** 断られた。その間に別の処理が «受け付けられた» と書いていたら false */
+  /** 結果が分からない返金を扱う番を取る。ほかの処理が返事を待っている間は false。店の行を握ってから呼ぶ */
+  async claimRefund(
+    tx: Tx,
+    paymentId: string,
+    { id, amountMinor }: WaitingRefund,
+  ): Promise<boolean> {
+    const key = refundKey(paymentId, id);
+    const row = await tx.operations.findUnique({
+      where: { idempotency_key: key },
+      select: { status: true, next_attempt_at: true },
+    });
+    if (row?.status === 'sent' && row.next_attempt_at.getTime() > Date.now()) {
+      return false;
+    }
+    await this.noteOperation(paymentId, 'refund', key, { amountMinor }, tx);
+    return true;
+  }
+
+  /** 断られた・やめた。その間に別の処理が «受け付けられた» と書いていたら false */
   async refuseRefund(tx: Tx, id: string): Promise<boolean> {
     const { count } = await tx.refunds.updateMany({
       where: { id, status: 'pending', provider_refund_id: null },
@@ -526,23 +578,20 @@ export class PaymentsStore {
 
   /** 断られたまま、代わりの返金がまだ通っていないものがあるか */
   async hasFailedRefund(
-    { payments }: ReservationMoney,
+    money: ReservationMoney,
     tx: Tx = this.transaction.db,
   ): Promise<boolean> {
-    for (const { id } of payments) {
+    for (const { id } of money.payments) {
       const last = await tx.refunds.findFirst({
         where: { payment_id: id },
         orderBy: { created_at: 'desc' },
-        select: { status: true, provider_refund_id: true },
       });
-      // 決済会社に受け付けられなかった返金は、番号の無い pending のまま残る
-      if (
-        last &&
-        (last.status === 'failed' ||
-          (last.status === 'pending' && !last.provider_refund_id))
-      ) {
-        return true;
-      }
+      if (!last || last.status === 'succeeded') continue;
+      // 代わりの返金を頼んだが、まだ受け付けられていない
+      const isUnknown = last.status === 'pending' && !last.provider_refund_id;
+      const isStillFailed =
+        last.status === 'failed' && !isPastRefund(last, [last], money);
+      if (isUnknown || isStillFailed) return true;
     }
     return false;
   }
@@ -687,6 +736,44 @@ export class PaymentsStore {
 export const RETRY_AFTER_MS = 5 * 60_000;
 /** ほかの処理が先に書いていたとき、読み直してやり直す回数 */
 export const MAX_TRIES = 5;
+
+/** 決済会社に渡す鍵と、控えの鍵 */
+export const refundKey = (paymentId: string, refundId: string) =>
+  `pay_${paymentId}:refund:${refundId}`;
+/** 店の人が選んだ返金の行の鍵 */
+export const manualRefundKey = (refundId: string) => `manual:${refundId}`;
+/** 決まりどおりの返金の行の鍵から、頼み直しの番号を除く。ほかの返金では null */
+const dueKeyIn = (key: string) => /^\d+-\d+/.exec(key)?.[0] ?? null;
+/** この支払いで、いま返すことになっている返金か。店の人が選んだ返金は、いつでもそうなる */
+export const isDueRefund = (
+  paymentId: string,
+  dueKey: string | null,
+  money: ReservationMoney,
+): boolean =>
+  dueKey === null ||
+  (money.main?.id === paymentId &&
+    refundDue(toFacts(money, Date.now()))?.key === dueKey);
+/**
+ * 断られた・やめた決まりどおりの返金のうち、もう返すことになっていないもの・新しい 1 件で頼み直したもの。
+ * 店に «返金できませんでした。再度返金してください» と見せない
+ */
+export const isPastRefund = (
+  row: RefundRow,
+  rows: readonly RefundRow[],
+  money: ReservationMoney,
+): boolean => {
+  const dueKey = dueKeyIn(row.idempotency_key);
+  if (row.status !== 'failed' || dueKey === null) return false;
+  return (
+    !isDueRefund(row.payment_id, dueKey, money) ||
+    rows.some(
+      (next) =>
+        next.payment_id === row.payment_id &&
+        dueKeyIn(next.idempotency_key) === dueKey &&
+        next.created_at > row.created_at,
+    )
+  );
+};
 
 export const toFacts = (
   money: ReservationMoney,

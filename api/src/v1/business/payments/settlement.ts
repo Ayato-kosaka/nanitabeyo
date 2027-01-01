@@ -142,6 +142,25 @@ export function dueFee(
   });
 }
 
+/** いまの決まりで、まだ返していない額 */
+export type RefundDue = {
+  /** «いくらから-いくらまで» 返すか。返した額か決まりが変わると、鍵も変わる */
+  key: string;
+  amountMinor: number;
+  by: 'guest' | 'store';
+};
+export function refundDue(facts: SettlementFacts): RefundDue | null {
+  const { step } = planSettlement(facts);
+  const { main } = facts;
+  if (step?.do !== 'refund_to' || !main) return null;
+  const targetMinor = main.capturedMinor - step.keepMinor;
+  return {
+    key: `${main.refundedMinor}-${targetMinor}`,
+    amountMinor: targetMinor - main.refundedMinor,
+    by: step.reason,
+  };
+}
+
 /** 客の手続きが済み、カードか代金を預かったことがある */
 export const hadMoney = (main: Pick<MainFacts, 'status'>) =>
   !['pending', 'requires_action', 'failed', 'cancelled'].includes(main.status);

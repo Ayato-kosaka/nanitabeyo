@@ -26,9 +26,11 @@ import {
 } from './gateway/payment-gateway';
 import { PaymentGateways } from './gateway/payment-gateways';
 import {
+  isDueRefund,
   MAX_TRIES,
   type PaymentRecord,
   PaymentsStore,
+  refundKey,
   type ReservationMoney,
   RETRY_AFTER_MS,
   SUPERSEDED,
@@ -41,6 +43,7 @@ import {
   FEE_CLAIM_MS,
   OPEN_STATUSES,
   planSettlement,
+  refundDue,
   type SettlementStep,
 } from './settlement';
 
@@ -52,11 +55,12 @@ const RETRY_DAYS = [1, 3, 7];
 /** 押さえた枠が消える前に、必ず確定か解放をする余裕 */
 const CAPTURE_MARGIN_MS = DAY;
 const MAX_STEPS = 12;
-/** 返金の残高が足りないなど、断られたことをもう一度頼むまでの間 */
+/** 店の残高が足りないなど、断られたことをもう一度頼むまでの間 */
 const REJECTED_RETRY_MS = 6 * 3_600_000;
 const PAYMENT_ACTOR: ActorContext = { kind: 'system', job: 'payment' };
 /** 請求の返事。intent が null なのは、支払いを作れずに断られたとき */
 type ChargeAnswer = { intent: GatewayIntent | null; code: string | null };
+type RefundTarget = Pick<PaymentRecord, 'id' | 'storeId' | 'reservationId'>;
 type FeeOptions = {
   requestedBy: string | null;
   reason?: string | null;
@@ -418,7 +422,7 @@ export class Settlement {
         await this.releaseCard(main);
         return true;
       case 'refund_to':
-        return this.refundTo(money, main, step.keepMinor, step.reason);
+        return this.refundByRule(money, main);
       case 'reopen':
         return this.reopen(money, main);
       case 'charge_fee': {
@@ -566,7 +570,7 @@ export class Settlement {
 
   private async withOperation(
     record: PaymentRecord,
-    kind: 'capture' | 'cancel' | 'refund',
+    kind: 'capture' | 'cancel',
     key: string,
     call: (
       gateway: ReturnType<PaymentGateways['of']>,
@@ -654,49 +658,6 @@ export class Settlement {
     );
   }
 
-  /** 返す額は «いくら残すか» から決める。2 回呼んでも、残す額が同じなら 1 回しか返らない */
-  private async refundTo(
-    money: ReservationMoney,
-    main: PaymentRecord,
-    keepMinor: number,
-    by: 'guest' | 'store',
-  ): Promise<boolean> {
-    // 店が頼んだ返金の結果が分からないまま額を決めると、合わせて返しすぎる
-    if (await this.resumeRefunds(main)) return true;
-    const target = main.capturedMinor - keepMinor;
-    const amountMinor = target - main.refundedMinor;
-    const key = `${main.refundedMinor}-${target}`;
-    const refund = await this.store.openRefund(
-      main.id,
-      key,
-      {
-        amountMinor,
-        reason: by === 'guest' ? 'guest_cancelled' : 'store_cancelled',
-      },
-      REJECTED_RETRY_MS,
-    );
-    if (!refund) return false;
-    const isDone = await this.withOperation(
-      main,
-      'refund',
-      `pay_${main.id}:refund_${refund.key}`,
-      (gateway, ref, idempotencyKey) =>
-        gateway.refund({
-          ...ref,
-          refundId: refund.id,
-          amountMinor,
-          idempotencyKey,
-        }),
-      amountMinor,
-    );
-    if (!isDone) {
-      await this.commit(money.storeId, async (tx) => [
-        await this.notices.askStore(tx, money, 'refund_failed'),
-      ]);
-    }
-    return isDone;
-  }
-
   /** 戻した予約の客に、もう一度登録してもらう行を作る。条件は前に同意したものと同じ */
   private async reopen(
     money: ReservationMoney,
@@ -733,6 +694,169 @@ export class Settlement {
       return [await this.notices.askForCard(tx, money, id)];
     });
     return true;
+  }
+
+  // ---- 返金 ----
+
+  /**
+   * 決まりどおりの返金。結果が分からない返金があるうちは、額を決めない（合わせて返しすぎる）。
+   * 額は店の行を握ってから決め直すので、同時に 2 つの処理が来ても 1 件しか開かない
+   */
+  private async refundByRule(
+    money: ReservationMoney,
+    main: PaymentRecord,
+  ): Promise<boolean> {
+    const resumed = await this.resumeRefunds(main);
+    if (resumed !== 'none') return resumed === 'done';
+    const opened = await this.transaction.run(async (tx) => {
+      await this.ledger.lockStore(tx, money.storeId);
+      const latest = (await this.store.load(money.reservationId, tx))!;
+      const due = refundDue(toFacts(latest, Date.now()));
+      const waiting = await this.store.waitingRefunds(main.id, tx);
+      // その間に、予約か返金が変わった。初めから決め直す
+      if (!due || latest.main?.id !== main.id || waiting.length > 0) {
+        return 'changed' as const;
+      }
+      return this.store.openDueRefund(tx, main.id, due, {
+        retryAfterMs: REJECTED_RETRY_MS,
+        decidedMs: latest.reservation.cancelledMs,
+      });
+    });
+    if (opened === 'changed') return true;
+    if (!opened) return false;
+    await this.sendRefund(main, opened);
+    return true;
+  }
+
+  /**
+   * 返金を 1 件頼む。断られたら、行を «失敗» にする。店はその場でも、後からでも、新しい返金を頼める。
+   * `isWatched` は、店の人が画面で結果を見ているとき。受信箱には置かない
+   */
+  async sendRefund(
+    payment: RefundTarget,
+    refund: WaitingRefund,
+    { isWatched = false } = {},
+  ): Promise<void> {
+    const key = refundKey(payment.id, refund.id);
+    // 版は頼む前に読む。後から読むと、その間に終わった別の返金の合計を、古い返事で消す
+    const latest = (await this.store.find({ id: payment.id }))!;
+    let intent: GatewayIntent;
+    try {
+      intent = await this.gateways.of(latest.provider).refund({
+        accountId: latest.accountId,
+        kind: 'payment',
+        id: latest.intentId!,
+        refundId: refund.id,
+        amountMinor: refund.amountMinor,
+        idempotencyKey: key,
+      });
+    } catch (error) {
+      if (!(error instanceof GatewayRejectedError)) throw error;
+      await this.noteRefusal(payment, refund, error.reason, isWatched);
+      return;
+    }
+    if (!(await this.apply(latest, intent))) await this.refresh(latest.id);
+    await this.store.finishOperation(key, { status: 'done' });
+  }
+
+  private async noteRefusal(
+    payment: RefundTarget,
+    refund: WaitingRefund,
+    reason: string,
+    isWatched: boolean,
+  ): Promise<void> {
+    this.logger.warn('PaymentRefundRejected', 'Settlement', {
+      paymentId: payment.id,
+      refundId: refund.id,
+      code: reason,
+    });
+    // 店が決済会社の画面で先に返していても断られる。取り直してから、店に頼むかを決める
+    await this.refreshIfVisible(payment.id);
+    await this.commit(payment.storeId, async (tx) => {
+      const isRefused = await this.store.refuseRefund(tx, refund.id);
+      await this.store.finishOperation(
+        refundKey(payment.id, refund.id),
+        isRefused ? { status: 'failed', code: reason } : { status: 'done' },
+        tx,
+      );
+      const isStoreNeeded =
+        isRefused && !isWatched && (await this.isDue(tx, payment, refund));
+      return isStoreNeeded
+        ? [await this.notices.askStore(tx, payment, 'refund_failed')]
+        : [];
+    });
+  }
+
+  /**
+   * 結果が分からない返金（返事が届かない・送る前に止まった）を終わらせる。決まりどおりの返金も、店の人が選んだ返金も同じ。
+   * 'waiting' = ほかの処理が返事を待っているものが残っている
+   */
+  async resumeRefunds(
+    payment: RefundTarget,
+  ): Promise<'none' | 'done' | 'waiting'> {
+    const waiting = await this.store.waitingRefunds(payment.id);
+    let left = 0;
+    for (const refund of waiting) {
+      if (!(await this.resumeRefund(payment, refund))) left += 1;
+    }
+    if (left > 0) return 'waiting';
+    return waiting.length > 0 ? 'done' : 'none';
+  }
+
+  /**
+   * 番を取れたときだけ扱う。決済会社は鍵を 1 日ほどで忘れるので、先に «いまの姿» を取り直し、返っていないことを確かめる。
+   * 確かめた後、いまも返すことになっていれば同じ鍵で送り直し、なっていなければやめる。終わらせられなければ false
+   */
+  private async resumeRefund(
+    payment: RefundTarget,
+    refund: WaitingRefund,
+  ): Promise<boolean> {
+    const key = refundKey(payment.id, refund.id);
+    const isOurs = await this.transaction.run(async (tx) => {
+      await this.ledger.lockStore(tx, payment.storeId);
+      return this.store.claimRefund(tx, payment.id, refund);
+    });
+    if (!isOurs) return false;
+    const isVisible = await this.refreshIfVisible(payment.id);
+    const next = await this.transaction.run(async (tx) => {
+      await this.ledger.lockStore(tx, payment.storeId);
+      const waiting = await this.store.waitingRefunds(payment.id, tx);
+      if (!waiting.some(({ id }) => id === refund.id)) {
+        await this.store.finishOperation(key, { status: 'done' }, tx);
+        return 'done' as const;
+      }
+      if (await this.isDue(tx, payment, refund)) return 'send' as const;
+      // 返っていないことを確かめられないまま «やめた» にすると、次の返金と合わせて 2 回返すことがある
+      if (!isVisible) return 'unknown' as const;
+      await this.store.refuseRefund(tx, refund.id);
+      await this.store.finishOperation(
+        key,
+        { status: 'failed', code: 'not_due' },
+        tx,
+      );
+      return 'done' as const;
+    });
+    if (next === 'send') await this.sendRefund(payment, refund);
+    return next !== 'unknown';
+  }
+
+  private async isDue(
+    tx: Tx,
+    { id, reservationId }: RefundTarget,
+    { dueKey }: WaitingRefund,
+  ): Promise<boolean> {
+    return isDueRefund(id, dueKey, (await this.store.load(reservationId, tx))!);
+  }
+
+  /** 取り直す。口座の接続が切れていて見えないなら、何も変えずに false */
+  private async refreshIfVisible(paymentId: string): Promise<boolean> {
+    try {
+      await this.refresh(paymentId);
+      return true;
+    } catch (error) {
+      if (!(error instanceof GatewayRejectedError)) throw error;
+      return false;
+    }
   }
 
   // ---- キャンセル料 ----
@@ -845,68 +969,6 @@ export class Settlement {
       if (isClosed) return 'closed';
     }
     throw new GatewayUnavailableError('ROW_BUSY');
-  }
-
-  /**
-   * 店の人が選んだ返金を頼む。断られたら、行を «失敗» にする。
-   * `isResend` は、返事を受け取れていない返金を送り直すとき。決済会社は鍵を 1 日ほどで忘れるので、
-   * 先に «いまの姿» を取り直す（返事だけが届かなかった返金を、2 回返さない）
-   */
-  async sendRefund(
-    payment: Pick<PaymentRecord, 'id' | 'storeId' | 'reservationId'>,
-    { id, amountMinor }: WaitingRefund,
-    { isResend = false } = {},
-  ): Promise<void> {
-    const key = manualRefundKey(payment.id, id);
-    try {
-      if (isResend) {
-        await this.store.noteOperation(payment.id, 'refund', key, {
-          amountMinor,
-        });
-        await this.refresh(payment.id);
-      }
-      const waiting = await this.store.waitingRefunds(payment.id);
-      if (waiting.some((refund) => refund.id === id)) {
-        // 版は頼む前に読む。後から読むと、その間に終わった別の返金の合計を、古い返事で消す
-        const latest = (await this.store.find({ id: payment.id }))!;
-        const intent = await this.gateways.of(latest.provider).refund({
-          accountId: latest.accountId,
-          kind: 'payment',
-          id: latest.intentId!,
-          refundId: id,
-          amountMinor,
-          idempotencyKey: key,
-        });
-        if (!(await this.apply(latest, intent))) await this.refresh(latest.id);
-      }
-      await this.store.finishOperation(key, { status: 'done' });
-    } catch (error) {
-      if (!(error instanceof GatewayRejectedError)) throw error;
-      const { reason } = error;
-      await this.commit(payment.storeId, async (tx) => {
-        const isRefused = await this.store.refuseRefund(tx, id);
-        await this.store.finishOperation(
-          key,
-          isRefused ? { status: 'failed', code: reason } : { status: 'done' },
-          tx,
-        );
-        // 送り直すときは、店の人がもう画面を見ていない
-        return isRefused && isResend
-          ? [await this.notices.askStore(tx, payment, 'refund_failed')]
-          : [];
-      });
-    }
-  }
-
-  /** 店の人が選んだ返金のうち、返事を受け取れていないものを送り直す。1 件も無ければ false */
-  async resumeRefunds(
-    payment: Pick<PaymentRecord, 'id' | 'storeId' | 'reservationId'>,
-  ): Promise<boolean> {
-    const waiting = await this.store.waitingRefunds(payment.id);
-    for (const refund of waiting) {
-      await this.sendRefund(payment, refund, { isResend: true });
-    }
-    return waiting.length > 0;
   }
 
   private async cancelFee(
@@ -1022,8 +1084,6 @@ export const tagsOf = (record: PaymentRecord): PaymentTags => ({
   storeId: record.storeId,
 });
 const chargeKey = (fee: Pick<PaymentRecord, 'id'>) => `pay_${fee.id}:create`;
-export const manualRefundKey = (paymentId: string, refundId: string) =>
-  `pay_${paymentId}:refund:${refundId}`;
 const LINK_EXPIRED = { status: 'failed', failure_code: 'link_expired' };
 const NOT_OWED = { status: 'cancelled', failure_code: SUPERSEDED };
 const isOpen = ({ status }: Pick<PaymentRecord, 'status'>) =>

@@ -4,6 +4,7 @@ import {
   guestSettlement,
   type MainFacts,
   planSettlement,
+  refundDue,
   type ReservationFacts,
   type SettlementFacts,
 } from './settlement';
@@ -319,6 +320,28 @@ describe('予約の状態 × お金の状態', () => {
     expect(
       plan(byGuest(START - HOUR), { ...captured, refundedMinor: 5_000 }),
     ).toEqual({ paymentStatus: 'partially_refunded', step: null });
+  });
+  it('決まりどおりの返金の鍵は、返した額か決まりが変わると変わる', () => {
+    const due = (by: 'guest' | 'store', refundedMinor: number) =>
+      refundDue(
+        factsOf(
+          { ...byGuest(START - HOUR), cancelledBy: by },
+          { ...captured, refundedMinor },
+        ),
+      );
+    expect(due('guest', 0)).toEqual({
+      key: '0-5000',
+      amountMinor: 5_000,
+      by: 'guest',
+    });
+    expect(due('guest', 2_000)).toEqual({
+      key: '2000-5000',
+      amountMinor: 3_000,
+      by: 'guest',
+    });
+    expect(due('store', 0)).toMatchObject({ key: '0-10000', by: 'store' });
+    expect(due('guest', 5_000)).toBeNull();
+    expect(refundDue(factsOf({}, captured))).toBeNull();
   });
   it('前払いで来なかった: 100% なら返さない。差額があれば、戻す時間を置いてから返す', () => {
     const half = { ...terms, noShowRateBp: 5_000 };

@@ -70,11 +70,12 @@ export class PaymentJobs {
         if (await this.recheck(reservationId)) settled += 1;
         else failed.add(reservationId);
       }
-      // 見直しても残ったもの。もう要らなくなった呼び出しなので、次から拾わない
+      // 見直しても残ったもの。もう要らなくなった呼び出しなので、次から拾わない（見直せなかったものは残す）
+      const reviewed = rows.filter((row) => !failed.has(row.ref_id));
       await this.transaction.db.$executeRaw`
         UPDATE payments.operations o SET status = 'done', updated_at = ${now}
         FROM payments.payments p
-        WHERE p.id = o.payment_id AND o.id = ANY(${rows.map((row) => row.id)}::uuid[])
+        WHERE p.id = o.payment_id AND o.id = ANY(${reviewed.map((row) => row.id)}::uuid[])
           AND o.status = 'sent' AND o.next_attempt_at <= ${now}
           AND o.updated_at < ${now}::timestamptz - interval '1 day'`;
       // つまずいたものは列の後ろへ回す。先頭に残すと、BATCH 件たまったときに、ほかの予約の続きが止まる
