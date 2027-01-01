@@ -188,13 +188,16 @@ describe('受信箱', () => {
 // #2393 まとめる処理が予約を読んでから書き込むまでの間に、担当者が同じ予約を保存する
 describe('予約をまとめる途中で、店舗が予約を変更する', () => {
   afterEach(() => jest.restoreAllMocks());
-  /** まとめる処理が `type` の操作を書き込む直前に、1 回だけ `work` を行う */
-  const before = (type: string, work: () => Promise<unknown>) => {
+  /** まとめる処理が予約に書き込む直前。キャンセルの直前だけを選ぶときは `CANCEL` */
+  const WRITE = ['reservation.update', 'reservation.action'];
+  const CANCEL = ['reservation.action'];
+  /** まとめる処理が `types` のどれかの操作を書き込む直前に、1 回だけ `work` を行う */
+  const before = (types: readonly string[], work: () => Promise<unknown>) => {
     const writer = api.get(LedgerWriter);
     const write = writer.write.bind(writer);
     let isDone = false;
     jest.spyOn(writer, 'write').mockImplementation(async (input) => {
-      if (!isDone && input.command.type === type) {
+      if (!isDone && types.includes(input.command.type)) {
         isDone = true;
         await work();
       }
@@ -221,7 +224,7 @@ describe('予約をまとめる途中で、店舗が予約を変更する', () =
 
   it('残す予約を店舗が先に保存したら、まとめずに確認を求める。確認した後の送り直しでは、店舗の内容に足してまとめる', async () => {
     const { first, second, item, send } = await merge();
-    const isMixed = before('reservation.update', () =>
+    const isMixed = before(WRITE, () =>
       edit(first.id, { guestRequest: '個室を希望', allergies: ['そば'] }),
     );
     const refused = await send();
@@ -245,30 +248,179 @@ describe('予約をまとめる途中で、店舗が予約を変更する', () =
     expect(await openIds()).not.toContain(item.id);
   });
 
-  it.each([
-    ['書き足す前に', 'reservation.update'],
-    ['書き足してからキャンセルする前に', 'reservation.action'],
-  ])('キャンセルする予約に、%s店舗が加えた内容を失わない', async (_, type) => {
+  const MOMENTS: [string, readonly string[]][] = [
+    ['書き込みの直前に', WRITE],
+    ['キャンセルの直前に', CANCEL],
+  ];
+  it.each(MOMENTS)(
+    'キャンセルする予約に、%s店舗が加えた内容を失わない',
+    async (_, types) => {
+      const { first, second, send } = await merge();
+      const isMixed = before(types, () =>
+        edit(second.id, { allergies: ['えび', 'かに'] }),
+      );
+      const refused = await send();
+      expect(isMixed()).toBe(true);
+      expect([refused.status, refused.code]).toEqual([409, 'EDITED_BY_OTHERS']);
+      expect((await store.readLedger()).reservations[second.id]).toMatchObject({
+        status: 'confirmed',
+        allergies: ['えび', 'かに'],
+      });
+      expect((await send()).status).toBe(204);
+      const { reservations } = await store.readLedger();
+      expect(reservations[first.id].allergies).toEqual(['えび', 'かに']);
+      expect(reservations[second.id].status).toBe('cancelled');
+    },
+  );
+
+  it.each(MOMENTS)(
+    '%s店舗がアレルギーを訂正して断ったときは、残す予約に何も書き足さない。送り直すと、訂正した内容だけを足す',
+    async (_, types) => {
+      const { first, second, send } = await merge();
+      const seen = (await store.readLedger()).reservations[first.id];
+      const isMixed = before(types, () =>
+        edit(second.id, { allergies: ['かに'] }),
+      );
+      expect((await send()).code).toBe('EDITED_BY_OTHERS');
+      expect(isMixed()).toBe(true);
+      const refused = await store.readLedger();
+      expect(refused.reservations[first.id]).toEqual(seen);
+      expect(refused.reservations[second.id].status).toBe('confirmed');
+
+      expect((await send()).status).toBe(204);
+      const { reservations } = await store.readLedger();
+      expect(reservations[first.id]).toMatchObject({
+        allergies: ['かに'],
+        guestRequest: '窓側',
+      });
+      expect(reservations[second.id].status).toBe('cancelled');
+    },
+  );
+
+  it('来店日が異なる 2 件も、断ったときは何も書き足さず、送り直すと 1 件にまとめる', async () => {
     const { first, second, send } = await merge();
-    const isMixed = before(type, () =>
-      edit(second.id, { allergies: ['えび', 'かに'] }),
+    const next = addDays(DATE, 1);
+    await submit(
+      {
+        type: 'reservation.update',
+        id: second.id,
+        changes: { startMs: second.startMs + 24 * 60 * 60_000 },
+      },
+      next,
     );
-    const refused = await send();
+    const seen = (await store.readLedger()).reservations[first.id];
+    const isMixed = before(CANCEL, () =>
+      submit(
+        {
+          type: 'reservation.update',
+          id: second.id,
+          changes: { allergies: ['かに'] },
+        },
+        next,
+      ),
+    );
+    expect((await send()).code).toBe('EDITED_BY_OTHERS');
     expect(isMixed()).toBe(true);
-    expect([refused.status, refused.code]).toEqual([409, 'EDITED_BY_OTHERS']);
-    expect((await store.readLedger()).reservations[second.id]).toMatchObject({
+    expect((await store.readLedger()).reservations[first.id]).toEqual(seen);
+
+    expect((await send()).status).toBe(204);
+    expect((await store.readLedger()).reservations[first.id]).toMatchObject({
+      serviceDate: DATE,
+      startMs: first.startMs,
       status: 'confirmed',
-      allergies: ['えび', 'かに'],
+      allergies: ['かに'],
+      guestRequest: '窓側',
+    });
+    expect(
+      (await store.readLedger(next)).reservations[second.id],
+    ).toMatchObject({ status: 'cancelled', cancelReason: 'merged_duplicate' });
+    expect(await openIds()).toEqual([]);
+  });
+
+  it.each(
+    MOMENTS.flatMap(([moment, types]) =>
+      (['キャンセルする', '残す'] as const).map(
+        (side) => [moment, side, types] as const,
+      ),
+    ),
+  )(
+    '%s店舗が%s予約のコースを変更したら、まとめずに確認を求める',
+    async (_, side, types) => {
+      const { first, second, send } = await merge();
+      const { id: courseId } = await api.db.courses.create({
+        data: { store_id: store.storeId, name: '季節のコース' },
+      });
+      const { id } = side === '残す' ? first : second;
+      const choose = (quantity: number) =>
+        edit(id, { courses: [{ courseId, quantity }] });
+      const isMixed = before(types, () => choose(1));
+      const added = await send();
+      expect(isMixed()).toBe(true);
+      expect([added.status, added.code]).toEqual([409, 'EDITED_BY_OTHERS']);
+      jest.restoreAllMocks();
+      before(types, () => choose(2));
+      expect((await send()).code).toBe('EDITED_BY_OTHERS');
+      const refused = await store.readLedger();
+      expect(refused.reservations[first.id].allergies).toEqual([]);
+      expect(refused.reservations[second.id].status).toBe('confirmed');
+      expect(refused.courseLines[id]).toMatchObject([
+        { courseId, quantity: 2 },
+      ]);
+
+      expect((await send()).status).toBe(204);
+      const { reservations } = await store.readLedger();
+      expect(reservations[second.id].status).toBe('cancelled');
+    },
+  );
+
+  it('自動配席が卓を動かしただけなら、そのまままとめる', async () => {
+    const { second, send } = await merge();
+    const isMixed = before(WRITE, async () => {
+      const { seats } = await store.readLedger();
+      const moved = await api.get(LedgerWriter).write({
+        storeId: store.storeId,
+        mutationId: randomUUID(),
+        serviceDate: DATE,
+        command: {
+          type: 'seating.apply_plan',
+          moves: [
+            {
+              reservationId: second.id,
+              from: seats[second.id].map(({ tableId }) => tableId),
+              to: [store.tableIds[7]],
+            },
+          ],
+        },
+        channel: 'staff',
+        actor: { kind: 'system', job: 'auto_assign' },
+      });
+      expect(moved.reason).toBeNull();
     });
     expect((await send()).status).toBe(204);
+    expect(isMixed()).toBe(true);
     const { reservations } = await store.readLedger();
-    expect(reservations[first.id].allergies).toEqual(['えび', 'かに']);
     expect(reservations[second.id].status).toBe('cancelled');
+  });
+
+  it('まとめた後も、キャンセルだけを元に戻せる', async () => {
+    const { first, second, send } = await merge();
+    expect((await send()).status).toBe(204);
+    const { batch_id: batchId } =
+      await api.db.reservation_events.findFirstOrThrow({
+        where: { reservation_id: second.id, kind: 'cancelled' },
+      });
+    await submit({ type: 'batch.undo', batchId: batchId! });
+    const { reservations } = await store.readLedger();
+    expect(reservations[second.id].status).toBe('confirmed');
+    expect(reservations[first.id]).toMatchObject({
+      allergies: ['えび'],
+      guestRequest: '窓側',
+    });
   });
 
   it('残す予約を店舗が先にキャンセルしたら、もう一方をキャンセルしない', async () => {
     const { first, second, send } = await merge();
-    const isMixed = before('reservation.action', () =>
+    const isMixed = before(CANCEL, () =>
       submit({
         type: 'reservation.action',
         id: first.id,
@@ -285,7 +437,7 @@ describe('予約をまとめる途中で、店舗が予約を変更する', () =
 
   it('顧客の自動の結び付けが先に済んだだけなら、そのまままとめる', async () => {
     const { first, second, send } = await merge();
-    const isMixed = before('reservation.update', async () => {
+    const isMixed = before(WRITE, async () => {
       const guestId = (await store.readLedger()).reservations[first.id].guestId;
       await api.get(LedgerWriter).write({
         storeId: store.storeId,

@@ -12,8 +12,13 @@ import type {
   ReservationChanges,
 } from '@shared/domain/ledger/commands';
 import { isSame } from '@shared/domain/ledger/draft';
-import { reconcile } from '@shared/domain/ledger/merge';
-import type { InboxItem } from '@shared/domain/ledger/types';
+import { reconcileAll } from '@shared/domain/ledger/merge';
+import type {
+  CourseLine,
+  InboxItem,
+  LedgerState,
+  Reservation,
+} from '@shared/domain/ledger/types';
 import { cutText } from '@shared/domain/storableText';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import {
@@ -24,7 +29,11 @@ import {
   type Tx,
 } from '../../../core/business';
 import { uuidFrom } from '../../../core/business/content-hash';
-import { LedgerRepository, LedgerWriter } from '../../../core/ledger';
+import {
+  LedgerRepository,
+  LedgerWriter,
+  type LedgerWriteInput,
+} from '../../../core/ledger';
 import { MERGED_REASON } from '../messaging/message-choice';
 
 const RESERVATION = {
@@ -193,11 +202,12 @@ export class InboxService {
   /**
    * 二重に入った予約を 1 件にする。残すほうに、もう片方にしか無い情報を足してから取り消す。
    *
-   * 【設計】台帳の操作 3 つに分けて送る（履歴に «何が起きたか» がそのまま残り、1 つずつ元に戻せる）。
-   * 途中で落ちても、同じ requestId の送り直しで続きから進む。
+   * 【設計】足すことと取り消すことは、1 つのトランザクションで行う（#2393 分けると、間に店舗が変更して断ったときに、
+   * 足した内容だけが残る）。履歴のまとまりは別にする（«何が起きたか» がそのまま残り、1 つずつ元に戻せる）。
+   * 知らせを閉じる前に落ちても、同じ requestId の送り直しで続きから進む。
    *
-   * #2393 読んだ後に店舗が変更した予約には書かず、`EDITED_BY_OTHERS` で再確認を求める。確かめるのは、どの書き込みも
-   * 店の行のロックの中とする。書き込みの鍵には読んだ版を入れる（確認した後の送り直しが、前の内容と食い違わないように）。
+   * #2393 読んだ後に店舗が変更した予約には書かず、`EDITED_BY_OTHERS` で再確認を求める。確かめるのは、店の行のロックの
+   * 中とする。書き込みの鍵には読んだ版を入れる（確認した後の送り直しが、前の内容と食い違わないように）。
    */
   async merge(
     { storeId }: StoreContext,
@@ -207,7 +217,7 @@ export class InboxService {
     const { db } = this.transaction;
     const [item, rows] = await Promise.all([
       db.inbox_items.findFirst({ where: { id: itemId, store_id: storeId } }),
-      this.ledger.readRows(db, storeId, 'reservations', [keepId, dropId]),
+      this.readBookings(storeId, [keepId, dropId]),
     ]);
     const keep = rows.find(({ id }) => id === keepId);
     const drop = rows.find(({ id }) => id === dropId);
@@ -224,76 +234,97 @@ export class InboxService {
     if (drop.paymentStatus !== 'none') {
       throw conflict('RESERVATION_NOT_MERGEABLE');
     }
+    const keyOf = (type: LedgerCommand['type']) =>
+      uuidFrom(requestId, type, String(keep.lockNo), String(drop.lockNo));
     const write = async (
       serviceDate: string,
       command: LedgerCommand,
-      isStale?: (tx: Tx) => Promise<boolean>,
+      extra: Pick<LedgerWriteInput, 'judge' | 'reservationIds'> = {},
     ) => {
       const result = await this.writer.write({
         storeId,
-        mutationId: uuidFrom(
-          requestId,
-          command.type,
-          String(keep.lockNo),
-          String(drop.lockNo),
-        ),
+        mutationId: keyOf(command.type),
         serviceDate,
         command,
         channel: 'staff',
-        judge:
-          isStale &&
-          (async (tx, state, ctx) => {
-            if (await isStale(tx)) throw conflict('EDITED_BY_OTHERS');
-            return reconcile(state, command, ctx);
-          }),
+        ...extra,
       });
       if (result.outcome === 'rejected') {
         throw conflict('RESERVATION_NOT_MERGEABLE');
       }
     };
-    const changes = joined(keep, drop);
-    if (!isDone && Object.keys(changes).length > 0) {
-      await write(
-        keep.serviceDate,
-        { type: 'reservation.update', id: keepId, changes },
-        async (tx) =>
-          (await this.isEdited(tx, storeId, keep)) ||
-          (await this.isEdited(tx, storeId, drop)),
-      );
-    }
     if (!isDone) {
-      await write(
-        drop.serviceDate,
-        {
-          type: 'reservation.action',
-          id: dropId,
-          action: 'cancel',
-          cancelledBy: 'system',
-          cancelReason: MERGED_REASON,
+      const changes = joined(keep, drop);
+      const cancel: LedgerCommand = {
+        type: 'reservation.action',
+        id: dropId,
+        action: 'cancel',
+        cancelledBy: 'system',
+        cancelReason: MERGED_REASON,
+      };
+      // 空いた席を «空きを待つ客» に案内するので、取り消すほうの日の台帳で行う
+      await write(drop.serviceDate, cancel, {
+        reservationIds: [keepId],
+        judge: async (tx, state, ctx) => {
+          for (const seen of [keep, drop]) {
+            if (await this.isEdited(tx, state, seen)) {
+              throw conflict('EDITED_BY_OTHERS');
+            }
+          }
+          const done = reconcileAll(
+            state,
+            Object.keys(changes).length > 0
+              ? [{ type: 'reservation.update', id: keepId, changes }, cancel]
+              : [cancel],
+            ctx,
+          );
+          if (!done.decision.ok) return done;
+          const events = done.decision.events.map((event) =>
+            event.entityId === keepId
+              ? { ...event, batchId: keyOf('reservation.update') }
+              : event,
+          );
+          return { ...done, decision: { ...done.decision, events } };
         },
-        // 残すほうは、上で書き足した姿のままか
-        async (tx) =>
-          (await this.isEdited(tx, storeId, drop)) ||
-          (await this.isEdited(tx, storeId, { ...keep, ...changes })),
-      );
+      });
     }
     if (item.status === 'open') {
       await write(keep.serviceDate, { type: 'inbox.resolve', id: itemId });
     }
   }
 
+  /** 予約とコース。#2393 別々の時点の内容を組にすると、間に入った変更を見落とすので、同じ瞬間の姿で読む */
+  private async readBookings(
+    storeId: string,
+    ids: readonly string[],
+  ): Promise<Booking[]> {
+    const rows = await this.transaction.run(
+      (tx) => this.ledger.readReservations(tx, storeId, ids),
+      { isolationLevel: 'RepeatableRead' },
+    );
+    const courses = new Map(
+      rows.flatMap((op) =>
+        op.table === 'reservation_courses' ? [[op.reservationId, op.rows]] : [],
+      ),
+    );
+    return rows.flatMap((op) =>
+      op.table === 'reservations' && op.op === 'insert'
+        ? [{ ...op.row, courseLines: courses.get(op.row.id) ?? [] }]
+        : [],
+    );
+  }
+
   /** 読んだ後に店舗が内容を変えたか。顧客の自動の結び付けと自動配席は、店舗の変更に数えない */
   private async isEdited(
     tx: Tx,
-    storeId: string,
-    seen: Reservation,
+    { reservations, courseLines }: LedgerState,
+    seen: Booking,
   ): Promise<boolean> {
-    const [now] = await this.ledger.readRows(tx, storeId, 'reservations', [
-      seen.id,
-    ]);
-    if (!now) return true;
-    if (now.lockNo === seen.lockNo) return false;
-    const isChanged = (Object.keys(seen) as (keyof Reservation)[]).some(
+    const row = reservations[seen.id];
+    if (!row) return true;
+    if (row.lockNo === seen.lockNo) return false;
+    const now: Booking = { ...row, courseLines: courseLines[seen.id] ?? [] };
+    const isChanged = (Object.keys(seen) as (keyof Booking)[]).some(
       (key) => !NOT_CONTENT.has(key) && !isSame(seen[key], now[key]),
     );
     if (isChanged || now.guestId === seen.guestId) return isChanged;
@@ -309,9 +340,7 @@ const NOT_CONTENT: ReadonlySet<string> = new Set([
   'guestId',
   'isUnassigned',
 ]);
-type Reservation = Awaited<
-  ReturnType<typeof LedgerRepository.prototype.readRows<'reservations'>>
->[number];
+type Booking = Reservation & { courseLines: readonly CourseLine[] };
 /** 残すほうに無い情報だけを足す。アレルギーは両方を合わせる */
 function joined(keep: Reservation, drop: Reservation): ReservationChanges {
   const lines = (a: string | null, b: string | null) =>

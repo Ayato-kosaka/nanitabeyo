@@ -46,6 +46,8 @@ export type LedgerWriteInput = {
   /** どの営業日の台帳に当てるか（予約を別の日へ動かすときは、動かした先） */
   serviceDate: string;
   command: LedgerCommand;
+  /** 操作の相手のほかに、ほかの日の予約でも必ず読み込むもの（#2393 2 件の予約を 1 回でまとめる） */
+  reservationIds?: readonly string[];
   /** 店の人・店の中の自動の処理は staff。客のページは web、提携サイトは media */
   channel: BookingChannel;
   /** 省くと、いまの操作の人（BusinessContextService） */
@@ -291,7 +293,10 @@ export class LedgerWriter {
     const others = (batchEvents ?? []).flatMap((event) =>
       event.entity === 'reservation' ? [event.entityId] : [],
     );
-    const targets = target ? [target] : others;
+    const targets = [
+      ...(target ? [target] : others),
+      ...(input.reservationIds ?? []),
+    ];
     const before = await this.ledger.loadState(
       tx,
       storeId,
