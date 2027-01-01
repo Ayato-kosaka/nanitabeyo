@@ -30,6 +30,7 @@ import { NotificationsService } from '../../v1/notifications/notifications.servi
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { UsersService } from '../../v1/users/users.service';
+import { NO_USER_BLOCKS } from '../../../test/no-user-blocks';
 
 const RECIPIENT_ID = 'recipient-uuid';
 const ACTOR_ID = 'actor-uuid';
@@ -51,6 +52,7 @@ describe('#1510 SET-02 通知カテゴリ別のプッシュ抑止', () => {
     upsertNotification: jest.Mock;
     findNotificationPreference: jest.Mock;
     claimPushDelivery: jest.Mock;
+    findHiddenNotificationIds: jest.Mock;
   };
   let notificationsService: {
     sendPushNotification: jest.Mock;
@@ -75,6 +77,7 @@ describe('#1510 SET-02 通知カテゴリ別のプッシュ抑止', () => {
       findNotificationPreference: jest.fn().mockResolvedValue(null),
       // #1599 既定は「まだ送っていない＝送ってよい」
       claimPushDelivery: jest.fn().mockResolvedValue(true),
+      findHiddenNotificationIds: jest.fn().mockResolvedValue([]),
     };
 
     notificationsService = {
@@ -129,6 +132,7 @@ describe('#1510 SET-02 通知カテゴリ別のプッシュ抑止', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: AppLoggerService, useValue: logger },
         { provide: UsersService, useValue: usersService },
+        NO_USER_BLOCKS,
       ],
     }).compile();
 

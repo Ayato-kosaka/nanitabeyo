@@ -11,6 +11,7 @@ import { CoreModule } from '../../core/core.module';
 import { RemoteConfigModule } from '../../core/remote-config/remote-config.module';
 import { UsersModule } from '../users/users.module';
 import { DishMediaModule } from '../dish-media/dish-media.module';
+import { UserBlocksModule } from '../user-blocks/user-blocks.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { DishMediaModule } from '../dish-media/dish-media.module';
     RemoteConfigModule,
     UsersModule,
     DishMediaModule,
+    UserBlocksModule,
   ],
   controllers: [
     NotificationsController,
