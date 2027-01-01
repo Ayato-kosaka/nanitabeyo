@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import type { ImportContext } from "@shared/contracts/imports";
 import { expectAccessible, expectTidy } from "../support/checks";
-import { claiming, disputed, openSetup, waitingCode, type SetupKind } from "../support/storeSetup";
+import { claiming, disputed, openSetup, waitingCode } from "../support/storeSetup";
+import type { SetupKind } from "../support/storePage";
 import { STORE_ID } from "../support/store";
 import { expect, NETWORK_NOISE, test, TODAY } from "../support/test";
 

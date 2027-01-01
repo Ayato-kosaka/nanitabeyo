@@ -130,9 +130,9 @@ export const SCREENS: readonly Screen[] = [
 		name: "videos",
 		path: "/videos",
 		see: {
-			empty: /掲載している投稿はありません/,
-			one: /料理 1/,
-			many: /再生できません/,
+			empty: /追加した投稿はありません/,
+			one: /お客様に表示中の投稿/,
+			many: /お客様に表示していない投稿/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,

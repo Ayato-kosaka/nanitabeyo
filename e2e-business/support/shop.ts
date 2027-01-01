@@ -4,9 +4,10 @@ import type { ItemPostCounts, ItemPosts } from "@shared/contracts/menus";
 import type { PhotoList, StorePhoto } from "@shared/contracts/storeMedia";
 import type { NewsList } from "@shared/contracts/storeNews";
 import type { GuestPostPage, VideoList } from "@shared/contracts/storeVideos";
-import type { StoreReportList, VoicePage, VoiceSummary } from "@shared/contracts/voices";
+import type { StoreReportList, VoiceCommentPage, VoicePage, VoiceSummary } from "@shared/contracts/voices";
 import type { StoreImage } from "@shared/domain/storeImage";
 import { catalogOf, idOf, LONG_NAME } from "./dishes";
+import { pageOf } from "./storePage";
 import { TODAY } from "./test";
 
 /**
@@ -87,7 +88,8 @@ const videos = (count: number): VideoList => ({
 		dishCategoryId: "yakitori",
 		playback: index % 7 === 6 ? "not_playable" : "playable",
 		menuItemIds: index % 4 === 1 ? [] : [idOf(3000 + (index % 3))],
-		draftReason: index % 6 === 5 ? "stopped" : null,
+		draftReason:
+			index % 6 === 5 ? (["stopped", "by_author", "item_deleted"] as const)[Math.floor(index / 6) % 3]! : null,
 	})),
 	accounts:
 		count === 0
@@ -143,6 +145,18 @@ const voices = (count: number): VoicePage => ({
 		isFlagged: index === 2,
 	})),
 	nextCursor: count > 1 ? "next" : null,
+});
+const comments = (hasAny: boolean): VoiceCommentPage => ({
+	items: (hasAny ? [false, true] : []).map((isStore, index) => ({
+		id: idOf(13_000 + index),
+		replyToId: isStore ? idOf(13_000) : null,
+		isStore,
+		authorName: isStore ? null : "見本の利用者 2",
+		body: isStore ? "個室は 8 名様までご利用いただけます。" : "個室はありますか。",
+		createdMs: NOW_MS - (2 - index) * DAY_MS,
+		isFlagged: false,
+	})),
+	nextCursor: null,
 });
 const reports = (count: number): StoreReportList => ({
 	reports: Array.from({ length: count }, (_, index) => ({
@@ -208,7 +222,11 @@ export function shopData(kind: string, path: string): unknown {
 	if (/^\/menu-items\/[^/]+\/posts\/counts$/.test(path)) {
 		return { guestPosts: 0, reviews: 0, addedPosts: 0 } satisfies ItemPostCounts;
 	}
+	// 1 件目の口コミにだけ、お客様のコメントと店舗の返信がある
+	if (/^\/voices\/review\/[^/]+\/comments$/.test(path)) return comments(path.includes(idOf(11_000)));
 	switch (path) {
+		case "/page":
+			return pageOf("full");
 		case "/menu-items":
 			return catalogOf(size(300));
 		case "/courses":
