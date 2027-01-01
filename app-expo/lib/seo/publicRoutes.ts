@@ -92,6 +92,7 @@ export const DEEP_LINK_SMOKE_EXCLUSIONS: Readonly<Record<string, string>> = {
 	// 端末のサインインに紐づくので直リンクでは常に空になり、描画の判定材料にならない
 	"profile/content-reports": "自分の通報履歴。直リンクでは常に空で、描画の判定材料にならない",
 	"profile/blocked-dish-categories": "ログイン必須。未ログインでは中身が無い",
+	"profile/blocked-users": "ログイン必須。ブロックした利用者の一覧で、本人だけが見る",
 	"profile/food": "ログイン必須。未ログインでは中身が無い",
 	"profile/saved-dish-category-location": "ログイン必須。未ログインでは中身が無い",
 	"profile/search-results": "ログイン必須。未ログインでは中身が無い",

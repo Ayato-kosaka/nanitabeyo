@@ -206,6 +206,12 @@ export default function ProfileScreen() {
 		});
 	}, [lightImpact, logFrontendEvent, router, locale]);
 
+	const handleNavigateToBlockedUsers = useCallback(() => {
+		lightImpact();
+		logFrontendEvent({ event_name: "settings_blocked_users_pressed", error_level: "log", payload: {} });
+		router.push({ pathname: "/[locale]/(tabs)/profile/blocked-users", params: { locale } });
+	}, [lightImpact, logFrontendEvent, router, locale]);
+
 	// #1584 【設計】自分が出した通報の履歴への遷移
 	const handleNavigateToContentReports = useCallback(() => {
 		lightImpact();
@@ -347,8 +353,15 @@ export default function ProfileScreen() {
 						<SettingsMenuItem
 							label={i18n.t("Settings.blockedDishCategories.navigationLabel")}
 							onPress={handleNavigateToBlockedDishCategories}
-							isLast
 							testID="settings-blocked-dish-categories"
+							accessibilityRole="link"
+						/>
+						{/* #2403 ブロックした利用者の管理 */}
+						<SettingsMenuItem
+							label={i18n.t("Settings.blockedUsers.navigationLabel")}
+							onPress={handleNavigateToBlockedUsers}
+							isLast
+							testID="settings-blocked-users"
 							accessibilityRole="link"
 						/>
 					</Section>
