@@ -23,6 +23,28 @@ import { GuestsRepository } from './guests.repository';
 /** 名前の列は空にできないので、削除済みを表す値を入れる */
 export const ERASED_NAME = '削除済みのお客様';
 const WAITING = ['waiting', 'notified'] as const;
+/** 個人の情報を消した顧客の行 */
+export const erasedGuest = () =>
+  ({
+    user_id: null,
+    name: ERASED_NAME,
+    name_kana: null,
+    company: null,
+    phone_e164: null,
+    email: null,
+    birthday: null,
+    allergies: [],
+    preferences: null,
+    note: null,
+    tags: [],
+    is_vip: false,
+    is_blocked: false,
+    blocked_reason: null,
+    marketing_opt_in: false,
+    anonymized_at: new Date(),
+    updated_at: new Date(),
+    lock_no: { increment: 1 },
+  }) satisfies Prisma.guestsUpdateManyMutationInput;
 /** 顧客に結び付いていない予約を、1 度に片付ける件数 */
 const UNLINKED_BATCH = 200;
 const { sql } = Prisma;
@@ -192,26 +214,7 @@ export class GuestEraserService {
       WHERE target_id = ANY(${ids}::uuid[])`;
     await tx.guests.updateMany({
       where: { id: { in: ids } },
-      data: {
-        user_id: null,
-        name: ERASED_NAME,
-        name_kana: null,
-        company: null,
-        phone_e164: null,
-        email: null,
-        birthday: null,
-        allergies: [],
-        preferences: null,
-        note: null,
-        tags: [],
-        is_vip: false,
-        is_blocked: false,
-        blocked_reason: null,
-        marketing_opt_in: false,
-        anonymized_at: new Date(),
-        updated_at: new Date(),
-        lock_no: { increment: 1 },
-      },
+      data: erasedGuest(),
     });
     changed.push(...(await this.requests.close(tx, organizationId, ids)));
     return { result: erased, seqs: changed };

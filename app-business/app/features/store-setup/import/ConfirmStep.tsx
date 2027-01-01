@@ -1,4 +1,4 @@
-import { IMPORT_FIELDS, type SkipReason } from "@shared/domain/import";
+import type { SkipReason } from "@shared/domain/import";
 import type { ImportAsk, ImportPreview, PreviewImportInput } from "@shared/contracts/imports";
 import { useState } from "react";
 import { useT } from "../../../lib/i18n";
@@ -7,6 +7,7 @@ import { formatMinute } from "../../../lib/time";
 import { Badge, Button, Checkbox, List, Notice, RadioList, Section } from "../../../ui";
 import { FormError } from "../SettingsPage";
 import { CountList } from "./CountList";
+import { labelOf } from "./fieldLabels";
 import { importMessages, skipMessages, VALUE_WORDS } from "./messages";
 import type { FileTarget } from "./tasks";
 
@@ -240,30 +241,10 @@ function Samples({ target, samples }: { target: FileTarget; samples: ImportPrevi
 	);
 }
 
-/** 登録する内容の項目名と、ファイルの列の項目名の対応。ここに無い項目は見本に出さない */
-const RECORD_FIELDS: Readonly<Record<string, string>> = {
-	nameKana: "name_kana",
-	phoneE164: "phone",
-	guestPhoneE164: "phone",
-	guestEmail: "email",
-	isVip: "is_vip",
-	isBlocked: "is_blocked",
-	importedVisitCount: "visit_count",
-	lastVisitOn: "last_visit_on",
-	serviceDate: "date",
-	startMinute: "time",
-	partySize: "party",
-	guestRequest: "guest_request",
-	staffNote: "staff_note",
-};
 /** 見出しに出している項目 */
 const TITLES = new Set(["name", "guestName"]);
 /** 0 は «書いていない» と同じ意味の項目 */
 const EMPTY_WHEN_ZERO = new Set(["importedVisitCount"]);
-function labelOf(target: FileTarget, field: string): string | null {
-	const id = RECORD_FIELDS[field] ?? field;
-	return IMPORT_FIELDS[target].find((definition) => definition.id === id)?.label ?? null;
-}
 function valueText(field: string, value: unknown): string {
 	if (value === null || value === undefined || value === false || (value === 0 && EMPTY_WHEN_ZERO.has(field)))
 		return "";

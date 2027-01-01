@@ -17,6 +17,7 @@ import {
   OutboxDispatcher,
   OutboxRegistry,
 } from '../../core/ledger';
+import { OPEN_STATUSES } from '../business/payments/settlement';
 import { GuestStores } from '../guest-booking/guest-stores';
 import {
   NotificationsRepository,
@@ -78,6 +79,7 @@ export class GuestNoticesService implements OnModuleInit {
 
   private async deliver(payload: GuestNoticePayload): Promise<void> {
     const { kind } = payload;
+    if (kind === 'payment_request' && !(await this.isAwaited(payload))) return;
     const notice = payload.waitlistId
       ? await this.ofWaiting(payload.waitlistId)
       : await this.ofReservation(payload);
@@ -141,6 +143,16 @@ export class GuestNoticesService implements OnModuleInit {
         : {}),
     };
     await push.sendPushNotification(userId, message);
+  }
+
+  /** 登録した後、送る前に、店舗が免除した支払い・支払い済みの支払いを依頼しない */
+  private async isAwaited({ paymentId }: GuestNoticePayload): Promise<boolean> {
+    if (!paymentId) return false;
+    const payment = await this.transaction.db.payments.findUnique({
+      where: { id: paymentId },
+      select: { status: true },
+    });
+    return payment !== null && OPEN_STATUSES.includes(payment.status);
   }
 
   private async ofReservation({
@@ -245,6 +257,7 @@ export class GuestNoticesService implements OnModuleInit {
         reservationId: row.id,
         waitlistId: null,
         messageId: null,
+        paymentId: null,
       };
       await this.transaction.run((tx) =>
         enqueueOutbox(tx, row.store_id, [

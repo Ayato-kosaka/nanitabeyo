@@ -16,6 +16,13 @@ import {
   OutboxRegistry,
 } from '../../../core/ledger';
 import { AppLoggerService } from '../../../core/logger/logger.service';
+import { erasedGuest } from './guest-eraser.service';
+import {
+  isLeftover,
+  readCorrected,
+  readHeardOnlyIn,
+  readLeft,
+} from './guest-origin';
 import { firstOf, type GuestGroup, groupIds, groupRows } from './guest-view';
 import { GuestsRepository } from './guests.repository';
 
@@ -52,6 +59,9 @@ class Changed extends Error {
  * #2364 その間に、店が別の顧客を選んで保存することがある。店の選択が勝つように、店の行のロックの中で
  * «読んだときの予約のまま» を確かめてから書く。顧客の登録と、アレルギー・同意の書き足しも同じ
  * トランザクションで行い、書かないときは何も残さない。
+ *
+ * #2393 結び付けた後に予約の連絡先が訂正されたら結び付け直し、予約が離れた顧客からは、その予約だけから
+ * 加えたものを外す。どちらも記録で確かめられたときだけとする（guest-origin.ts）。
  */
 @Injectable()
 export class GuestLinkerService implements OnModuleInit {
@@ -95,32 +105,74 @@ export class GuestLinkerService implements OnModuleInit {
         where: { id: row.store_id },
         select: { organization_id: true },
       });
-    const { guest_id: known } = row;
-    if (known) {
-      await this.transaction.run(async (tx) => {
-        await this.ledger.lockStore(tx, row.store_id);
-        const now = await tx.reservations.findUnique({
-          where: { id: row.id },
-          select: { lock_no: true },
-        });
-        if (now?.lock_no !== row.lock_no) throw new Changed();
-        await this.addTo(tx, organizationId, known, row);
-      });
-    }
-    const guestId = known ?? (await this.choose(organizationId, row));
+    // 情報を消した顧客を指す予約は、決まっていないものとして扱う
+    const known = row.guest_id
+      ? await this.guests.findGroup(db, organizationId, row.guest_id)
+      : null;
+    const guestId =
+      known && !(await this.isMoved(row, known))
+        ? await this.keep(organizationId, row)
+        : await this.choose(organizationId, row, known);
     if (guestId) await this.recount(guestId);
+    for (const leftId of await readLeft(db, row.id)) {
+      await this.leave(organizationId, row, leftId);
+    }
   }
 
-  /** 顧客の決まっていない予約に、同じ連絡先の顧客を結び付ける。いなければ登録する */
+  /** 顧客の決まっている予約。予約で聞いたことを、その顧客に足す */
+  private async keep(
+    organizationId: string,
+    row: reservations,
+  ): Promise<string> {
+    const guestId = row.guest_id!;
+    await this.transaction.run(async (tx) => {
+      await this.ledger.lockStore(tx, row.store_id);
+      const now = await tx.reservations.findUnique({
+        where: { id: row.id },
+        select: { lock_no: true },
+      });
+      if (now?.lock_no !== row.lock_no) throw new Changed();
+      await this.addTo(tx, organizationId, guestId, row);
+    });
+    return guestId;
+  }
+
+  /** 自動で結び付けた後に訂正した連絡先が、結び付いている顧客のものと違うか */
+  private async isMoved(row: reservations, group: GuestGroup) {
+    const corrected = await readCorrected(this.transaction.db, row.id);
+    return corrected.some((field) => {
+      const column = field === 'guestEmail' ? 'email' : 'phone_e164';
+      const value = contactOf(row)[column];
+      const known = groupRows(group).flatMap((guest) => guest[column] ?? []);
+      return (
+        value !== null &&
+        known.length > 0 &&
+        !known.some((own) => own.toLowerCase() === value.toLowerCase())
+      );
+    });
+  }
+
+  /**
+   * 顧客の決まっていない予約に、同じ連絡先の顧客を結び付ける。いなければ登録する。
+   * @param left 連絡先を訂正する前に結び付いていた顧客
+   */
   private async choose(
     organizationId: string,
     row: reservations,
+    left: GuestGroup | null,
   ): Promise<string | null> {
     // 誤登録にした予約には書けない。断られた記録が残ると、元に戻した後も結び付かない
-    if (row.status === 'deleted') return null;
-    const found = await this.findSame(this.transaction.db, organizationId, row);
+    if (row.status === 'deleted') return left && row.guest_id;
+    const { db } = this.transaction;
+    // この予約から自動で登録しただけの顧客は、訂正前の番号を持ったままなので、行き先に数えない
+    const exceptId =
+      left && (await isLeftover(db, left.root, row.id)) ? left.root.id : null;
+    const found = await this.findSame(db, organizationId, row, exceptId);
     const name = row.guest_name?.trim();
     const key = keyOf(row);
+    if (left && (!key || (!found && !name) || found === left.root.id)) {
+      return this.keep(organizationId, row);
+    }
     if (!key || (!found && !name)) return null;
     const guestId = found ?? randomUUID();
     const command: LedgerCommand = {
@@ -136,6 +188,8 @@ export class GuestLinkerService implements OnModuleInit {
         row.id,
         guestId,
         String(row.created_at.getTime()),
+        // 訂正を取り消して前の顧客へ戻すときに、前に結び付けた操作の送り直しと扱われないようにする
+        String(row.lock_no),
       ),
       serviceDate: row.service_date.toISOString().slice(0, 10),
       command,
@@ -149,9 +203,8 @@ export class GuestLinkerService implements OnModuleInit {
         if (!result.decision.ok) return result;
         // 同じ客の予約が同時に 2 件入っても、顧客を 2 人作らない
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`guest:${organizationId}:${key}`}, 0))`;
-        if ((await this.findSame(tx, organizationId, row)) !== found) {
-          throw new Changed();
-        }
+        const same = await this.findSame(tx, organizationId, row, exceptId);
+        if (same !== found) throw new Changed();
         if (!found) {
           await tx.guests.create({
             data: {
@@ -161,6 +214,8 @@ export class GuestLinkerService implements OnModuleInit {
               phone_e164: row.guest_phone_e164,
               email: row.guest_email,
               allergies: row.allergies,
+              // 自動で登録した顧客かを、結び付けの履歴の時刻と比べて見分ける（isLeftover）
+              created_at: new Date(),
             },
             select: { id: true },
           });
@@ -170,6 +225,55 @@ export class GuestLinkerService implements OnModuleInit {
       },
     });
     return guestId;
+  }
+
+  /**
+   * #2393 予約が離れた顧客を片付ける。この予約から自動で登録しただけの顧客は一覧から外し、ほかの顧客からは
+   * この予約だけから加えたアレルギーを外す。お知らせの同意は、同意した連絡先の顧客に残す。
+   *
+   * 【設計】行は消さずに、本人の求めで情報を消したときと同じ形にする。元に戻す操作と、切れていた端末の保存が、
+   * 後からこの顧客を指すことがある（無い顧客を指す保存は失敗する）。指された予約は `choose` が結び付け直す。
+   */
+  private async leave(
+    organizationId: string,
+    row: reservations,
+    leftId: string,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      await this.ledger.lockStore(tx, row.store_id);
+      const read = () => this.guests.findGroup(tx, organizationId, leftId);
+      const seen = await read();
+      if (!seen) return;
+      await this.guests.lock(tx, organizationId, groupIds(seen));
+      const group = await read();
+      if (group?.root.id !== seen.root.id) throw new Changed();
+      const ids = groupIds(group);
+      const now = await tx.reservations.findUnique({
+        where: { id: row.id },
+        select: { guest_id: true },
+      });
+      // 待っている間に戻した、または 2 人をまとめた
+      if (!now || (now.guest_id && ids.includes(now.guest_id))) return;
+      const { root } = group;
+      if (await isLeftover(tx, root, row.id)) {
+        await tx.guests.updateMany({
+          where: { id: root.id },
+          data: erasedGuest(),
+        });
+        return;
+      }
+      const heard = await readHeardOnlyIn(tx, row.id, root, ids);
+      if (heard.length === 0) return;
+      await tx.guests.update({
+        where: { id: root.id },
+        data: {
+          allergies: root.allergies.filter((item) => !heard.includes(item)),
+          updated_at: new Date(),
+          lock_no: { increment: 1 },
+        },
+        select: { id: true },
+      });
+    });
   }
 
   /**
@@ -219,11 +323,14 @@ export class GuestLinkerService implements OnModuleInit {
     tx: Tx,
     organizationId: string,
     row: reservations,
+    exceptId: string | null,
   ): Promise<string | null> {
-    const candidates = await this.guests.findByContact(tx, organizationId, {
-      phoneE164: row.guest_phone_e164,
-      email: row.guest_email,
-    });
+    const candidates = await this.guests.findByContact(
+      tx,
+      organizationId,
+      { phoneE164: row.guest_phone_e164, email: row.guest_email },
+      exceptId,
+    );
     const same = findSameGuest(
       candidates.flatMap((group) =>
         groupRows(group).map((guest) => ({
@@ -246,20 +353,20 @@ export class GuestLinkerService implements OnModuleInit {
   ): Promise<void> {
     const read = () => this.guests.findGroup(tx, organizationId, guestId);
     const seen = await read();
-    if (seen) {
-      // 店が同時に直した連絡先を、予約の値で上書きしない
-      await this.guests.lock(tx, organizationId, groupIds(seen));
-      const group = await read();
-      // 待っている間に、まとめた・分けた・消した
-      if (group?.root.id !== seen.root.id) throw new Changed();
-      await this.fill(tx, group, row);
-    }
+    // 読んだ後に、情報を消した顧客・一覧から外した顧客
+    if (!seen) throw new Changed();
+    // 店が同時に直した連絡先を、予約の値で上書きしない
+    await this.guests.lock(tx, organizationId, groupIds(seen));
+    const group = await read();
+    // 待っている間に、まとめた・分けた・消した
+    if (group?.root.id !== seen.root.id) throw new Changed();
+    await this.fill(tx, group, row);
     const { count } = await tx.guest_consents.updateMany({
       where: { reservation_id: row.id, guest_id: null },
       data: { guest_id: guestId },
     });
     if (count > 0) {
-      await this.guests.syncMarketing(tx, seen?.root.id ?? guestId);
+      await this.guests.syncMarketing(tx, seen.root.id);
     }
   }
 
@@ -285,6 +392,10 @@ export class GuestLinkerService implements OnModuleInit {
   }
 }
 
+const contactOf = (row: reservations) => ({
+  phone_e164: row.guest_phone_e164,
+  email: row.guest_email,
+});
 const keyOf = (row: reservations) =>
   row.guest_phone_e164 ?? row.guest_email?.toLowerCase() ?? null;
 

@@ -97,6 +97,8 @@ export class LedgerRepository {
   /**
    * 1 日ぶんの台帳。前後の日の «時間が重なる予約» も入る（深夜営業で、前の日の客がまだ卓にいる）。
    * @param reservationIds ほかの日の予約でも必ず入れるもの（日にちを変える操作の相手）
+   * @param inboxIds 台帳に書く処理だけが渡す。受信箱は新しい順に上限まで読むので、ここに挙げたものと、
+   *   読み込んだ予約の未対応のものを、上限とは別に入れる（#2393 入れないと、古い案内が解消しても閉じられない）
    */
   async loadState(
     tx: Tx,
@@ -104,6 +106,7 @@ export class LedgerRepository {
     serviceDate: string,
     seq: number,
     reservationIds: readonly string[] = [],
+    inboxIds?: readonly string[],
   ): Promise<LedgerState> {
     const [state] = await this.loadDays(
       tx,
@@ -111,6 +114,7 @@ export class LedgerRepository {
       [serviceDate],
       seq,
       reservationIds,
+      inboxIds,
     );
     return state;
   }
@@ -126,6 +130,7 @@ export class LedgerRepository {
     dates: readonly string[],
     seq: number,
     reservationIds: readonly string[] = [],
+    inboxIds?: readonly string[],
   ): Promise<LedgerState[]> {
     const head = await this.readHead(tx, storeId);
     const [firstDate, lastDate] = [dates[0], dates[dates.length - 1]];
@@ -143,6 +148,10 @@ export class LedgerRepository {
         AND (r.service_date BETWEEN ${from} AND ${to} OR (r.start_at < ${end} AND r.end_at > ${start})))
       OR r.id = ANY(${[...reservationIds]}::uuid[]))`;
     const inboxLimit = dates.length === 1 ? 500 : 0;
+    const alwaysInbox = inboxIds
+      ? Prisma.sql`i.id = ANY(${[...inboxIds]}::uuid[]) OR (i.status = 'open'
+          AND i.reservation_id IN (SELECT r.id FROM booking.reservations r WHERE ${days}))`
+      : Prisma.sql`false`;
     type Rows = Omit<
       LedgerStateInput,
       | 'storeId'
@@ -185,8 +194,11 @@ export class LedgerRepository {
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.staff_sections, 's')} FROM booking.staff_sections s
           WHERE s.store_id = ${store} AND s.service_date BETWEEN ${from} AND ${to} ORDER BY s.id`)} AS sections,
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.inbox_items, 'i')} FROM booking.inbox_items i
-          WHERE i.store_id = ${store} AND (i.status = 'open' OR i.handled_at > now() - interval '1 day')
-          ORDER BY i.created_at DESC, i.id LIMIT ${inboxLimit}`)} AS inbox,
+          WHERE i.store_id = ${store} AND (${alwaysInbox} OR i.id IN (
+            SELECT n.id FROM booking.inbox_items n
+            WHERE n.store_id = ${store} AND (n.status = 'open' OR n.handled_at > now() - interval '1 day')
+            ORDER BY n.created_at DESC, n.id LIMIT ${inboxLimit}))
+          ORDER BY i.created_at DESC, i.id`)} AS inbox,
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.service_days, 'd')} FROM booking.service_days d
           WHERE d.store_id = ${store} AND d.service_date BETWEEN ${from} AND ${to}`)} AS days,
         ${rowsOf(Prisma.sql`SELECT ${selectList(COLUMNS.periods, 'p')} FROM booking.service_periods p WHERE p.store_id = ${store} AND p.is_active ORDER BY p.sort_order, p.start_minute`)} AS periods,
@@ -469,6 +481,45 @@ export class LedgerRepository {
       )
       .reverse()
       .map(toEvent);
+  }
+
+  /**
+   * #2393 予約の顧客・卓を最後に決めた人。登録のときに決めた値も含む。一度も決めていなければ null。
+   * 自動の処理が決めた仮の値と、店舗が選択した値を見分けるために使う
+   */
+  async readLastActor(
+    tx: Tx,
+    reservationId: string,
+    field: 'guestId' | 'seats',
+  ): Promise<Pick<LedgerActor, 'kind' | 'name'> | null> {
+    const [row] = await tx.$queryRaw<Pick<LedgerActor, 'kind' | 'name'>[]>`
+      SELECT actor_kind AS kind, actor_name AS name FROM booking.reservation_events
+      WHERE reservation_id = ${reservationId}::uuid
+        AND (jsonb_exists(changes, ${field}) OR changes #>> ARRAY['row', 'to', ${field}] IS NOT NULL)
+      ORDER BY id DESC LIMIT 1`;
+    return row ?? null;
+  }
+
+  /**
+   * #2393 未対応の «席の重複» で、この予約とつながっている予約。相手を別の日へ移す操作では、残った側の予約が
+   * その日の読み込みに入らず、重複が解消したかを判定できないため、一緒に読み込む
+   */
+  async readOverlapMates(
+    tx: Tx,
+    storeId: string,
+    reservationIds: readonly string[],
+  ): Promise<string[]> {
+    if (reservationIds.length === 0) return [];
+    const ids = [...reservationIds];
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT DISTINCT m.id FROM booking.inbox_items i
+        CROSS JOIN LATERAL (
+          SELECT i.reservation_id::text AS id
+          UNION ALL SELECT jsonb_array_elements_text(i.payload -> 'reservationIds')) m
+      WHERE i.store_id = ${storeId}::uuid AND i.status = 'open' AND i.kind = 'overlap'
+        AND jsonb_typeof(i.payload -> 'reservationIds') = 'array'
+        AND (i.reservation_id = ANY(${ids}::uuid[]) OR jsonb_exists_any(i.payload -> 'reservationIds', ${ids}::text[]))`;
+    return rows.map((row) => row.id);
   }
 
   async writeChangeLog(

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expectAccessible, expectTidy } from "../support/checks";
-import { GUEST_ID, LONG_NAME, openGuests, type GuestKind } from "../support/guests";
+import { GUEST_ID, LONG_NAME, openGuests, refundCase, type GuestKind } from "../support/guests";
+import { detailOf as paymentOf } from "../support/payments";
 import { STORE_ID } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
 
@@ -301,6 +302,71 @@ test("受付管理: メールアドレスが無いお客様への連絡は、未
 	// 押した先で登録するものが分かる名前にする
 	await row.getByRole("button", { name: "メールアドレスを登録して送信する" }).click();
 	await expect(page.getByRole("dialog", { name: "メールアドレスを登録して送信する" })).toBeVisible();
+});
+
+test("受付管理: 重複した予約をまとめる前にほかの担当者が変更していたら、まとめずに再確認を求める（#2393）", async ({
+	page,
+	guard,
+}, info) => {
+	guard.allow(NETWORK_NOISE);
+	let isEdited = true;
+	const { sent } = await openGuests(page, {
+		kind: "many",
+		answer: ({ path }) => (path.endsWith("/merge") && isEdited ? { status: 409, code: "EDITED_BY_OTHERS" } : undefined),
+	});
+	await page.goto(`${root}/inbox`);
+	await press(page, "1件に統合する");
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("button", { name: "統合する" }).click();
+	await expect(seen(page, "ほかの担当者が先に変更しました。最新の内容を表示しています")).toBeVisible();
+	await expect(seen(page, "予約を1件に統合しました")).toHaveCount(0);
+	await inspect(page, info.project.name, "inbox-merge");
+	// 窓は開いたままで、確認した後にそのまま送り直せる
+	isEdited = false;
+	await dialog.getByRole("button", { name: "統合する" }).click();
+	await expect(seen(page, "予約を1件に統合しました")).toBeVisible();
+	await expect(dialog).toHaveCount(0);
+	expect(sent.filter(({ path }) => path.endsWith("/merge"))).toHaveLength(2);
+});
+
+test("受付管理: 店舗の都合でキャンセルになった予約の、キャンセル料の返金の要否を案内し、予約の返金を開ける（#2393）", async ({
+	page,
+}, info) => {
+	const { reservation, ledger, inbox } = refundCase();
+	const fee = { ...paymentOf().main!, id: reservation.id, purpose: "cancellation_fee", status: "succeeded" } as const;
+	const { store } = await openGuests(page, { kind: "many", ledger, inbox });
+	await page.route(/\/reservations\/[^/]+\/payment$/, (route) =>
+		route.fulfill({
+			json: {
+				success: true,
+				data: paymentOf({
+					reservationId: reservation.id,
+					reservationStatus: "cancelled",
+					paymentStatus: "fee_paid",
+					fee: null,
+					feePayment: { ...fee, amountMinor: 12_000, capturedMinor: 12_000 },
+					actions: { charge: null, waive: false, refund: { maxMinor: 12_000 }, link: null },
+				}),
+			},
+		}),
+	);
+	await page.goto(`${root}/inbox`);
+	const row = page.getByRole("listitem").filter({ hasText: "キャンセル料を受け取った予約" });
+	await expect(row).toContainText(
+		"キャンセル料を受け取った予約が、店舗の都合でキャンセルになっています。予約の詳細で、返金の要否を判断してください。",
+	);
+	await row.getByRole("button", { name: "確認済みにする" }).scrollIntoViewIfNeeded();
+	await inspect(page, info.project.name, "inbox-refund");
+	await row.getByRole("link", { name: "予約を開く" }).click();
+	const refund = page.getByRole("button", { name: "返金する" });
+	await expect(refund).toBeVisible();
+	await refund.scrollIntoViewIfNeeded();
+	await inspect(page, info.project.name, "inbox-refund-detail");
+
+	// 返金しないと決めたら、確認済みにして閉じる
+	await page.goto(`${root}/inbox`);
+	await row.getByRole("button", { name: "確認済みにする" }).click();
+	await expect.poll(() => store.received.map(({ command }) => command.type)).toEqual(["inbox.resolve"]);
 });
 
 test("お試しのグルメサイト: 予約を登録すると、内容がそのまま届く", async ({ page }, info) => {

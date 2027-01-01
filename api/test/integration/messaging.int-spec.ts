@@ -3,6 +3,7 @@ import type { MessageList, MessageSettings } from '@shared/contracts/messaging';
 import type { LedgerState } from '@shared/domain/ledger/types';
 import { defaultText } from '@shared/domain/messaging';
 import { addDays, toServiceTime } from '@shared/domain/serviceDate';
+import { BusinessTransaction, type Tx } from '../../src/core/business';
 import {
   guestLinkCode,
   guestLinkToken,
@@ -16,7 +17,10 @@ import {
 } from '../../src/v1/business/messaging/message-sender';
 import { GuestCallRequests } from '../../src/v1/business/messaging/guest-call-requests';
 import { RemindersService } from '../../src/v1/business/messaging/reminders.service';
-import { PaymentNotices } from '../../src/v1/business/payments/payment-notices';
+import {
+  type Announce,
+  PaymentNotices,
+} from '../../src/v1/business/payments/payment-notices';
 import type { PaymentRecord } from '../../src/v1/business/payments/payments.store';
 import { startTestApi, type TestApi } from './support/api';
 import {
@@ -354,14 +358,26 @@ describe('支払いのお願いとキャンセル料', () => {
     reservationId,
   });
 
+  /** 決済の側と同じ順序。状態を書くトランザクションで積み、確定してから送り始める */
+  const announce = async (
+    work: (tx: Tx, notices: PaymentNotices) => Promise<Announce>,
+  ) => {
+    const notices = api.get(PaymentNotices);
+    const start = await api
+      .get(BusinessTransaction)
+      .run((tx) => work(tx, notices));
+    start();
+  };
+
   it('支払いのリンクは 1 回だけ届き、記録に鍵を残さない', async () => {
     const { id } = await book();
     await settle();
     const paymentId = await pay(id, 'requires_action');
-    const notices = api.get(PaymentNotices);
-    await notices.askToPay(target(id), paymentId);
+    const ask = () =>
+      announce((tx, notices) => notices.askToPay(tx, target(id), paymentId));
+    await ask();
     await settle();
-    await notices.askToPay(target(id), paymentId);
+    await ask();
     await settle();
     expect(mails()).toHaveLength(2);
     const token = guestLinkCode('p', paymentId);
@@ -375,12 +391,10 @@ describe('支払いのお願いとキャンセル料', () => {
     const { id } = await book();
     await settle();
     const paid = await pay(id, 'succeeded', 1500);
-    const notices = api.get(PaymentNotices);
-    await notices.askToPay(target(id), paid);
-    await notices.feeCharged({
-      ...target(id),
-      id: paid,
-    } as PaymentRecord);
+    await announce((tx, notices) => notices.askToPay(tx, target(id), paid));
+    await announce((tx, notices) =>
+      notices.feeCharged(tx, { ...target(id), id: paid } as PaymentRecord),
+    );
     await settle();
     const items = await history();
     expect(items.find(({ kind }) => kind === 'payment_request')).toMatchObject({
@@ -398,7 +412,9 @@ describe('支払いのお願いとキャンセル料', () => {
     jest
       .spyOn(api.get(GuestCallRequests), 'add')
       .mockRejectedValueOnce(new Error('接続が切れた'));
-    await api.get(PaymentNotices).askForCard(target(id), paymentId);
+    await announce((tx, notices) =>
+      notices.askForCard(tx, target(id), paymentId),
+    );
     // 失敗だけの回では処理が止まる（送った件数が 0）ため、もう一度進める
     await settle();
     await settle();
@@ -408,6 +424,21 @@ describe('支払いのお願いとキャンセル料', () => {
     expect(items.map(({ payload }) => payload)).toMatchObject([
       { messageKind: 'payment_request', reason: 'no_contact' },
     ]);
+  });
+
+  it('連絡先が無くても、知らせる前に免除した支払いでは、電話を頼まない', async () => {
+    const { id } = await book({ details: { guestName: '名前だけ' } });
+    const paymentId = await pay(id, 'cancelled');
+    await announce((tx, notices) =>
+      notices.askToPay(tx, target(id), paymentId),
+    );
+    await settle();
+    expect(await kinds()).toContain('payment_request');
+    expect(
+      await api.db.inbox_items.count({
+        where: { store_id: store.storeId, kind: 'delivery_failed' },
+      }),
+    ).toBe(0);
   });
 });
 

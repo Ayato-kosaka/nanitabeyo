@@ -16,6 +16,8 @@ import {
 	isSameValue,
 	keepUnread,
 	threeWay,
+	withoutEdited,
+	type FieldChanges,
 	type FieldColumns,
 	type FieldRules,
 	type KeptField,
@@ -46,6 +48,8 @@ export type ExistingReservation = ImportedReservation & {
 	source: string;
 	/** こちらの台帳の予約番号。書き出したファイルには、これが «予約番号» として入っている */
 	code?: string | null;
+	/** 結び付いている顧客 */
+	guestId?: string | null;
 };
 
 export type ReservationPlanInput = {
@@ -64,6 +68,8 @@ export type GuestLink = { guestId: string } | { newGuest: number } | null;
 export type ReservationImportPlan = ImportPlan<ImportedReservation> & {
 	/** create と update の行番号 → 客 */
 	guestLinks: Readonly<Record<number, GuestLink>>;
+	/** #2393 update の行番号 → 確認の時点で結び付いていた客。書き込むときに違っていれば、客を替えない */
+	guestsBefore: Readonly<Record<number, string | null>>;
 	/** 一緒に作る客。来店回数は予約の履歴から数えるので 0 のまま */
 	newGuests: readonly GuestRecord[];
 };
@@ -105,6 +111,15 @@ function skipReason(record: ImportedReservation, input: ReservationPlanInput): S
 	if (record.startMs <= input.nowMs) return "already_past";
 	return record.status === "cancelled" || record.status === "no_show" ? "cancelled" : null;
 }
+
+/** #2393 確認の画面を開いた後に店舗が変更した項目を、予約の変更から外す。卓は並びの違いだけなら同じとみなす */
+export const withoutEditedReservation = (
+	changes: Pick<FieldChanges<ImportedReservation>, "patch" | "before">,
+	now: ImportedReservation,
+) =>
+	withoutEdited(RULES, changes, now, (field, a, b) =>
+		field === "tableIds" ? isSameValue([...(a as string[])].sort(), [...(b as string[])].sort()) : isSameValue(a, b),
+	);
 
 const isGivenId = (key: string) => key.startsWith("id:");
 const bothGiven = (a: unknown, b: unknown) => !isEmptyValue(a) && !isEmptyValue(b);
@@ -274,6 +289,7 @@ export function planReservationImport(input: ReservationPlanInput): ReservationI
 	for (const guest of input.guests) guestIndex.add({ guestId: guest.id }, guest);
 	const newGuests: GuestRecord[] = [];
 	const guestLinks: Record<number, GuestLink> = {};
+	const guestsBefore: Record<number, string | null> = {};
 	const linkGuest = (record: ImportedReservation): GuestLink => {
 		if (!record.guestName || (!record.guestPhoneE164 && !record.guestEmail)) return null;
 		const guest: GuestRecord = {
@@ -347,8 +363,10 @@ export function planReservationImport(input: ReservationPlanInput): ReservationI
 				}
 				const action = toChangeAction(row, current.id, changes);
 				actions.push(action);
-				if (action.type === "update" && ("guestPhoneE164" in action.patch || "guestEmail" in action.patch))
+				if (action.type === "update" && ("guestPhoneE164" in action.patch || "guestEmail" in action.patch)) {
 					guestLinks[rowNo] = linkGuest(record);
+					guestsBefore[rowNo] = current.guestId ?? null;
+				}
 			}
 			continue;
 		}
@@ -386,6 +404,7 @@ export function planReservationImport(input: ReservationPlanInput): ReservationI
 			.filter(({ key, targetId }) => !keysInFile.has(key) && !claimed.has(targetId) && byId.has(targetId))
 			.map(({ targetId }) => targetId),
 		guestLinks,
+		guestsBefore,
 		newGuests,
 	};
 }

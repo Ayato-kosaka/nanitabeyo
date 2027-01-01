@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isSettled } from "../settled";
 import type { InboxItem, LedgerState } from "../types";
 import { act, hm, openInbox, phone, play, staff, store, system, table, run } from "./fixture";
 
@@ -104,4 +105,20 @@ test("重複の可能性は、相手の予約を取り消すと対応済みに�
 		withItem(booked, { kind: "duplicate", reservationId: "a", payload: { code: "same_phone", reservationIds: [id] } });
 	assert.equal(run(pair("b"), act("b", "cancel")).state.inbox.x.status, "done");
 	assert.equal(run(pair("elsewhere"), act("b", "cancel")).state.inbox.x.status, "open");
+});
+
+test("別の日の予約の席の重複は、相手がそろっているときだけ判定する。ブロックした卓は判定しない (#2393)", () => {
+	// 翌日の台帳に、別の日から動かす予約と一緒に、前の日の予約が入っている
+	const clash = clashing();
+	const [{ id, payload }] = itemsOf(clash);
+	const nextDay: LedgerState = { ...clash, serviceDate: "2099-01-01", blocks: {} };
+	const settledIn = (state: LedgerState, over: Partial<InboxItem> = {}) =>
+		isSettled(state, { ...clash.inbox[id], ...over });
+	assert.equal(settledIn(nextDay), false, "まだ重なっている");
+	const cancelled = { ...nextDay.reservations.first, status: "cancelled" as const };
+	const isFree = { ...nextDay, reservations: { ...nextDay.reservations, first: cancelled } };
+	assert.equal(settledIn(isFree), true);
+	const { first: _first, ...without } = isFree.reservations;
+	assert.equal(settledIn({ ...isFree, reservations: without }), false, "相手を読み込んでいない");
+	assert.equal(settledIn(isFree, { payload: { ...payload, code: "table_blocked" } }), false);
 });

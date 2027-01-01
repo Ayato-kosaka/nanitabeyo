@@ -12,11 +12,12 @@ import {
   OutboxDispatcher,
   type OutboxEntry,
   type OutboxMessage,
+  OutboxPermanentError,
   OutboxRegistry,
 } from '../../../core/ledger';
 import { isOver } from './channel-changes';
 import { ChannelInboundService } from './channel-inbound.service';
-import { ChannelLinks, linkOf } from './channel-links.service';
+import { ChannelLinks, isSameSite, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
 import { closedInventory, inventoryOf } from './inventory';
 import {
@@ -128,6 +129,58 @@ export class ChannelOutboundService implements OnModuleInit {
     this.dispatcher.kick();
   }
 
+  /**
+   * #2393 接続をやり直す前に、同じサイトへ送れていない店の変更。来店から 1 日を過ぎた予約は含めない
+   * （接続をやり直すまでに日が空くことがある。終わった予約の連絡が、お客様に届く）
+   */
+  unsentBefore(
+    row: channel_connections,
+    db: Tx = this.transaction.db,
+  ): Promise<Unsent[]> {
+    return db.$queryRaw<Unsent[]>`
+      SELECT o.id, r.id AS "reservationId", r.external_id AS "externalId",
+        CASE WHEN o.status = 'pending' THEN o.next_attempt_at END AS "notBefore"
+      FROM booking.outbox o JOIN booking.channel_connections c ON c.id = o.connection_id
+        JOIN booking.reservations r ON r.store_id = o.store_id AND r.id::text = o.coalesce_key
+      WHERE ${isSameSite(row)} AND c.id <> ${row.id}::uuid
+        AND o.topic = ${STATUS} AND o.status IN ('pending', 'failed')
+        AND r.start_at > now() - interval '1 day'
+        -- 送れなかった後に、同じ予約の新しい変更が届いている
+        AND NOT EXISTS (SELECT 1 FROM booking.outbox n WHERE n.connection_id = o.connection_id AND n.topic = o.topic
+          AND n.coalesce_key = o.coalesce_key AND n.status = 'sent' AND n.id > o.id)
+      ORDER BY o.id
+      FOR UPDATE OF o`;
+  }
+
+  /**
+   * #2393 上の変更を、いまの接続に引き継ぐ。引き継いだ予約のサイトの番号を返す。
+   * 接続していない間にサイトで変わった内容を台帳に入れてから呼ぶ（変更前の日時・人数で、サイトを上書きしない）
+   */
+  async carryOver(row: channel_connections): Promise<ReadonlySet<string>> {
+    const unsent = await this.transaction.run(async (tx) => {
+      const found = await this.unsentBefore(row, tx);
+      await tx.outbox.updateMany({
+        where: { id: { in: found.map(({ id }) => id) }, status: 'failed' },
+        data: { status: 'superseded' },
+      });
+      // 店の人が «元に戻す» ことのできる間は、接続をやり直しても送らない
+      const waiting = new Map(
+        found.map(({ reservationId, notBefore }) => [reservationId, notBefore]),
+      );
+      await enqueueOutbox(
+        tx,
+        row.store_id,
+        [...waiting].map(([id, notBefore]) => ({
+          ...statusFor(row.id, id),
+          notBefore: notBefore ?? undefined,
+        })),
+      );
+      return found;
+    });
+    if (unsent.length > 0) this.dispatcher.kick();
+    return new Set(unsent.map(({ externalId }) => externalId));
+  }
+
   /** 通信できない状態が続いている店を、受信箱に出す。1 回の停止に 1 件 */
   private async watchDown(): Promise<void> {
     const rows = await this.transaction.db.$queryRaw<
@@ -148,7 +201,8 @@ export class ChannelOutboundService implements OnModuleInit {
     const isReception = patch.some((op) => op.table === 'store_settings');
     const isStock = patch.some((op) => STOCK_TABLES.has(op.table));
     if (!isReception && !isStock) return [];
-    const row = await this.links.find(storeId, tx);
+    // 接続を解除している間の変更も控える。同じサイトに接続し直したときに送る（carryOver）
+    const row = await this.links.latest(storeId, tx);
     if (!row) return [];
     const ids = new Set(
       patch.flatMap((op) =>
@@ -158,7 +212,7 @@ export class ChannelOutboundService implements OnModuleInit {
       ),
     );
     const entries: OutboxEntry[] = [];
-    if (row.status !== 'paused') {
+    if (row.status !== 'paused' && row.status !== 'disconnected') {
       // 日をまたいで動かした予約は、元の日の席も空く
       const dates = new Set([after.serviceDate]);
       for (const id of ids) {
@@ -347,7 +401,11 @@ export class ChannelOutboundService implements OnModuleInit {
     const target = await this.transaction.db.reservations.findUnique({
       where: { id: reservationId },
     });
-    if (!target?.external_id || row.status === 'disconnected') return;
+    if (!target?.external_id) return;
+    // «送った» にすると、接続をやり直しても伝わらない。送れなかったものとして残す（carryOver）
+    if (row.status === 'disconnected') {
+      throw new OutboxPermanentError('CHANNEL_DISCONNECTED');
+    }
     // 待っている間にサイトの側で取り消された。伝えるものが無い
     if (target.cancelled_by === 'media') return;
     const update: SiteStatusUpdate = {
@@ -390,6 +448,14 @@ export class ChannelOutboundService implements OnModuleInit {
       UPDATE booking.outbound_updates SET delivered_at = clock_timestamp() WHERE id = ${id}`;
   }
 }
+
+type Unsent = {
+  id: bigint;
+  reservationId: string;
+  externalId: string;
+  /** まだ送る時刻が来ていないもの。送れなかったものは null */
+  notBefore: Date | null;
+};
 
 const inventoryFor = (connectionId: string, date: string): OutboxEntry => ({
   topic: INVENTORY,

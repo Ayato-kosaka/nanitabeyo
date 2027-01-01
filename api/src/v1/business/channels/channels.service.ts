@@ -19,6 +19,7 @@ import {
   unavailable,
 } from '../../../core/business';
 import { OutboxDispatcher } from '../../../core/ledger';
+import { AppLoggerService } from '../../../core/logger/logger.service';
 import { ChannelLinks, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
 import { ChannelOutboundService } from './channel-outbound.service';
@@ -26,6 +27,7 @@ import {
   ChannelReconcileService,
   lastCheckOf,
 } from './channel-reconcile.service';
+import type { SiteCatalog } from './site-controller.adapter';
 
 type PageInput = { cursor?: string; limit: number };
 
@@ -40,6 +42,7 @@ export class ChannelsService {
     private readonly notices: ChannelNotices,
     private readonly dispatcher: OutboxDispatcher,
     private readonly audit: AuditService,
+    private readonly logger: AppLoggerService,
   ) {}
 
   async overview(store: StoreContext): Promise<ChannelOverview> {
@@ -74,15 +77,48 @@ export class ChannelsService {
       return created;
     });
     // 在庫には相手の席の番号が要るので、対応表が先
+    await this.refreshCatalog(row);
+    await this.syncAll(row);
+    await this.carryOver(row);
+  }
+
+  /**
+   * サイトの席とコースの一覧を、対応表に写す。
+   * #2393 通信の失敗だけを接続に残す。画面の «つながっていません» はこれを見る。台帳の側で保存できなかったときは、
+   * 接続は済んでいるので断らず、次の更新で保存する
+   */
+  private async refreshCatalog(row: channel_connections): Promise<void> {
+    let catalog: SiteCatalog;
     try {
-      await this.links.saveCatalog(
-        linkOf(row),
-        await adapter.catalog(linkOf(row)),
-      );
+      catalog = await this.links.adapterOf(row).catalog(linkOf(row));
     } catch {
       await this.links.noteFailure(row.id, 'unreachable');
+      return;
     }
-    await this.syncAll(row);
+    try {
+      await this.links.saveCatalog(linkOf(row), catalog);
+    } catch (error) {
+      this.logger.error('ChannelCatalogNotSaved', 'refreshCatalog', {
+        connectionId: row.id,
+        name: (error as Error).name,
+      });
+    }
+  }
+
+  /**
+   * #2393 前の接続で送れなかった店の変更を、照合の中で引き継ぐ。接続は済んでいるので、失敗しても断らない。
+   * 次の毎時の照合が引き継ぐ
+   */
+  private async carryOver(row: channel_connections): Promise<void> {
+    try {
+      const unsent = await this.outbound.unsentBefore(row);
+      if (unsent.length > 0) await this.reconciler.run(row);
+    } catch (error) {
+      this.logger.error('ChannelCarryOverFailed', 'connect', {
+        connectionId: row.id,
+        name: (error as Error).name,
+      });
+    }
   }
 
   async setStatus(
@@ -105,17 +141,7 @@ export class ChannelsService {
     if (status === 'disconnected') {
       await this.notices.clear(row, 'channel_mismatch');
     }
-    if (status === 'active') {
-      try {
-        const adapter = this.links.adapterOf(row);
-        await this.links.saveCatalog(
-          linkOf(row),
-          await adapter.catalog(linkOf(row)),
-        );
-      } catch {
-        await this.links.noteFailure(row.id, 'unreachable');
-      }
-    }
+    if (status === 'active') await this.refreshCatalog(row);
     await this.syncAll(row);
   }
 

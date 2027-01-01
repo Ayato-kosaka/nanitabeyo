@@ -6,7 +6,8 @@
  *   原因が解消した項目を操作ごとに閉じる処理を書くと、閉じ忘れた操作（退店など）の後に件数が残る。
  *   そのため «まだ対応が必要か» を操作の後の台帳からここで 1 回だけ判定し、すべての操作に適用する。
  * - 閉じた記録は操作と同じまとまり（batch）に入る。操作を元に戻すと、項目も未対応に戻る。
- * - 判定に必要な予約がこの日の台帳に無い項目（ほかの日の予約）には触れない。
+ * - 判定に必要な予約がこの日の台帳に無い項目（ほかの日の予約）には触れない。席の重複の相手を別の日へ移す操作では、
+ *   残った側の予約も API が読み込む（ledger.repository.ts の readOverlapMates、#2393）。
  */
 import type { MessageKind } from "../messaging/types";
 import { isOccupying } from "../reservationStatus";
@@ -37,9 +38,12 @@ function isSeatingSettled(state: LedgerState, item: InboxItem, r: Reservation): 
 	const [seat] = seatsOf(state, r.id);
 	// 卓を外した予約は «未配席» として知らせるため、席の重複としては閉じる
 	if (!seat) return true;
+	const others = idsOf(item);
+	// ほかの日の予約は、その日の予約とブロックの全部は読み込んでいない。相手がそろっている席の重複だけを判定する
+	const isWhole = r.serviceDate === state.serviceDate;
+	if (!isWhole && (code !== "overlapped" || others.some((id) => !state.reservations[id]))) return false;
 	const found = conflictsAt(state, tableIds, seat, r.partySize, new Set([r.id]));
 	if (code === "table_blocked") return found.blockIds.length === 0;
-	const others = idsOf(item);
 	return code === "overlapped" && !found.reservationIds.some((id) => others.includes(id));
 }
 

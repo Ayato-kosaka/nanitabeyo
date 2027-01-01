@@ -1,7 +1,8 @@
 import type { ImportJob, ImportJobDetail, ImportRevertPreview, ImportTarget } from "@shared/contracts/imports";
 import { useState } from "react";
-import { useT } from "../../../lib/i18n";
+import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
+import { formatDateShort, formatTime, joinDateTime } from "../../../lib/time";
 import {
 	Badge,
 	type BadgeTone,
@@ -18,6 +19,7 @@ import {
 import { useSettingsQuery, useStoreSend } from "../api";
 import { dateOf } from "../dates";
 import { FormError, Loaded } from "../SettingsPage";
+import { keptLabelOf } from "./fieldLabels";
 import { importMessages, statusMessages, targetMessages } from "./messages";
 
 const POLL_MS = 1_500;
@@ -86,7 +88,7 @@ export function JobResult({ id }: { id: string }) {
 	const { store } = useStore();
 	const job = useSettingsQuery<ImportJobDetail>(store.id, `/imports/${id}`);
 	if (job.data?.status !== "done") return null;
-	const { summary, failedRows, failures, unpublishedItems, kind } = job.data;
+	const { summary, failedRows, failures, unpublishedItems, keptRows, kept, kind } = job.data;
 	const { to, label } = DESTINATIONS[kind];
 	return (
 		<div className="flex flex-col gap-3 pb-8">
@@ -97,6 +99,15 @@ export function JobResult({ id }: { id: string }) {
 				{summary && <p>{t("resultCounts", { ...countsOf(summary) })}</p>}
 			</Notice>
 			{unpublishedItems > 0 && <Notice tone="warn">{t("unpublishedItems", { count: unpublishedItems })}</Notice>}
+			{keptRows > 0 && (
+				<Notice tone="warn" title={t("keptRows", { count: keptRows })}>
+					<ul className="flex flex-col gap-0.5">
+						{kept.map((row) => (
+							<KeptRow key={row.rowNo} kind={kind} row={row} />
+						))}
+					</ul>
+				</Notice>
+			)}
 			{failedRows > 0 && (
 				<Notice tone="danger" title={t("failedRows", { count: failedRows })}>
 					<p>
@@ -105,6 +116,22 @@ export function JobResult({ id }: { id: string }) {
 				</Notice>
 			)}
 		</div>
+	);
+}
+/** 店舗の変更を残した予約。どの予約の、どの項目を更新しなかったか */
+function KeptRow({ kind, row }: { kind: ImportTarget; row: ImportJobDetail["kept"][number] }) {
+	const t = useT(importMessages);
+	const locale = useLocale();
+	const { store } = useStore();
+	const when = joinDateTime(
+		formatDateShort(row.serviceDate, locale),
+		formatTime(row.startMs, store.timeZone, store.dayEndHour),
+	);
+	const labels = row.fields.flatMap((field) => (field === "guestId" ? t("keptGuest") : keptLabelOf(kind, field)) ?? []);
+	return (
+		<li className="break-words">
+			{t("rowNo", { no: row.rowNo })} {row.guestName || t("noName")} {when}: {[...new Set(labels)].join("、")}
+		</li>
 	);
 }
 const countsOf = ({ create, updated, skip }: NonNullable<ImportJob["summary"]>) => ({ create, updated, skip });

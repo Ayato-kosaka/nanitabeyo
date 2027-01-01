@@ -8,13 +8,19 @@ import type {
 import { BusinessTransaction } from '../../src/core/business';
 import { OutboxDispatcher } from '../../src/core/ledger';
 import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
-import { linkOf } from '../../src/v1/business/channels/channel-links.service';
+import {
+  ChannelLinks,
+  linkOf,
+} from '../../src/v1/business/channels/channel-links.service';
 import {
   ChannelOutboundService,
   DOWN_NOTICE_MS,
 } from '../../src/v1/business/channels/channel-outbound.service';
 import { ChannelReconcileService } from '../../src/v1/business/channels/channel-reconcile.service';
-import { SiteNotReached } from '../../src/v1/business/channels/site-controller.adapter';
+import {
+  SiteNotReached,
+  type SiteStatusUpdate,
+} from '../../src/v1/business/channels/site-controller.adapter';
 import { PracticeSiteAdapter } from '../../src/v1/mock/site-controller/practice-site.adapter';
 import { startTestApi, type TestApi } from './support/api';
 import {
@@ -1033,6 +1039,196 @@ describe('予約の照合', () => {
     });
   });
 
+  /** #2393 接続をやり直しても、サイトは前の予約を持ち続けている */
+  describe('接続をやり直す前に、店の変更をサイトへ送れていない', () => {
+    let booking: Awaited<ReturnType<typeof book>>;
+    let site: PracticeSiteAdapter;
+    let first: string;
+    let pushed: SiteStatusUpdate[];
+    beforeEach(async () => {
+      booking = await book();
+      first = (await connection()).id;
+      site = api.get(PracticeSiteAdapter);
+      pushed = [];
+      const list = site.bookings.bind(site) as typeof site.bookings;
+      const push = site.pushStatus.bind(site) as typeof site.pushStatus;
+      jest
+        .spyOn(site, 'bookings')
+        .mockImplementation((link, fromMs) =>
+          list({ ...link, connectionId: first }, fromMs),
+        );
+      jest.spyOn(site, 'pushStatus').mockImplementation((link, update) => {
+        pushed.push(update);
+        return push({ ...link, connectionId: first }, update);
+      });
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    const press = (action: 'cancel' | 'restore') =>
+      submit({
+        type: 'reservation.action',
+        id: booking.reservationId!,
+        action,
+      });
+    const correct = (partySize: number) =>
+      submit({
+        type: 'reservation.update',
+        id: booking.reservationId!,
+        changes: { partySize },
+        override: '電話で聞いた',
+      });
+    const disconnect = () =>
+      store.owner.call('put', store.path('/channels/site-controller/status'), {
+        status: 'disconnected',
+      });
+    const connect = async () => {
+      const reply = await store.owner.call(
+        'post',
+        store.path('/channels/site-controller'),
+        { adapter: 'practice' },
+      );
+      expect([reply.status, reply.code]).toEqual([200, null]);
+    };
+    const held = async () => (await site.held(first))[0];
+    /** 送る時刻が来たものだけを送る */
+    const drain = () => api.get(OutboxDispatcher).drain();
+
+    const ORDERS: Record<string, () => Promise<unknown>> = {
+      戻した直後に接続をやり直す: async () => {
+        await press('restore');
+        await disconnect();
+        await connect();
+      },
+      '戻した後に接続を解除し、送る時刻を過ぎてから接続する': async () => {
+        await press('restore');
+        await disconnect();
+        await settle();
+        await connect();
+      },
+      接続を解除している間に戻す: async () => {
+        await disconnect();
+        await press('restore');
+        await settle();
+        await connect();
+      },
+      '解除と接続を 2 回くり返す': async () => {
+        await press('restore');
+        for (let index = 0; index < 2; index++) {
+          await disconnect();
+          await settle();
+          await connect();
+        }
+      },
+    };
+    it.each(Object.keys(ORDERS))(
+      '店が取り消しを戻したことがサイトに伝わり、不一致が残らない（%s）',
+      async (order) => {
+        await press('cancel');
+        await settle();
+        expect(await held()).toMatchObject({ storeStatus: 'cancelled' });
+        await ORDERS[order]();
+        // これから送る。送り終わる前に、不一致として見せない
+        expect(await inboxOf('channel_mismatch')).toEqual([]);
+        await settle();
+        expect(await held()).toMatchObject({ storeStatus: 'confirmed' });
+        await age();
+        expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
+        expect(await reservations()).toMatchObject([{ status: 'confirmed' }]);
+      },
+    );
+
+    it('取り消してすぐに接続をやり直しても、1 分の間は送らず、その間に戻せる', async () => {
+      await press('cancel');
+      await disconnect();
+      await connect();
+      await drain();
+      expect(pushed).toEqual([]);
+      await press('restore');
+      await settle();
+      expect(pushed.map(({ status }) => status)).toEqual(['confirmed']);
+    });
+
+    it('サイトで客が変えた内容を先に取り込み、変更前の日時で上書きしない', async () => {
+      await correct(4);
+      await act({
+        type: 'change',
+        externalId: booking.externalId,
+        startMs: store.at(19),
+        partySize: 2,
+        isLost: true,
+      });
+      await disconnect();
+      await settle();
+      await connect();
+      await settle();
+      expect(pushed).toMatchObject([{ startMs: store.at(19), partySize: 4 }]);
+      expect(await reservations()).toMatchObject([
+        { startMs: store.at(19), partySize: 4 },
+      ]);
+    });
+
+    it('サイトで客が取り消していれば、店の変更を送らず、取り消しを台帳に入れる', async () => {
+      await correct(4);
+      await act({
+        type: 'cancel',
+        externalId: booking.externalId,
+        isLost: true,
+      });
+      await disconnect();
+      await connect();
+      await settle();
+      expect(pushed).toEqual([]);
+      expect(await reservations()).toMatchObject([{ status: 'cancelled' }]);
+    });
+
+    it('接続したときにサイトと通信できなければ、次の照合で引き継ぐ', async () => {
+      await press('cancel');
+      await settle();
+      await press('restore');
+      await disconnect();
+      jest.spyOn(site, 'bookings').mockRejectedValueOnce(new Error('down'));
+      await connect();
+      await settle();
+      expect(await held()).toMatchObject({ storeStatus: 'cancelled' });
+      expect(await check()).toMatchObject({ mismatchCount: 0 });
+      await settle();
+      expect(await held()).toMatchObject({ storeStatus: 'confirmed' });
+    });
+
+    it('送信済みの変更と、終わった予約の変更は送り直さない', async () => {
+      await correct(4);
+      await settle();
+      expect(pushed).toHaveLength(1);
+      await disconnect();
+      await connect();
+      await settle();
+      expect(pushed).toHaveLength(1);
+
+      await correct(3);
+      await disconnect();
+      await settle();
+      await api.db
+        .$executeRaw`UPDATE booking.reservations SET start_at = start_at - interval '30 days', end_at = end_at - interval '30 days',
+        service_date = service_date - 30 WHERE store_id = ${store.storeId}::uuid`;
+      await connect();
+      await settle();
+      expect(pushed).toHaveLength(1);
+    });
+
+    it('別のサイトへの未送信の変更は引き継がない', async () => {
+      await correct(4);
+      await disconnect();
+      await settle();
+      await api.db.channel_connections.update({
+        where: { id: first },
+        data: { adapter: 'other' },
+      });
+      await connect();
+      await settle();
+      expect(pushed).toEqual([]);
+    });
+  });
+
   it('前のシステムから移した予約は、サイトに無くても不一致に数えない', async () => {
     const booking = await book();
     await act({ type: 'cancel', externalId: booking.externalId });
@@ -1177,6 +1373,66 @@ describe('通信の停止', () => {
       ]);
     },
   );
+
+  /** #2393 席とコースの一覧は、接続したときと、再開したときに読む */
+  describe.each(['接続', '再開'])('席とコースの一覧の更新（%s）', (when) => {
+    const setStatus = (status: string) =>
+      store.owner.call('put', store.path('/channels/site-controller/status'), {
+        status,
+      });
+    const update = async () => {
+      if (when === '再開') {
+        await setStatus('paused');
+        await setStatus('active');
+        return;
+      }
+      await setStatus('disconnected');
+      await store.owner.call('post', store.path('/channels/site-controller'), {
+        adapter: 'practice',
+      });
+    };
+    /** 一覧の更新の直後の記録。続く在庫の送信が成功すると、通信の記録は消える */
+    const failures = () => jest.spyOn(api.get(ChannelLinks), 'noteFailure');
+    const countMappings = async () =>
+      api.db.channel_mappings.count({
+        where: { connection_id: (await connection()).id },
+      });
+    beforeEach(() =>
+      api.db.channel_mappings.deleteMany({
+        where: { channel_connections: { store_id: store.storeId } },
+      }),
+    );
+
+    it('台帳の側で保存できなくても、«つながっていません» にせず、次の更新で保存する', async () => {
+      const failed = failures();
+      const save = jest
+        .spyOn(api.get(ChannelLinks), 'saveCatalog')
+        .mockRejectedValueOnce(new Error('DB'));
+      await update();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(failed).not.toHaveBeenCalled();
+      expect(await connection()).toMatchObject({
+        status: 'active',
+        lastError: null,
+        downSinceMs: null,
+      });
+      expect(await countMappings()).toBe(0);
+      await update();
+      expect(await countMappings()).toBeGreaterThan(0);
+    });
+
+    it('サイトから読めなければ、通信の失敗として残す', async () => {
+      const failed = failures();
+      jest
+        .spyOn(api.get(PracticeSiteAdapter), 'catalog')
+        .mockRejectedValueOnce(new Error('down'));
+      await update();
+      expect(failed).toHaveBeenCalledWith(
+        (await connection()).id,
+        'unreachable',
+      );
+    });
+  });
 
   it('連携を解除すると、知らせも閉じる', async () => {
     await act({ type: 'outage', isDown: true });

@@ -125,6 +125,16 @@ export type ImportJob = {
 export type ImportJobDetail = ImportJob & {
 	/** 登録できなかった行。先頭の 100 件 */
 	failures: readonly { rowNo: number; code: string }[];
+	/** 確認の画面を開いた後に店舗が変更したため、更新しなかった項目がある予約の数 */
+	keptRows: number;
+	/** その予約と、更新しなかった項目の名前。先頭の 100 件。`guestName`・`serviceDate`・`startMs` は、いまの予約の値 */
+	kept: readonly {
+		rowNo: number;
+		guestName: string | null;
+		serviceDate: string;
+		startMs: number;
+		fields: readonly string[];
+	}[];
 	/** 料理の取り込みで、非公開で登録した（または公開の条件を満たさず、非公開のまま残した）料理の数 */
 	unpublishedItems: number;
 };

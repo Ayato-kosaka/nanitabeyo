@@ -24,6 +24,7 @@ import { ImportFiles } from './import-files';
 import {
   isWrite,
   type JobSummary,
+  KEPT_ROW,
   newGuestIdOf,
   readApplied,
   type RunningJob,
@@ -183,6 +184,7 @@ export class ImportRunner implements OnModuleInit {
       at += chunk.length;
     }
     if (at < left.length) return false;
+    await this.removeUnlinkedGuests(job);
     await writer.finish?.(job);
     await this.transaction.run(async (tx) => {
       const failed = await tx.import_rows.count({
@@ -203,6 +205,21 @@ export class ImportRunner implements OnModuleInit {
     this.cached = null;
     await this.files.remove(planPath(found.filePath));
     return true;
+  }
+
+  /** #2393 店舗の変更を残して結び付けなかった顧客を、予約の無いまま一覧に残さない */
+  private async removeUnlinkedGuests(job: RunningJob): Promise<void> {
+    const kept = await this.transaction.db.import_rows.findMany({
+      where: { job_id: job.id, issues: { array_contains: KEPT_ROW } },
+      select: { row_no: true },
+    });
+    const ids = kept.flatMap(({ row_no: rowNo }) => {
+      const link = job.plan.guestLinks[rowNo];
+      return link && 'newGuest' in link
+        ? [newGuestIdOf(job.id, link.newGuest)]
+        : [];
+    });
+    if (ids.length > 0) await this.guests.remove(job, ids);
   }
 
   /** 予約と一緒に登録する顧客と、登録しない行の結果。すでに結果のある行番号を返す */

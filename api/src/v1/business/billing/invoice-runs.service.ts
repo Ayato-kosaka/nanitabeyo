@@ -217,6 +217,8 @@ export class InvoiceRuns {
       targetId: invoice.id,
     };
     await this.transaction.run(async (tx) => {
+      // 数えてから書くまでに、同時に動いた別の処理が書かないようにする
+      await this.store.lock(tx, entry.organizationId);
       const noted = await tx.audit_logs.count({
         where: {
           organization_id: entry.organizationId,
@@ -264,6 +266,13 @@ export class InvoiceRuns {
   private async apply(id: string, state: InvoiceState): Promise<void> {
     if (state.status === 'open' || state.status === 'draft') return;
     await this.transaction.run(async (tx) => {
+      const { organization_id: organizationId } =
+        await tx.invoices.findUniqueOrThrow({
+          where: { id },
+          select: { organization_id: true },
+        });
+      // «支払いの遅れ» は未払いの残りを数えて決める。付ける側・外す側・別の請求書の支払いを 1 列に並べる
+      await this.store.lock(tx, organizationId);
       const { count } = await tx.invoices.updateMany({
         where: { id, status: 'open' },
         data: {
@@ -275,20 +284,7 @@ export class InvoiceRuns {
           updated_at: new Date(Date.now()),
         },
       });
-      if (count === 0) return;
-      const { organization_id: organizationId } =
-        await tx.invoices.findUniqueOrThrow({
-          where: { id },
-          select: { organization_id: true },
-        });
-      const unpaid = await tx.invoices.count({
-        where: {
-          organization_id: organizationId,
-          status: 'open',
-          finalized_at: { lt: overdueBefore() },
-        },
-      });
-      if (unpaid === 0) {
+      if (count > 0 && !(await hasOverdue(tx, organizationId))) {
         await tx.subscriptions.updateMany({
           where: { organization_id: organizationId, status: 'past_due' },
           data: { status: 'active', updated_at: new Date(Date.now()) },
@@ -298,16 +294,11 @@ export class InvoiceRuns {
   }
 
   private async markOverdue(organizationId: string): Promise<void> {
-    const { db } = this.transaction;
-    const unpaid = await db.invoices.count({
-      where: {
-        organization_id: organizationId,
-        status: 'open',
-        finalized_at: { lt: overdueBefore() },
-      },
-    });
-    if (unpaid === 0) return;
+    if (!(await hasOverdue(this.transaction.db, organizationId))) return;
     await this.transaction.run(async (tx) => {
+      // 調べてからここまでに、支払いが済んでいることがある
+      await this.store.lock(tx, organizationId);
+      if (!(await hasOverdue(tx, organizationId))) return;
       const { count } = await tx.subscriptions.updateMany({
         where: { organization_id: organizationId, status: 'active' },
         data: { status: 'past_due', updated_at: new Date(Date.now()) },
@@ -400,8 +391,17 @@ export class InvoiceRuns {
   }
 }
 
-const overdueBefore = () =>
-  new Date(Date.now() - PAYMENT_DUE_DAYS * 86_400_000);
+/** 期限を過ぎた未払いの請求書があるか */
+const hasOverdue = async (tx: Tx, organizationId: string): Promise<boolean> =>
+  (await tx.invoices.count({
+    where: {
+      organization_id: organizationId,
+      status: 'open',
+      finalized_at: {
+        lt: new Date(Date.now() - PAYMENT_DUE_DAYS * 86_400_000),
+      },
+    },
+  })) > 0;
 
 const monthName = (date: string) =>
   `${Number(date.slice(0, 4))}年${Number(date.slice(5, 7))}月`;

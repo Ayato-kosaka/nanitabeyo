@@ -7,9 +7,14 @@ import type {
 import type { Prisma } from '../../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../../core/business';
 import { humanCodeFrom } from '../../../../core/business/secrets';
-import { enqueueOutbox, LedgerWriter } from '../../../../core/ledger';
+import {
+  enqueueOutbox,
+  LedgerRepository,
+  LedgerWriter,
+} from '../../../../core/ledger';
 import { readCurrentReservations } from './future-import';
 import {
+  type Applied,
   createdIdOf,
   guestIdOf,
   type ImportStore,
@@ -19,7 +24,12 @@ import {
   type WriteAction,
 } from './import-rows';
 import type { ImportWriter, RevertingJob } from './import-target';
-import { toStaffNote } from './reservation-records';
+import {
+  readReservations,
+  type ReservationUpdate,
+  toStaffNote,
+  withoutStoreEdits,
+} from './reservation-records';
 
 type Action = WriteAction<ImportedReservation>;
 const MINUTE = 60_000;
@@ -39,6 +49,7 @@ export class PastImport implements ImportWriter {
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly writer: LedgerWriter,
+    private readonly ledger: LedgerRepository,
   ) {}
 
   async apply(job: RunningJob, actions: readonly WriteAction[]): Promise<void> {
@@ -66,20 +77,48 @@ export class PastImport implements ImportWriter {
         await tx.reservation_events.createMany({
           data: created.map((row) => row.event),
         });
-        for (const action of rows)
-          if (action.type === 'update')
-            await this.update(
-              tx,
-              action.targetId,
-              action.patch,
-              guestIdOf(job, action.rowNo),
-            );
+        const applied = await this.updateAll(
+          tx,
+          job,
+          rows.filter((action) => action.type === 'update'),
+        );
         await tx.import_rows.createMany({
-          data: rows.map((action) => toRowData(job.id, action)),
+          data: rows.map((action) =>
+            toRowData(job.id, action, applied.get(action.rowNo)),
+          ),
         });
       },
       { timeoutMs: 30_000 },
     );
+  }
+
+  /** #2393 確認の画面を開いた後に店舗が変更した項目は、上書きしない。行番号 → 実際に書いた内容を返す */
+  private async updateAll(
+    tx: Tx,
+    job: RunningJob,
+    actions: readonly ReservationUpdate[],
+  ): Promise<Map<number, Applied>> {
+    const applied = new Map<number, Applied>();
+    if (actions.length === 0) return applied;
+    await this.ledger.lockStore(tx, job.store.storeId);
+    const rows = await readReservations(tx, job.store, {
+      ids: actions.map((action) => action.targetId),
+    });
+    const current = new Map(rows.map((row) => [row.id, row]));
+    for (const action of actions) {
+      const now = current.get(action.targetId);
+      if (!now) {
+        // 店舗が削除した予約
+        const kept = Object.keys(action.patch);
+        applied.set(action.rowNo, { patch: {}, before: {}, kept });
+        continue;
+      }
+      const left = await withoutStoreEdits(tx, this.ledger, job, action, now);
+      applied.set(action.rowNo, left.applied);
+      if (Object.keys(left.patch).length > 0 || left.guestId)
+        await this.update(tx, now.id, left.patch, left.guestId);
+    }
+    return applied;
   }
 
   /** 過ぎた予約の訂正。終わりの時刻は、始まりを動かした分だけ動かす */

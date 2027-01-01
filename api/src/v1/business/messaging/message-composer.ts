@@ -24,6 +24,7 @@ import {
 } from '../../../core/business/secrets';
 import { env } from '../../../core/config/env';
 import { buildRestaurantProfile } from '../../restaurants/restaurant-profile';
+import { OPEN_STATUSES } from '../payments/settlement';
 
 export type MessageStore = {
   storeId: string;
@@ -151,7 +152,7 @@ export class MessageComposer {
     });
     const isAsking = kind === 'payment_request';
     if (!payment) return null;
-    if (isAsking && !AWAITING_GUEST.includes(payment.status)) return null;
+    if (isAsking && !OPEN_STATUSES.includes(payment.status)) return null;
     const subject = await this.ofReservation(payment.ref_id);
     if (!subject) return null;
     const amount = formatMoney(
@@ -251,9 +252,6 @@ export class MessageComposer {
     return (await issueGuestLink(db, storeId, kind, id)) ?? token;
   }
 }
-
-/** お客様の手続きを待っている支払い */
-const AWAITING_GUEST: readonly string[] = ['pending', 'requires_action'];
 
 const linkBase = () => env.GUEST_LINK_BASE_URL ?? env.BUSINESS_WEB_BASE_URL;
 export const hasLinkBase = (): boolean => linkBase() !== undefined;

@@ -224,6 +224,7 @@ export class ImportPlanner {
         plan.guestLinks,
         plan.newGuests,
         (record) => record.guestName ?? '',
+        plan.guestsBefore,
       ),
       asks: [],
     };
@@ -263,8 +264,14 @@ export class ImportPlanner {
     guestLinks: StoredPlan['guestLinks'],
     newGuests: readonly GuestRecord[],
     titleOf: (record: R) => string,
+    guestsBefore?: StoredPlan['guestsBefore'],
   ): Omit<PlannedImport, 'asks'> {
-    const stored: StoredPlan = { actions: plan.actions, guestLinks, newGuests };
+    const stored: StoredPlan = {
+      actions: plan.actions,
+      guestLinks,
+      guestsBefore,
+      newGuests,
+    };
     return {
       map,
       plan,

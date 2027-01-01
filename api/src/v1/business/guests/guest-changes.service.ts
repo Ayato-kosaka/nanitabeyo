@@ -19,6 +19,7 @@ import {
   type StoreContext,
   type Tx,
 } from '../../../core/business';
+import { FILLED } from './guest-origin';
 import { firstOf, type GuestGroup, groupIds, groupRows } from './guest-view';
 import { GuestsRepository } from './guests.repository';
 
@@ -70,7 +71,13 @@ export class GuestChangesService {
         },
         skipDuplicates: true,
       });
-      if (count === 1) return this.record(tx, store, 'guest.created', input.id);
+      if (count === 1) {
+        // #2393 店舗が入力した項目を、予約から自動で加えた内容と見分けるために残す
+        const filled = input.allergies.length > 0 ? ['allergies'] : [];
+        return this.record(tx, store, 'guest.created', input.id, {
+          [FILLED]: filled,
+        });
+      }
       // 送り直しなら済んでいる。ほかの会社の ID を当てられても、あることは教えない
       const group = await this.guests.findGroup(
         tx,

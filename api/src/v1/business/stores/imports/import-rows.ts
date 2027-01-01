@@ -16,6 +16,8 @@ import { uuidFrom } from '../../../../core/business/content-hash';
 export type StoredPlan = {
   actions: readonly PlanAction<object>[];
   guestLinks: Readonly<Record<number, GuestLink>>;
+  /** 確認の時点で結び付いていた顧客。この記録が無い取り込みでは比べない */
+  guestsBefore?: Readonly<Record<number, string | null>>;
   newGuests: readonly GuestRecord[];
 };
 export type WriteAction<R = object> = Extract<
@@ -65,11 +67,19 @@ export const guestIdOf = (
 const json = (value: object) => value as Prisma.InputJsonObject;
 /** 非公開で登録した（または非公開のまま残した）料理の行。`import_rows.issues` に残す */
 export const UNPUBLISHED_ROW = [{ code: 'UNPUBLISHED' }];
+/** #2393 確認の画面を開いた後に店舗が変更したため、更新しなかった項目がある行。項目の名前は `fields` に残す */
+export const KEPT_ROW = [{ code: 'STORE_EDITED' }];
+/** `targetId` は、失敗した行だけに残す（失敗した行の `target_id` は、表の制約で空にする） */
+type KeptIssue = { code: string; fields?: string[]; targetId?: string };
+export const keptIssueOf = (issues: Prisma.JsonValue): KeptIssue | undefined =>
+  (issues as KeptIssue[]).find(({ code }) => code === KEPT_ROW[0].code);
 /** 実際に書いた内容。`record` はファイルの内容のまま残し、次に取り込むときの比較に使う */
 export type Applied = {
   patch: object;
   before: object;
   isKeptUnpublished?: boolean;
+  /** 店舗の変更を残し、更新しなかった項目 */
+  kept?: readonly string[];
 };
 const OUTCOMES = {
   create: 'created',
@@ -103,19 +113,29 @@ export function toRowData(
       ? { applied: json(written.patch), previous: json(written.before) }
       : {}),
     ...(applied?.isKeptUnpublished ? { issues: UNPUBLISHED_ROW } : {}),
+    ...(applied?.kept?.length
+      ? { issues: [{ ...KEPT_ROW[0], fields: [...applied.kept] }] }
+      : {}),
   };
 }
 
+/** 登録できなかった行。店舗の変更を残した項目（`kept`）は、失敗の理由と別に残す */
 export const toFailedRow = (
   jobId: string,
   action: WriteAction,
   code: string,
+  kept: readonly string[] = [],
 ): Prisma.import_rowsCreateManyInput => ({
   job_id: jobId,
   row_no: action.rowNo,
   row_key: action.key,
   outcome: 'error',
-  issues: [{ code }],
+  issues: [
+    { code },
+    ...(action.type === 'update' && kept.length > 0
+      ? [{ ...KEPT_ROW[0], fields: [...kept], targetId: action.targetId }]
+      : []),
+  ],
 });
 
 /** 登録しない行（前の行とまとめた・取り込まない）の結果 */

@@ -7,7 +7,7 @@ import {
   type PayoutSchedule,
   type RequirementGroup,
 } from '@shared/contracts/payments';
-import type { accounts } from '../../../../../shared/prisma/client';
+import type { accounts, Prisma } from '../../../../../shared/prisma/client';
 import { env } from '../../../core/config/env';
 import {
   AuditService,
@@ -18,13 +18,14 @@ import {
   unavailable,
 } from '../../../core/business';
 import { askGateway } from './gateway/ask-gateway';
-import type {
-  AccountSnapshot,
-  GatewayProvider,
-  PaymentGateway,
+import {
+  type AccountSnapshot,
+  type GatewayProvider,
+  GatewayUnavailableError,
+  type PaymentGateway,
 } from './gateway/payment-gateway';
 import { PaymentGateways } from './gateway/payment-gateways';
-import { PRACTICE_ACCOUNT } from './payments.store';
+import { MAX_TRIES, PRACTICE_ACCOUNT } from './payments.store';
 
 const STALE_MS = 60_000;
 
@@ -129,25 +130,27 @@ export class PaymentAccounts {
     payoutSchedule: PayoutSchedule,
   ): Promise<PaymentAccount> {
     const gateway = this.gateways.forOrganization();
-    const row = await this.mustFind(organizationId, gateway.provider);
-    await askGateway(() =>
-      gateway.setPayoutSchedule(row.provider_account_id, payoutSchedule),
-    );
-    await this.transaction.run(async (tx) => {
-      await tx.accounts.update({
-        where: { id: row.id },
-        data: { payout_schedule: payoutSchedule, ...touched() },
-        select: { id: true },
+    for (let count = 0; count < MAX_TRIES; count++) {
+      const row = await this.mustFind(organizationId, gateway.provider);
+      await askGateway(() =>
+        gateway.setPayoutSchedule(row.provider_account_id, payoutSchedule),
+      );
+      const isWritten = await this.transaction.run(async (tx) => {
+        if (!(await this.update(tx, row, { payout_schedule: payoutSchedule })))
+          return false;
+        await this.audit.record(tx, {
+          organizationId,
+          action: 'payment_account.payout_schedule_changed',
+          targetType: 'payment_account',
+          targetId: row.id,
+          detail: { from: row.payout_schedule, to: payoutSchedule },
+        });
+        return true;
       });
-      await this.audit.record(tx, {
-        organizationId,
-        action: 'payment_account.payout_schedule_changed',
-        targetType: 'payment_account',
-        targetId: row.id,
-        detail: { from: row.payout_schedule, to: payoutSchedule },
-      });
-    });
-    return this.read(organizationId);
+      if (isWritten) return this.read(organizationId);
+      // 同時に別の間隔を選んだ人がいる。どちらが後に効いたか分からないので、もう一度頼んでから書く
+    }
+    throw unavailable('SERVICE_UNAVAILABLE', 'ROW_BUSY');
   }
 
   /** この口座で受け取る店を選ぶ。外した店では、新しい予約のカードを預からなくなる */
@@ -202,18 +205,45 @@ export class PaymentAccounts {
     if (row) await this.sync(row);
   }
 
+  /**
+   * 読んでから書くまでに別の処理が直していたら、取り直してからもう一度書く
+   * （停止した口座を、古い姿で «利用できる» に戻さない）。
+   */
   async sync(row: accounts): Promise<accounts> {
-    const provider = row.provider as GatewayProvider;
-    const snapshot = await this.gateways
-      .of(provider)
-      .retrieveAccount(row.provider_account_id);
-    return this.transaction.db.accounts.update({
-      where: { id: row.id },
-      data: snapshotColumns(
-        snapshot,
-        row.onboarding_status as PaymentAccountStatus,
-      ),
+    const { db } = this.transaction;
+    for (let count = 0; count < MAX_TRIES; count++) {
+      const snapshot = await this.gateways
+        .of(row.provider as GatewayProvider)
+        .retrieveAccount(row.provider_account_id);
+      const isWritten = await this.update(
+        db,
+        row,
+        snapshotColumns(
+          snapshot,
+          row.onboarding_status as PaymentAccountStatus,
+        ),
+      );
+      row = await db.accounts.findUniqueOrThrow({ where: { id: row.id } });
+      if (isWritten) return row;
+    }
+    throw new GatewayUnavailableError('ROW_BUSY');
+  }
+
+  /** 読んだときから誰かが直していたら false */
+  private async update(
+    tx: Tx,
+    row: Pick<accounts, 'id' | 'lock_no'>,
+    set: Prisma.accountsUpdateManyMutationInput,
+  ): Promise<boolean> {
+    const { count } = await tx.accounts.updateMany({
+      where: { id: row.id, lock_no: row.lock_no },
+      data: {
+        ...set,
+        updated_at: new Date(Date.now()),
+        lock_no: { increment: 1 },
+      },
     });
+    return count === 1;
   }
 
   private async create(
@@ -334,10 +364,6 @@ export class PaymentAccounts {
   }
 }
 
-const touched = () => ({
-  updated_at: new Date(Date.now()),
-  lock_no: { increment: 1 },
-});
 async function linkStores(
   tx: Tx,
   accountId: string,

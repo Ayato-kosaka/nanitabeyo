@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { InboxList } from '@shared/contracts/inbox';
-import { LedgerWriter } from '../../src/core/ledger';
+import type { ReservationChanges } from '@shared/domain/ledger/commands';
+import { addDays } from '@shared/domain/serviceDate';
+import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestStore, DATE, type TestStore } from './support/store';
 
@@ -17,13 +19,18 @@ beforeEach(async () => {
 const PHONE = '+819011112222';
 const list = async (query = '', call = store.manager.call) =>
   (await call<InboxList>('get', store.path(`/inbox${query}`))).data;
-const submit = async (command: Parameters<TestStore['mutation']>[0]) => {
+const submit = async (
+  command: Parameters<TestStore['mutation']>[0],
+  serviceDate = DATE,
+) => {
+  const body = store.mutation(command, { serviceDate });
   const reply = await store.manager.call(
     'post',
     store.path('/mutations'),
-    store.mutation(command),
+    body,
   );
   expect(reply.data.results[0].reason).toBeNull();
+  return body.mutations[0].mutationId;
 };
 /** 同じ電話の予約を 2 件。受信箱に «二重かもしれません» が 1 件入る */
 async function bookTwice() {
@@ -175,5 +182,430 @@ describe('受信箱', () => {
     await api.db
       .$executeRaw`UPDATE booking.reservations SET payment_status = 'none', status = 'no_show' WHERE id = ${second.id}::uuid`;
     expect((await merge()).code).toBe('RESERVATION_NOT_MERGEABLE');
+  });
+});
+
+// #2393 まとめる処理が予約を読んでから書き込むまでの間に、担当者が同じ予約を保存する
+describe('予約をまとめる途中で、店舗が予約を変更する', () => {
+  afterEach(() => jest.restoreAllMocks());
+  /** まとめる処理が予約に書き込む直前。キャンセルの直前だけを選ぶときは `CANCEL` */
+  const WRITE = ['reservation.update', 'reservation.action'];
+  const CANCEL = ['reservation.action'];
+  /** まとめる処理が `types` のどれかの操作を書き込む直前に、1 回だけ `work` を行う */
+  const before = (types: readonly string[], work: () => Promise<unknown>) => {
+    const writer = api.get(LedgerWriter);
+    const write = writer.write.bind(writer);
+    let isDone = false;
+    jest.spyOn(writer, 'write').mockImplementation(async (input) => {
+      if (!isDone && types.includes(input.command.type)) {
+        isDone = true;
+        await work();
+      }
+      return write(input);
+    });
+    return () => isDone;
+  };
+  const merge = async () => {
+    const { first, second, item } = await bookTwice();
+    // 顧客の自動の結び付けが終わるまで待つ
+    await api.get(OutboxDispatcher).drain();
+    const body = {
+      keepId: first.id,
+      dropId: second.id,
+      requestId: randomUUID(),
+    };
+    const send = () =>
+      store.staff.call('post', store.path(`/inbox/${item.id}/merge`), body);
+    return { first, second, item, send };
+  };
+  const edit = (id: string, changes: ReservationChanges) =>
+    submit({ type: 'reservation.update', id, changes });
+  const openIds = async () => (await list()).items.map(({ id }) => id);
+
+  it('残す予約を店舗が先に保存したら、まとめずに確認を求める。確認した後の送り直しでは、店舗の内容に足してまとめる', async () => {
+    const { first, second, item, send } = await merge();
+    const isMixed = before(WRITE, () =>
+      edit(first.id, { guestRequest: '個室を希望', allergies: ['そば'] }),
+    );
+    const refused = await send();
+    expect(isMixed()).toBe(true);
+    expect([refused.status, refused.code]).toEqual([409, 'EDITED_BY_OTHERS']);
+    const { reservations } = await store.readLedger();
+    expect(reservations[first.id]).toMatchObject({
+      guestRequest: '個室を希望',
+      allergies: ['そば'],
+    });
+    expect(reservations[second.id].status).toBe('confirmed');
+    expect(await openIds()).toContain(item.id);
+
+    expect((await send()).status).toBe(204);
+    const after = await store.readLedger();
+    expect(after.reservations[first.id]).toMatchObject({
+      guestRequest: '個室を希望\n窓側',
+      allergies: ['そば', 'えび'],
+    });
+    expect(after.reservations[second.id].status).toBe('cancelled');
+    expect(await openIds()).not.toContain(item.id);
+  });
+
+  const MOMENTS: [string, readonly string[]][] = [
+    ['書き込みの直前に', WRITE],
+    ['キャンセルの直前に', CANCEL],
+  ];
+  it.each(MOMENTS)(
+    'キャンセルする予約に、%s店舗が加えた内容を失わない',
+    async (_, types) => {
+      const { first, second, send } = await merge();
+      const isMixed = before(types, () =>
+        edit(second.id, { allergies: ['えび', 'かに'] }),
+      );
+      const refused = await send();
+      expect(isMixed()).toBe(true);
+      expect([refused.status, refused.code]).toEqual([409, 'EDITED_BY_OTHERS']);
+      expect((await store.readLedger()).reservations[second.id]).toMatchObject({
+        status: 'confirmed',
+        allergies: ['えび', 'かに'],
+      });
+      expect((await send()).status).toBe(204);
+      const { reservations } = await store.readLedger();
+      expect(reservations[first.id].allergies).toEqual(['えび', 'かに']);
+      expect(reservations[second.id].status).toBe('cancelled');
+    },
+  );
+
+  it.each(MOMENTS)(
+    '%s店舗がアレルギーを訂正して断ったときは、残す予約に何も書き足さない。送り直すと、訂正した内容だけを足す',
+    async (_, types) => {
+      const { first, second, send } = await merge();
+      const seen = (await store.readLedger()).reservations[first.id];
+      const isMixed = before(types, () =>
+        edit(second.id, { allergies: ['かに'] }),
+      );
+      expect((await send()).code).toBe('EDITED_BY_OTHERS');
+      expect(isMixed()).toBe(true);
+      const refused = await store.readLedger();
+      expect(refused.reservations[first.id]).toEqual(seen);
+      expect(refused.reservations[second.id].status).toBe('confirmed');
+
+      expect((await send()).status).toBe(204);
+      const { reservations } = await store.readLedger();
+      expect(reservations[first.id]).toMatchObject({
+        allergies: ['かに'],
+        guestRequest: '窓側',
+      });
+      expect(reservations[second.id].status).toBe('cancelled');
+    },
+  );
+
+  it('来店日が異なる 2 件も、断ったときは何も書き足さず、送り直すと 1 件にまとめる', async () => {
+    const { first, second, send } = await merge();
+    const next = addDays(DATE, 1);
+    await submit(
+      {
+        type: 'reservation.update',
+        id: second.id,
+        changes: { startMs: second.startMs + 24 * 60 * 60_000 },
+      },
+      next,
+    );
+    const seen = (await store.readLedger()).reservations[first.id];
+    const isMixed = before(CANCEL, () =>
+      submit(
+        {
+          type: 'reservation.update',
+          id: second.id,
+          changes: { allergies: ['かに'] },
+        },
+        next,
+      ),
+    );
+    expect((await send()).code).toBe('EDITED_BY_OTHERS');
+    expect(isMixed()).toBe(true);
+    expect((await store.readLedger()).reservations[first.id]).toEqual(seen);
+
+    expect((await send()).status).toBe(204);
+    expect((await store.readLedger()).reservations[first.id]).toMatchObject({
+      serviceDate: DATE,
+      startMs: first.startMs,
+      status: 'confirmed',
+      allergies: ['かに'],
+      guestRequest: '窓側',
+    });
+    expect(
+      (await store.readLedger(next)).reservations[second.id],
+    ).toMatchObject({ status: 'cancelled', cancelReason: 'merged_duplicate' });
+    expect(await openIds()).toEqual([]);
+  });
+
+  it.each(
+    MOMENTS.flatMap(([moment, types]) =>
+      (['キャンセルする', '残す'] as const).map(
+        (side) => [moment, side, types] as const,
+      ),
+    ),
+  )(
+    '%s店舗が%s予約のコースを変更したら、まとめずに確認を求める',
+    async (_, side, types) => {
+      const { first, second, send } = await merge();
+      const { id: courseId } = await api.db.courses.create({
+        data: { store_id: store.storeId, name: '季節のコース' },
+      });
+      const { id } = side === '残す' ? first : second;
+      const choose = (quantity: number) =>
+        edit(id, { courses: [{ courseId, quantity }] });
+      const isMixed = before(types, () => choose(1));
+      const added = await send();
+      expect(isMixed()).toBe(true);
+      expect([added.status, added.code]).toEqual([409, 'EDITED_BY_OTHERS']);
+      jest.restoreAllMocks();
+      before(types, () => choose(2));
+      expect((await send()).code).toBe('EDITED_BY_OTHERS');
+      const refused = await store.readLedger();
+      expect(refused.reservations[first.id].allergies).toEqual([]);
+      expect(refused.reservations[second.id].status).toBe('confirmed');
+      expect(refused.courseLines[id]).toMatchObject([
+        { courseId, quantity: 2 },
+      ]);
+
+      expect((await send()).status).toBe(204);
+      const { reservations } = await store.readLedger();
+      expect(reservations[second.id].status).toBe('cancelled');
+    },
+  );
+
+  it('自動配席が卓を動かしただけなら、そのまままとめる', async () => {
+    const { second, send } = await merge();
+    const isMixed = before(WRITE, async () => {
+      const { seats } = await store.readLedger();
+      const moved = await api.get(LedgerWriter).write({
+        storeId: store.storeId,
+        mutationId: randomUUID(),
+        serviceDate: DATE,
+        command: {
+          type: 'seating.apply_plan',
+          moves: [
+            {
+              reservationId: second.id,
+              from: seats[second.id].map(({ tableId }) => tableId),
+              to: [store.tableIds[7]],
+            },
+          ],
+        },
+        channel: 'staff',
+        actor: { kind: 'system', job: 'auto_assign' },
+      });
+      expect(moved.reason).toBeNull();
+    });
+    expect((await send()).status).toBe(204);
+    expect(isMixed()).toBe(true);
+    const { reservations } = await store.readLedger();
+    expect(reservations[second.id].status).toBe('cancelled');
+  });
+
+  it('まとめた後も、キャンセルだけを元に戻せる', async () => {
+    const { first, second, send } = await merge();
+    expect((await send()).status).toBe(204);
+    const { batch_id: batchId } =
+      await api.db.reservation_events.findFirstOrThrow({
+        where: { reservation_id: second.id, kind: 'cancelled' },
+      });
+    await submit({ type: 'batch.undo', batchId: batchId! });
+    const { reservations } = await store.readLedger();
+    expect(reservations[second.id].status).toBe('confirmed');
+    expect(reservations[first.id]).toMatchObject({
+      allergies: ['えび'],
+      guestRequest: '窓側',
+    });
+  });
+
+  it('残す予約を店舗が先にキャンセルしたら、もう一方をキャンセルしない', async () => {
+    const { first, second, send } = await merge();
+    const isMixed = before(CANCEL, () =>
+      submit({
+        type: 'reservation.action',
+        id: first.id,
+        action: 'cancel',
+        cancelledBy: 'guest',
+      }),
+    );
+    expect((await send()).code).toBe('EDITED_BY_OTHERS');
+    expect(isMixed()).toBe(true);
+    const { reservations } = await store.readLedger();
+    expect(reservations[first.id].status).toBe('cancelled');
+    expect(reservations[second.id].status).toBe('confirmed');
+  });
+
+  it('顧客の自動の結び付けが先に済んだだけなら、そのまままとめる', async () => {
+    const { first, second, send } = await merge();
+    const isMixed = before(WRITE, async () => {
+      const guestId = (await store.readLedger()).reservations[first.id].guestId;
+      await api.get(LedgerWriter).write({
+        storeId: store.storeId,
+        mutationId: randomUUID(),
+        serviceDate: DATE,
+        command: {
+          type: 'reservation.update',
+          id: first.id,
+          changes: { guestId: null },
+        },
+        channel: 'staff',
+        actor: { kind: 'system', job: 'guest_link' },
+      });
+      expect(guestId).not.toBeNull();
+    });
+    expect((await send()).status).toBe(204);
+    expect(isMixed()).toBe(true);
+    const { reservations } = await store.readLedger();
+    expect(reservations[second.id].status).toBe('cancelled');
+  });
+});
+
+// #2393 予約を変更した操作と同じトランザクションで、解消した案内を閉じる
+describe.each([
+  ['', 0],
+  ['未対応の案内が新しい順に 500 件を超えていても、', 500],
+])('%s席の重複・ブロックした卓の案内は、解消した操作で閉じる', (_, newer) => {
+  const NEXT = addDays(DATE, 1);
+  /** この店舗の «未対応» の案内。埋めた分は除く */
+  const openCodes = async () =>
+    (
+      await api.db.inbox_items.findMany({
+        where: {
+          store_id: store.storeId,
+          status: 'open',
+          kind: { in: ['overlap', 'duplicate'] },
+        },
+        select: { payload: true },
+      })
+    ).map(({ payload }) => (payload as { code: string }).code);
+  const fill = () =>
+    api.db.inbox_items.createMany({
+      data: Array.from({ length: newer }, (_, index) => ({
+        store_id: store.storeId,
+        kind: 'web_guard',
+        payload: { code: 'filler' },
+        created_at: new Date(Date.now() + 1_000 + index),
+      })),
+    });
+  /** T1 に 2 件を重ねる。案内は、開始の遅い `late` に付く */
+  const overlap = async () => {
+    const tableIds = [store.tableIds[0]];
+    const early = store.newReservation({ tableIds });
+    const late = store.newReservation({
+      startMs: store.at(18, 30),
+      tableIds,
+      onConflict: 'force',
+    });
+    await submit(early);
+    await submit(late);
+    expect(await openCodes()).toEqual(['overlapped']);
+    await fill();
+    return { early: early.id, late: late.id };
+  };
+  const block = async () => {
+    const booked = store.newReservation({ tableIds: [store.tableIds[0]] });
+    await submit(booked);
+    await submit({
+      type: 'block.add',
+      blocks: [
+        {
+          id: randomUUID(),
+          tableId: store.tableIds[0],
+          startMs: store.at(17, 30),
+          endMs: store.at(20),
+        },
+      ],
+      onConflict: 'force',
+    });
+    expect(await openCodes()).toEqual(['table_blocked']);
+    await fill();
+    return booked.id;
+  };
+  const move = (id: string, startMs: number, serviceDate = DATE) =>
+    submit(
+      { type: 'reservation.update', id, changes: { startMs } },
+      serviceDate,
+    );
+  const end = (id: string, action: 'cancel' | 'delete' | 'leave') =>
+    submit({
+      type: 'reservation.action',
+      id,
+      action,
+      ...(action === 'cancel' && { cancelledBy: 'guest' }),
+    });
+  const DAY = 24 * 60 * 60_000;
+
+  it.each<[string, (ids: { early: string; late: string }) => Promise<unknown>]>(
+    [
+      [
+        '後の予約を空いている時刻へ移す',
+        ({ late }) => move(late, store.at(21)),
+      ],
+      [
+        '先の予約を空いている時刻へ移す',
+        ({ early }) => move(early, store.at(21)),
+      ],
+      [
+        '後の予約を別の日へ移す',
+        ({ late }) => move(late, store.at(18) + DAY, NEXT),
+      ],
+      [
+        '先の予約を別の日へ移す',
+        ({ early }) => move(early, store.at(18) + DAY, NEXT),
+      ],
+      ['後の予約を削除する', ({ late }) => end(late, 'delete')],
+      ['先の予約を削除する', ({ early }) => end(early, 'delete')],
+      ['先の予約をキャンセルする', ({ early }) => end(early, 'cancel')],
+      [
+        '着席した先の予約が退店する',
+        async ({ early }) => {
+          await api.db.reservations.update({
+            where: { id: early },
+            data: { status: 'seated', seated_at: new Date() },
+          });
+          await end(early, 'leave');
+        },
+      ],
+    ],
+  )('席の重複: %s', async (_, settle) => {
+    await settle(await overlap());
+    expect(await openCodes()).toEqual([]);
+  });
+
+  it('席の重複: 相手の 1 件を別の日へ移しても、ほかの相手と重なったままなら残す', async () => {
+    const { early, late } = await overlap();
+    const third = store.newReservation({
+      startMs: store.at(19),
+      tableIds: [store.tableIds[0]],
+      onConflict: 'force',
+    });
+    await submit(third);
+    await move(early, store.at(18) + DAY, NEXT);
+    const left = await api.db.inbox_items.findMany({
+      where: { store_id: store.storeId, status: 'open', kind: 'overlap' },
+    });
+    expect(left.map((item) => item.reservation_id)).toEqual([third.id]);
+    await end(late, 'delete');
+    expect(await openCodes()).toEqual([]);
+  });
+
+  it.each<[string, (id: string) => Promise<unknown>]>([
+    ['空いている時刻へ移す', (id) => move(id, store.at(20, 30))],
+    ['別の日へ移す', (id) => move(id, store.at(18) + DAY, NEXT)],
+    ['削除する', (id) => end(id, 'delete')],
+  ])('ブロックした卓: 予約を%s', async (_, settle) => {
+    await settle(await block());
+    expect(await openCodes()).toEqual([]);
+  });
+
+  it('「確認済みにする」で閉じ、元に戻せる', async () => {
+    await overlap();
+    const { id } = await api.db.inbox_items.findFirstOrThrow({
+      where: { store_id: store.storeId, kind: 'overlap' },
+    });
+    const batchId = await submit({ type: 'inbox.resolve', id });
+    expect(await openCodes()).toEqual([]);
+    await submit({ type: 'batch.undo', batchId });
+    expect(await openCodes()).toEqual(['overlapped']);
   });
 });

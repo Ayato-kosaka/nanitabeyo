@@ -236,8 +236,7 @@ export const ledgerWithInbox = (kind: GuestKind, ledger: LedgerState = ledgerOf(
 	...ledger,
 	inbox: Object.fromEntries(entriesOf(kind).map((item) => [item.id, item])),
 });
-const inboxOf = (kind: GuestKind, params: URLSearchParams): InboxList => {
-	const all = entriesOf(kind);
+const inboxOf = (all: readonly InboxEntry[], params: URLSearchParams): InboxList => {
 	const kinds = params.get("kind")?.split(",");
 	const items = all.filter(
 		(item) => item.status === (params.get("status") ?? "open") && (!kinds || kinds.includes(item.kind)),
@@ -245,6 +244,30 @@ const inboxOf = (kind: GuestKind, params: URLSearchParams): InboxList => {
 	const openCounts: Partial<Record<InboxKind, number>> = {};
 	for (const item of all) openCounts[item.kind] = (openCounts[item.kind] ?? 0) + 1;
 	return { items, nextCursor: null, openCounts };
+};
+
+/** キャンセル料を受け取った予約が、店舗の都合でキャンセルになっている店舗。案内はこの 1 件だけ */
+export const refundCase = (): { reservation: Reservation; ledger: LedgerState; inbox: readonly InboxEntry[] } => {
+	const ledger = ledgerOf("many");
+	const reservation: Reservation = {
+		...NEXT,
+		status: "cancelled",
+		cancelledBy: "store",
+		cancelledMs: NOW - DAY,
+		paymentStatus: "fee_paid",
+	};
+	const item = entry(1, "payment", reservation, { code: "refund_decision" });
+	const { [reservation.id]: _, ...seats } = ledger.seats;
+	return {
+		reservation,
+		ledger: {
+			...ledger,
+			reservations: { ...ledger.reservations, [reservation.id]: reservation },
+			seats,
+			inbox: { [item.id]: item },
+		},
+		inbox: [item],
+	};
 };
 
 const settingsOf = (kind: GuestKind): MessageSettings => ({
@@ -481,6 +504,8 @@ export async function openGuests(
 		kind: GuestKind;
 		/** 省くと、受信した項目の入った見本の台帳 */
 		ledger?: LedgerState;
+		/** 省くと、見本の項目。台帳にも同じものを置くこと */
+		inbox?: readonly InboxEntry[];
 		permissions?: readonly BusinessPermission[];
 		isBroken?: boolean;
 		theme?: "light" | "dark";
@@ -531,7 +556,7 @@ export async function openGuests(
 		}
 		if (path.endsWith("/contact")) return ok({ phoneE164: "+819000004001", email: "yumi@example.com", others: [] });
 		if (path.startsWith("/guests/")) return kind === "empty" ? fail(404, "GUEST_NOT_FOUND") : ok(detailOf(kind));
-		if (path === "/inbox") return ok(inboxOf(kind, url.searchParams));
+		if (path === "/inbox") return ok(inboxOf(options.inbox ?? entriesOf(kind), url.searchParams));
 		if (path === "/messages/broadcasts") return ok(broadcastsOf(kind));
 		if (path === "/messages/broadcasts/audience") return ok(COUNT);
 		if (path.startsWith("/messages")) return ok(store.messages.answer(method, path, url.searchParams, press.body));
