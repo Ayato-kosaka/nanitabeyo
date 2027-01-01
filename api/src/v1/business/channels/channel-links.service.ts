@@ -136,6 +136,11 @@ export class ChannelLinks {
       })),
       ...catalog.courses.map((item) => ({ ...item, kind: 'course' as const })),
     ];
+    // 書いた行は、呼んだ側のトランザクションの終わりまでロックされる。届いた順に書くと、
+    // 同じコースを別の順で含む 2 通が互いに待ち続ける。いつも同じ順に書く
+    const keyOf = ({ kind, code }: (typeof items)[number]) =>
+      mappingKey(kind, code);
+    items.sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
     for (const { kind, code, name } of items) {
       const row = known.get(mappingKey(kind, code));
       if (row?.mapped_by === 'manual') continue;

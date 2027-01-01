@@ -761,6 +761,38 @@ describe('店の修正とサイトの変更が重なる', () => {
     });
   });
 
+  it('初めて見るコースを逆の順に含む 2 通が同時に届いても、互いに待ち合わない', async () => {
+    // 互いに待ち合うと、DB が片方を巻き戻してやり直しになり、回数が増える
+    const noted = jest.spyOn(
+      inbound as unknown as { noteCodes: () => Promise<void> },
+      'noteCodes',
+    );
+    const plans = ['new-a', 'new-m', 'new-z'].map((code) => ({
+      code,
+      name: code,
+      count: 1,
+    }));
+    let both: Promise<unknown> | undefined;
+    await api.db.$transaction(async (tx) => {
+      // どちらの通知も、真ん中のコースより先へ進めなくする
+      await tx.channel_mappings.create({
+        data: { connection_id: id, kind: 'course', external_id: 'new-m' },
+      });
+      both = Promise.all([
+        receive({ no: 'S-1', plans }),
+        receive({ no: 'S-2', plans: [...plans].reverse() }),
+      ]);
+      const giveUpMs = Date.now() + 3_000;
+      while ((await countLockWaits()) < 2) {
+        if (Date.now() > giveUpMs) throw new Error('2 通が順番待ちにならない');
+        await sleep(10);
+      }
+    });
+    await both;
+    expect(noted).toHaveBeenCalledTimes(2);
+    expect(await reservations()).toHaveLength(2);
+  });
+
   // 読んでから書くまでの間に、店の操作が入る
   it('対応表を自動で結び付ける間に、店の人が選んだ対応は消えない', async () => {
     const links = api.get(ChannelLinks);
@@ -1046,9 +1078,16 @@ const isLockAwaited = async (): Promise<boolean> => {
       WHERE d.datname = current_database() AND l.locktype = 'advisory' AND NOT l.granted) AS found`;
   return row.found;
 };
+/** 行・順番の空きを待っている処理の数 */
+const countLockWaits = async (): Promise<number> => {
+  const [row] = await api.db.$queryRaw<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+  return row.count;
+};
 const nextDay = (date: string) =>
   new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
 const wire = (extra: {
+  no?: string;
   version?: number;
   state?: string;
   adults?: number;
