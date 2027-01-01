@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { FixedColors } from "@/constants/Palette";
+import { useLeaveWhenAllBlocked } from "@/features/dishMedia/hooks/useLeaveWhenAllBlocked";
 import { FeedDishMediaViewer } from "@/features/map/components/FeedDishMediaViewer";
 import { mapReviewsKey } from "@/features/map/constants";
 import { useRestaurantDishMediaFetcher } from "@/features/map/hooks/useRestaurantDishMediaFetcher";
@@ -32,7 +33,7 @@ import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
-import { selectIdsByKey, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
+import { selectIdsByKey, selectIsEmptiedByBlock, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 import { shallow } from "zustand/shallow";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
@@ -52,6 +53,8 @@ export default function RestaurantFeedScreen() {
 		selectIdsByKey(entriesKey, "dish_media"),
 		shallow,
 	);
+	// #2403 1 件も残らないと DishMediaFeed を描かないため、前の画面へ戻る処理をここでも行う
+	useLeaveWhenAllBlocked(useDishMediaEntriesStore(selectIsEmptiedByBlock(entriesKey)));
 	const fetcher = useRestaurantDishMediaFetcher(restaurantId);
 
 	// #1386 【設計】ストアが空のときだけ引く。店詳細から来た通常導線ではレビュータブが

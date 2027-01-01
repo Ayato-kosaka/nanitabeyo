@@ -8,12 +8,13 @@ import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { FixedColors } from "@/constants/Palette";
 import { useLeave } from "@/features/booking/hooks/useLeave";
 import { useLoad } from "@/features/booking/hooks/useLoad";
+import { useLeaveWhenAllBlocked } from "@/features/dishMedia/hooks/useLeaveWhenAllBlocked";
 import { FeedDishMediaViewer } from "@/features/map/components/FeedDishMediaViewer";
 import { useStorePageApi } from "@/features/restaurant/hooks/useStorePage";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
-import { selectIdsByKey, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
+import { selectIdsByKey, selectIsEmptiedByBlock, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 
 /**
  * #2194 店が選んで並べた動画を、全画面で続けて見る。
@@ -31,6 +32,8 @@ export default function RestaurantVideosScreen() {
 
 	const entriesKey = `storeVideos:${restaurantId}`;
 	const { ids } = useDishMediaEntriesStore(selectIdsByKey(entriesKey, "dish_media"), shallow);
+	// #2403 理由は、投稿のフィードと同じ
+	useLeaveWhenAllBlocked(useDishMediaEntriesStore(selectIsEmptiedByBlock(entriesKey)));
 	useEffect(() => {
 		if (!data) return;
 		const { upsertDishMediaEntries, updateMediaIdsByKeyAsync } = useDishMediaEntriesStore.getState();
