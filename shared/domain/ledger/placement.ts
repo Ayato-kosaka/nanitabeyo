@@ -420,10 +420,13 @@ export function suggestMoves(
 		.filter((move) => move.from.join("|") !== move.to.join("|"));
 }
 
-/** 卓が決まらなかった予約を受信箱へ回す */
+const UNASSIGNED: ReadonlySet<unknown> = new Set(["unassigned"]);
+
+/** 卓が決まらなかった予約を受信箱へ回す。#2364 前の日時・人数で出した知らせは閉じ、いまの 1 件だけを残す */
 export function reportUnplaced(draft: Draft, id: string, placement: Placement): void {
 	if (!placement.unplaced) return;
 	const r = draft.reservation(id);
+	draft.closeOverlap(id, UNASSIGNED);
 	draft.notify("overlap", id, {
 		code: "unassigned",
 		reason: placement.unplaced,

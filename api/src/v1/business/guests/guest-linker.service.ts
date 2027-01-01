@@ -1,18 +1,22 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { findSameGuest } from '@shared/domain/guest';
-import type { Reservation } from '@shared/domain/ledger/types';
+import type { LedgerCommand } from '@shared/domain/ledger/commands';
+import { reconcile } from '@shared/domain/ledger/merge';
+import { GUEST_LINK_JOB, type Reservation } from '@shared/domain/ledger/types';
 import { cutText } from '@shared/domain/storableText';
 import type { reservations } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { uuidFrom } from '../../../core/business/content-hash';
 import {
+  LedgerRepository,
   LedgerWriter,
   type LedgerWritten,
   type OutboxEntry,
   OutboxRegistry,
 } from '../../../core/ledger';
 import { AppLoggerService } from '../../../core/logger/logger.service';
-import { firstOf, type GuestGroup, groupRows } from './guest-view';
+import { firstOf, type GuestGroup, groupIds, groupRows } from './guest-view';
 import { GuestsRepository } from './guests.repository';
 
 const LINK = 'guest.link';
@@ -31,19 +35,30 @@ const WATCHED = [
 
 /** 1 回の定期に使う時間 */
 const PRACTICE_BUDGET_MS = 2 * 60_000;
+/** 読んでから書くまでに店が触った、を何回までやり直すか。残りは送信待ちの列がやり直す */
+const MAX_TRIES = 3;
+/** 読んでから書くまでに、予約か、同じ連絡先の顧客が変わった。送信の記録には名前だけが残る */
+class Changed extends Error {
+  override readonly name = 'GuestLinkChanged';
+}
 
 /**
  * #2194 予約と顧客を結び付け、来店の回数を数える。
  *
  * 【設計】どの入口（店・客のページ・電話・サイト）から入った予約も、台帳の変更から同じように結び付ける。
  * 入口ごとに «顧客を探す» を書くと、書き忘れた入口の客だけがいつまでも初めての客になる。
- * 結び付けに失敗しても予約は受けられるように、台帳のトランザクションの外でやる。
+ * 結び付けに失敗しても予約は受けられるように、予約を受けるトランザクションの外でやる。
+ *
+ * #2364 その間に、店が別の顧客を選んで保存することがある。店の選択が勝つように、店の行のロックの中で
+ * «読んだときの予約のまま» を確かめてから書く。顧客の登録と、アレルギー・同意の書き足しも同じ
+ * トランザクションで行い、書かないときは何も残さない。
  */
 @Injectable()
 export class GuestLinkerService implements OnModuleInit {
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly guests: GuestsRepository,
+    private readonly ledger: LedgerRepository,
     private readonly writer: LedgerWriter,
     private readonly outbox: OutboxRegistry,
     private readonly logger: AppLoggerService,
@@ -60,41 +75,101 @@ export class GuestLinkerService implements OnModuleInit {
   }
 
   async link(reservationId: string): Promise<void> {
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return await this.linkOnce(reservationId);
+      } catch (error) {
+        if (!(error instanceof Changed) || tries === MAX_TRIES) throw error;
+      }
+    }
+  }
+
+  private async linkOnce(reservationId: string): Promise<void> {
     const { db } = this.transaction;
-    const reservation = await db.reservations.findUnique({
+    const row = await db.reservations.findUnique({
       where: { id: reservationId },
     });
-    if (!reservation || reservation.status === 'hold') return;
-    const store = await db.stores.findUniqueOrThrow({
-      where: { id: reservation.store_id },
-      select: { organization_id: true },
-    });
-    const guestId = await this.transaction.run((tx) =>
-      this.findOrCreate(tx, store.organization_id, reservation),
-    );
-    if (!guestId) return;
-    await this.attachConsents(reservationId, guestId);
-    if (guestId !== reservation.guest_id) {
-      await this.writer.write({
-        storeId: reservation.store_id,
-        // 練習用の店は、毎朝同じ ID で予約を作り直す。作った時刻を入れないと «処理済み» と扱われる
-        mutationId: uuidFrom(
-          'guest_link',
-          reservationId,
-          guestId,
-          String(reservation.created_at.getTime()),
-        ),
-        serviceDate: reservation.service_date.toISOString().slice(0, 10),
-        command: {
-          type: 'reservation.update',
-          id: reservationId,
-          changes: { guestId },
-        },
-        channel: 'staff',
-        actor: { kind: 'system', job: 'guest_link' },
+    if (!row || row.status === 'hold') return;
+    const { organization_id: organizationId } =
+      await db.stores.findUniqueOrThrow({
+        where: { id: row.store_id },
+        select: { organization_id: true },
+      });
+    const { guest_id: known } = row;
+    if (known) {
+      await this.transaction.run(async (tx) => {
+        await this.ledger.lockStore(tx, row.store_id);
+        const now = await tx.reservations.findUnique({
+          where: { id: row.id },
+          select: { lock_no: true },
+        });
+        if (now?.lock_no !== row.lock_no) throw new Changed();
+        await this.addTo(tx, organizationId, known, row);
       });
     }
-    await this.recount(guestId);
+    const guestId = known ?? (await this.choose(organizationId, row));
+    if (guestId) await this.recount(guestId);
+  }
+
+  /** 顧客の決まっていない予約に、同じ連絡先の顧客を結び付ける。いなければ登録する */
+  private async choose(
+    organizationId: string,
+    row: reservations,
+  ): Promise<string | null> {
+    // 誤登録にした予約には書けない。断られた記録が残ると、元に戻した後も結び付かない
+    if (row.status === 'deleted') return null;
+    const found = await this.findSame(this.transaction.db, organizationId, row);
+    const name = row.guest_name?.trim();
+    const key = keyOf(row);
+    if (!key || (!found && !name)) return null;
+    const guestId = found ?? randomUUID();
+    const command: LedgerCommand = {
+      type: 'reservation.update',
+      id: row.id,
+      changes: { guestId },
+    };
+    await this.writer.write({
+      storeId: row.store_id,
+      // 練習用の店は、毎朝同じ ID で予約を作り直す。作った時刻を入れないと «処理済み» と扱われる
+      mutationId: uuidFrom(
+        'guest_link',
+        row.id,
+        guestId,
+        String(row.created_at.getTime()),
+      ),
+      serviceDate: row.service_date.toISOString().slice(0, 10),
+      command,
+      channel: 'staff',
+      actor: { kind: 'system', job: GUEST_LINK_JOB },
+      judge: async (tx, state, ctx) => {
+        if (state.reservations[row.id]?.lockNo !== row.lock_no) {
+          throw new Changed();
+        }
+        const result = reconcile(state, command, ctx);
+        if (!result.decision.ok) return result;
+        // 同じ客の予約が同時に 2 件入っても、顧客を 2 人作らない
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`guest:${organizationId}:${key}`}, 0))`;
+        if ((await this.findSame(tx, organizationId, row)) !== found) {
+          throw new Changed();
+        }
+        if (!found) {
+          await tx.guests.create({
+            data: {
+              id: guestId,
+              organization_id: organizationId,
+              name: cutText(name!, 100),
+              phone_e164: row.guest_phone_e164,
+              email: row.guest_email,
+              allergies: row.allergies,
+            },
+            select: { id: true },
+          });
+        }
+        await this.addTo(tx, organizationId, guestId, row);
+        return result;
+      },
+    });
+    return guestId;
   }
 
   /**
@@ -126,22 +201,6 @@ export class GuestLinkerService implements OnModuleInit {
     return result;
   }
 
-  /** 予約のときの同意は、だれの同意か分かった時点で客に付ける */
-  private async attachConsents(reservationId: string, guestId: string) {
-    await this.transaction.run(async (tx) => {
-      const { count } = await tx.guest_consents.updateMany({
-        where: { reservation_id: reservationId, guest_id: null },
-        data: { guest_id: guestId },
-      });
-      if (count === 0) return;
-      const guest = await tx.guests.findUnique({
-        where: { id: guestId },
-        select: { merged_into_id: true },
-      });
-      await this.guests.syncMarketing(tx, guest?.merged_into_id ?? guestId);
-    });
-  }
-
   private async recount(guestId: string): Promise<void> {
     await this.transaction.run(async (tx) => {
       const guest = await tx.guests.findUnique({
@@ -155,35 +214,19 @@ export class GuestLinkerService implements OnModuleInit {
     });
   }
 
-  /** この予約の客。名前だけの予約からは作らない（同姓の別人と混ざり、二度と見分けられなくなる） */
-  private async findOrCreate(
+  /** この予約の客。連絡先の無い予約からは探さない（同姓の別人と混ざり、二度と見分けられなくなる） */
+  private async findSame(
     tx: Tx,
     organizationId: string,
     row: reservations,
   ): Promise<string | null> {
-    if (row.guest_id) {
-      const group = await this.guests.findGroup(
-        tx,
-        organizationId,
-        row.guest_id,
-      );
-      if (group) await this.fill(tx, group, row);
-      return row.guest_id;
-    }
-    const contact = { phoneE164: row.guest_phone_e164, email: row.guest_email };
-    const key = contact.phoneE164 ?? contact.email?.toLowerCase();
-    if (!key) return null;
-    // 同じ客の予約が同時に 2 件入っても、顧客を 2 人作らない
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`guest:${organizationId}:${key}`}, 0))`;
-    const candidates = await this.guests.findByContact(
-      tx,
-      organizationId,
-      contact,
-    );
+    const candidates = await this.guests.findByContact(tx, organizationId, {
+      phoneE164: row.guest_phone_e164,
+      email: row.guest_email,
+    });
     const same = findSameGuest(
       candidates.flatMap((group) =>
         groupRows(group).map((guest) => ({
-          group,
           id: group.root.id,
           name: guest.name,
           nameKana: guest.name_kana,
@@ -191,26 +234,36 @@ export class GuestLinkerService implements OnModuleInit {
       ),
       row.guest_name,
     );
-    if (same) {
-      await this.fill(tx, same.group, row);
-      return same.id;
-    }
-    const name = row.guest_name?.trim();
-    if (!name) return null;
-    const created = await tx.guests.create({
-      data: {
-        organization_id: organizationId,
-        name: cutText(name, 100),
-        phone_e164: contact.phoneE164,
-        email: contact.email,
-        allergies: row.allergies,
-      },
-      select: { id: true },
-    });
-    return created.id;
+    return same?.id ?? null;
   }
 
-  /** 予約で聞いたことを顧客に足す。アレルギーは増やすだけ（今回書かなかった ≠ 治った）。連絡先は空欄だけ埋める */
+  /** 予約で聞いたことと、予約のときの同意を顧客に足す */
+  private async addTo(
+    tx: Tx,
+    organizationId: string,
+    guestId: string,
+    row: reservations,
+  ): Promise<void> {
+    const read = () => this.guests.findGroup(tx, organizationId, guestId);
+    const seen = await read();
+    if (seen) {
+      // 店が同時に直した連絡先を、予約の値で上書きしない
+      await this.guests.lock(tx, organizationId, groupIds(seen));
+      const group = await read();
+      // 待っている間に、まとめた・分けた・消した
+      if (group?.root.id !== seen.root.id) throw new Changed();
+      await this.fill(tx, group, row);
+    }
+    const { count } = await tx.guest_consents.updateMany({
+      where: { reservation_id: row.id, guest_id: null },
+      data: { guest_id: guestId },
+    });
+    if (count > 0) {
+      await this.guests.syncMarketing(tx, seen?.root.id ?? guestId);
+    }
+  }
+
+  /** アレルギーは増やすだけ（今回書かなかった ≠ 治った）。連絡先は空欄だけ埋める */
   private async fill(tx: Tx, group: GuestGroup, row: reservations) {
     const { root } = group;
     const known = new Set(groupRows(group).flatMap((guest) => guest.allergies));
@@ -232,7 +285,12 @@ export class GuestLinkerService implements OnModuleInit {
   }
 }
 
-function planGuestSync({ before, after, patch }: LedgerWritten): OutboxEntry[] {
+const keyOf = (row: reservations) =>
+  row.guest_phone_e164 ?? row.guest_email?.toLowerCase() ?? null;
+
+function planGuestSync(written: LedgerWritten): OutboxEntry[] {
+  const { before, after, patch, actor } = written;
+  const isLink = actor.kind === 'system' && actor.job === GUEST_LINK_JOB;
   const ids = new Set(
     patch.flatMap((op) => {
       if (op.table !== 'reservations') return [];
@@ -243,16 +301,12 @@ function planGuestSync({ before, after, patch }: LedgerWritten): OutboxEntry[] {
     const [was, now] = [before.reservations[id], after.reservations[id]];
     const isChanged = WATCHED.some((field) => was?.[field] !== now?.[field]);
     if (!isChanged || !now || now.status === 'hold') return [];
-    // 結び付けただけの変更では、もう一度結び付けに来ない
-    const isOnlyLink =
-      now.guestId !== null &&
-      was !== undefined &&
-      WATCHED.every(
-        (field) => field === 'guestId' || was[field] === now[field],
-      );
-    const entries: OutboxEntry[] = isOnlyLink
-      ? [recountOf(now.guestId!)]
-      : [{ topic: LINK, payload: { reservationId: id }, coalesceKey: id }];
+    // 自動で結び付けた変更では、もう一度結び付けに来ない。店が顧客を替えたときは、選んだ顧客にも
+    // アレルギーなどを足す（#2364 替えた時刻によって、足すかどうかが変わらないようにする）
+    const entries: OutboxEntry[] =
+      isLink && now.guestId
+        ? [recountOf(now.guestId)]
+        : [{ topic: LINK, payload: { reservationId: id }, coalesceKey: id }];
     // 別の人に付け替えたら、前の人の回数も減らす
     if (was?.guestId && was.guestId !== now.guestId) {
       entries.push(recountOf(was.guestId));

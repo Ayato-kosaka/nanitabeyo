@@ -42,6 +42,8 @@ export const ACTOR_KINDS = [
 ] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
 export type LedgerActor = { kind: ActorKind; id: string | null; name: string | null };
+/** 予約と顧客を自動で結び付ける処理。履歴では kind が system、name がこの値になる */
+export const GUEST_LINK_JOB = "guest_link";
 
 export const PAYMENT_STATUSES = [
 	"none",

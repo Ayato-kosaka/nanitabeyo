@@ -31,10 +31,12 @@ import type { LedgerReasonCode } from "./reasons";
 import { DETAIL_FIELDS, actOnReservation, updateReservation } from "./reservation";
 import { tableIdsOf } from "./select";
 import {
+	GUEST_LINK_JOB,
 	LOST_FIELD,
 	PERSONAL_FIELDS,
 	type InboxItem,
 	type InboxKind,
+	type LedgerEvent,
 	type LedgerState,
 	type Reservation,
 } from "./types";
@@ -252,9 +254,18 @@ function reportFields(draft: Draft, id: string, clashes: readonly FieldClash[]):
 	});
 }
 
+const touchesOf = (ctx: LedgerContext, r: Reservation, field: string) =>
+	(ctx.history ?? []).filter((event) => event.entityId === r.id && event.changes[field]);
+
+/**
+ * #2364 顧客の自動の結び付けは、連絡先から推した仮の値で、だれかの選択ではない。人の変更と同じに数えると、
+ * 保存が届く前に結び付けが済んだだけで、担当者が選んだ顧客を捨ててしまう
+ */
+const isAutoLink = ({ actor }: LedgerEvent) => actor.kind === "system" && actor.name === GUEST_LINK_JOB;
+
 /** 同じ項目を直した 2 人のうち、こちらが後か */
 function isMineLater(r: Reservation, field: string, ctx: LedgerContext): boolean {
-	const touched = (ctx.history ?? []).filter((event) => event.entityId === r.id && event.changes[field]);
+	const touched = touchesOf(ctx, r, field).filter((event) => !isAutoLink(event));
 	const theirs = touched.length > 0 ? Math.max(...touched.map((event) => event.occurredMs)) : r.updatedMs;
 	return occurredOf(ctx) >= theirs;
 }
@@ -341,17 +352,18 @@ function mergeUpdate(state: LedgerState, r: Reservation, command: ReservationUpd
 		if (mine === undefined) continue;
 		const theirs = currentValue(state, r, field);
 		const historyField = FIELD_IN_HISTORY[field] ?? field;
-		const touched = (ctx.history ?? []).find((event) => event.entityId === r.id && event.changes[historyField]);
+		const touched = touchesOf(ctx, r, historyField);
 		const seenValue = command.base?.values?.[field];
 		// 直す前の値が送られて来なければ履歴から補う。履歴にも無ければ «ほかの人は触っていない»
-		const seen =
+		const known =
 			seenValue !== undefined
 				? field === "courses"
 					? courseKeys(seenValue as { courseId: string; quantity: number }[])
 					: seenValue
-				: touched && historyField === field
-					? touched.changes[historyField].from
+				: touched.length > 0 && historyField === field
+					? touched[0].changes[historyField].from
 					: theirs;
+		const seen = touched.length > 0 && touched.every(isAutoLink) ? theirs : known;
 		const comparable = field === "courses" ? courseKeys(mine as { courseId: string; quantity: number }[]) : mine;
 		const merged = mergeField(field, seen, theirs, comparable, isMineLater(r, historyField, ctx));
 		if (merged.clash) clashes.push({ field, kept: merged.clash, mine: comparable, theirs });

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type {
   ImportJobDetail,
   ImportPreview,
@@ -6,6 +7,8 @@ import type {
   PreviewImportInput,
 } from '@shared/contracts/imports';
 import { guessColumns, readTable, toColumnMap } from '@shared/domain/import';
+import { BusinessTransaction, type Tx } from '../../src/core/business';
+import { OutboxDispatcher } from '../../src/core/ledger';
 import { ImportRunner } from '../../src/v1/business/stores/imports/import-runner';
 import { startTestApi, type TestApi } from './support/api';
 import {
@@ -425,6 +428,216 @@ describe('予約の取り込み', () => {
     await revert(store, planned.id);
     expect(await reservationsOf(store)).toHaveLength(0);
     expect(await guestsOf(store)).toHaveLength(0);
+  });
+});
+
+// #2364 途中で止まった取り込みは、残りだけをやり直す。やり直しで «登録し終えた» と取り違えると、予約が失われる
+describe('取り込みの途中で失敗する', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const WRITES = /^(create|update|upsert|delete|\$executeRaw)/;
+  /**
+   * 取り込みを進める処理の、`n` 回目の書き込みを失敗させる。`twice` は、続けて 2 回とも失敗させる。
+   * `stop` は処理がそこで停止した場合で、その回の残りの読み書きは 1 つも届かない
+   */
+  const failWrite = (n: number, mode: 'once' | 'twice' | 'stop') => {
+    const runner = api.get(ImportRunner) as unknown as {
+      step: (jobId: string, attempt: number) => Promise<void>;
+      cached: object | null;
+    };
+    const transaction = api.get(BusinessTransaction);
+    const inStep = new AsyncLocalStorage<true>();
+    let count = 0;
+    let isStopped = false;
+    const reach = (name: string) => {
+      if (WRITES.test(name)) count += 1;
+      const isHit =
+        WRITES.test(name) &&
+        (count === n || (mode === 'twice' && count === n + 1));
+      if (isHit && mode === 'stop') isStopped = true;
+      if (isHit || isStopped) throw new Error('DB_LOST');
+    };
+    const wrap = <T extends object>(target: T): T =>
+      new Proxy(target, {
+        get(_target, key) {
+          const value = Reflect.get(target, key) as unknown;
+          if (typeof key !== 'string') return value;
+          if (typeof value === 'function') {
+            return async (...args: unknown[]) => {
+              reach(key);
+              return (await value.apply(target, args)) as unknown;
+            };
+          }
+          return value && typeof value === 'object' ? wrap(value) : value;
+        },
+      });
+    const { db } = transaction;
+    jest
+      .spyOn(transaction, 'db', 'get')
+      .mockImplementation(() => (inStep.getStore() ? wrap(db) : db));
+    const run = transaction.run.bind(transaction);
+    jest.spyOn(transaction, 'run').mockImplementation(async (work, options) => {
+      if (!inStep.getStore()) return run(work, options);
+      reach('run');
+      return run((tx: Tx) => work(wrap(tx)), options);
+    });
+    const step = runner.step.bind(runner);
+    jest.spyOn(runner, 'step').mockImplementation((...args) =>
+      inStep
+        .run(true, () => step(...args))
+        .finally(() => {
+          // 止まった処理が覚えていたことは、やり直す処理には渡らない
+          if (isStopped) runner.cached = null;
+          isStopped = false;
+        }),
+    );
+    return { isReached: () => count >= (mode === 'twice' ? n + 1 : n) };
+  };
+  /** やり直しまでの待ち時間を飛ばして、終わるまで進める */
+  const finish = async (store: TestStore, id: string, planKey: string) => {
+    await store.owner.call('post', store.path(`/imports/${id}/run`), {
+      planKey,
+      hasConfirmedRights: true,
+    });
+    for (let round = 0; round < 10; round += 1) {
+      await api.db
+        .$executeRaw`UPDATE booking.outbox SET next_attempt_at = now() WHERE status = 'pending' AND store_id = ${store.storeId}::uuid`;
+      await api.get(OutboxDispatcher).drain();
+      const { data } = await store.owner.call<ImportJobDetail>(
+        'get',
+        store.path(`/imports/${id}`),
+      );
+      if (data.status !== 'running') return data;
+    }
+    throw new Error('IMPORT_STILL_RUNNING');
+  };
+  const HEAD = '予約番号,予約日,時間,人数,お名前,電話番号,状況';
+  // 1 行目は取り込みの対象にならない日。登録しない行の結果が、顧客の登録より先に残りうる
+  const FILES = {
+    future_reservations: csv(
+      HEAD,
+      'N-0,2026-01-10,18:00,2,江口 実,090-5555-0000,',
+      `N-1,${DATE},18:00,2,青木 花,090-5555-0001,`,
+      `N-2,${DATE},18:00,2,石田 進,090-5555-0002,`,
+    ),
+    past_reservations: csv(
+      HEAD,
+      `N-0,${DATE},18:00,2,江口 実,090-5555-0000,`,
+      'N-1,2026-03-01,18:00,2,青木 花,090-5555-0001,来店済み',
+      'N-2,2026-03-02,18:00,2,石田 進,090-5555-0002,来店済み',
+    ),
+  };
+
+  it.each([
+    ['future_reservations', 'stop'],
+    ['future_reservations', 'once'],
+    ['future_reservations', 'twice'],
+    ['past_reservations', 'stop'],
+    ['past_reservations', 'once'],
+    ['past_reservations', 'twice'],
+  ] as const)(
+    '%s: どの書き込みで失敗しても（%s）、やり直した後に顧客と予約がそろう',
+    async (kind, mode) => {
+      const results: object[] = [];
+      let isReached = true;
+      for (let n = 1; isReached; n += 1) {
+        const store = await openStore();
+        const planned = await preview(store, kind, FILES[kind]);
+        expect(planned.data).toMatchObject({
+          newGuests: 2,
+          summary: { create: 2, skip: 1, isReady: true },
+        });
+        const fault = failWrite(n, mode);
+        const job = await finish(store, planned.id, planned.data.planKey);
+        isReached = fault.isReached();
+        jest.restoreAllMocks();
+        const rows = await api.db.reservations.findMany({
+          where: { store_id: store.storeId },
+          orderBy: { external_id: 'asc' },
+          include: { guests: true },
+        });
+        results.push({
+          n,
+          status: job.status,
+          failures: job.failures,
+          guests: (await guestsOf(store)).length,
+          bookings: rows.map((row) => [row.external_id, row.guests?.name]),
+        });
+      }
+      expect(results.length).toBeGreaterThan(5);
+      expect(results).toEqual(
+        results.map((_, index) => ({
+          n: index + 1,
+          status: 'done',
+          failures: [],
+          guests: 2,
+          bookings: [
+            ['N-1', '青木 花'],
+            ['N-2', '石田 進'],
+          ],
+        })),
+      );
+    },
+  );
+
+  // やり直しても登録できない行を待ち続けると、残りの行も登録されない
+  it.each(['future_reservations', 'past_reservations'] as const)(
+    '%s: 行の内容が原因の失敗は、やり直さずにその行だけを結果に残す',
+    async (kind) => {
+      const store = await openStore();
+      const known = await api.db.guests.create({
+        data: {
+          organization_id: store.organizationId,
+          name: '青木 花',
+          phone_e164: '+819055550001',
+        },
+      });
+      const planned = await preview(store, kind, FILES[kind]);
+      expect(planned.data).toMatchObject({ newGuests: 1 });
+      const runner = api.get(ImportRunner) as unknown as {
+        step: (jobId: string, attempt: number) => Promise<void>;
+      };
+      const step = runner.step.bind(runner);
+      // 内容を確かめた後に、結び付ける相手の顧客が削除された
+      const spy = jest
+        .spyOn(runner, 'step')
+        .mockImplementation(async (...args) => {
+          await api.db.guests.deleteMany({ where: { id: known.id } });
+          return step(...args);
+        });
+      const job = await finish(store, planned.id, planned.data.planKey);
+      expect(job).toMatchObject({
+        status: 'done',
+        failures: [{ rowNo: 3, code: 'WRITE_FAILED' }],
+      });
+      expect(spy).toHaveBeenCalledTimes(1);
+      const rows = await api.db.reservations.findMany({
+        where: { store_id: store.storeId },
+      });
+      expect(rows.map((row) => row.external_id)).toEqual(['N-2']);
+    },
+  );
+
+  it('登録しない行の結果だけが残って止まっていた取り込みも、続きから顧客と予約がそろう', async () => {
+    const store = await openStore();
+    const planned = await preview(
+      store,
+      'future_reservations',
+      FILES.future_reservations,
+    );
+    await api.db.import_rows.create({
+      data: {
+        job_id: planned.id,
+        row_no: 2,
+        outcome: 'skipped',
+        skip_reason: 'already_past',
+      },
+    });
+    const job = await finish(store, planned.id, planned.data.planKey);
+    expect(job).toMatchObject({ status: 'done', failures: [] });
+    expect(await guestsOf(store)).toHaveLength(2);
+    expect(
+      await api.db.reservations.count({ where: { store_id: store.storeId } }),
+    ).toBe(2);
   });
 });
 
