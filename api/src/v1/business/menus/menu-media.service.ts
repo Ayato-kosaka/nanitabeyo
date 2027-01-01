@@ -16,7 +16,7 @@ import {
 import type { Focal } from '@shared/domain/storeImage';
 import type { Request } from 'express';
 import type { z } from 'zod';
-import type { Prisma } from '../../../../../shared/prisma/client';
+import { Prisma } from '../../../../../shared/prisma/client';
 import {
   BusinessTransaction,
   notFound,
@@ -38,6 +38,7 @@ import {
 import { dishMediaTranscodeOf } from '../../dish-media/dish-media-transcode';
 import {
   findStoppedFiles,
+  isBoundToOthersSql,
   isStoppedPost,
   removeUnusedMedia,
 } from '../../dish-media/store-media-writes';
@@ -700,11 +701,11 @@ async function isBoundToDish(
   itemId: string,
 ): Promise<boolean> {
   const [{ is_bound }] = await tx.$queryRaw<{ is_bound: boolean }[]>`
-    SELECT EXISTS (SELECT 1 FROM restaurant_menu_item_media link
-        JOIN restaurant_menu_items item ON item.id = link.menu_item_id AND item.owner_store_id = ${storeId}::uuid
-        WHERE link.dish_media_id = ${mediaId}::uuid AND link.menu_item_id <> ${itemId}::uuid)
-      OR EXISTS (SELECT 1 FROM dish_reviews review
-        WHERE review.created_dish_media_id = ${mediaId}::uuid AND review.deleted_at IS NULL) AS is_bound`;
+    SELECT ${isBoundToOthersSql(
+      Prisma.sql`${mediaId}::uuid`,
+      Prisma.sql`${storeId}::uuid`,
+      Prisma.sql`${itemId}::uuid`,
+    )} AS is_bound`;
   return is_bound;
 }
 

@@ -1,5 +1,9 @@
 import { Controller, Delete, Get, HttpCode, Put } from '@nestjs/common';
-import { type ItemPosts, itemPostsInput } from '@shared/contracts/menus';
+import {
+  type ItemPostCounts,
+  type ItemPosts,
+  itemPostsInput,
+} from '@shared/contracts/menus';
 import type { z } from 'zod';
 import {
   type ActorContext,
@@ -25,6 +29,14 @@ export class ItemPostsController {
     @ZodQuery(itemPostsInput) input: z.output<typeof itemPostsInput>,
   ): Promise<ItemPosts> {
     return this.posts.list(store, itemId, input);
+  }
+
+  @Get('counts')
+  counts(
+    @CurrentStore() store: StoreContext,
+    @IdParam('itemId') itemId: string,
+  ): Promise<ItemPostCounts> {
+    return this.posts.counts(store, itemId);
   }
 
   @Put(':dishMediaId')

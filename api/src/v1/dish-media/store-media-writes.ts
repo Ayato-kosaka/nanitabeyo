@@ -282,15 +282,28 @@ export async function canSaveMedia(
   return !media?.is_hidden;
 }
 
-/**
- * 利用者が使っている投稿か: «食べたい» に保存した利用者（退会した利用者を除く）がいる、または口コミが付いている。
- * `dm` は dish_media
- */
+/** «食べたい» に保存した利用者（退会した利用者を除く）がいるか。`dm` は dish_media */
+export const IS_SAVED_DM = Prisma.sql`EXISTS (
+    SELECT 1 FROM reactions r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
+    WHERE r.target_type = 'dish_media' AND r.target_id = dm.id::text AND r.action_type = 'save')`;
+/** 利用者が使っている投稿か: «食べたい» に保存した利用者がいる、または口コミが付いている。`dm` は dish_media */
 const IS_USED_BY_GUESTS_DM = Prisma.sql`(
-  EXISTS (SELECT 1 FROM reactions r JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
-    WHERE r.target_type = 'dish_media' AND r.target_id = dm.id::text AND r.action_type = 'save')
+  ${IS_SAVED_DM}
   OR EXISTS (SELECT 1 FROM dish_reviews dr
     WHERE dr.created_dish_media_id = dm.id AND dr.deleted_at IS NULL))`;
+
+/**
+ * 同じ店舗のほかの料理が使用しているか、口コミが付いているか（SQL の条件）。該当する行は、別の料理の種類へ移さずに複製する。
+ */
+export const isBoundToOthersSql = (
+  mediaId: Prisma.Sql,
+  storeId: Prisma.Sql,
+  itemId: Prisma.Sql,
+) => Prisma.sql`(EXISTS (SELECT 1 FROM restaurant_menu_item_media other
+      JOIN restaurant_menu_items item ON item.id = other.menu_item_id AND item.owner_store_id = ${storeId}
+      WHERE other.dish_media_id = ${mediaId} AND other.menu_item_id <> ${itemId})
+    OR EXISTS (SELECT 1 FROM dish_reviews review
+      WHERE review.created_dish_media_id = ${mediaId} AND review.deleted_at IS NULL))`;
 
 /**
  * 利用者が使っているかを調べる前に、投稿の行の鍵を取る。別の文にする必要がある。1 つの文の中で鍵を待つと、待っている間に

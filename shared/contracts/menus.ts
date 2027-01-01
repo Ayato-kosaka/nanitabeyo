@@ -272,7 +272,14 @@ export type CategorySuggestion = { name: string; category: DishCategoryChoice };
 
 /** `GET menu-items/:itemId/posts`。候補は、料理の種類が同じ、この店舗の投稿 */
 export const itemPostsInput = pageInput;
-export type LinkedPost = GuestPost & {
+export type ItemPost = GuestPost & {
+	/**
+	 * 店舗が追加した投稿か（お客様には «店舗が追加» と表示する）。false はお客様の投稿。
+	 * 店舗が追加した投稿は、どの料理からも外すとお客様に表示されなくなり、`PUT` では元に戻せない
+	 */
+	isAddedByStore: boolean;
+};
+export type LinkedPost = ItemPost & {
 	/** author: 投稿者が選択 / store: 店舗が選択。取り消せるのは store だけ */
 	linkedBy: "author" | "store";
 	linkedMs: number;
@@ -280,7 +287,21 @@ export type LinkedPost = GuestPost & {
 export type ItemPosts = {
 	linked: readonly LinkedPost[];
 	/** 投稿者がほかの料理を選択した投稿は入らない */
-	candidates: Page<GuestPost>;
+	candidates: Page<ItemPost>;
+};
+/**
+ * `GET menu-items/:itemId/posts/counts`。料理の種類を変更すると、変更前の種類に残るものと、新しい種類に移るものの件数。
+ * 保存の前に表示する。料理の種類が未設定の料理では、すべて 0
+ */
+export type ItemPostCounts = {
+	/** 残る。この料理に関連付いているお客様の投稿 */
+	guestPosts: number;
+	/** 残る。この料理の写真・動画・投稿に付いているお客様のレビュー */
+	reviews: number;
+	/** 移る。この料理に関連付いている、店舗が追加した投稿 */
+	addedPosts: number;
+	/** 移る。この料理の店舗の写真・動画・投稿のうち、お客様が «食べたい» に保存しているもの */
+	savedMedia: number;
 };
 
 // ==== 一般向け（認証の不要な画面も読み取る） ====

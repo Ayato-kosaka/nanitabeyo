@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { ItemPosts, itemPostsInput } from '@shared/contracts/menus';
+import type {
+  ItemPost,
+  ItemPostCounts,
+  ItemPosts,
+  itemPostsInput,
+} from '@shared/contracts/menus';
 import type { z } from 'zod';
 import { Prisma } from '../../../../../shared/prisma/client';
 import {
@@ -11,6 +16,10 @@ import {
   type Tx,
 } from '../../../core/business';
 import { IS_PRIOR_AUTHOR_LINK } from '../../dish-media/menu-item-links';
+import {
+  IS_SAVED_DM,
+  isBoundToOthersSql,
+} from '../../dish-media/store-media-writes';
 import { personOf } from '../media/photos.service';
 import { lockActiveStore } from '../stores/store-lock';
 import { assertLinked, recordLinks } from './post-links';
@@ -23,6 +32,7 @@ import {
 } from './videos.service';
 
 type Item = { id: string; dish_id: string | null };
+type PostRow = { id: string; added_by_store_id: string | null; at: Date };
 
 /**
  * #2246 料理と、お客様の投稿の関連付け（店舗の操作）。
@@ -51,15 +61,15 @@ export class ItemPostsService {
     const ofSameKind = Prisma.sql`
       media.dish_id = ${item.dish_id}::uuid AND ${POSTED_BY_SOMEONE}`;
     const [linked, rows] = await Promise.all([
-      db.$queryRaw<{ id: string; kind: string; at: Date }[]>`
-        SELECT media.id, link.kind, link.created_at AS at
+      db.$queryRaw<(PostRow & { kind: string })[]>`
+        SELECT media.id, media.added_by_store_id, link.kind, link.created_at AS at
         FROM restaurant_menu_item_media link
         JOIN dish_media media ON media.id = link.dish_media_id
         WHERE link.menu_item_id = ${itemId}::uuid AND link.kind IN ('store_post', 'author_post')
           AND ${ofSameKind}
         ORDER BY link.created_at DESC, media.id DESC`,
-      db.$queryRaw<{ id: string; at: Date }[]>`
-        SELECT media.id, date_trunc('milliseconds', media.created_at) AS at
+      db.$queryRaw<PostRow[]>`
+        SELECT media.id, media.added_by_store_id, date_trunc('milliseconds', media.created_at) AS at
         FROM dish_media media
         WHERE ${ofSameKind}
           AND COALESCE(media.added_by_store_id, ${store.storeId}::uuid) = ${store.storeId}::uuid
@@ -72,24 +82,61 @@ export class ItemPostsService {
     const posts = await this.videos.posts(
       [...linked, ...page].map((row) => row.id),
     );
+    const toPost = (row: PostRow): ItemPost[] => {
+      const post = posts.get(row.id);
+      // 前の運営者が追加した投稿を、現在の店舗が追加したものとして表示しない
+      const isAddedByStore = row.added_by_store_id === store.storeId;
+      return post ? [{ ...post, isAddedByStore }] : [];
+    };
     const last = page.at(-1);
     return {
-      linked: linked.flatMap(({ id, kind, at }) => {
-        const post = posts.get(id);
-        return post
-          ? {
-              ...post,
-              linkedBy: kind === 'author_post' ? 'author' : 'store',
-              linkedMs: at.getTime(),
-            }
-          : [];
-      }),
+      linked: linked.flatMap((row) =>
+        toPost(row).map((post) => ({
+          ...post,
+          linkedBy: row.kind === 'author_post' ? 'author' : 'store',
+          linkedMs: row.at.getTime(),
+        })),
+      ),
       candidates: {
-        items: page.flatMap((row) => posts.get(row.id) ?? []),
+        items: page.flatMap(toPost),
         nextCursor:
           rows.length > limit && last ? writeCursor(last.at, last.id) : null,
       },
     };
+  }
+
+  /**
+   * 料理の種類を変更すると残るものと、移るものの件数。規則は moveToDish（menu-media.service.ts）と同じ。
+   * «食べたい» は、行がそのまま移るものだけを数える。ほかの料理やレビューで使用している行は複製し、保存した側は元の種類に残る
+   */
+  async counts(store: StoreContext, itemId: string): Promise<ItemPostCounts> {
+    const db = this.transaction.db;
+    const item = await this.findItem(db, store, itemId);
+    if (!item.dish_id)
+      return { guestPosts: 0, reviews: 0, addedPosts: 0, savedMedia: 0 };
+    const storeId = Prisma.sql`${store.storeId}::uuid`;
+    const [counts] = await db.$queryRaw<ItemPostCounts[]>`
+      WITH linked AS (
+        SELECT dm.id, link.kind, dm.added_by_store_id IS NOT DISTINCT FROM ${storeId} AS is_added,
+          ${storeId} IN (dm.owner_store_id, dm.added_by_store_id)
+            AND NOT ${isBoundToOthersSql(Prisma.sql`dm.id`, storeId, Prisma.sql`link.menu_item_id`)}
+            AND ${IS_SAVED_DM} AS is_saved
+        FROM restaurant_menu_item_media link JOIN dish_media dm ON dm.id = link.dish_media_id
+        WHERE link.menu_item_id = ${itemId}::uuid AND dm.dish_id = ${item.dish_id}::uuid
+          AND dm.deleted_at IS NULL
+      ), posts AS (
+        SELECT linked.is_added FROM linked JOIN dish_media media ON media.id = linked.id
+        WHERE linked.kind IN ('store_post', 'author_post') AND ${POSTED_BY_SOMEONE}
+      )
+      SELECT (SELECT COUNT(*)::int FROM posts WHERE NOT is_added) AS "guestPosts",
+        (SELECT COUNT(*)::int FROM posts WHERE is_added) AS "addedPosts",
+        (SELECT COUNT(*)::int FROM linked WHERE is_saved) AS "savedMedia",
+        (SELECT COUNT(*)::int FROM dish_reviews review
+          WHERE review.dish_id = ${item.dish_id}::uuid AND review.deleted_at IS NULL
+            AND review.created_dish_media_id IN (SELECT id FROM linked)
+            AND NOT EXISTS (SELECT 1 FROM users writer
+              WHERE writer.id = review.user_id AND writer.deleted_at IS NOT NULL)) AS reviews`;
+    return counts;
   }
 
   async link(
