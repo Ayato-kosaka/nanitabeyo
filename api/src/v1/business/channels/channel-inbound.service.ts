@@ -430,9 +430,15 @@ export class ChannelInboundService implements OnModuleInit {
       ORDER BY (e.payload->>'revision')::bigint DESC, e.received_at DESC, e.id`;
   }
 
+  /**
+   * 切れていた端末の操作は、届いた時刻（created_at）ではなく押した時刻（occurred_at）で、通知との後先を決める。
+   * 届いた時刻で比べると、押した後・届く前のサイトの変更を «店が知っていて直した» と取り違え、知らせずに消す。
+   * 端末の時計の大きなずれは、画面と LedgerWriter が直している。台帳の突き合わせ（merge.ts）も同じ時刻で決める
+   */
   private historyOf(db: Tx, reservationId: string): Promise<Written[]> {
     return db.$queryRaw<Written[]>`
-      SELECT kind, actor_kind = 'media' AS "isMedia", changes, (extract(epoch FROM created_at) * 1000000)::float8 AS at
+      SELECT kind, actor_kind = 'media' AS "isMedia", changes,
+        (extract(epoch FROM LEAST(created_at, occurred_at)) * 1000000)::float8 AS at
       FROM booking.reservation_events WHERE reservation_id = ${reservationId}::uuid ORDER BY id`;
   }
 

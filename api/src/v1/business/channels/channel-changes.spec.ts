@@ -97,6 +97,18 @@ describe('サイトの側で変わった項目', () => {
     ).toEqual({ partySize: 5 });
   });
 
+  it('切れていた端末の修正は、ほかの項目の操作より後に届いても、押した時刻で比べる', () => {
+    const history = [
+      created(2),
+      wrote(15, 'guestName', '別の名前', '見本'),
+      // 10 に押した操作が、サイトの 3 名（11 に受信）の後に届いた
+      wrote(10, 'partySize', 2, 4),
+    ];
+    expect(
+      changesOf([notice(11, { partySize: 3 }), notice(1)], history, row(4)),
+    ).toEqual({ partySize: 3 });
+  });
+
   it('サイトの変更を店が元に戻したら、店の修正として残す', () => {
     const history = [
       created(2),

@@ -80,11 +80,11 @@ const events = async () =>
 const connectionId = async () => (await overview())!.id;
 const reservations = async (date = DATE) =>
   Object.values((await store.readLedger(date)).reservations);
-const submit = async (command: Parameters<TestStore['mutation']>[0]) => {
+const submit = async (...args: Parameters<TestStore['mutation']>) => {
   const reply = await store.manager.call(
     'post',
     store.path('/mutations'),
-    store.mutation(command),
+    store.mutation(...args),
   );
   expect(reply.data.results[0].reason).toBeNull();
 };
@@ -569,13 +569,17 @@ describe('店の修正とサイトの変更が重なる', () => {
       Parameters<TestStore['mutation']>[0],
       { type: 'reservation.update' }
     >['changes'],
+    extra: Parameters<TestStore['mutation']>[1] = {},
   ) =>
-    submit({
-      type: 'reservation.update',
-      id: (await find()).id,
-      changes,
-      override: '電話で聞いた',
-    });
+    submit(
+      {
+        type: 'reservation.update',
+        id: (await find()).id,
+        changes,
+        override: '電話で聞いた',
+      },
+      extra,
+    );
   const press = async (
     action: 'cancel' | 'restore' | 'no_show' | 'undo_no_show',
   ) => submit({ type: 'reservation.action', id: (await find()).id, action });
@@ -759,6 +763,22 @@ describe('店の修正とサイトの変更が重なる', () => {
     expect(await find()).toMatchObject({ party_size: 2 });
     await settle();
     expect(await find()).toMatchObject({ party_size: 3 });
+  });
+
+  it('切れていた端末の修正が後から届いても、押した時刻より後のサイトの変更を残す', async () => {
+    await receive({ version: 1, adults: 2 });
+    const occurredMs = Date.now();
+    await sleep(20);
+    await receiveAndStop({ version: 2, adults: 3 });
+    // 人数とは別の操作が先に入っていても、比べる時刻は変わらない
+    await correct({ guestName: '見本 三郎' });
+    await correct({ partySize: 4 }, { occurredMs });
+    await settle();
+    expect(await find()).toMatchObject({
+      party_size: 3,
+      guest_name: '見本 三郎',
+    });
+    expect(await inboxOf('changed')).toHaveLength(1);
   });
 
   it('来店なしの予約に届いた変更は «取り込み済み» にせず、受信箱に 1 回だけ出す', async () => {

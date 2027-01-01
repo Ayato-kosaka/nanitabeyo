@@ -57,7 +57,7 @@ const inOrder = (courses: { courseId: string; quantity: number }[]) =>
 
 /** サイトから届いた姿 1 つ。`at` は控えた時刻（DB の時計） */
 export type Notice = { wish: Wish; at: number };
-/** 予約の履歴 1 件。`at` は書いたトランザクションが始まった時刻（DB の時計） */
+/** 予約の履歴 1 件。`at` は操作した時刻。遅くとも、書いたトランザクションが始まった時刻 */
 export type Written = {
   kind: string;
   isMedia: boolean;
@@ -136,15 +136,15 @@ function valueOf(row: Readonly<Record<string, unknown>>, key: keyof Wish) {
  * 台帳のその項目の、いまの値が決まった時刻。作ったときの値のままなら、作った時刻。履歴に無ければ -Infinity
  *
  * - 店が元に戻した修正は、無かったものとして数える。サイトの変更を店が戻したときは、店の修正として数える
- * - 店の行のロックを待ったトランザクションは、先に確定した履歴より早い時刻を持つ。前の履歴より後に直す
+ * - 店の行のロックを待った操作と、切れていた端末から後で届いた操作は、先に確定した履歴より早い時刻を持つ。
+ *   同じ項目の前の変更より後に直す（ほかの項目の履歴とは比べない）
  */
 function settledAtOf(history: readonly Written[], key: keyof Wish): number {
   type Settled = { from: unknown; to: unknown; isMedia: boolean; at: number };
   const settled: Settled[] = [];
   let row: Record<string, unknown> = {};
-  let at = -Infinity;
-  for (const { kind, isMedia, changes, at: startedAt } of history) {
-    at = Math.max(at, startedAt);
+  for (const { kind, isMedia, changes, at: writtenAt } of history) {
+    const at = Math.max(writtenAt, settled.at(-1)?.at ?? -Infinity);
     const from = valueOf({ ...row, ...side(changes, 'from') }, key);
     row = { ...row, ...side(changes, 'to') };
     const to = valueOf(row, key);
