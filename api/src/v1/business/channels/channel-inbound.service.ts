@@ -41,6 +41,7 @@ import {
 import {
   changesOf,
   detailsOf,
+  isOver,
   type Notice,
   type Sent,
   wishOf,
@@ -174,6 +175,32 @@ export class ChannelInboundService implements OnModuleInit {
       WHERE connection_id = ${connectionId}::uuid AND payload->>'externalId' = ${externalId} AND status = 'received'
       ORDER BY (payload->>'revision')::bigint, received_at, id`;
     for (const { id } of rows) await this.process(id);
+  }
+
+  /**
+   * 客がサイトで変えた日時・人数・取り消しのうち、台帳に入っていないものがあるか（入れられなかった・断られた）。
+   * あるときに店の変更を送り直すと、それを消してしまう。店がその項目を後から直していれば、店の値が新しい。
+   * 店が取り消した予約には無いとみなす（取り消しは、サイトの変更を消さずに送り直せる）
+   */
+  async isBehind(
+    connection: channel_connections,
+    reservationId: string,
+  ): Promise<boolean> {
+    const { db } = this.transaction;
+    const target = await db.reservations.findUnique({
+      where: { id: reservationId },
+      include: { reservation_courses: true },
+    });
+    if (!target?.external_id) return false;
+    const seen = await this.seenOf(db, connection, target.external_id);
+    const [latest] = seen;
+    if (latest?.booking.status === 'cancelled') {
+      return !isOver(target.status) && latest.status !== 'processed';
+    }
+    if (!latest || !isReadable(latest)) return false;
+    if (isOver(target.status)) return target.cancelled_by === 'media';
+    const changes = await this.changesFrom(db, connection, target, seen);
+    return changes?.startMs !== undefined || changes?.partySize !== undefined;
   }
 
   async process(id: string): Promise<ChannelReceipt> {

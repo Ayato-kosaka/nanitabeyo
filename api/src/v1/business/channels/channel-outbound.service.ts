@@ -14,6 +14,7 @@ import {
   type OutboxMessage,
   OutboxRegistry,
 } from '../../../core/ledger';
+import { isOver } from './channel-changes';
 import { ChannelInboundService } from './channel-inbound.service';
 import { ChannelLinks, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
@@ -378,9 +379,6 @@ export class ChannelOutboundService implements OnModuleInit {
   }
 }
 
-/** 台帳でもう来ないことになっている予約 */
-export const isOver = (status: string) =>
-  status === 'cancelled' || status === 'deleted';
 const inventoryFor = (connectionId: string, date: string): OutboxEntry => ({
   topic: INVENTORY,
   connectionId,

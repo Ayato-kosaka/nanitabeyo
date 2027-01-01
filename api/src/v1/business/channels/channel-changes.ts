@@ -7,6 +7,10 @@ import { type Mapped, mappingKey } from './channel-links.service';
 
 const MINUTE = 60_000;
 
+/** 台帳でもう来ないことになっている予約 */
+export const isOver = (status: string) =>
+  status === 'cancelled' || status === 'deleted';
+
 /** サイトの 1 通を、台帳の言葉に直したもの */
 export type Wish = ReturnType<typeof wishOf>;
 export function wishOf(booking: ChannelBooking, mapped: Mapped) {

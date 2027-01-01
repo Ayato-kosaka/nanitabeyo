@@ -330,6 +330,111 @@ describe('予約の照合', () => {
     });
   });
 
+  describe('台帳が断った通知が残っている', () => {
+    let booking: Awaited<ReturnType<typeof book>>;
+    const correct = (changes: { partySize?: number; startMs?: number }) =>
+      submit({
+        type: 'reservation.update',
+        id: booking.reservationId!,
+        changes,
+        override: '電話で聞いた',
+      });
+    beforeEach(async () => {
+      booking = await book();
+    });
+
+    describe('受付を止めたコースを含む変更', () => {
+      beforeEach(async () => {
+        const course = await api.db.courses.create({
+          data: {
+            store_id: store.storeId,
+            name: '受付を止めたコース',
+            is_active: false,
+          },
+        });
+        const { id } = await connection();
+        await api.db.channel_mappings.create({
+          data: {
+            connection_id: id,
+            kind: 'course',
+            external_id: 'plan-stopped',
+            internal_id: course.id,
+            mapped_by: 'manual',
+          },
+        });
+        const receipt = await api.get(ChannelInboundService).receive(id, {
+          message_id: `refused-${booking.externalId}`,
+          reservation: {
+            no: booking.externalId,
+            version: 2,
+            state: 'OPEN',
+            site_name: null,
+            visit_at: new Date(booking.startMs).toISOString(),
+            adults: 5,
+            children: 0,
+            seat_code: null,
+            plans: [{ code: 'plan-stopped', name: 'コース', count: 5 }],
+            customer: { name: '見本 太郎', tel: null, mail: null, lang: 'ja' },
+            memo: null,
+          },
+        });
+        expect(receipt).toEqual({
+          result: 'failed',
+          reason: 'rejected_by_ledger',
+        });
+        await age();
+      });
+
+      it('変更前の人数をサイトへ送らず、受信箱に 1 件だけ出す', async () => {
+        const found = {
+          resent: 0,
+          mismatchCount: 1,
+          mismatches: [
+            {
+              kind: 'different',
+              externalId: booking.externalId,
+              partySize: 5,
+            },
+          ],
+        };
+        expect(await check()).toMatchObject(found);
+        await settle();
+        expect(await check()).toMatchObject(found);
+        expect(await inboxOf('channel_rejected')).toHaveLength(1);
+        expect(await inboxOf('channel_mismatch')).toMatchObject([
+          { status: 'open' },
+        ]);
+      });
+
+      it('店の人が人数を決めた後は、伝わっていない人数をいつもどおり送り直す', async () => {
+        await correct({ partySize: 3 });
+        await forgetStatuses();
+        await age();
+        expect(await check()).toMatchObject({ resent: 1, mismatchCount: 0 });
+        await settle();
+        await age();
+        expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
+      });
+    });
+
+    it('来店なしの予約に届いた人数の変更も、前の人数で上書きしない', async () => {
+      await api.db
+        .$executeRaw`UPDATE booking.reservations SET status = 'no_show' WHERE id = ${booking.reservationId}::uuid`;
+      await act({
+        type: 'change',
+        externalId: booking.externalId,
+        partySize: 4,
+      });
+      expect(await inboxOf('changed_after_end')).toHaveLength(1);
+      await age();
+      expect(await check()).toMatchObject({
+        resent: 0,
+        mismatchCount: 1,
+        mismatches: [{ externalId: booking.externalId, partySize: 4 }],
+      });
+    });
+  });
+
   it('前のシステムから移した予約は、サイトに無くても不一致に数えない', async () => {
     const booking = await book();
     await act({ type: 'cancel', externalId: booking.externalId });
