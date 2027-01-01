@@ -1,5 +1,6 @@
 import { ALLERGEN_WORDS } from "@shared/domain/import/allergens";
-import { MENU_LABELS, type MenuItem, type MenuSection } from "@shared/domain/menu";
+import { MENU_LABELS, servedSlots, type MenuItem, type MenuSection } from "@shared/domain/menu";
+import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { Checkbox, ChipMultiGroup, Field, Select, Textarea } from "../../ui";
 import { AllergyField } from "./AllergyField";
@@ -8,16 +9,19 @@ import { Disclosure } from "./Disclosure";
 import type { DraftField, ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { OptionsField } from "./OptionsField";
-import { Panel } from "./Panel";
+import { PANEL, Panel } from "./Panel";
 import { PeriodField } from "./PeriodField";
-import { serveChoiceOf } from "./serving";
+import { servesBoth } from "./serving";
 import { ServeTimeField } from "./ServeTimeField";
 import { money, periodText, serveTimeText } from "./text";
 import { TranslationsField } from "./TranslationsField";
 
 const NO_SECTION = "none";
 
-/** 登録に必須でない項目。項目ごとに閉じておき、設定した値を見出しの下に表示する */
+/**
+ * 登録に必須でない項目。項目ごとに閉じておき、設定した値だけを項目名の下に表示する。
+ * 登録の画面では、必須の項目を先に入力できるように、全体を 1 行に閉じておく。
+ */
 export function DishDetails({
 	draft,
 	item,
@@ -43,14 +47,19 @@ export function DishDetails({
 		draft.allergenStatus === "listed" && allergens.length > 0
 			? allergens.join("・")
 			: t(`allergy_${draft.allergenStatus}`);
-	const hasSlots = serveChoiceOf(draft) === "both";
+	const hasSlots = servesBoth(draft);
 	const options = draft.options
 		.filter(({ name }) => name.trim() !== "")
 		.map(({ name, priceDelta, servingSlot }) => {
 			const delta = priceDelta ?? 0;
 			const option = delta === 0 ? name : `${name} ${delta > 0 ? "+" : "−"}${money(Math.abs(delta))}`;
-			return hasSlots && servingSlot ? t("optionIn", { option, slot: t(`serve_${servingSlot}`) }) : option;
+			// 提供しない時間帯の追加が残っている場合も、どの時間帯のものかを示す
+			return servingSlot ? t("optionIn", { option, slot: t(`serve_${servingSlot}`) }) : option;
 		});
+	const served = servedSlots(draft.servingSlots);
+	const hasUnserved = draft.options.some(
+		({ name, servingSlot }) => name.trim() !== "" && servingSlot !== null && !served.includes(servingSlot),
+	);
 	const prices = [
 		draft.takeoutPriceAmount !== null && `${t("takeoutPrice")} ${money(draft.takeoutPriceAmount)}`,
 		draft.deliveryPriceAmount !== null && `${t("deliveryPrice")} ${money(draft.deliveryPriceAmount)}`,
@@ -59,102 +68,123 @@ export function DishDetails({
 	const labels = [draft.isSignature && t("signature"), ...draft.labels.map((label) => t(`label_${label}`))].filter(
 		Boolean,
 	);
-	return (
-		<Panel title={t("details")} isFlush>
-			<div className="px-[18px] max-md:px-4 [&>details:first-child]:border-t-0">
-				<Disclosure title={t("options")} summary={options.join("、") || t("optionsNone")}>
-					<OptionsField options={draft.options} hasSlots={hasSlots} onChange={(options) => onChange({ options })} />
-				</Disclosure>
-				<Disclosure
-					title={t("descriptionAndSection")}
-					summary={[
-						draft.description.trim() || t("noDescription"),
-						section ? t("sectionIs", { name: section.name }) : t("noSection"),
-					].join(" ／ ")}>
-					<Field label={t("description")} hint={t("descriptionHint")}>
-						<Textarea
-							value={draft.description}
-							maxLength={1000}
-							onChange={(event) => onChange({ description: event.target.value })}
-						/>
-					</Field>
-					<Field label={t("section")} className="sm:max-w-72">
-						<Select
-							options={[
-								{ value: NO_SECTION, label: t("noSection") },
-								...sections.map(({ id, name }) => ({ value: id, label: name })),
-							]}
-							value={draft.sectionId ?? NO_SECTION}
-							onChange={(value) => onChange({ sectionId: value === NO_SECTION ? null : value })}
-						/>
-					</Field>
-				</Disclosure>
-				<Disclosure
-					title={t("periodAndHours")}
-					summary={[periodText(draft, t), draft.serveFromMinute !== null && serveTimeText(draft, t)]
-						.filter(Boolean)
-						.join(" ／ ")}>
-					<PeriodField value={draft} today={serviceDate} error={errorOf("period")} onChange={onChange} />
-					<ServeTimeField
-						from={draft.serveFromMinute}
-						until={draft.serveUntilMinute}
-						error={errorOf("serveTime")}
-						onChange={(serveFromMinute, serveUntilMinute) => onChange({ serveFromMinute, serveUntilMinute })}
+	const period = [
+		(draft.listedFrom !== null || draft.listedUntil !== null) && periodText(draft, t),
+		draft.serveFromMinute !== null && serveTimeText(draft, t),
+	].filter(Boolean);
+	const rows = (
+		<>
+			<Disclosure
+				title={t("options")}
+				summary={
+					options.length > 0 && (
+						<>
+							{options.join("、")}
+							{hasUnserved && <span className="block font-semibold text-warn">{t("optionsUnserved")}</span>}
+						</>
+					)
+				}>
+				<OptionsField options={draft.options} hasSlots={hasSlots} onChange={(options) => onChange({ options })} />
+			</Disclosure>
+			<Disclosure
+				title={t("descriptionAndSection")}
+				summary={[draft.description.trim(), section && t("sectionIs", { name: section.name })]
+					.filter(Boolean)
+					.join(" ／ ")}>
+				<Field label={t("description")} hint={t("descriptionHint")}>
+					<Textarea
+						value={draft.description}
+						maxLength={1000}
+						onChange={(event) => onChange({ description: event.target.value })}
 					/>
-				</Disclosure>
-				<Disclosure title={t("allergy")} summary={allergy}>
-					<AllergyField
-						draft={draft}
-						checkedMs={item?.allergenCheckedMs ?? null}
-						onChange={onChange}
-						error={errorOf("allergy")}
+				</Field>
+				<Field label={t("section")} hint={t("sectionHint")} className="sm:max-w-96">
+					<Select
+						options={[
+							{ value: NO_SECTION, label: t("noSection") },
+							...sections.map(({ id, name }) => ({ value: id, label: name })),
+						]}
+						value={draft.sectionId ?? NO_SECTION}
+						onChange={(value) => onChange({ sectionId: value === NO_SECTION ? null : value })}
 					/>
-				</Disclosure>
-				<Disclosure title={t("otherPrices")} summary={prices.join(" ／ ") || t("otherPricesNone")}>
-					<div className="grid grid-cols-2 gap-3">
-						<Field label={t("takeoutPrice")}>
-							<AmountInput
-								unit={t("yen")}
-								value={draft.takeoutPriceAmount}
-								onChange={(takeoutPriceAmount) => onChange({ takeoutPriceAmount })}
-							/>
-						</Field>
-						<Field label={t("deliveryPrice")}>
-							<AmountInput
-								unit={t("yen")}
-								value={draft.deliveryPriceAmount}
-								onChange={(deliveryPriceAmount) => onChange({ deliveryPriceAmount })}
-							/>
-						</Field>
-						<p className="col-span-2 -mt-1 text-note text-ink-3">{t("notSoldThere")}</p>
-					</div>
-					<Checkbox
-						label={t("alcohol")}
-						description={t("alcoholBody")}
-						checked={draft.isAlcohol}
-						onChange={(isAlcohol) => onChange({ isAlcohol })}
-					/>
-				</Disclosure>
-				<Disclosure title={t("labels")} summary={labels.join("・") || t("labelsNone")}>
-					<ChipMultiGroup
-						label={t("labels")}
-						options={MENU_LABELS.map((value) => ({ value, label: t(`label_${value}`) }))}
-						value={draft.labels}
-						onChange={(labels) => onChange({ labels })}
-					/>
-					<Checkbox
-						label={t("signature")}
-						description={t("signatureBody")}
-						checked={draft.isSignature}
-						onChange={(isSignature) => onChange({ isSignature })}
-					/>
-				</Disclosure>
-				<TranslationsField
-					value={draft.translations}
-					onChange={(translations) => onChange({ translations })}
-					source={draft}
+				</Field>
+			</Disclosure>
+			<Disclosure title={t("periodAndHours")} summary={period.join(" ／ ")}>
+				<PeriodField value={draft} today={serviceDate} error={errorOf("period")} onChange={onChange} />
+				<ServeTimeField
+					from={draft.serveFromMinute}
+					until={draft.serveUntilMinute}
+					error={errorOf("serveTime")}
+					onChange={(serveFromMinute, serveUntilMinute) => onChange({ serveFromMinute, serveUntilMinute })}
 				/>
-			</div>
-		</Panel>
+			</Disclosure>
+			<Disclosure title={t("allergy")} summary={allergy}>
+				<AllergyField
+					draft={draft}
+					checkedMs={item?.allergenCheckedMs ?? null}
+					onChange={onChange}
+					error={errorOf("allergy")}
+				/>
+			</Disclosure>
+			<Disclosure title={t("otherPrices")} summary={prices.join(" ／ ")}>
+				<div className="grid grid-cols-2 gap-3">
+					<Field label={t("takeoutPrice")}>
+						<AmountInput
+							unit={t("yen")}
+							value={draft.takeoutPriceAmount}
+							onChange={(takeoutPriceAmount) => onChange({ takeoutPriceAmount })}
+						/>
+					</Field>
+					<Field label={t("deliveryPrice")}>
+						<AmountInput
+							unit={t("yen")}
+							value={draft.deliveryPriceAmount}
+							onChange={(deliveryPriceAmount) => onChange({ deliveryPriceAmount })}
+						/>
+					</Field>
+					<p className="col-span-2 -mt-1 text-note text-ink-3">{t("notSoldThere")}</p>
+				</div>
+				<Checkbox
+					label={t("alcohol")}
+					description={t("alcoholBody")}
+					checked={draft.isAlcohol}
+					onChange={(isAlcohol) => onChange({ isAlcohol })}
+				/>
+			</Disclosure>
+			<Disclosure title={t("labels")} summary={labels.join("・")}>
+				<ChipMultiGroup
+					label={t("labels")}
+					options={MENU_LABELS.map((value) => ({ value, label: t(`label_${value}`) }))}
+					value={draft.labels}
+					onChange={(labels) => onChange({ labels })}
+				/>
+				<Checkbox
+					label={t("signature")}
+					description={t("signatureBody")}
+					checked={draft.isSignature}
+					onChange={(isSignature) => onChange({ isSignature })}
+				/>
+			</Disclosure>
+			<TranslationsField
+				value={draft.translations}
+				onChange={(translations) => onChange({ translations })}
+				source={draft}
+			/>
+		</>
+	);
+	if (item)
+		return (
+			<Panel title={t("details")} isFlush>
+				<div className="px-[18px] max-md:px-4 [&>details:first-child]:border-t-0">{rows}</div>
+			</Panel>
+		);
+	return (
+		<section aria-label={t("details")} className={cx(PANEL, "px-[18px] max-md:px-4 [&>details]:border-t-0")}>
+			<Disclosure
+				title={t("details")}
+				summary={[section && t("sectionIs", { name: section.name }), t("detailsList")].filter(Boolean).join(" ／ ")}>
+				<div className="-mt-1 -mb-5">{rows}</div>
+			</Disclosure>
+		</section>
 	);
 }

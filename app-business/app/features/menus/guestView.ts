@@ -5,7 +5,7 @@ import { toGuestDish } from "@shared/domain/dishCards";
 import type { MenuItem, TaxToday } from "@shared/domain/menu";
 import type { ItemDraft } from "./itemDraft";
 import type { menuMessages } from "./messages";
-import { savedPrices } from "./serving";
+import { lacksDinnerPrice, savedPrices } from "./serving";
 import { money } from "./text";
 
 type T = Translate<keyof (typeof menuMessages)["ja"]>;
@@ -17,12 +17,13 @@ export function guestDishOf(
 	draft: ItemDraft,
 	{ tax, item, language }: { tax: TaxToday; /** 登録済みの料理 */ item: MenuItem | null; language: string },
 ): GuestDish {
-	const { media: _media, options, priceNote, description, ...values } = draft;
+	const { media: _media, hasLunchPrice: _has, options, priceNote, description, ...values } = draft;
 	return toGuestDish(
 		{
 			...values,
-			// 通常の価格を入力するまでは、昼の価格だけを表示しない（保存もしない）
 			...savedPrices(draft),
+			// 夜の価格を入力するまでは、昼の価格だけを表示しない（保存もしない）
+			...(lacksDinnerPrice(draft) && { lunchPriceAmount: null }),
 			id: item?.id ?? "",
 			description: description.trim() || null,
 			priceNote: priceNote.trim() || null,

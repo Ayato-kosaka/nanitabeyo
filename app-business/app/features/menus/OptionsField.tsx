@@ -4,9 +4,9 @@ import { Button, IconButton, Input, Select } from "../../ui";
 import { AmountInput } from "./AmountInput";
 import type { ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
-import { SERVE_CHOICES } from "./serving";
 
 type Row = ItemDraft["options"][number];
+const SERVED = ["both", "lunch", "dinner"] as const;
 
 /** サイズ（大盛り・小）と追加（味玉・チーズ）。金額は «料理の価格との差» で持つ */
 export function OptionsField({
@@ -75,11 +75,11 @@ export function OptionsField({
 									update(index, { priceDelta: amount === null ? null : isLower ? -amount : amount })
 								}
 							/>
-							{hasSlots && (
+							{(hasSlots || row.servingSlot !== null) && (
 								<Select
 									aria-label={t("optionServed", { n })}
 									className="w-28 shrink-0"
-									options={SERVE_CHOICES.map((value) => ({ value, label: t(`serve_${value}`) }))}
+									options={SERVED.map((value) => ({ value, label: t(`serve_${value}`) }))}
 									value={row.servingSlot ?? "both"}
 									onChange={(slot) => update(index, { servingSlot: slot === "both" ? null : slot })}
 								/>

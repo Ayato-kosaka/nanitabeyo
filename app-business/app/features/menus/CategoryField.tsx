@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Button, Combobox, Field, useDebounced } from "../../ui";
+import { Badge, Button, Combobox, Field, useDebounced } from "../../ui";
 import { menuMessages } from "./messages";
 
 /** 一般向けの投稿画面と同じく、2 文字目から検索する */
@@ -77,6 +77,7 @@ export function CategoryField({
 	}, [isPicking]);
 	const isOpen = value === null || isPicking;
 	const isChanged = saved !== null && value?.id !== saved.id;
+	const hasEffect = saved !== null && (isPicking || isChanged);
 	const choose = (choice: DishCategoryChoice) => {
 		setIsPicking(false);
 		onChange(choice);
@@ -89,15 +90,14 @@ export function CategoryField({
 	const { isLoading, isReady } = found;
 	const candidates = found.candidates.filter(({ id }) => id !== value?.id);
 	return (
-		<Field label={t("category")} isRequired={isRequired} hint={t("categoryHint")} error={error}>
+		<Field label={t("category")} isRequired={isRequired} hint={hasEffect ? undefined : t("categoryHint")} error={error}>
 			{value && (
 				<div className="flex min-h-tap flex-wrap items-center gap-2">
-					<Check aria-hidden className="size-5 shrink-0 text-ok" />
+					{!isChanged && <Check aria-hidden className="size-5 shrink-0 text-ok" />}
 					<span className="text-body font-semibold">{value.name}</span>
+					{isChanged && <Badge tone="warn">{t("notSavedYet")}</Badge>}
 					{isPicking ? (
-						<Button variant="quiet" onClick={() => setIsPicking(false)}>
-							{t("categoryKeep", { name: value.name })}
-						</Button>
+						<Button onClick={() => setIsPicking(false)}>{t("categoryKeep", { name: value.name })}</Button>
 					) : (
 						<Button
 							variant={saved ? "secondary" : "quiet"}
@@ -106,9 +106,7 @@ export function CategoryField({
 						</Button>
 					)}
 					{isChanged && !isPicking && (
-						<Button variant="quiet" onClick={() => onChange(saved)}>
-							{t("categoryBack", { name: saved.name })}
-						</Button>
+						<Button onClick={() => onChange(saved)}>{t("categoryBack", { name: saved.name })}</Button>
 					)}
 				</div>
 			)}
@@ -143,7 +141,7 @@ export function CategoryField({
 					/>
 				</div>
 			)}
-			{saved && (isPicking || isChanged) && <div data-wide>{effect}</div>}
+			{hasEffect && <div data-wide>{effect}</div>}
 		</Field>
 	);
 }

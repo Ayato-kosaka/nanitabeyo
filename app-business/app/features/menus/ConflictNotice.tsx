@@ -3,7 +3,7 @@ import { useT } from "../../lib/i18n";
 import { Button } from "../../ui";
 import type { DraftField, ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
-import { serveChoiceOf } from "./serving";
+import { slotChoiceOf } from "./slots";
 import { money, periodText, pricesText, serveTimeText } from "./text";
 
 /** ほかの担当者と同じ項目を変更した場合に、両方の値を並べ、どちらを残すかを店舗が決める */
@@ -49,7 +49,7 @@ export function ConflictNotice({
 			label: t("serveTime"),
 			text: (draft) => serveTimeText(draft, t),
 		},
-		slots: { label: t("servingSlots"), text: (draft) => t(`serve_${serveChoiceOf(draft)}`) },
+		slots: { label: t("servingSlots"), text: (draft) => t(`serve_${slotChoiceOf(draft.servingSlots)}`) },
 		period: { label: t("period"), text: (draft) => periodText(draft, t) },
 	};
 	const rows = fields.flatMap((field) => shown[field] ?? []);

@@ -47,14 +47,19 @@ export function ItemPosts({
 	};
 	const isCategoryChanged = categoryId !== (item.dishCategory?.id ?? null);
 	return (
-		<Panel title={t("posts")} description={t("postsHint")}>
+		<Panel title={t("posts")}>
 			{error && !data ? (
 				<ErrorState error={error} onRetry={() => void refetch()} />
 			) : !data ? (
 				<SkeletonRows count={2} />
 			) : (
 				<div className="flex flex-col gap-5">
-					<Group title={t("postsLinked")} count={linked.length} empty={t("postsLinkedEmpty")}>
+					<p className="text-note text-ink-3">{t("postsHint")}</p>
+					<Group
+						title={t("postsLinked")}
+						count={linked.length}
+						hint={linked.some(({ linkedBy }) => linkedBy === "author") ? t("postByAuthorHint") : undefined}
+						empty={t("postsLinkedEmpty")}>
 						{linked.map((post, index) => (
 							<Post key={post.id} post={post}>
 								{post.linkedBy === "author" ? (
@@ -122,7 +127,7 @@ function Group({
 			</h3>
 			{hint && <p className="text-note text-ink-3">{hint}</p>}
 			{children && children.length > 0 ? (
-				<ul className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-3">{children}</ul>
+				<ul className="grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-3">{children}</ul>
 			) : (
 				<p className="text-note text-ink-3">{empty}</p>
 			)}
@@ -144,7 +149,7 @@ function Post({ post, children }: { post: GuestPost | LinkedPost; children: Reac
 			) : (
 				picture
 			)}
-			<span className="text-sub text-ink-3">
+			<span className="text-sub whitespace-nowrap text-ink-3">
 				{post.provider ? text(`provider_${post.provider}`) : when(post.addedMs)}
 			</span>
 			{children}

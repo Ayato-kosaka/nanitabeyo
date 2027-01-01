@@ -3,7 +3,7 @@ import type { MenuItemChange, MenuMediaInput } from "@shared/contracts/menus";
 import type { ImageWarning, MenuVideoProblem } from "@shared/contracts/storeMedia";
 import { MAX_MENU_VIDEOS, type MenuItem, type MenuMedia, type MenuOption, type VideoStatus } from "@shared/domain/menu";
 import { CENTER, type Focal } from "@shared/domain/storeImage";
-import { savedPrices, serveChoiceOf } from "./serving";
+import { lacksDinnerPrice, savedPrices } from "./serving";
 
 /** この端末で選択した写真。画面を開いている間は、元の写真から表示範囲を変更できる */
 export type PhotoSource = { file: File; url: string; focal: Focal };
@@ -101,6 +101,8 @@ export type ItemDraft = Pick<
 > & {
 	description: string;
 	priceNote: string;
+	/** 昼の価格の欄を表示しているか。金額を入力する前と、昼も夜と同じ価格の料理を区別する */
+	hasLunchPrice: boolean;
 	media: readonly DraftMedia[];
 	/** null は «サイズ・追加の行を追加したが、差額が未入力» */
 	options: readonly (Omit<MenuOption, "priceDelta"> & { priceDelta: number | null })[];
@@ -114,6 +116,7 @@ export const emptyDraft = (sectionId: string | null, like?: Carried): ItemDraft 
 	description: "",
 	priceAmount: null,
 	lunchPriceAmount: null,
+	hasLunchPrice: false,
 	takeoutPriceAmount: null,
 	deliveryPriceAmount: null,
 	priceIncludesTax: like?.priceIncludesTax ?? true,
@@ -142,6 +145,7 @@ export const draftOf = (item: MenuItem): ItemDraft => ({
 	description: item.description ?? "",
 	priceAmount: item.priceAmount,
 	lunchPriceAmount: item.lunchPriceAmount,
+	hasLunchPrice: item.lunchPriceAmount !== null,
 	takeoutPriceAmount: item.takeoutPriceAmount,
 	deliveryPriceAmount: item.deliveryPriceAmount,
 	priceIncludesTax: item.priceIncludesTax,
@@ -217,7 +221,7 @@ const FIELD_KEYS: Readonly<Record<DraftField, readonly (keyof ItemDraft)[]>> = {
 	media: ["media"],
 	name: ["name"],
 	category: ["dishCategory"],
-	price: ["priceAmount", "lunchPriceAmount"],
+	price: ["priceAmount", "lunchPriceAmount", "hasLunchPrice"],
 	priceTax: ["priceIncludesTax"],
 	priceNote: ["priceNote"],
 	published: ["isPublished"],
@@ -241,9 +245,23 @@ export const withFields = (base: ItemDraft, draft: ItemDraft, fields: readonly D
 	...Object.fromEntries(fields.flatMap((field) => FIELD_KEYS[field].map((key) => [key, draft[key]]))),
 });
 
+/**
+ * 1 組で意味が決まる項目。時間帯を変えると、どの時間帯の価格かが変わるため、片方ずつ別の担当者の値にしない。
+ */
+const JOINED: readonly (readonly DraftField[])[] = [["slots", "price"]];
+/** 自分の変更と、ほかの担当者の変更が重なった項目。1 組の項目は、片方ずつの変更でも組の全体を重複とする */
+export function clashingFields(mine: readonly DraftField[], theirs: readonly DraftField[]): DraftField[] {
+	const clashing = new Set(theirs.filter((field) => mine.includes(field)));
+	for (const joined of JOINED)
+		if (joined.some((field) => mine.includes(field)) && joined.some((field) => theirs.includes(field)))
+			joined.filter((field) => mine.includes(field) || theirs.includes(field)).forEach((field) => clashing.add(field));
+	return [...clashing];
+}
+
 export type DraftProblem =
 	| "needName"
 	| "needCategory"
+	| "needMediaCategory"
 	| "needPrice"
 	| "mediaFailed"
 	| "mediaSending"
@@ -251,17 +269,18 @@ export type DraftProblem =
 	| "serveBoth"
 	| "serveOrder"
 	| "periodOrder";
+export const needsCategory = ({ isPublished, media }: Pick<ItemDraft, "isPublished" | "media">): boolean =>
+	isPublished || media.length > 0;
 export function problemsOf(draft: ItemDraft): Partial<Record<DraftField, DraftProblem>> {
 	const { serveFromMinute: from, serveUntilMinute: until, listedFrom, listedUntil } = draft;
 	const isUnsent = draft.media.some((media) => !media.input);
 	return {
 		...(isUnsent && { media: draft.media.some((media) => media.error) ? "mediaFailed" : "mediaSending" }),
 		...(draft.name.trim() === "" && { name: "needName" }),
-		// 種類は、公開する料理にだけ必要（API の検査と同じ）
-		...(draft.isPublished && !draft.dishCategory && { category: "needCategory" }),
-		...(serveChoiceOf(draft) === "both" &&
-			draft.priceAmount === null &&
-			draft.lunchPriceAmount !== null && { price: "needPrice" }),
+		// 種類は、公開する料理と、写真・動画を登録する料理に必要（API の検査と同じ。写真・動画は料理の種類ごとに保存する）
+		...(!draft.dishCategory &&
+			needsCategory(draft) && { category: draft.isPublished ? "needCategory" : "needMediaCategory" }),
+		...(lacksDinnerPrice(draft) && { price: "needPrice" }),
 		...(draft.allergenStatus === "listed" &&
 			draft.allergens.length + draft.mayContain.length === 0 && { allergy: "needAllergens" }),
 		...((from === null) !== (until === null) && { serveTime: "serveBoth" }),

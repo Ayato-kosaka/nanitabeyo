@@ -2,7 +2,7 @@
  * #2378 提供する時間帯・店内の価格・売り切れの判定。料理の編集・一覧・価格表・一括登録は、この結果だけを表示する。
  *
  * 【設計】昼と夜のどちらの価格かは priceAt、売り切れの状態は stockOf（どちらも shared/domain/menu.ts）が正本。
- * 時間帯を指定していない料理と、昼と夜の両方を指定した料理は、価格も売り切れも同じ扱いになるため、どちらも «昼と夜» とする。
+ * 終日の料理と、昼と夜の料理（間の時間帯には提供しない）は、保存する時間帯が異なり、価格と売り切れの扱いは同じ（servesBoth）。
  */
 import {
 	priceAt,
@@ -16,42 +16,58 @@ import {
 	type StockState,
 	type StorePrices,
 } from "@shared/domain/menu";
+import type { SlotChoice } from "./slots";
 
 type Served = Pick<MenuItem, "servingSlots">;
 
 // ---- 提供する時間帯 ----
 
-export const SERVE_CHOICES = ["both", "lunch", "dinner"] as const;
-export type ServeChoice = (typeof SERVE_CHOICES)[number];
-export const serveChoiceOf = ({ servingSlots }: Served): ServeChoice => {
-	const [first, ...others] = servedSlots(servingSlots);
-	return others.length > 0 ? "both" : first;
-};
-/** 選択した時間帯として保存する値。保存済みの値と同じ時間帯であれば、保存済みの値のままとする */
-export const slotsFor = (choice: ServeChoice, saved: Served): MenuItem["servingSlots"] =>
-	serveChoiceOf(saved) === choice ? saved.servingSlots : choice === "both" ? [] : [choice];
+/** 画面に並べる順。値と名前の対応は slots.ts にある */
+export const SERVE_CHOICES = ["all", "both", "lunch", "dinner"] as const satisfies readonly SlotChoice[];
+/** 昼と夜の両方に提供する料理か */
+export const servesBoth = ({ servingSlots }: Served): boolean => servedSlots(servingSlots).length === 2;
+const servesLunch = ({ servingSlots }: Served): boolean => servedSlots(servingSlots).includes("lunch");
 
 // ---- 店内の価格 ----
 
 type Priced = Served & StorePrices;
+/** 入力途中の価格。昼の価格の欄を追加した後、金額を入力するまでの状態を区別する */
+export type EnteredPrices = Priced & { hasLunchPrice: boolean };
+export const enteredPrices = (item: Priced): EnteredPrices => ({
+	servingSlots: item.servingSlots,
+	priceAmount: item.priceAmount,
+	lunchPriceAmount: item.lunchPriceAmount,
+	hasLunchPrice: item.lunchPriceAmount !== null,
+});
 /** 表示する価格。lunch は、昼と夜の両方に提供し、昼の価格を別に登録した料理だけに入る */
 export type ShownPrices = { amount: number | null; lunch: number | null };
-export function shownPrices(item: Priced): ShownPrices {
-	const choice = serveChoiceOf(item);
-	return choice === "both"
-		? { amount: item.priceAmount, lunch: item.lunchPriceAmount }
-		: { amount: priceAt(item, choice), lunch: null };
+export function shownPrices(item: Priced | EnteredPrices): ShownPrices {
+	if (servesBoth(item)) return { amount: item.priceAmount, lunch: item.lunchPriceAmount };
+	const isCleared = "hasLunchPrice" in item && item.hasLunchPrice && item.lunchPriceAmount === null;
+	if (servesLunch(item)) return { amount: isCleared ? null : priceAt(item, "lunch"), lunch: null };
+	return { amount: item.priceAmount, lunch: null };
 }
-/** shownPrices の amount を変更した後の値。昼だけの料理では、以前の昼の価格を残さない（変更した価格が使われなくなる） */
-export const withAmount = (item: Priced, priceAmount: number | null): StorePrices => ({
-	priceAmount,
-	lunchPriceAmount: serveChoiceOf(item) === "lunch" ? null : item.lunchPriceAmount,
-});
-/** 保存する値。通常の価格が無い料理には、昼の価格だけを登録できない */
-export const savedPrices = ({ priceAmount, lunchPriceAmount }: StorePrices): StorePrices =>
-	priceAmount === null
-		? { priceAmount, lunchPriceAmount: null }
-		: toStorePrices(lunchPriceAmount ?? priceAmount, priceAmount);
+/** 表示している価格（shownPrices の amount）を入力し直した値。昼だけの料理でも、別に登録した夜の価格は変えない */
+export const withAmount = (item: EnteredPrices, amount: number | null): Partial<StorePrices> =>
+	!servesBoth(item) && servesLunch(item) && item.hasLunchPrice ? { lunchPriceAmount: amount } : { priceAmount: amount };
+/** 昼の価格だけを入力し、夜の価格が無い状態。1 件の料理では登録できない（shared/contracts/menus.ts の lunch_price_alone） */
+export const lacksDinnerPrice = (item: Priced): boolean =>
+	servesBoth(item) && item.priceAmount === null && item.lunchPriceAmount !== null;
+/**
+ * 保存する値。提供する時間帯の価格は、表示している価格（shownPrices）と必ず一致する。
+ * lacksDinnerPrice の入力はそのまま返し、変更として扱う（保存の前に理由を示す）。
+ */
+export function savedPrices(item: EnteredPrices): StorePrices {
+	const { priceAmount, lunchPriceAmount } = item;
+	if (servesBoth(item))
+		return priceAmount === null
+			? { priceAmount, lunchPriceAmount }
+			: toStorePrices(lunchPriceAmount ?? priceAmount, priceAmount);
+	const { amount } = shownPrices(item);
+	// 昼の価格だけを登録することはできないため、夜の価格が無い料理では、表示している価格を登録する
+	if (amount === null || priceAmount === null) return { priceAmount: amount, lunchPriceAmount: null };
+	return toStorePrices(priceAt(item, "lunch"), priceAmount);
+}
 
 /**
  * 保存の前に、店舗の確認が必要な昼の価格。
@@ -59,11 +75,10 @@ export const savedPrices = ({ priceAmount, lunchPriceAmount }: StorePrices): Sto
  */
 export type LunchCheck = "left" | "zero";
 export function lunchCheckOf(saved: Priced | null, item: Priced): LunchCheck | null {
-	const { lunchPriceAmount } = savedPrices(item);
-	const isServed = (one: Priced) => serveChoiceOf(one) !== "dinner";
-	if (lunchPriceAmount === null || !isServed(item)) return null;
+	const { priceAmount, lunchPriceAmount } = item;
+	if (lunchPriceAmount === null || lunchPriceAmount === priceAmount || !servesLunch(item)) return null;
 	const isSame = saved?.lunchPriceAmount === lunchPriceAmount;
-	if (saved && isSame && !isServed(saved)) return "left";
+	if (saved && isSame && !servesLunch(saved)) return "left";
 	return lunchPriceAmount === 0 && !isSame ? "zero" : null;
 }
 
@@ -72,9 +87,11 @@ export function lunchCheckOf(saved: Priced | null, item: Priced): LunchCheck | n
 type Stock = Pick<MenuItem, "stock" | "soldOutSlots">;
 /** 販売状況の選択肢。lunch と dinner は、その時間帯だけの本日売り切れ */
 export type StockChoice = StockState | ServingSlot;
+/** 売り切れにする操作の選択肢。画面に並べる順 */
+export const SOLD_OUT_CHOICES = ["today", "lunch", "dinner", "until_back"] as const satisfies readonly StockChoice[];
 /** 昼だけ・夜だけは、昼と夜の両方に提供する料理だけで選択できる */
 export const stockChoicesOf = (item: Served): readonly StockChoice[] =>
-	serveChoiceOf(item) === "both" ? ["available", "today", "lunch", "dinner", "until_back"] : STOCK_STATES;
+	servesBoth(item) ? ["available", ...SOLD_OUT_CHOICES] : STOCK_STATES;
 export const stockChoiceOf = ({ stock, soldOutSlots }: Stock): StockChoice =>
 	stock === "available" ? (soldOutSlots[0] ?? stock) : stock;
 
@@ -93,13 +110,16 @@ export function stockAfter(item: Stock & Served, { state, slot }: StockStep): St
 }
 /**
  * 選択した販売状況にするための操作。
- * 1 回の操作で変更できる時間帯は 1 つのため、«昼だけ» から «夜だけ» への変更は 2 回になる。
+ * 1 回の操作で変更できる時間帯は 1 つのため、«昼だけ» から «夜だけ» への変更は 2 回になる。途中で失敗しても、売り切れの料理を
+ * 販売中と表示しないように、先に売り切れを増やし、その後にもう一方を解除する。
  */
 export function stockStepsTo(choice: StockChoice, item: Stock & Served): StockStep[] {
 	if (choice !== "lunch" && choice !== "dinner") return [{ state: choice, slot: null }];
 	const other = choice === "lunch" ? "dinner" : "lunch";
-	const steps: StockStep[] = item.soldOutSlots.includes(other) ? [{ state: "available", slot: other }] : [];
-	return steps.length > 0 && item.soldOutSlots.includes(choice) ? steps : [...steps, { state: "today", slot: choice }];
+	const mark: StockStep = { state: "today", slot: choice };
+	const release: StockStep = { state: "available", slot: other };
+	if (!item.soldOutSlots.includes(other)) return [mark];
+	return item.soldOutSlots.includes(choice) ? [release] : [mark, release];
 }
 export const stockAfterAll = (item: Stock & Served, steps: readonly StockStep[]): Stock =>
 	steps.reduce<Stock>((stock, step) => stockAfter({ ...stock, servingSlots: item.servingSlots }, step), item);

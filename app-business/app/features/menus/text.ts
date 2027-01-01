@@ -4,7 +4,7 @@ import { formatMoney } from "@shared/domain/paymentPolicy";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import { getLocale, type Translate } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDateShort, formatMinute, joinDateTime } from "../../lib/time";
+import { addDays, formatDateShort, formatMinute, joinDateTime } from "../../lib/time";
 import type { menuMessages } from "./messages";
 import { shownPrices } from "./serving";
 import { slotChoiceOf } from "./slots";
@@ -38,8 +38,19 @@ export const serveTimeText = (
 /** 店内の価格。昼の価格を別に登録した料理は、両方を並べる */
 export function pricesText(item: Parameters<typeof shownPrices>[0], t: T): string {
 	const { amount, lunch } = shownPrices(item);
-	if (amount === null) return t("noPrice");
-	return lunch === null ? money(amount) : t("priceBoth", { price: money(amount), lunch: money(lunch) });
+	const text = (value: number | null) => (value === null ? t("noPrice") : money(value));
+	return lunch === null ? text(amount) : t("priceBoth", { price: text(amount), lunch: text(lunch) });
+}
+/**
+ * 本日売り切れが販売中に戻る日。«明日» は、店舗の現地の日付で翌日に当たる場合だけ付ける。
+ * 営業日が変わる前の深夜（12/25 の 1 時。営業日は 12/24）では、戻る日は «本日» になる
+ */
+export function backDayText(serviceDate: string, nowMs: number, timeZone: string, t: T): string {
+	const day = addDays(serviceDate, 1);
+	const date = formatDateShort(day, getLocale());
+	const { serviceDate: calendarDate } = toServiceTime(new Date(nowMs), timeZone, 24);
+	if (day === calendarDate) return t("dayToday", { date });
+	return day === addDays(calendarDate, 1) ? t("dayTomorrow", { date }) : date;
 }
 /** 掲載する期間 */
 export function periodText({ listedFrom, listedUntil }: Pick<MenuItem, "listedFrom" | "listedUntil">, t: T): string {

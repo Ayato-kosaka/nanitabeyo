@@ -3,7 +3,16 @@ import type { MenuItem, MenuMedia } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
 import { applyLayout, previousValues } from "./api";
 import { DEMO_CATALOG } from "./demo";
-import { changedFields, changeOf, draftOf, emptyDraft, problemsOf, withFields, type DraftMedia } from "./itemDraft";
+import {
+	changedFields,
+	changeOf,
+	clashingFields,
+	draftOf,
+	emptyDraft,
+	problemsOf,
+	withFields,
+	type DraftMedia,
+} from "./itemDraft";
 import { stockAfter, stockAfterAll, stockChoiceOf, stockStepsTo } from "./serving";
 
 const item: MenuItem = {
@@ -43,7 +52,7 @@ describe("料理の変更", () => {
 		const after = { ...draftOf(item), allergens: ["chicken", "wheat"] as MenuItem["allergens"] };
 		expect(changedFields(draftOf(item), after)).toEqual([]);
 	});
-	it("変更した項目だけを送信する。昼と夜の価格は 1 組で送信し、価格を空欄にすると昼の価格も消す", () => {
+	it("変更した項目だけを送信する。昼と夜の価格は 1 組で送信する", () => {
 		const before = draftOf({ ...item, lunchPriceAmount: 650 });
 		const after = { ...before, priceAmount: 720, description: "  にんにく醤油  " };
 		expect(changeOf(after, changedFields(before, after))).toEqual({
@@ -51,7 +60,7 @@ describe("料理の変更", () => {
 			lunchPriceAmount: 650,
 			description: "にんにく醤油",
 		});
-		const cleared = { ...before, priceAmount: null };
+		const cleared = { ...before, priceAmount: null, lunchPriceAmount: null, hasLunchPrice: false };
 		expect(changeOf(cleared, changedFields(before, cleared))).toEqual({ priceAmount: null, lunchPriceAmount: null });
 	});
 	it("アレルギーを «使用していない» に変更した場合は、選択していた品目を残さない", () => {
@@ -68,6 +77,9 @@ describe("料理の変更", () => {
 		expect(problemsOf({ ...draft, name: "天丼", isPublished: false })).toEqual({});
 		const tendon = { ...draft, name: "天丼", dishCategory: { id: "Q1", name: "天丼" } };
 		expect(problemsOf(tendon)).toEqual({});
+		// 写真・動画は料理の種類ごとに保存するため、非公開でも種類が必要
+		const hidden = { ...draft, name: "天丼", isPublished: false, media: [media("a", { input: { id: "a" } })] };
+		expect(problemsOf(hidden)).toEqual({ category: "needMediaCategory" });
 		expect(problemsOf({ ...tendon, allergenStatus: "listed" })).toEqual({ allergy: "needAllergens" });
 		expect(problemsOf({ ...tendon, serveFromMinute: 660 })).toEqual({ serveTime: "serveBoth" });
 		expect(problemsOf({ ...tendon, serveFromMinute: 900, serveUntilMinute: 660 })).toEqual({
@@ -112,11 +124,36 @@ describe("料理の変更", () => {
 });
 
 describe("昼の価格だけの登録", () => {
-	it("昼と夜の両方に提供する料理で、通常の価格が空欄の場合だけ、理由を示す", () => {
-		const draft = { ...draftOf(item), priceAmount: null, lunchPriceAmount: 580 };
+	it("昼と夜の両方に提供する料理で、夜の価格が空欄の場合だけ、理由を示す", () => {
+		const draft = { ...draftOf(item), priceAmount: null, lunchPriceAmount: 580, hasLunchPrice: true };
 		expect(problemsOf(draft)).toMatchObject({ price: "needPrice" });
+		expect(problemsOf({ ...draft, servingSlots: ["lunch"] })).not.toHaveProperty("price");
 		expect(problemsOf({ ...draft, servingSlots: ["dinner"] })).not.toHaveProperty("price");
 		expect(problemsOf({ ...draft, priceAmount: 680 })).not.toHaveProperty("price");
+	});
+	it("価格の無い料理に昼の価格だけを入力した場合も、変更として扱う", () => {
+		const before = draftOf({ ...item, priceAmount: null, priceNote: "時価" });
+		expect(changedFields(before, { ...before, lunchPriceAmount: 580, hasLunchPrice: true })).toEqual(["price"]);
+	});
+	it("昼の価格の欄を追加しただけでは、変更として扱わない", () => {
+		const before = draftOf(item);
+		expect(changedFields(before, { ...before, hasLunchPrice: true })).toEqual([]);
+	});
+});
+
+describe("ほかの担当者の変更との重複", () => {
+	it("同じ項目を変更した場合だけ、重複とする", () => {
+		expect(clashingFields(["name", "price"], ["price", "description"])).toEqual(["price"]);
+		expect(clashingFields(["name"], ["price", "slots"])).toEqual([]);
+	});
+	it("提供する時間帯と価格は、片方ずつの変更でも、両方を重複とする", () => {
+		expect(clashingFields(["slots"], ["price"]).sort()).toEqual(["price", "slots"]);
+		expect(clashingFields(["price", "name"], ["slots", "labels"]).sort()).toEqual(["price", "slots"]);
+	});
+	it("現在の内容を残す場合は、昼の価格の欄も、残した内容に合わせる", () => {
+		const mine = { ...draftOf(item), servingSlots: ["lunch"] as const };
+		const theirs = draftOf({ ...item, lunchPriceAmount: 580 });
+		expect(withFields(mine, theirs, ["price"])).toMatchObject({ lunchPriceAmount: 580, hasLunchPrice: true });
 	});
 });
 

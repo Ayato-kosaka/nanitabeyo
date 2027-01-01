@@ -6,7 +6,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
-import { ActionBar } from "../../../features/menus/ActionBar";
 import { useMenuAccess, useMenuCatalog, useMenuEditor } from "../../../features/menus/api";
 import { CategoryField } from "../../../features/menus/CategoryField";
 import { CategoryMove } from "../../../features/menus/CategoryMove";
@@ -16,9 +15,11 @@ import { GuestPreview } from "../../../features/menus/GuestPreview";
 import {
 	changedFields,
 	changeOf,
+	clashingFields,
 	draftOf,
 	emptyDraft,
 	isSending,
+	needsCategory,
 	problemsOf,
 	withFields,
 	type DraftField,
@@ -34,7 +35,7 @@ import { lunchCheckOf } from "../../../features/menus/serving";
 import { ServingField } from "../../../features/menus/ServingField";
 import { PendingPosts, SnsPostButton } from "../../../features/menus/SnsPosts";
 import { StockField } from "../../../features/menus/StockField";
-import { countLeftPosts } from "../../../features/menus/useItemPosts";
+import { countLeftPosts, countLinkedPosts } from "../../../features/menus/useItemPosts";
 import { useWrite } from "../../../features/photos/useWrite";
 import { isApiError } from "../../../lib/api";
 import { cx } from "../../../lib/cx";
@@ -42,8 +43,8 @@ import { focusFirstInvalid } from "../../../lib/focusInvalid";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import {
+	BottomBar,
 	Button,
-	ChipGroup,
 	ConfirmDialog,
 	EmptyState,
 	ErrorState,
@@ -57,6 +58,7 @@ import {
 	showToast,
 	SkeletonRows,
 	Switch,
+	Tabs,
 } from "../../../ui";
 
 /** 料理の登録（menus/new）と編集（menus/:itemId）。同じ画面を使い、入力の順と表示を一致させる */
@@ -68,7 +70,7 @@ export default function DishScreen() {
 	const { canEdit } = useMenuAccess();
 	const { data: catalog, error, refetch } = useMenuCatalog();
 	const list = `/app/${store.id}/menus${listSearch(store.id)}`;
-	const backTo = { to: list, label: t("backToList") };
+	const backTo = { to: list, label: t("listTitle") };
 	const title = t(itemId ? "editItem" : "newItem");
 	/** 続けて登録するたびに画面を初期化する。直前の料理の設定（税・時間帯・公開の状態）は引き継ぐ */
 	const [round, setRound] = useState<{ n: number; like?: ItemDraft }>({ n: 0 });
@@ -160,8 +162,6 @@ function DishForm({
 	const [isSaving, setIsSaving] = useState(false);
 	const isLeaving = useRef(false);
 	const top = useRef<HTMLDivElement>(null);
-	/** 直前に操作した欄 */
-	const touched = useRef<Element | null>(null);
 
 	const set = (part: Partial<ItemDraft>) => setDraft((current) => ({ ...current, ...part }));
 	const unchecked = lunchCheckOf(item && before, draft);
@@ -176,7 +176,6 @@ function DishForm({
 		const problem = hasTried ? problems[field] : undefined;
 		// 送信中は誤りではないため、画面下のバーで完了を待つ
 		if (!problem || problem === "mediaSending") return null;
-		if (problem === "needLunchCheck") return t("lunchLeftBody");
 		return t(problem === "mediaFailed" ? "needMediaFailed" : problem);
 	};
 	const fields = changedFields(before, draft);
@@ -191,10 +190,6 @@ function DishForm({
 		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 		addEventListener("beforeunload", warn);
 		return () => removeEventListener("beforeunload", warn);
-	}, [isDirty]);
-	// 変更すると、画面の下に保存の操作が現れる。操作中の欄が、その下に隠れないようにする
-	useEffect(() => {
-		if (isDirty) touched.current?.scrollIntoView?.({ block: "nearest" });
 	}, [isDirty]);
 	// 続けて登録する場合は、先頭の «写真・動画» から始める
 	useEffect(() => {
@@ -247,18 +242,25 @@ function DishForm({
 		if (after === "next") onNext(draft);
 		else leave();
 	};
-	/** 種類を変更した場合は、変更前の種類に残った投稿の件数を示す */
-	const savedMessage = async (current: MenuItem, { keptPostCount = 0 }: ItemsResult) => {
-		const name = draft.name.trim();
-		const from = fields.includes("category") ? current.dishCategory : null;
-		const n = from ? await countLeftPosts(client, store.id, current, keptPostCount) : 0;
-		return from && n > 0 ? t("savedMoved", { name, n, from: from.name }) : t("saved", { name });
-	};
-	const save = async (current: MenuItem, version = lockNo.current): Promise<void> => {
-		if (fields.length > 0) {
-			const edit = { item: { ...current, lockNo: version }, set: changeOf(draft, fields) };
-			const quiet = ["EDITED_BY_OTHERS", "MENU_VIDEO_INVALID"];
-			const result = await editor.saveItems([edit], (saved) => savedMessage(current, saved), quiet);
+	/** 変更した項目を保存する。sent は送信する項目、version は変更の元になった版 */
+	const save = async (
+		current: MenuItem,
+		sent: readonly DraftField[] = fields,
+		version = lockNo.current,
+	): Promise<void> => {
+		if (sent.length > 0) {
+			const name = draft.name.trim();
+			const from = sent.includes("category") ? current.dishCategory : null;
+			const linkedBefore = from && (await countLinkedPosts(client, store.id, current));
+			/** 種類を変更した場合は、変更前の種類に残った投稿の件数を示す */
+			const messageOf = async ({ keptPostCount = 0 }: ItemsResult) => {
+				if (!from) return t("saved", { name });
+				const n = await countLeftPosts(store.id, current.id, linkedBefore, keptPostCount);
+				if (n === null) return t("savedMovedUnknown", { name });
+				return n > 0 ? t("savedMoved", { name, n, from: from.name }) : t("saved", { name });
+			};
+			const edit = { item: { ...current, lockNo: version }, set: changeOf(draft, sent) };
+			const result = await editor.saveItems([edit], messageOf, ["EDITED_BY_OTHERS", "MENU_VIDEO_INVALID"]);
 			if (!result.ok) {
 				if (!isApiError(result.error) || result.error.code !== "EDITED_BY_OTHERS")
 					return showVideoProblem(result.error);
@@ -266,9 +268,9 @@ function DishForm({
 				// 削除されていれば、一覧の読み直しで «見つかりません» の表示に変わる
 				if (!latest) return;
 				const theirs = draftOf(latest);
-				const clashing = changedFields(before, theirs).filter((field) => fields.includes(field));
+				const clashing = clashingFields(fields, changedFields(before, theirs));
 				// 別々の項目を変更しただけであれば、確認せずに両方を残す
-				if (clashing.length === 0) return save(latest, latest.lockNo);
+				if (clashing.length === 0) return save(latest, fields, latest.lockNo);
 				setConflict({ theirs, lockNo: latest.lockNo, fields: clashing });
 				document.getElementById("main")?.scrollTo({ top: 0 });
 				return;
@@ -306,7 +308,17 @@ function DishForm({
 		return status ? { ...one, video: { ...one.video!, status } } : one;
 	});
 	const shown = { ...draft, media };
-	const preview = <GuestPreview draft={shown} item={item} tax={catalog.tax} serviceDate={catalog.serviceDate} />;
+	// 以前の昼の価格を使用するかを選択するまで、見本の時間帯は変更前の内容とする
+	const isLunchLeft = lunchCheck === "left";
+	const preview = (
+		<GuestPreview
+			draft={isLunchLeft ? { ...shown, servingSlots: before.servingSlots } : shown}
+			item={item}
+			tax={catalog.tax}
+			serviceDate={catalog.serviceDate}
+			note={isLunchLeft ? t("previewLunchLeft") : undefined}
+		/>
+	);
 	const isBusy = isSaving || waiting !== null;
 	const info = (
 		<Panel title={t("info")}>
@@ -324,7 +336,7 @@ function DishForm({
 					name={draft.name}
 					value={draft.dishCategory}
 					error={errorOf("category")}
-					isRequired={draft.isPublished || posts.length > 0}
+					isRequired={needsCategory(draft) || posts.length > 0}
 					onChange={(dishCategory) => set({ dishCategory })}
 					saved={before.dishCategory}
 					effect={
@@ -334,6 +346,7 @@ function DishForm({
 								item={item}
 								from={before.dishCategory}
 								to={draft.dishCategory?.id === before.dishCategory.id ? null : draft.dishCategory}
+								sectionName={catalog.sections.find(({ id }) => id === draft.sectionId)?.name ?? null}
 							/>
 						)
 					}
@@ -345,7 +358,7 @@ function DishForm({
 		<ServingField
 			key={`serving-${resetCount}`}
 			draft={draft}
-			saved={before}
+			isSaved={item !== null}
 			tax={catalog.tax}
 			error={errorOf("price")}
 			lunchCheck={lunchCheck}
@@ -361,7 +374,12 @@ function DishForm({
 			isDemo={isDemo}
 			actions={
 				<div className="flex items-center gap-3">
-					<Switch label={t("published")} checked={draft.isPublished} onChange={(isPublished) => set({ isPublished })} />
+					<Switch
+						label={t("published")}
+						description={t(item ? "publishedHint" : "publishedHintNew")}
+						checked={draft.isPublished}
+						onChange={(isPublished) => set({ isPublished })}
+					/>
 					{item && (
 						<Menu
 							label={t("more")}
@@ -409,8 +427,6 @@ function DishForm({
 			}>
 			<div
 				ref={top}
-				onPointerDownCapture={({ target }) => (touched.current = target as Element)}
-				onFocusCapture={({ target }) => (touched.current = target)}
 				className="@container [&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+16px)] max-md:[&_*]:scroll-mb-[calc(var(--action-bar-h,72px)+72px+env(safe-area-inset-bottom))]">
 				{!catalog.canPublish && (
 					<div className="pb-4">
@@ -419,89 +435,100 @@ function DishForm({
 						</Notice>
 					</div>
 				)}
-				<div className="pb-4 @min-[800px]:hidden">
-					<ChipGroup
+				{/* 広い幅では入力と表示を並べるため、切り替えのタブを表示しない */}
+				<div className="@min-[800px]:-mt-4 @min-[800px]:[&_[role=tablist]]:hidden">
+					<Tabs
 						label={t("viewLabel")}
-						options={[
+						items={[
 							{ value: "form", label: t("tabForm") },
 							{ value: "preview", label: t("preview") },
 						]}
 						value={view}
-						onChange={setView}
-					/>
-				</div>
-				<div className="grid items-start gap-4 pb-16 @min-[800px]:grid-cols-[minmax(0,1fr)_384px]">
-					<div className={cx("flex min-w-0 flex-col gap-4", view === "preview" && "@max-[800px]:hidden")}>
-						{conflict && item && (
-							<ConflictNotice
-								fields={conflict.fields}
-								theirs={conflict.theirs}
-								mine={draft}
-								onKeepTheirs={() => {
-									// 重複していない自分の変更は残す
-									const rest = fields.filter((field) => !conflict.fields.includes(field));
-									lockNo.current = conflict.lockNo;
-									setBefore(conflict.theirs);
-									setDraft(withFields(conflict.theirs, draft, rest));
-									setConflict(null);
-								}}
-								onKeepMine={() => {
-									lockNo.current = conflict.lockNo;
-									setConflict(null);
-									setIsSaving(true);
-									void save(item, conflict.lockNo).finally(() => setIsSaving(false));
-								}}
-							/>
-						)}
-						{item && <StockField item={item} serviceDate={catalog.serviceDate} editor={editor} />}
-						<MediaField
-							media={media}
-							error={errorOf("media")}
-							onChange={(update) => setDraft((current) => ({ ...current, media: update(current.media) }))}
-							snsButton={
-								<SnsPostButton
-									onAdd={(post) => setPosts((current) => [...current.filter(({ url }) => url !== post.url), post])}
+						onChange={setView}>
+						<div className="grid items-start gap-4 pb-16 @min-[800px]:grid-cols-[minmax(0,1fr)_400px]">
+							<div className={cx("flex min-w-0 flex-col gap-4", view === "preview" && "@max-[800px]:hidden")}>
+								{conflict && item && (
+									<ConflictNotice
+										fields={conflict.fields}
+										theirs={conflict.theirs}
+										mine={draft}
+										onKeepTheirs={() => {
+											// 重複していない自分の変更は残す
+											const rest = fields.filter((field) => !conflict.fields.includes(field));
+											lockNo.current = conflict.lockNo;
+											setBefore(conflict.theirs);
+											setDraft(withFields(conflict.theirs, draft, rest));
+											setConflict(null);
+										}}
+										onKeepMine={() => {
+											lockNo.current = conflict.lockNo;
+											setConflict(null);
+											setIsSaving(true);
+											// 1 組の項目は、自分が変更していない側も、表示している値で保存する
+											const sent = [...new Set([...fields, ...conflict.fields])];
+											void save(item, sent, conflict.lockNo).finally(() => setIsSaving(false));
+										}}
+									/>
+								)}
+								{item && (
+									<StockField
+										item={item}
+										servingSlots={draft.servingSlots}
+										serviceDate={catalog.serviceDate}
+										editor={editor}
+									/>
+								)}
+								<MediaField
+									media={media}
+									error={errorOf("media")}
+									onChange={(update) => setDraft((current) => ({ ...current, media: update(current.media) }))}
+									snsButton={
+										<SnsPostButton
+											onAdd={(post) => setPosts((current) => [...current.filter(({ url }) => url !== post.url), post])}
+										/>
+									}
+									sns={
+										<PendingPosts
+											posts={posts}
+											onRemove={(url) => setPosts((current) => current.filter((post) => post.url !== url))}
+										/>
+									}
 								/>
-							}
-							sns={
-								<PendingPosts
-									posts={posts}
-									onRemove={(url) => setPosts((current) => current.filter((post) => post.url !== url))}
+								{info}
+								{serving}
+								<DishDetails
+									draft={draft}
+									item={item}
+									sections={catalog.sections}
+									serviceDate={catalog.serviceDate}
+									errorOf={errorOf}
+									onChange={set}
 								/>
-							}
-						/>
-						{/* 登録は料理名から、編集は変更することの多い価格から始める。編集する料理の名称は、画面の題の行にある */}
-						{!item && info}
-						{serving}
-						{item && info}
-						<DishDetails
-							draft={draft}
-							item={item}
-							sections={catalog.sections}
-							serviceDate={catalog.serviceDate}
-							errorOf={errorOf}
-							onChange={set}
-						/>
-						{item && <ItemPosts item={item} categoryId={draft.dishCategory?.id ?? null} />}
-					</div>
-					<div
-						className={cx("min-w-0 @min-[800px]:sticky @min-[800px]:top-4", view === "form" && "@max-[800px]:hidden")}>
-						{preview}
-					</div>
+								{item && <ItemPosts item={item} categoryId={draft.dishCategory?.id ?? null} />}
+							</div>
+							<div
+								className={cx(
+									"min-w-0 @min-[800px]:sticky @min-[800px]:top-4",
+									view === "form" && "@max-[800px]:hidden",
+								)}>
+								{preview}
+							</div>
+						</div>
+					</Tabs>
 				</div>
 			</div>
-			{(!item || isDirty) && (
-				<ActionBar className="flex-wrap items-center justify-end gap-2">
-					{waiting && (
-						<p role="status" className="flex-1 text-note text-ink-2 max-md:basis-full">
-							{t("waitMedia")}
-						</p>
-					)}
-					{waiting ? (
-						<Button variant="quiet" onClick={() => setWaiting(null)}>
-							{t("waitStop")}
-						</Button>
-					) : item ? (
+			<BottomBar className="flex-wrap items-center justify-end gap-2">
+				{(waiting || item) && (
+					<p role="status" className={cx("min-w-0 flex-1 text-note text-ink-2", waiting && "max-md:basis-full")}>
+						{t(waiting ? "waitMedia" : isDirty ? "hasChanges" : "noChanges")}
+					</p>
+				)}
+				{waiting ? (
+					<Button variant="quiet" onClick={() => setWaiting(null)}>
+						{t("waitStop")}
+					</Button>
+				) : item ? (
+					isDirty && (
 						<Button
 							variant="quiet"
 							onClick={() => {
@@ -513,16 +540,23 @@ function DishForm({
 							}}>
 							{t("discardChanges")}
 						</Button>
-					) : (
-						<Button isBusy={isBusy} onClick={() => submit("next")}>
-							{t("registerNext")}
-						</Button>
-					)}
-					<Button variant="primary" isBusy={isBusy} onClick={() => submit("leave")}>
-						{t(item ? "save" : "register")}
+					)
+				) : (
+					<Button isBusy={isBusy} onClick={() => submit("next")}>
+						{t("registerNext")}
 					</Button>
-				</ActionBar>
-			)}
+				)}
+				<Button
+					variant="primary"
+					isBusy={isBusy}
+					disabledReason={item && !isDirty ? t("noChanges") : null}
+					hideReason
+					// 押せないときの枠線と同じ幅を取り、変更の有無でボタンの大きさが変わらないようにする
+					className="border border-transparent"
+					onClick={() => submit("leave")}>
+					{t(item ? "save" : "register")}
+				</Button>
+			</BottomBar>
 			<ConfirmDialog
 				isOpen={blocker.state === "blocked"}
 				onClose={() => blocker.reset?.()}

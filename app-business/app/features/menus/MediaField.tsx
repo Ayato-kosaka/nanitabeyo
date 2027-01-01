@@ -113,7 +113,7 @@ export function MediaField({
 								// 狭い幅では、登録済みの写真の下に追加のボタンだけを置く
 								media.length === 0
 									? "min-h-[132px] border px-3 py-4 @min-[560px]:min-h-[208px]"
-									: "@max-[560px]:items-stretch @max-[560px]:[&_button]:flex-1 @max-[560px]:[&_svg]:hidden",
+									: "@max-[560px]:items-stretch @max-[560px]:[&_button]:flex-1 @max-[560px]:[&>svg]:hidden",
 								isOver ? "bg-surface-3" : media.length === 0 ? "bg-surface-2" : "@min-[560px]:bg-surface-2",
 							)}>
 							{isFull ? (
@@ -278,6 +278,7 @@ function Tile({
 					<img
 						src={src}
 						alt=""
+						data-media="dish"
 						draggable={false}
 						onError={() => setBrokenSrc(src)}
 						style={!media.url && source ? { objectPosition: `${source.focal.x}% ${source.focal.y}%` } : undefined}

@@ -46,12 +46,15 @@ export function GuestPreview({
 	item,
 	tax,
 	serviceDate,
+	note,
 }: {
 	draft: ItemDraft;
 	/** 登録済みの料理。登録前は null */
 	item: MenuItem | null;
 	tax: TaxToday;
 	serviceDate: string;
+	/** 見本に反映していない入力の説明 */
+	note?: string;
 }) {
 	const t = useT(menuMessages);
 	const { store } = useStore();
@@ -64,7 +67,7 @@ export function GuestPreview({
 	const current = media[Math.min(index, media.length - 1)];
 	const listing = listingOf(draft, serviceDate);
 	const date = (value: string | null) => (value ? formatDateShort(value, getLocale()) : "");
-	const notice = {
+	const listingNote = {
 		listed: null,
 		unpublished: t("previewUnpublished"),
 		upcoming: t("previewUpcoming", { date: date(draft.listedFrom) }),
@@ -73,7 +76,6 @@ export function GuestPreview({
 	return (
 		<Panel
 			title={t("preview")}
-			description={t("previewHint")}
 			aside={
 				languages.length > 0 && (
 					<Select
@@ -86,7 +88,16 @@ export function GuestPreview({
 				)
 			}>
 			<div className="flex flex-col gap-3">
-				{notice && <p className="rounded-m bg-surface-2 px-3 py-2 text-note text-ink-2">{notice}</p>}
+				<p className="text-note text-ink-3">{t("previewHint")}</p>
+				{[listingNote, note].map(
+					(text) =>
+						text && (
+							<p key={text} className="rounded-m bg-surface-2 px-3 py-2 text-note text-ink-2">
+								{text}
+							</p>
+						),
+				)}
+				{media.length === 0 && <p className="text-note text-ink-3">{t("previewNoMedia")}</p>}
 				<div className="flex items-start gap-4">
 					<figure className="flex w-[34%] max-w-36 shrink-0 flex-col gap-1.5">
 						<figcaption className="text-sub font-semibold text-ink-3">
@@ -102,9 +113,9 @@ export function GuestPreview({
 										{text}
 									</span>
 								))}
+								<SoldOutText dish={dish} className="text-danger" />
 							</div>
 						)}
-						{media.length === 0 && <p className="text-sub text-ink-3">{t("previewNoMedia")}</p>}
 					</figure>
 					<figure className="flex min-w-0 flex-1 flex-col gap-1.5">
 						<figcaption className="text-sub font-semibold text-ink-3">{t("previewPlayer")}</figcaption>
@@ -136,6 +147,14 @@ export function GuestPreview({
 	);
 }
 
+/** 売り切れの表示。昼だけ・夜だけの売り切れは、その時間帯を示す */
+function SoldOutText({ dish, className }: { dish: GuestDish; className: string }) {
+	const t = useT(menuMessages);
+	const [slot] = dish.soldOutSlots;
+	if (!dish.isSoldOut && !slot) return null;
+	return <span className={className}>{t(dish.isSoldOut ? "previewSoldOut" : `previewSoldOut_${slot}`)}</span>;
+}
+
 const srcOf = (media: DraftMedia) => media.url ?? media.source?.url;
 
 /** 一覧の 1 枚。文字は写真の下端だけに置く */
@@ -143,7 +162,8 @@ function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }
 	const t = useT(menuMessages);
 	const [cover] = media;
 	const slot = slotChoiceOf(dish.servingSlots);
-	const [soldOutSlot] = dish.soldOutSlots;
+	// 昼と夜の価格を並べる料理では、価格の前に時間帯の名前があるため、時間帯だけの表示を重ねない
+	const hasSlot = slot !== "all" && dish.price.lunch === null;
 	return (
 		<div className={cx(GUEST_COLORS, "@container relative aspect-9/16 overflow-hidden rounded-s bg-surface-3")}>
 			<Picture media={cover} />
@@ -162,9 +182,9 @@ function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }
 				<div className="flex flex-col leading-snug font-bold">
 					<span className="line-clamp-2 [overflow-wrap:anywhere]">{dish.name || t("previewName")}</span>
 					<span className="flex flex-wrap items-center gap-x-[0.4em] tabular-nums">
-						{slot !== "all" && (
+						{hasSlot && (
 							<span className="rounded-s bg-surface px-[0.4em] text-[length:9cqw] text-ink [text-shadow:none]">
-								{t(`slot_${slot}`)}
+								{t(`serve_${slot}`)}
 							</span>
 						)}
 						{priceTexts(dish.price, t).map((text) => (
@@ -173,9 +193,7 @@ function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }
 							</span>
 						))}
 					</span>
-					{!dish.isSoldOut && soldOutSlot && (
-						<span className="text-[length:9cqw]">{t(`previewSoldOut_${soldOutSlot}`)}</span>
-					)}
+					{!dish.isSoldOut && <SoldOutText dish={dish} className="text-[length:9cqw]" />}
 				</div>
 			</div>
 			{dish.isSoldOut && (
@@ -194,6 +212,7 @@ function Picture({ media }: { media: DraftMedia }) {
 		<img
 			src={src}
 			alt=""
+			data-media="dish"
 			style={
 				!media.url && media.source ? { objectPosition: `${media.source.focal.x}% ${media.source.focal.y}%` } : undefined
 			}
@@ -263,14 +282,13 @@ function Player({
 							{dish.name || t("previewName")}
 						</p>
 						<p className="pt-[1cqw] font-bold tabular-nums">
-							{priceTexts(dish.price, t).map((text, index, { length }) => (
+							{priceTexts(dish.price, t).map((text) => (
 								<span key={text} className="block text-[length:5.4cqw]">
 									{text}
-									{index === length - 1 && dish.price.amount !== null && (
-										<span className="text-[length:4cqw]">{t("previewTaxIncluded")}</span>
-									)}
+									{dish.price.amount !== null && <span className="text-[length:4cqw]">{t("previewTaxIncluded")}</span>}
 								</span>
 							))}
+							<SoldOutText dish={dish} className="block text-[length:5cqw]" />
 						</p>
 					</div>
 					<div className="flex shrink-0 flex-col items-center gap-[4cqw]">
