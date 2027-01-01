@@ -69,13 +69,15 @@ export function ItemPosts({
 						hint={linked.some(({ linkedBy }) => linkedBy === "author") ? t("postByAuthorHint") : undefined}
 						empty={t("postsLinkedEmpty")}>
 						{linked.map((post, index) => (
-							<Post key={post.id} post={post}>
-								{post.linkedBy === "author" ? (
-									<span>
-										<Badge>{t("postByAuthor")}</Badge>
-									</span>
-								) : post.isAddedByStore ? (
+							<Post
+								key={post.id}
+								post={post}
+								origin={
+									post.linkedBy === "author" ? "postByAuthor" : post.isAddedByStore ? undefined : "postLinkedByStore"
+								}>
+								{post.linkedBy === "author" ? null : post.isAddedByStore ? (
 									<Button
+										className={POST_BUTTON}
 										aria-label={t("postRemoveN", { n: index + 1 })}
 										isBusy={busyId === post.id}
 										onClick={() => busyId === null && setRemoving(post)}>
@@ -83,6 +85,7 @@ export function ItemPosts({
 									</Button>
 								) : (
 									<Button
+										className={POST_BUTTON}
 										aria-label={t("postUnlinkN", { n: index + 1 })}
 										isBusy={busyId === post.id}
 										onClick={() => busyId === null && void change(post, false)}>
@@ -102,6 +105,7 @@ export function ItemPosts({
 							candidates.map((post, index) => (
 								<Post key={post.id} post={post}>
 									<Button
+										className={POST_BUTTON}
 										aria-label={t("postLinkN", { n: index + 1 })}
 										isBusy={busyId === post.id}
 										onClick={() => busyId === null && void change(post, true)}>
@@ -133,6 +137,9 @@ export function ItemPosts({
 	);
 }
 
+/** 投稿ごとに区分や状態の行数が異なっても、操作を同じ高さに並べる */
+const POST_BUTTON = "mt-auto px-2!";
+
 function Group({
 	title,
 	count,
@@ -154,7 +161,7 @@ function Group({
 			</h3>
 			{hint && <p className="text-note text-ink-3">{hint}</p>}
 			{children && children.length > 0 ? (
-				<ul className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-3">{children}</ul>
+				<ul className="grid grid-cols-[repeat(auto-fill,minmax(144px,1fr))] gap-3">{children}</ul>
 			) : (
 				<p className="text-note text-ink-3">{empty}</p>
 			)}
@@ -162,7 +169,16 @@ function Group({
 	);
 }
 
-function Post({ post, children }: { post: ItemPost; children: React.ReactNode }) {
+function Post({
+	post,
+	origin,
+	children,
+}: {
+	post: ItemPost;
+	/** 関連付けた投稿の区分。店舗が追加した投稿は、投稿の情報から示す */
+	origin?: "postByAuthor" | "postLinkedByStore";
+	children: React.ReactNode;
+}) {
 	const t = useT(menuMessages);
 	const text = useT(videoMessages);
 	const when = useWhen();
@@ -180,8 +196,9 @@ function Post({ post, children }: { post: ItemPost; children: React.ReactNode })
 				<span>{post.provider ? text(`provider_${post.provider}`) : t("postInApp")}</span>
 				<span className="tabular-nums">{when(post.addedMs)}</span>
 			</span>
-			{(post.isAddedByStore || post.playback === "not_playable") && (
+			{(origin || post.isAddedByStore || post.playback === "not_playable") && (
 				<span className="flex flex-wrap gap-1">
+					{origin && <Badge>{t(origin)}</Badge>}
 					{post.isAddedByStore && <Badge>{t("postByStore")}</Badge>}
 					{post.playback === "not_playable" && <Badge tone="danger">{text("notPlayable")}</Badge>}
 				</span>

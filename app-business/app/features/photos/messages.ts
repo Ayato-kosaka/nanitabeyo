@@ -24,7 +24,7 @@ export const failureMessages = defineMessages(
 		unknown: "保存できませんでした。再度お試しください",
 		nextOffline: "インターネットへの接続を確認して、再度お試しください",
 		nextRetry: "しばらくしてから、再度お試しください",
-		failedThen: "{failed}{next}",
+		failedThen: "{failed}{next}。",
 	},
 	{
 		unreadable: "This image couldn't be opened. Choose a JPEG or PNG",
@@ -48,7 +48,7 @@ export const failureMessages = defineMessages(
 		unknown: "Couldn't save. Please try again",
 		nextOffline: "Check your internet connection and try again",
 		nextRetry: "Please try again shortly",
-		failedThen: "{failed} {next}",
+		failedThen: "{failed} {next}.",
 	},
 );
 

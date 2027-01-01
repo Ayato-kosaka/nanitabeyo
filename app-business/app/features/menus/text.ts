@@ -110,7 +110,7 @@ export function stockResultText(
 }
 
 /**
- * 保存すると、お客様への表示から無くなるもの・変わるものの 1 文。該当が無い場合は null。幅 390 の帯の 1 行に収める。
+ * 保存すると、お客様への表示から無くなるもの・変わるものの 1 文。該当が無い場合は null。幅 390 の帯では、価格の削除が重なる場合だけ 2 行になる。
  * 公開の状態が変わる場合は先に示す（影響が最も大きい）。isListed は保存した後にお客様に表示されるか
  */
 export function saveEffectText(
@@ -119,25 +119,29 @@ export function saveEffectText(
 	t: T,
 ): string | null {
 	if (effect?.kind === "erased")
-		return t(listing ? `effect_erased_${listing}` : "effect_erased", erasedNames(effect, t));
+		return t(listing ? `effect_erased_${listing}` : "effect_erased", { list: erasedPrices(effect, t) });
 	if (listing) return t(`effect_${listing}`);
 	return effect && isListed ? t("effect_limited", { slot: t(`serve_${effect.slot}`) }) : null;
 }
-/** 削除される価格。list は金額を含む名前、name は名前だけ */
-function erasedNames({ lunch, price }: Extract<SaveEffect, { kind: "erased" }>, t: T): { list: string; name: string } {
-	if (lunch !== null && price !== null) return { list: t("bothPrices"), name: t("price") };
-	const name = t(lunch === null ? "price" : "priceLunch");
-	return { list: t("namedPrice", { name, price: money(lunch ?? price ?? 0) }), name };
+/** 削除される価格の名前と金額。元の値が残らないため、金額を省略しない */
+function erasedPrices({ lunch, price }: Extract<SaveEffect, { kind: "erased" }>, t: T): string {
+	const named = (name: "price" | "priceLunch" | "priceDinner", amount: number) =>
+		t("namedPrice", { name: t(name), price: money(amount) });
+	return [
+		...(lunch === null ? [] : [named("priceLunch", lunch)]),
+		...(price === null ? [] : [named(lunch === null ? "price" : "priceDinner", price)]),
+	].join(t("moveAnd"));
 }
 
-/** 変更した項目を画面に示す名前と順。狭い幅では後ろの名前を件数にまとめるため、お客様への影響が大きい項目を先に置く */
+/** 変更した項目を画面に示す名前と順。画面の上からの順と同じにし、変更した欄を探しやすくする */
 const FIELD_LABELS = {
-	published: "publishSetting",
-	price: "price",
-	slots: "servingSlots",
 	media: "media",
+	posts: "snsPosts",
+	published: "publishSetting",
 	name: "name",
 	category: "category",
+	slots: "servingSlots",
+	price: "price",
 	priceTax: "priceTax",
 	priceNote: "priceNote",
 	description: "description",
@@ -152,7 +156,6 @@ const FIELD_LABELS = {
 	labels: "labels",
 	signature: "signature",
 	languages: "languages",
-	posts: "snsPosts",
 } as const satisfies Record<DraftField | "posts", keyof (typeof menuMessages)["ja"]>;
 /** 保存していない項目の名前（SaveStatus）。prices は変更した価格の名前 */
 export const unsavedNames = (

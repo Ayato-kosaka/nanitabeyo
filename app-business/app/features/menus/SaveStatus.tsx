@@ -32,8 +32,8 @@ export function SaveStatus({ busy, notice, names }: Unsaved & { /** 保存の途
 				<>
 					{notice && (
 						<p className={cx(LINE, "font-semibold", notice.isFailure ? "text-danger" : "text-ink")}>
-							{/* 2 行になる場合は、読点で折り返す */}
-							{notice.text.split(/(?<=、)/).map((part) => (
+							{/* 2 行になる場合は、読点か、並べた価格の間で折り返す */}
+							{notice.text.split(/(?<=、|）と)/).map((part) => (
 								<span key={part} className="inline-block">
 									{part}
 								</span>

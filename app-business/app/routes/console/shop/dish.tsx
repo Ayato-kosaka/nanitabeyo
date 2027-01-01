@@ -746,7 +746,7 @@ function DishForm({
 					setLeaving(null);
 					if (leaving) void leaveBy[leaving]();
 				}}
-				title={t("unsavedTitle")}
+				title={leaving === "remove" ? t("removeUnsavedTitle", { name: item?.name ?? "" }) : t("unsavedTitle")}
 				body={t(leaving === "copy" ? "copyUnsavedBody" : "removeUnsavedBody")}
 				confirmLabel={t(leaving === "copy" ? "copyAnyway" : "removeAnyway")}
 				cancelLabel={t("stay")}
