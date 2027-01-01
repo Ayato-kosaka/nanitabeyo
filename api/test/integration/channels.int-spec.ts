@@ -13,6 +13,7 @@ import { ChannelInboundService } from '../../src/v1/business/channels/channel-in
 import { ChannelLinks } from '../../src/v1/business/channels/channel-links.service';
 import { ChannelNotices } from '../../src/v1/business/channels/channel-notices.service';
 import { ChannelOutboundService } from '../../src/v1/business/channels/channel-outbound.service';
+import { PracticeSiteAdapter } from '../../src/v1/mock/site-controller/practice-site.adapter';
 import { startTestApi, type TestApi } from './support/api';
 import {
   createTestStore,
@@ -798,6 +799,58 @@ describe('店の修正とサイトの変更が重なる', () => {
     });
     expect(await results()).toEqual(['processed', 'processed']);
     expect(await inboxOf('channel_rejected')).toEqual([]);
+  });
+
+  describe('取り込み待ちの通知がある間に、店の変更をサイトへ送る', () => {
+    const send = async () => {
+      await api.db
+        .$executeRaw`UPDATE booking.outbox SET next_attempt_at = now() WHERE status = 'pending' AND topic = 'channel.status' AND store_id = ${store.storeId}::uuid`;
+      await api.get(OutboxDispatcher).drain();
+    };
+    const spyOnSent = () => {
+      const push = jest.spyOn(api.get(PracticeSiteAdapter), 'pushStatus');
+      return () =>
+        push.mock.calls.map(([, { status, startMs, partySize }]) => ({
+          status,
+          startMs,
+          partySize,
+        }));
+    };
+    beforeEach(async () => {
+      await receive({ version: 1, adults: 2 });
+      await receiveAndStop({ version: 2, adults: 4 });
+    });
+
+    it('先に通知を台帳に入れ、変更前の人数を送らない', async () => {
+      const sent = spyOnSent();
+      await correct({ startMs: store.at(19) });
+      await send();
+      expect(sent()).toEqual([
+        { status: 'confirmed', startMs: store.at(19), partySize: 4 },
+      ]);
+    });
+
+    it('台帳に入らない間は送らず、入った後に送る', async () => {
+      const sent = spyOnSent();
+      await correct({ startMs: store.at(19) });
+      jest.spyOn(inbound, 'process').mockRejectedValueOnce(new Error('crash'));
+      await send();
+      expect(sent()).toEqual([]);
+      // サイトとは通信していない。«つながっていません» にしない
+      expect(await overview()).toMatchObject({ status: 'active' });
+      await settle();
+      expect(sent()).toEqual([
+        { status: 'confirmed', startMs: store.at(19), partySize: 4 },
+      ]);
+    });
+
+    it('店の取り消しは、通知が台帳に入らなくても伝える', async () => {
+      const sent = spyOnSent();
+      await press('cancel');
+      jest.spyOn(inbound, 'process').mockRejectedValue(new Error('crash'));
+      await send();
+      expect(sent()).toMatchObject([{ status: 'cancelled' }]);
+    });
   });
 
   it('来店なしの予約に届いた変更は «取り込み済み» にせず、受信箱に 1 回だけ出す', async () => {

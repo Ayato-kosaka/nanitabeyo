@@ -14,6 +14,7 @@ import {
   type OutboxMessage,
   OutboxRegistry,
 } from '../../../core/ledger';
+import { ChannelInboundService } from './channel-inbound.service';
 import { ChannelLinks, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
 import { closedInventory, inventoryOf } from './inventory';
@@ -45,6 +46,7 @@ export class ChannelOutboundService implements OnModuleInit {
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly links: ChannelLinks,
+    private readonly inbound: ChannelInboundService,
     private readonly ledger: LedgerRepository,
     private readonly outbox: OutboxRegistry,
     private readonly dispatcher: OutboxDispatcher,
@@ -58,11 +60,12 @@ export class ChannelOutboundService implements OnModuleInit {
         this.pushInventory(row, String(message.payload.date)),
       ),
     );
-    this.outbox.handle(STATUS, (message) =>
-      this.track(message, (row) =>
-        this.pushStatus(row, String(message.payload.reservationId)),
-      ),
-    );
+    this.outbox.handle(STATUS, async (message) => {
+      const reservationId = String(message.payload.reservationId);
+      // サイトとの通信ではないので、失敗しても «つながっていません» にしない。待ち行列が後でやり直す
+      await this.catchUp(message, reservationId);
+      await this.track(message, (row) => this.pushStatus(row, reservationId));
+    });
     // 営業時間と休業日は台帳の操作ではない。直した時点で売れる席を数え直して送る
     this.outbox.handle(STORE_INFO, (message) =>
       this.track(message, (row) => this.pushInventory(row, ALL_DAYS)),
@@ -307,6 +310,20 @@ export class ChannelOutboundService implements OnModuleInit {
     );
   }
 
+  /** サイトの変更が台帳に入る前に送ると、変更前の日時・人数でサイトを上書きする。先に台帳へ入れる */
+  private async catchUp(
+    { connectionId }: OutboxMessage,
+    reservationId: string,
+  ): Promise<void> {
+    const target = await this.transaction.db.reservations.findUnique({
+      where: { id: reservationId },
+      select: { external_id: true, status: true },
+    });
+    // 取り消しは、日時・人数によらず伝える
+    if (!connectionId || !target?.external_id || isOver(target.status)) return;
+    await this.inbound.catchUp(connectionId, target.external_id);
+  }
+
   private async pushStatus(
     row: channel_connections,
     reservationId: string,
@@ -329,6 +346,9 @@ export class ChannelOutboundService implements OnModuleInit {
   }
 }
 
+/** 台帳でもう来ないことになっている予約 */
+export const isOver = (status: string) =>
+  status === 'cancelled' || status === 'deleted';
 const inventoryFor = (connectionId: string, date: string): OutboxEntry => ({
   topic: INVENTORY,
   connectionId,

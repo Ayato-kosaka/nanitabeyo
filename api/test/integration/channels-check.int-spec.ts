@@ -88,6 +88,15 @@ const submit = async (command: Parameters<TestStore['mutation']>[0]) => {
   );
   expect(reply.data.results[0].reason).toBeNull();
 };
+/** サイトへ送る控えが失われた */
+const forgetStatuses = () =>
+  api.db
+    .$executeRaw`DELETE FROM booking.outbox WHERE store_id = ${store.storeId}::uuid AND topic = 'channel.status'`;
+const cancelWithoutTelling = async (id: string) => {
+  await submit({ type: 'reservation.action', id, action: 'cancel' });
+  await forgetStatuses();
+  await age();
+};
 /** 照合は «いま動いたばかり» の予約を比べない。少し前に動いたことにする */
 const age = () =>
   api.db
@@ -139,9 +148,7 @@ describe('予約の照合', () => {
     // まだ送る前の変更は、不一致に数えない
     await age();
     expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
-    // 送る控えが失われた
-    await api.db
-      .$executeRaw`DELETE FROM booking.outbox WHERE store_id = ${store.storeId}::uuid AND topic = 'channel.status'`;
+    await forgetStatuses();
     expect(await check()).toMatchObject({ resent: 1, mismatchCount: 0 });
     await settle();
     expect(await check()).toMatchObject({
@@ -221,6 +228,106 @@ describe('予約の照合', () => {
     expect(await reservations()).toMatchObject([{ partySize: 4 }]);
     await age();
     expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
+  });
+
+  describe('再試行が終わっても、台帳に入らなかった通知が残っている', () => {
+    let booking: Awaited<ReturnType<typeof book>>;
+    beforeEach(async () => {
+      booking = await book();
+      const stop = jest
+        .spyOn(api.get(ChannelInboundService), 'process')
+        .mockRejectedValueOnce(new Error('crash'));
+      await store.staff.call('post', store.path('/channels/practice-site'), {
+        type: 'change',
+        externalId: booking.externalId,
+        partySize: 4,
+      });
+      stop.mockRestore();
+      await api.db.$executeRaw`
+        UPDATE booking.outbox SET status = 'failed', attempts = 10
+        WHERE store_id = ${store.storeId}::uuid AND topic = 'channel.inbound' AND payload->>'id' IN (
+          SELECT id::text FROM booking.inbound_events WHERE status = 'received')`;
+      await age();
+    });
+
+    it('サイトへ送り直さず、受信箱に 1 件だけ出す', async () => {
+      const found = {
+        resent: 0,
+        mismatchCount: 1,
+        mismatches: [{ externalId: booking.externalId, partySize: 4 }],
+      };
+      expect(await check()).toMatchObject(found);
+      await settle();
+      expect(await check()).toMatchObject(found);
+      expect(await inboxOf('channel_mismatch')).toMatchObject([
+        { status: 'open' },
+      ]);
+      // 店の人が台帳を直すと、知らせは閉じる
+      await submit({
+        type: 'reservation.update',
+        id: booking.reservationId!,
+        changes: { partySize: 4 },
+        override: 'サイトの管理画面で確かめた',
+      });
+      await settle();
+      await age();
+      expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
+      expect(await inboxOf('channel_mismatch')).toMatchObject([
+        { status: 'done' },
+      ]);
+    });
+
+    it('店の変更の送信が待っている間も、知らせを閉じない', async () => {
+      expect(await check()).toMatchObject({ mismatchCount: 1 });
+      const stop = jest
+        .spyOn(api.get(ChannelInboundService), 'process')
+        .mockRejectedValue(new Error('crash'));
+      await submit({
+        type: 'reservation.update',
+        id: booking.reservationId!,
+        changes: { startMs: store.at(19) },
+        override: '電話で聞いた',
+      });
+      await settle();
+      await age();
+      expect(await check()).toMatchObject({ resent: 0, mismatchCount: 1 });
+      expect(await inboxOf('channel_mismatch')).toMatchObject([
+        { status: 'open' },
+      ]);
+      // 通知が入るようになれば、両方の変更がサイトにも台帳にも残る
+      stop.mockRestore();
+      await settle();
+      await age();
+      expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
+      expect(await reservations()).toMatchObject([
+        { startMs: store.at(19), partySize: 4 },
+      ]);
+    });
+
+    it('店の取り消しがサイトに伝わっていなければ、いつもどおり送り直す', async () => {
+      await cancelWithoutTelling(booking.reservationId!);
+      expect(await check()).toMatchObject({ resent: 1, mismatchCount: 0 });
+      await settle();
+      expect(await check()).toMatchObject({ siteCount: 0, mismatchCount: 0 });
+    });
+
+    it('新しい通知が入った後の食い違いは、いつもどおり見つける', async () => {
+      await act({
+        type: 'change',
+        externalId: booking.externalId,
+        partySize: 3,
+      });
+      expect(await reservations()).toMatchObject([{ partySize: 3 }]);
+      await submit({
+        type: 'reservation.update',
+        id: booking.reservationId!,
+        changes: { partySize: 1 },
+        override: '電話で聞いた',
+      });
+      await forgetStatuses();
+      await age();
+      expect(await check()).toMatchObject({ resent: 1, mismatchCount: 0 });
+    });
   });
 
   it('前のシステムから移した予約は、サイトに無くても不一致に数えない', async () => {

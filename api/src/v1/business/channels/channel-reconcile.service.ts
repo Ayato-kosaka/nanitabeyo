@@ -8,15 +8,12 @@ import type { ReservationStatus } from '@shared/domain/reservationStatus';
 import type { channel_connections } from '../../../../../shared/prisma/client';
 import { BusinessTransaction } from '../../../core/business';
 import { AppLoggerService } from '../../../core/logger/logger.service';
-import { ChannelInboundService } from './channel-inbound.service';
+import { ChannelInboundService, INBOUND } from './channel-inbound.service';
 import { ChannelLinks, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
-import { ChannelOutboundService } from './channel-outbound.service';
+import { ChannelOutboundService, isOver } from './channel-outbound.service';
 
 const SHOWN = 20;
-/** 台帳でもう来ないことになっている予約 */
-const isOver = (status: ReservationStatus) =>
-  status === 'cancelled' || status === 'deleted';
 
 type LedgerRow = {
   id: string;
@@ -26,8 +23,13 @@ type LedgerRow = {
   partySize: number;
   /** 照合を始めたあとに変わった。サイトの控えのほうが古いので、比べない */
   isFresh: boolean;
-  /** 店の変更がまだサイトへ送られていない、またはサイトの通知がまだ台帳に入っていない */
+  /** 店の変更の送信か、サイトの通知の取り込みが、まだ予定に残っている */
   isWaiting: boolean;
+  /**
+   * サイトの最後の通知が、やり直しを終えても台帳に入っていない。
+   * 店が取り消した予約は除く（取り消しは、サイトの変更を消さずに送り直せる）
+   */
+  isStuck: boolean;
 };
 /** 次の照合まで覚えておくこと。画面に出す分と同じ所に置く */
 type StoredCheck = ChannelCheck & { resentIds: readonly string[] };
@@ -38,6 +40,7 @@ type StoredCheck = ChannelCheck & { resentIds: readonly string[] };
  * 【設計】通知は失われることがあり、失われたことに気づけるのは照合だけである。
  * - サイトのほうが新しい → 届かなかった通知として、いつもの入口から取り込む
  * - 店の変更がサイトに反映されていない → 1 回だけ送り直す
+ * - 受信した通知が台帳に入らないまま終わった → 送り直すとサイトの変更を消すので、受信箱に出す
  * - それでも残った不一致だけを、受信箱に出す（自動で直ったものまで見せると、本当の不一致が埋もれる）
  */
 @Injectable()
@@ -180,9 +183,17 @@ export class ChannelReconcileService {
         EXISTS (SELECT 1 FROM booking.outbox o WHERE o.store_id = r.store_id AND o.connection_id = ${connectionId}::uuid
           AND o.topic = 'channel.status' AND o.status IN ('pending', 'sending')
           AND o.coalesce_key = r.id::text)
-        OR EXISTS (SELECT 1 FROM booking.inbound_events i WHERE i.connection_id = ${connectionId}::uuid
-          AND i.payload->>'externalId' = r.external_id AND i.status = 'received') AS "isWaiting"
+        OR coalesce(n.is_queued, false) AS "isWaiting",
+        coalesce(n.is_last_received AND NOT n.is_queued, false)
+          AND coalesce(r.cancelled_by, 'media') = 'media' AS "isStuck"
       FROM booking.reservations r
+        LEFT JOIN LATERAL (
+          SELECT (array_agg(i.status = 'received' ORDER BY (i.payload->>'revision')::bigint DESC, i.received_at DESC, i.id))[1]
+              AS is_last_received,
+            bool_or(i.status = 'received' AND EXISTS (SELECT 1 FROM booking.outbox o WHERE o.store_id = r.store_id
+              AND o.topic = ${INBOUND} AND o.status IN ('pending', 'sending') AND o.payload->>'id' = i.id::text)) AS is_queued
+          FROM booking.inbound_events i
+          WHERE i.connection_id = ${connectionId}::uuid AND i.payload->>'externalId' = r.external_id) n ON true
       WHERE r.store_id = ${storeId}::uuid AND r.source = 'site_controller' AND r.external_id IS NOT NULL
         AND (r.external_id = ANY(${site.map(({ externalId }) => externalId)})
           -- 連携より前から台帳にあった予約（前のシステムから移したもの）は、サイト側に無くて正しい
@@ -192,7 +203,7 @@ export class ChannelReconcileService {
   }
 }
 
-/** 食い違い。unsent は «店の変更がサイトに反映されていない» もので、送り直せば直る */
+/** 食い違い。unsent は «店の変更がサイトに反映されていない» もので、送り直せば直る。ほかは人が確かめる */
 function compare(
   site: readonly ChannelBooking[],
   ledger: readonly LedgerRow[],
@@ -214,7 +225,8 @@ function compare(
       if (status === 'booked') mismatches.push({ kind: 'missing', ...found });
       continue;
     }
-    if (row.isFresh || row.isWaiting) continue;
+    // 入らなかった通知がある間は、店の変更の送信も待たせている（channel-outbound の catchUp）。知らせは閉じない
+    if (row.isFresh || (row.isWaiting && !row.isStuck)) continue;
     if (status === 'cancelled') {
       if (!isOver(row.status)) mismatches.push({ kind: 'extra', ...found });
       continue;
@@ -223,7 +235,8 @@ function compare(
       !isOver(row.status) &&
       row.startMs === startMs &&
       row.partySize === partySize;
-    if (!isSame) unsent.push({ kind: 'different', ...found });
+    if (isSame) continue;
+    (row.isStuck ? mismatches : unsent).push({ kind: 'different', ...found });
   }
   const known = new Set(site.map(({ externalId }) => externalId));
   for (const row of ledger) {
