@@ -27,7 +27,9 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useDishMediaBackgroundImageResources } from "@/features/dishMedia/hooks/useDishMediaBackgroundImageResources";
+import { useLeaveWhenAllBlocked } from "@/features/dishMedia/hooks/useLeaveWhenAllBlocked";
 import { computePreloadIds } from "@/features/dishMedia/preloadWindow";
+import { shownIndexOf, withoutDeleted } from "@/features/dishMedia/shownPosts";
 import { useContentWidth } from "@/hooks/useContentWidth";
 import { useSheetBottomPadding } from "@/hooks/useSheetBottomPadding";
 import { overlayShadow } from "@/constants/Elevation";
@@ -114,24 +116,21 @@ export default function DishMediaMap({
 
 	// 画面を開いた時点の並びを固定するための state
 	// liked/unlike 等のリアルタイム反映は行わない
-	const [ids, setIds] = useState<string[]>(() => liveIds);
+	const [pinnedIds, setPinnedIds] = useState<string[]>(() => liveIds);
 	// #1629【35】固定した並びから «削除されたもの» だけ落とす。
 	// 理由と «liveIds を判定に使わない» 理由は `DishMediaFeed.tsx` の同じ箇所に書いてある
 	const deletedIds = useDishMediaEntriesStore((state) => state.deletedIds);
+	// #2403 固定した並びを縮めない理由と、位置の持ち方も `DishMediaFeed.tsx` と同じ
+	const ids = useMemo(() => withoutDeleted(pinnedIds, (id) => !!deletedIds[id]), [pinnedIds, deletedIds]);
+	useLeaveWhenAllBlocked(ids.length === 0 && pinnedIds.some((id) => deletedIds[id] === "blocked"));
 	// #1629【40】背景画像のセッションを «並びの文字列» で作らない理由は
 	// `DishMediaFeed.tsx` の同じ箇所（`idsSession`）に書いてある。両画面で同じ規則にする
 	const [idsSession, setIdsSession] = useState(0);
 	useEffect(() => {
-		if (ids.length === 0) {
-			if (liveIds.length > 0) {
-				setIds(liveIds);
-				setIdsSession((session) => session + 1);
-			}
-			return;
-		}
-		if (!ids.some((id) => deletedIds[id])) return;
-		setIds((prev) => prev.filter((id) => !deletedIds[id]));
-	}, [liveIds, ids, deletedIds]);
+		if (ids.length > 0 || liveIds.length === 0) return;
+		setPinnedIds(liveIds);
+		setIdsSession((session) => session + 1);
+	}, [liveIds, ids]);
 	/*
 	#1743 【設計】**ピンの絵は «そのカードのサムネイル» から取る。店の写真は落とし先。**
 
@@ -184,7 +183,10 @@ export default function DishMediaMap({
 		() => `${entriesKey}::${idType}::${idsSession}`,
 		[entriesKey, idType, idsSession],
 	);
-	const [currentIndex, setCurrentIndex] = useState(initialIndex);
+	const [position, setPosition] = useState(initialIndex);
+	const currentIndex = pinnedIds.length === 0 ? initialIndex : shownIndexOf(pinnedIds, position, ids);
+	// #2403 カルーセルは、途中のカードが抜けると隣のカードの位置がずれる。抜けたときと戻ったときに作り直す
+	const removedKey = pinnedIds.filter((id) => deletedIds[id]).join(",");
 
 	/*
 	#1375（全画面のクラッシュ棚卸し）**preload は «見えている周辺» だけ。**
@@ -350,10 +352,10 @@ export default function DishMediaMap({
 					},
 				});
 			}
-			setCurrentIndex(index);
+			setPosition(pinnedIds.indexOf(ids[index]));
 			onIndexChange?.(index);
 		},
-		[onIndexChange, selectionChanged, currentIndex, ids, idType, logFrontendEvent],
+		[onIndexChange, selectionChanged, currentIndex, ids, pinnedIds, idType, logFrontendEvent],
 	);
 
 	const handleMarkerPress = useCallback((index: number) => {
@@ -541,11 +543,12 @@ export default function DishMediaMap({
 				{/* #1156 carousel v5: width/height は style へ、mode/modeConfig は layout へ、
 				    containerStyle は contentContainerStyle へ移行。loop の既定が false になったため明示する。 */}
 				<Carousel
+					key={removedKey}
 					ref={carouselRef}
 					data={ids}
 					renderItem={renderCarouselItem}
 					onSnapToItem={handleIndexChange}
-					defaultIndex={initialIndex}
+					defaultIndex={currentIndex}
 					// #1729 データを複製されない件数でだけ loop する（この定数の宣言箇所に理由）
 					loop={canLoop}
 					layout={{

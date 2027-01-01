@@ -1062,6 +1062,17 @@
 			"description": "When this is off, posts marked “Sponsored” are not shown in search results or in a restaurant’s posts. The order does not change.",
 			"emptyTitle": "No posts to show",
 			"emptyDescription": "Sponsored posts are hidden by your settings. You can change this under “Device Settings” on your profile."
+		},
+		"blockedUsers": {
+			"navigationLabel": "Blocked users",
+			"pageTitle": "Blocked users",
+			"empty": "No blocked users",
+			"loadFailed": "Couldn't load blocked users",
+			"unblockButton": "Unblock",
+			"unblockTitle": "Unblock {{name}}?",
+			"unblockMessage": "You will see each other's posts, reviews and comments again.",
+			"unblockConfirm": "Unblock",
+			"unblocked": "Unblocked"
 		}
 	},
 	"Dialog": {
@@ -1810,5 +1821,54 @@
 			"invitation": "An invitation",
 			"instruction": "A request or instructions to post"
 		}
+	},
+	"ReviewComments": {
+		"title": "Comments",
+		"entry": "Comment",
+		"entryCount": "Comments ({{count}})",
+		"empty": "No comments yet",
+		"unavailable": "This comment is not available",
+		"reviewGone": "This review is no longer available",
+		"noName": "No name",
+		"store": "Restaurant",
+		"replyTo": "Reply to {{name}}",
+		"deletedReply": "Deleted reply",
+		"reply": "Reply",
+		"replyingTo": "Replying to {{name}}",
+		"placeholder": "Write a comment",
+		"send": "Send",
+		"resend": "Send again",
+		"remaining": "{{count}} characters left",
+		"over": "{{count}} characters over the limit",
+		"login": "Log in to comment",
+		"menuTitle": "Comment options",
+		"reviewMenuTitle": "Review options",
+		"delete": "Delete",
+		"deleteTitle": "Delete this comment?",
+		"deleteMessage": "This can't be undone.",
+		"deleted": "Comment deleted",
+		"errors": {
+			"loadFailed": "Couldn't load comments",
+			"sendFailed": "Couldn't send your comment. Please try again.",
+			"replyTargetGone": "Couldn't send. The comment you are replying to was deleted.",
+			"reviewGone": "Couldn't send. The review was deleted.",
+			"tooMany": "You have sent too many comments in a row. Please wait a moment and try again.",
+			"deleteFailed": "Couldn't delete the comment"
+		},
+		"accessibility": {
+			"open": "Comments on {{name}}'s review: {{count}}",
+			"more": "Options for {{name}}'s comment",
+			"moreReview": "Options for {{name}}'s review",
+			"reply": "Reply to {{name}}",
+			"cancelReply": "Cancel reply"
+		}
+	},
+	"UserBlock": {
+		"action": "Block this user",
+		"title": "Block {{name}}?",
+		"titleWithoutName": "Block this user?",
+		"message": "You will no longer see each other's posts, reviews and comments. They won't be notified. You can undo this from Profile.",
+		"confirm": "Block",
+		"done": "Blocked"
 	}
 }

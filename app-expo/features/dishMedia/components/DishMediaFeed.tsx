@@ -34,6 +34,9 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 // #1629【30】先読みの «窓» の判断はここに閉じている（テストから直接叩けるようにするため）
 import { computePreloadIds } from "@/features/dishMedia/preloadWindow";
 
+import { useLeaveWhenAllBlocked } from "@/features/dishMedia/hooks/useLeaveWhenAllBlocked";
+import { shownIndexOf, withoutDeleted } from "@/features/dishMedia/shownPosts";
+
 // --- ユーティリティ群（純粋関数） ------------------------------------------
 // インデックスを items.length の範囲内にクランプ
 const clampIndex = (index: number, length: number) => Math.min(Math.max(0, index), Math.max(0, length - 1));
@@ -129,7 +132,7 @@ export default function DishMediaFeed({
 
 	// 画面を開いた時点の並びを固定するための state
 	// liked/unlike 等のリアルタイム反映は行わない
-	const [ids, setIds] = useState<string[]>([]);
+	const [pinnedIds, setPinnedIds] = useState<string[]>([]);
 	/*
 	#1629【35】【設計】**固定した並びから «削除されたもの» だけは落とす。**
 
@@ -145,6 +148,9 @@ export default function DishMediaFeed({
 	   見るのは削除操作だけが立てる墓標（`useDishMediaEntriesStore.deletedIds`）である。
 	*/
 	const deletedIds = useDishMediaEntriesStore((state) => state.deletedIds);
+	// #2403 固定した並びは縮めない。ブロックを取り消したときに、元の位置へ戻すため
+	const ids = useMemo(() => withoutDeleted(pinnedIds, (id) => !!deletedIds[id]), [pinnedIds, deletedIds]);
+	useLeaveWhenAllBlocked(ids.length === 0 && pinnedIds.some((id) => deletedIds[id] === "blocked"));
 	/*
 	#1629【40】【設計】**背景画像の «セッション» は、並びの文字列ではなく «この画面を開いた 1 回»。**
 
@@ -165,16 +171,10 @@ export default function DishMediaFeed({
 	*/
 	const [idsSession, setIdsSession] = useState(0);
 	useEffect(() => {
-		if (ids.length === 0) {
-			if (liveIds.length > 0) {
-				setIds(liveIds);
-				setIdsSession((session) => session + 1);
-			}
-			return;
-		}
-		if (!ids.some((id) => deletedIds[id])) return;
-		setIds((prev) => prev.filter((id) => !deletedIds[id]));
-	}, [liveIds, ids, deletedIds]);
+		if (ids.length > 0 || liveIds.length === 0) return;
+		setPinnedIds(liveIds);
+		setIdsSession((session) => session + 1);
+	}, [liveIds, ids]);
 
 	// #802 【責務分離】Feed は ids とページング制御だけを担い、背景画像 preload の最小購読は hook に閉じる。
 	// #1629【40】⚠️ ここへ `ids.join(",")` を戻さないこと（上の `idsSession` の設計コメント）
@@ -197,7 +197,10 @@ export default function DishMediaFeed({
 	const clampedInitialIndex = useMemo(() => clampIndex(initialIndex, ids.length), [initialIndex, ids.length]);
 
 	// 現在の表示インデックス（状態）＋最新値ミラー用Ref（Viewabilityコールバックで参照）
-	const [currentIndex, setCurrentIndex] = useState(clampIndex(initialIndex, ids.length));
+	// #2403 固定した並びの中の位置で持つ。見ていた投稿が消えても「その次の投稿」が決まり、
+	// ブロックを取り消すと、見ていた投稿に戻る
+	const [position, setPosition] = useState(clampIndex(initialIndex, ids.length));
+	const currentIndex = shownIndexOf(pinnedIds, position, ids);
 
 	/*
 	#1641 **並びが届いた時点で `currentIndex` を `initialIndex` へ合わせる。**
@@ -218,7 +221,7 @@ export default function DishMediaFeed({
 	useEffect(() => {
 		if (idsSession === 0 || syncedSessionRef.current === idsSession) return;
 		syncedSessionRef.current = idsSession;
-		setCurrentIndex(clampedInitialIndex);
+		setPosition(clampedInitialIndex);
 	}, [idsSession, clampedInitialIndex]);
 
 	// #802 / 独立レビュー指摘（High）: preload は **currentIndex の周辺だけ**に絞る。
@@ -267,32 +270,31 @@ export default function DishMediaFeed({
 		idType,
 		sessionKey: backgroundImagesSessionKey,
 	});
-	/*
-	#1629【40】**並びが縮んだら表示位置を並びの中へ戻す。**
-
-	末尾の投稿を削除すると `ids.length` が 1 減り、`currentIndex` は viewability が
-	鳴るまで «存在しない位置» を指す。その間はどのセルも `index === currentIndex` に
-	ならないので **動画が 1 本も再生されない**（`isActive` が全部 false）。
-	先読みの窓も存在しない位置を中心に計算される（`computePreloadIds` 側でも丸めている）。
-	*/
-	useEffect(() => {
-		if (ids.length === 0) return;
-		const last = ids.length - 1;
-		if (currentIndex <= last) return;
-		setCurrentIndex(last);
-		onIndexChange?.(last);
-	}, [ids.length, currentIndex, onIndexChange]);
-
 	const currentIndexRef = useRef(currentIndex);
+	/*
+	#1629【40】**並びが変わったら、表示位置を合わせる。**
+
+	末尾の投稿を削除すると、次の投稿が無いので 1 つ前が前面になる（`shownIndexOf`）。
+	#2403 ブロックでは手前の投稿も一緒に消えるので、スクロール位置も動かす。動かさないと、
+	見ていた投稿を飛ばして先の投稿が表示される。
+	*/
+	const shownIdsRef = useRef(ids);
+	useEffect(() => {
+		const hasChanged = shownIdsRef.current !== ids && shownIdsRef.current.length > 0 && ids.length > 0;
+		shownIdsRef.current = ids;
+		if (!hasChanged || currentIndexRef.current === currentIndex) return;
+		onIndexChange?.(currentIndex);
+		listRef.current?.scrollToIndex({ index: currentIndex, animated: false });
+	}, [ids, currentIndex, onIndexChange]);
 	useEffect(() => {
 		currentIndexRef.current = currentIndex;
 	}, [currentIndex]);
 
 	// items の参照も最新をミラー（onViewableItemsChanged内で安定参照するため）
-	const itemsRef = useRef(ids);
+	const itemsRef = useRef({ ids, pinnedIds });
 	useEffect(() => {
-		itemsRef.current = ids;
-	}, [ids]);
+		itemsRef.current = { ids, pinnedIds };
+	}, [ids, pinnedIds]);
 
 	// 付随機能（ハプティクス・ログ）
 	const { selectionChanged } = useHaptics();
@@ -391,14 +393,14 @@ export default function DishMediaFeed({
 		if (v.index === prev) return;
 
 		// 状態更新
-		setCurrentIndex(v.index);
+		const item = itemsRef.current.ids[v.index];
+		setPosition(itemsRef.current.pinnedIds.indexOf(item));
 		// 外部通知
 		onIndexChange?.(v.index);
 		// 触覚フィードバック
 		selectionChanged();
 
-		// ログ出力（items は ref 経由で最新を参照）
-		const item = itemsRef.current[v.index];
+		// ログ出力
 		logFrontendEvent({
 			event_name: "food_feed_swipe",
 			error_level: "log",

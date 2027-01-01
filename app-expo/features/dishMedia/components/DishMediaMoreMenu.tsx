@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Ellipsis, Flag, Pencil, Share, Trash2 } from "lucide-react-native";
+import { Ban, Ellipsis, Flag, Pencil, Share, Trash2 } from "lucide-react-native";
 
 import i18n from "@/lib/i18n";
 // #1513 «…» ボタンだけは常に暗いメディアの上に載るのでテーマ非追従（FixedColors）。
@@ -13,6 +13,7 @@ import { useSheetBottomPadding } from "@/hooks/useSheetBottomPadding";
 import { useAPICall, type ApiError } from "@/hooks/useAPICall";
 import { useDialog } from "@/contexts/DialogProvider";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
+import { useBlockUser } from "@/features/userBlocks/useBlockUser";
 import { toErrorLogMessage } from "@/lib/errorMessage";
 import {
 	selectReviewsByMediaId,
@@ -136,6 +137,12 @@ export function DishMediaMoreMenu({ entry, onShare, onReport }: Props) {
 	const canDeletePost = isMine;
 	const canDeleteReview = !isMine && myReview !== undefined;
 	const canDelete = canDeletePost || canDeleteReview;
+
+	// #2403 店舗の写真と、投稿者のいない投稿（取り込んだもの）には、ブロックする相手がいない
+	const posterId = isMine || entry.dish_media.isStorePhoto ? null : entry.dish_media.user_id;
+	// 投稿の応答に投稿者の名前は無い。同じ人のレビューが付いていれば、その表示名を使う
+	const posterName = reviews.find((review) => posterId && review.user_id === posterId)?.username ?? null;
+	const { confirmBlock, notifyBlocked } = useBlockUser();
 
 	const [menuVisible, setMenuVisible] = useState(false);
 	// #1629 編集フォームは `EditDishReviewModal` が持つ。ここは «どのレビューを開くか» だけ
@@ -321,6 +328,21 @@ export function DishMediaMoreMenu({ entry, onShare, onReport }: Props) {
 								accessibilityRole="button">
 								<Flag size={20} color={colors.textPrimaryAlt} />
 								<Text style={styles.sheetRowText}>{i18n.t("Report.action")}</Text>
+							</TouchableOpacity>
+						)}
+
+						{/* #2403 投稿者のブロック。相手がいる投稿にだけ出す */}
+						{posterId && (
+							<TouchableOpacity
+								testID="dish-action-block-user"
+								style={styles.sheetRow}
+								onPress={() => {
+									setMenuVisible(false);
+									confirmBlock({ userId: posterId, name: posterName }, () => notifyBlocked(posterId));
+								}}
+								accessibilityRole="button">
+								<Ban size={20} color={colors.textPrimaryAlt} />
+								<Text style={styles.sheetRowText}>{i18n.t("UserBlock.action")}</Text>
 							</TouchableOpacity>
 						)}
 

@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
  * これで落ちていた（#1579）。**コメントは grep されない。**
  *
  * ## 対象外（カードの子孫ではないもの）
- * `dish-action-share` / `dish-action-report` は «…» メニュー（別の Modal）の中に描かれる。
+ * `dish-action-share` / `dish-action-report` / `dish-action-block-user` は «…» メニュー（別の Modal）の中に描かれる。
  * カードの子孫ではないので限定してはいけない。
  *
  * 使い方: `pnpm --filter app-expo assert:carousel-locator-scope`
@@ -40,6 +40,7 @@ const NOT_CARD_CHILDREN = new Set([
 	// «…» メニュー（別 Modal）の中に描かれる。カードのレールではない
 	"dish-action-share",
 	"dish-action-report",
+	"dish-action-block-user",
 	// まだ `-active` を出していない。使うときは app-expo 側で suffix を出すこと
 	"dish-action-more",
 	"dish-action-eaten",

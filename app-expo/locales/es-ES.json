@@ -1062,6 +1062,17 @@
 			"description": "Si lo desactivas, las publicaciones con la etiqueta «Patrocinado» no aparecen en los resultados de búsqueda ni en las publicaciones de un restaurante. El orden no cambia.",
 			"emptyTitle": "No hay publicaciones que mostrar",
 			"emptyDescription": "Las publicaciones patrocinadas están ocultas según tus ajustes. Puedes cambiarlo en «Ajustes del dispositivo» de tu perfil."
+		},
+		"blockedUsers": {
+			"navigationLabel": "Usuarios bloqueados",
+			"pageTitle": "Usuarios bloqueados",
+			"empty": "No hay usuarios bloqueados",
+			"loadFailed": "No se pudieron cargar los usuarios bloqueados",
+			"unblockButton": "Desbloquear",
+			"unblockTitle": "¿Desbloquear a {{name}}?",
+			"unblockMessage": "Volveréis a ver las publicaciones, reseñas y comentarios del otro.",
+			"unblockConfirm": "Desbloquear",
+			"unblocked": "Usuario desbloqueado"
 		}
 	},
 	"Dialog": {
@@ -1810,5 +1821,54 @@
 			"invitation": "Invitación",
 			"instruction": "Encargo o instrucciones para publicar"
 		}
+	},
+	"ReviewComments": {
+		"title": "Comentarios",
+		"entry": "Comentar",
+		"entryCount": "Comentarios ({{count}})",
+		"empty": "Aún no hay comentarios",
+		"unavailable": "Este comentario no está disponible",
+		"reviewGone": "Esta reseña ya no está disponible",
+		"noName": "Sin nombre",
+		"store": "Restaurante",
+		"replyTo": "Respuesta a {{name}}",
+		"deletedReply": "Respuesta eliminada",
+		"reply": "Responder",
+		"replyingTo": "Respondiendo a {{name}}",
+		"placeholder": "Escribe un comentario",
+		"send": "Enviar",
+		"resend": "Enviar de nuevo",
+		"remaining": "Quedan {{count}} caracteres",
+		"over": "{{count}} caracteres de más",
+		"login": "Inicia sesión para comentar",
+		"menuTitle": "Opciones del comentario",
+		"reviewMenuTitle": "Opciones de la reseña",
+		"delete": "Eliminar",
+		"deleteTitle": "¿Eliminar este comentario?",
+		"deleteMessage": "No se puede deshacer.",
+		"deleted": "Comentario eliminado",
+		"errors": {
+			"loadFailed": "No se pudieron cargar los comentarios",
+			"sendFailed": "No se pudo enviar el comentario. Inténtalo de nuevo.",
+			"replyTargetGone": "No se pudo enviar: el comentario al que respondes se ha eliminado.",
+			"reviewGone": "No se pudo enviar: la reseña se ha eliminado.",
+			"tooMany": "Has enviado demasiados comentarios seguidos. Espera un momento e inténtalo de nuevo.",
+			"deleteFailed": "No se pudo eliminar el comentario"
+		},
+		"accessibility": {
+			"open": "Comentarios de la reseña de {{name}}: {{count}}",
+			"more": "Opciones del comentario de {{name}}",
+			"moreReview": "Opciones de la reseña de {{name}}",
+			"reply": "Responder a {{name}}",
+			"cancelReply": "Cancelar respuesta"
+		}
+	},
+	"UserBlock": {
+		"action": "Bloquear a este usuario",
+		"title": "¿Bloquear a {{name}}?",
+		"titleWithoutName": "¿Bloquear a este usuario?",
+		"message": "Dejaréis de ver las publicaciones, reseñas y comentarios del otro. No se le avisará. Puedes deshacerlo desde Perfil.",
+		"confirm": "Bloquear",
+		"done": "Usuario bloqueado"
 	}
 }

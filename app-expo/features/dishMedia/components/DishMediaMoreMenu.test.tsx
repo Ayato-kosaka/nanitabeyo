@@ -52,6 +52,12 @@ jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnac
 
 jest.mock("@/features/myDishes/stores/useMyDishesRevisionStore", () => ({ bumpMyDishesRevision: jest.fn() }));
 
+const mockConfirmBlock = jest.fn();
+const mockNotifyBlocked = jest.fn();
+jest.mock("@/features/userBlocks/useBlockUser", () => ({
+	useBlockUser: () => ({ confirmBlock: mockConfirmBlock, notifyBlocked: mockNotifyBlocked }),
+}));
+
 import { DishMediaMoreMenu } from "./DishMediaMoreMenu";
 import { useDishMediaEntriesStore, type NormalizedDishMediaEntry } from "@/stores/useDishMediaEntriesStore";
 
@@ -458,5 +464,57 @@ describe("#1629【36】自分の写真 + created_dish_media_id が NULL の自�
 			await findPressable(renderer, "own-post-delete-button").props.onPress();
 		});
 		expect(mockCallBackend.mock.calls[0][0]).toBe(`v1/dish-media/${DISH_MEDIA_ID}`);
+	});
+});
+
+describe("#2403 投稿者のブロック", () => {
+	const open = (dishMedia: Record<string, unknown>) => {
+		useDishMediaEntriesStore.setState({
+			entriesByMediaId: {},
+			reviewsByReviewId: { [REVIEW_ID]: { id: REVIEW_ID, user_id: "poster", username: "投稿した人" } } as never,
+		});
+		const target = { ...entry, dish_media: { id: DISH_MEDIA_ID, isMine: false, ...dishMedia } } as never;
+		useDishMediaEntriesStore.setState({ entriesByMediaId: { [DISH_MEDIA_ID]: target } });
+		let renderer!: TestRenderer.ReactTestRenderer;
+		act(() => {
+			renderer = TestRenderer.create(
+				<DishMediaMoreMenu entry={target} onShare={mockOnShare} onReport={mockOnReport} />,
+			);
+		});
+		activeRenderer = renderer;
+		act(() => findPressable(renderer, "dish-action-more").props.onPress());
+		return renderer;
+	};
+
+	beforeEach(() => jest.clearAllMocks());
+	afterEach(() => {
+		act(() => activeRenderer?.unmount());
+		activeRenderer = undefined;
+	});
+
+	it("ほかの人の投稿に、報告の次の行として出す", () => {
+		const renderer = open({ user_id: "poster" });
+		const ids = renderer.root
+			.findAll((node) => typeof node.type === "string" && /^dish-action-/.test(node.props?.testID ?? ""))
+			.map((node) => node.props.testID);
+		expect(ids.indexOf("dish-action-block-user")).toBe(ids.indexOf("dish-action-report") + 1);
+	});
+
+	it.each([
+		["自分の投稿", { user_id: "me", isMine: true }],
+		["投稿者のいない投稿", { user_id: null }],
+		["店舗の写真", { user_id: "staff", isStorePhoto: true }],
+	])("%s には出さない", (_name, dishMedia) => {
+		expect(findHosts(open(dishMedia), "dish-action-block-user")).toHaveLength(0);
+	});
+
+	it("押すとメニューを閉じ、投稿者の名前を入れて確認する。ブロックした後に伝える", () => {
+		const renderer = open({ user_id: "poster" });
+		act(() => findPressable(renderer, "dish-action-block-user").props.onPress());
+		expect(findHosts(renderer, "dish-action-block-user")).toHaveLength(0);
+		const [target, onBlocked] = mockConfirmBlock.mock.calls[0];
+		expect(target).toEqual({ userId: "poster", name: "投稿した人" });
+		onBlocked();
+		expect(mockNotifyBlocked).toHaveBeenCalledWith("poster");
 	});
 });

@@ -1062,6 +1062,17 @@
 			"description": "끄면 ‘광고’ 표시가 있는 게시물이 검색 결과와 음식점의 게시물 목록에 표시되지 않습니다. 순서는 바뀌지 않습니다.",
 			"emptyTitle": "표시할 게시물이 없습니다",
 			"emptyDescription": "설정에 따라 광고 게시물을 표시하지 않습니다. 프로필의 ‘기기 설정’에서 변경할 수 있습니다."
+		},
+		"blockedUsers": {
+			"navigationLabel": "차단한 사용자",
+			"pageTitle": "차단한 사용자",
+			"empty": "차단한 사용자가 없습니다",
+			"loadFailed": "차단한 사용자를 불러오지 못했습니다",
+			"unblockButton": "차단 해제",
+			"unblockTitle": "{{name}}님의 차단을 해제할까요?",
+			"unblockMessage": "서로의 게시물, 리뷰, 댓글이 다시 표시됩니다.",
+			"unblockConfirm": "차단 해제",
+			"unblocked": "차단을 해제했습니다"
 		}
 	},
 	"Dialog": {
@@ -1810,5 +1821,54 @@
 			"invitation": "초대",
 			"instruction": "게시물 요청·지시"
 		}
+	},
+	"ReviewComments": {
+		"title": "댓글",
+		"entry": "댓글 달기",
+		"entryCount": "댓글 {{count}}개",
+		"empty": "아직 댓글이 없습니다",
+		"unavailable": "이 댓글은 표시할 수 없습니다",
+		"reviewGone": "이 리뷰는 더 이상 표시할 수 없습니다",
+		"noName": "이름 없음",
+		"store": "매장",
+		"replyTo": "{{name}}님에게 남긴 답글",
+		"deletedReply": "삭제된 답글",
+		"reply": "답글",
+		"replyingTo": "{{name}}님에게 답글",
+		"placeholder": "댓글 입력",
+		"send": "보내기",
+		"resend": "다시 보내기",
+		"remaining": "{{count}}자 남음",
+		"over": "{{count}}자 초과",
+		"login": "로그인하고 댓글 달기",
+		"menuTitle": "댓글 메뉴",
+		"reviewMenuTitle": "리뷰 메뉴",
+		"delete": "삭제하기",
+		"deleteTitle": "댓글을 삭제할까요?",
+		"deleteMessage": "되돌릴 수 없습니다.",
+		"deleted": "댓글을 삭제했습니다",
+		"errors": {
+			"loadFailed": "댓글을 불러오지 못했습니다",
+			"sendFailed": "보내지 못했습니다. 다시 시도해 주세요.",
+			"replyTargetGone": "답글 대상 댓글이 삭제되어 보내지 못했습니다.",
+			"reviewGone": "리뷰가 삭제되어 보내지 못했습니다.",
+			"tooMany": "연속으로 보낼 수 있는 횟수를 초과했습니다. 잠시 후 다시 시도해 주세요.",
+			"deleteFailed": "댓글을 삭제하지 못했습니다"
+		},
+		"accessibility": {
+			"open": "{{name}}님의 리뷰에 달린 댓글 {{count}}개",
+			"more": "{{name}}님의 댓글 메뉴",
+			"moreReview": "{{name}}님의 리뷰 메뉴",
+			"reply": "{{name}}님에게 답글",
+			"cancelReply": "답글 취소"
+		}
+	},
+	"UserBlock": {
+		"action": "이 사용자 차단하기",
+		"title": "{{name}}님을 차단할까요?",
+		"titleWithoutName": "이 사용자를 차단할까요?",
+		"message": "서로의 게시물, 리뷰, 댓글이 표시되지 않습니다. 상대방에게 알림이 가지 않습니다. 프로필에서 취소할 수 있습니다.",
+		"confirm": "차단하기",
+		"done": "차단했습니다"
 	}
 }

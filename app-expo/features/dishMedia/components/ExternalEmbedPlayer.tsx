@@ -62,7 +62,7 @@ run 32654704176 で、埋め込み中央の「Instagramで見る」を踏んだ�
 **このコンポーネント自身が `useIsFocused()` を呼ぶと、Portal 配下（ナビゲータ外）で
 描かれた瞬間にフックが例外を投げてアプリごと落ちる**（Detox run 32658978146 で実測）。
 */
-import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
 	ActivityIndicator,
 	AppState,
@@ -75,10 +75,10 @@ import {
 } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { GestureDetector, type GestureType } from "react-native-gesture-handler";
-import { NavigationContext } from "@react-navigation/native";
 import { Play, Volume2 } from "lucide-react-native";
 
 import { useHaptics } from "@/hooks/useHaptics";
+import { useIsScreenFocusedSafely } from "@/hooks/useIsScreenFocusedSafely";
 import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
 import type { DishMediaExternalEmbed } from "@shared/api/v1/res";
@@ -929,39 +929,6 @@ export type ExternalEmbedPlayerProps = {
  */
 type PlayingCell = { provider: string; contentId: string; startedAt: number };
 const playingCells = new Map<symbol, PlayingCell>();
-
-/**
- * この画面が前面か（別ルートへ push されていないか）を、**例外を投げずに**判定する。
- *
- * ⚠️ `useIsFocused()` は使えない。このコンポーネントは ActionSheet などの Portal 配下
- * （`Portal.Host` は `<Stack>` を包んでいる = ナビゲータの外）でも描かれるため、
- * ナビゲーションコンテキストが無い経路があり、フックが例外を投げてアプリごと落ちる
- * （Detox run 32658978146 で実測）。
- *
- * `NavigationContext` は**無ければ `undefined` を返すだけ**なので安全に読める。
- * hook の本数も常に固定になる（条件付き hook にならない）。
- *
- * #1641: 以前は `isScreenFocused` prop で呼び出し元から受け取る設計だったが、
- * **呼び出し元（`DishMediaContent`）が一度も渡していなかった**ため常に «フォーカスあり»
- * 扱いになり、別ルートへ push しても WebView が生き残って音が鳴り続けていた。
- * prop 経由だと «渡し忘れが無音で成立してしまう» ので、ここで自分で取る。
- */
-function useIsScreenFocusedSafely(fallback: boolean): boolean {
-	const navigation = useContext(NavigationContext);
-	const [focused, setFocused] = useState(true);
-	useEffect(() => {
-		if (!navigation) return;
-		setFocused(navigation.isFocused());
-		const unsubscribeFocus = navigation.addListener("focus", () => setFocused(true));
-		const unsubscribeBlur = navigation.addListener("blur", () => setFocused(false));
-		return () => {
-			unsubscribeFocus();
-			unsubscribeBlur();
-		};
-	}, [navigation]);
-	// ナビゲータの外（Portal 配下）では判定できない。呼び出し元の指定 → «前面» の順で倒す
-	return navigation ? focused : fallback;
-}
 
 export function ExternalEmbedPlayer({
 	embed,

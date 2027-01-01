@@ -36,6 +36,7 @@ jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: jest.
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/contexts/DialogProvider", () => ({ useDialog: () => ({ confirm: jest.fn() }) }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+jest.mock("@/features/userBlocks/useBlockUser", () => ({ useBlockUser: () => ({ confirmBlock: jest.fn() }) }));
 jest.mock("@/features/myDishes/stores/useMyDishesRevisionStore", () => ({ bumpMyDishesRevision: jest.fn() }));
 jest.mock("@/components/PrimaryButton", () => {
 	const { Text } = require("react-native");

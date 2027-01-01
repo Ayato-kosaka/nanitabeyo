@@ -61,7 +61,7 @@ import { useMyDishesRestaurantQuery } from "@/features/myDishes/hooks/useMyDishe
 import { MY_DISHES_PAGE_SIZE, useMyDishesStore } from "@/features/myDishes/stores/useMyDishesStore";
 import { useAPICall } from "@/hooks/useAPICall";
 import i18n from "@/lib/i18n";
-import { selectEntryByMediaId, selectIdsByKey, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
+import { selectEntryByMediaId, selectIdsByKey, selectIsEmptiedByBlock, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 import type { QueryDishMediaByIdsDto } from "@shared/api/v1/dto";
 import type { MyDishItem, QueryDishMediaByIdsResponse } from "@shared/api/v1/res";
 
@@ -141,6 +141,11 @@ export type MyDishesFeedPageProps = {
 	 * docs/specs/database-connection-pool.md）。
 	 */
 	shouldPrefetch?: boolean;
+	/**
+	 * #2403 店舗・日付のページで、表示する投稿がブロックで 1 件も残らなくなったときに呼ぶ。
+	 * 一覧由来のページ（`item`）は、ページャが並びから除くため呼ばない。
+	 */
+	onAllBlocked?: () => void;
 };
 
 /**
@@ -161,6 +166,7 @@ export const MyDishesFeedPage = React.memo(function MyDishesFeedPage({
 	dishMediaId = null,
 	isActive,
 	shouldPrefetch = false,
+	onAllBlocked,
 }: MyDishesFeedPageProps) {
 	const styles = useThemedStyles(createStyles);
 
@@ -591,6 +597,11 @@ export const MyDishesFeedPage = React.memo(function MyDishesFeedPage({
 	const livePageIds = useMemo(() => pageIds.filter((id) => !deletedIds[id]), [pageIds, deletedIds]);
 	const liveFeedCount = useMemo(() => feedIds.filter((id) => !deletedIds[id]).length, [feedIds, deletedIds]);
 	const livePageCount = livePageIds.length;
+	const isEmptiedByBlock = useDishMediaEntriesStore(selectIsEmptiedByBlock(entriesKey ?? ""));
+	const isAllBlocked = isActive && scope.kind !== "item" && livePageCount === 0 && isEmptiedByBlock;
+	useEffect(() => {
+		if (isAllBlocked) onAllBlocked?.();
+	}, [isAllBlocked, onAllBlocked]);
 
 	/** R1: index は «Feed が実際に並べている ids» に対して引く。見つからなければ先頭 */
 	const initialIndex = useMemo(() => {

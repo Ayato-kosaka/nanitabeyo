@@ -13,6 +13,16 @@ export type NormalizedDishMediaEntry = Omit<DishMediaEntry, "dish_reviews"> & {
 	dishReviewIds: string[];
 };
 
+/** ブロックした利用者の、除いた投稿とレビュー。取り消したときに、元の位置へ戻すために保持する */
+type HiddenContent = {
+	entries: Record<string, NormalizedDishMediaEntry>;
+	reviews: Record<string, DishReview>;
+	/** 除く前の並び。影響を受けたキーと投稿だけを持つ */
+	mediaIdsByKey: Record<string, string[]>;
+	reviewIdsByKey: Record<string, string[]>;
+	reviewIdsByMediaId: Record<string, string[]>;
+};
+
 // 【設計】dish_media と dish_reviews の ID 種類を型で区別
 export type IdType = "dish_media" | "dish_reviews";
 
@@ -73,8 +83,13 @@ export type DishMediaEntriesStore = {
 	dish_media.id と、それに巻き添えで消える dish_reviews.id の**両方**を入れる
 	（`DishMediaFeed` は `idType="dish_reviews"` でも使われるため）。
 	セッション中のユーザー自身の削除回数ぶんしか増えないので、掃除はしない。
+
+	#2403 ブロックした利用者の投稿とレビューも同じ規則で落とす。取り消すと元に戻るため、値で区別する。
 	*/
-	deletedIds: Record<string, true>;
+	deletedIds: Record<string, true | "blocked">;
+
+	/** #2403 ブロックした利用者の ID ごとの、除いた内容 */
+	hiddenByUserId: Record<string, HiddenContent>;
 
 	/**
 	 * 画面用途キーごとのロード状態。
@@ -172,6 +187,15 @@ export type DishMediaEntriesStore = {
 	 * 紐づく dish_media は残す（サーバの削除単位と同じ）。
 	 */
 	removeDishReview: (dishReviewId: string) => void;
+
+	/**
+	 * #2403 ブロックした利用者の投稿とレビューを、すべての並びから除く。
+	 * 店舗の写真は、登録した人に関係なく店舗のものなので残す（API の絞り込みと同じ）。
+	 */
+	hideUserContent: (userId: string) => void;
+
+	/** #2403 ブロックを取り消した利用者の投稿とレビューを、元の位置へ戻す */
+	showUserContent: (userId: string) => void;
 
 	/**
 	 * 画面用途キーごとのエントリと状態をクリアする。
@@ -295,6 +319,15 @@ export const selectEntryByReviewId =
 	};
 
 /**
+ * #2403 投稿の並びが、利用者のブロックで空になったか。取得の結果が 0 件だったときと区別する。
+ */
+export const selectIsEmptiedByBlock =
+	(key: string) =>
+	(state: DishMediaEntriesStore): boolean =>
+		state.mediaIdsByKey[key]?.length === 0 &&
+		Object.values(state.hiddenByUserId).some((hidden) => hidden.mediaIdsByKey[key] !== undefined);
+
+/**
  * dish_media.id に紐づく全レビューを取得するセレクタ。
  */
 export const selectReviewsByMediaId =
@@ -322,6 +355,7 @@ export const useDishMediaEntriesStore = createWithEqualityFn<DishMediaEntriesSto
 	reviewIdsByKey: {},
 	// #1629【35】削除した id の墓標（型定義の JSDoc を参照）
 	deletedIds: {},
+	hiddenByUserId: {},
 	isLoadingByKey: {},
 	errorByKey: {},
 	hasFetchedInitialByKey: {},
@@ -499,11 +533,82 @@ export const useDishMediaEntriesStore = createWithEqualityFn<DishMediaEntriesSto
 			};
 		}),
 
+	hideUserContent: (userId) =>
+		set((state) => {
+			const entries = pickBy(
+				state.entriesByMediaId,
+				({ dish_media }) => dish_media.user_id === userId && !dish_media.isStorePhoto,
+			);
+			const reviews = pickBy(state.reviewsByReviewId, (review) => review.user_id === userId);
+			const isHidden = (id: string) => entries[id] !== undefined || reviews[id] !== undefined;
+			const hiddenIds = [...Object.keys(entries), ...Object.keys(reviews)];
+			if (hiddenIds.length === 0) return state;
+
+			const withoutHidden = (ids: string[]) => ids.filter((id) => !isHidden(id));
+			const affected = (idsByKey: Record<string, string[]>) => pickBy(idsByKey, (ids) => ids.some(isHidden));
+			const mediaIdsByKey = affected(state.mediaIdsByKey);
+			const reviewIdsByKey = affected(state.reviewIdsByKey);
+			const reviewIdsByMediaId = affected(
+				mapValues(state.entriesByMediaId, ({ dishReviewIds }) => dishReviewIds),
+			);
+			return {
+				entriesByMediaId: mapValues(
+					pickBy(state.entriesByMediaId, (_, id) => !isHidden(id)),
+					(entry, id) =>
+						reviewIdsByMediaId[id] ? { ...entry, dishReviewIds: withoutHidden(entry.dishReviewIds) } : entry,
+				),
+				reviewsByReviewId: pickBy(state.reviewsByReviewId, (_, id) => !isHidden(id)),
+				mediaIdsByKey: { ...state.mediaIdsByKey, ...mapValues(mediaIdsByKey, withoutHidden) },
+				reviewIdsByKey: { ...state.reviewIdsByKey, ...mapValues(reviewIdsByKey, withoutHidden) },
+				deletedIds: { ...state.deletedIds, ...Object.fromEntries(hiddenIds.map((id) => [id, "blocked" as const])) },
+				hiddenByUserId: {
+					...state.hiddenByUserId,
+					[userId]: { entries, reviews, mediaIdsByKey, reviewIdsByKey, reviewIdsByMediaId },
+				},
+			};
+		}),
+
+	showUserContent: (userId) =>
+		set((state) => {
+			const { [userId]: hidden, ...hiddenByUserId } = state.hiddenByUserId;
+			if (!hidden) return state;
+			const entriesByMediaId = { ...hidden.entries, ...state.entriesByMediaId };
+			const reviewsByReviewId = { ...hidden.reviews, ...state.reviewsByReviewId };
+			/** 除く前の並びに戻す。その間に消えたものは戻さず、増えたものは末尾に残す */
+			const restore =
+				(before: Record<string, string[]>, exists: (id: string) => boolean) => (ids: string[], key: string) => {
+					const previous = before[key];
+					if (!previous) return ids;
+					const order = previous.filter(exists);
+					return [...order, ...ids.filter((id) => !order.includes(id))];
+				};
+			const hasReview = (id: string) => reviewsByReviewId[id] !== undefined;
+			const restoreReviewIds = restore(hidden.reviewIdsByMediaId, hasReview);
+			return {
+				entriesByMediaId: mapValues(entriesByMediaId, (entry, id) =>
+					hidden.reviewIdsByMediaId[id]
+						? { ...entry, dishReviewIds: restoreReviewIds(entry.dishReviewIds, id) }
+						: entry,
+				),
+				reviewsByReviewId,
+				// 閉じた画面のキーは作り直さない
+				mediaIdsByKey: mapValues(
+					state.mediaIdsByKey,
+					restore(hidden.mediaIdsByKey, (id) => entriesByMediaId[id] !== undefined),
+				),
+				reviewIdsByKey: mapValues(state.reviewIdsByKey, restore(hidden.reviewIdsByKey, hasReview)),
+				deletedIds: pickBy(state.deletedIds, (_, id) => !hidden.entries[id] && !hidden.reviews[id]),
+				hiddenByUserId,
+			};
+		}),
+
 	clearByKey: (key) =>
 		set((state) => {
 			// key 未指定 → 全リセット
 			if (!key) {
 				return {
+					deletedIds: pickBy(state.deletedIds, (reason) => reason !== "blocked"),
+					hiddenByUserId: {},
 					entriesByMediaId: {},
 					mediaIdsByKey: {},
 					reviewsByReviewId: {},
@@ -721,6 +826,12 @@ export const useDishMediaEntriesStore = createWithEqualityFn<DishMediaEntriesSto
 		);
 	},
 }));
+
+const pickBy = <T>(record: Record<string, T>, keep: (value: T, key: string) => boolean): Record<string, T> =>
+	Object.fromEntries(Object.entries(record).filter(([key, value]) => keep(value, key)));
+
+const mapValues = <T, R>(record: Record<string, T>, map: (value: T, key: string) => R): Record<string, R> =>
+	Object.fromEntries(Object.entries(record).map(([key, value]) => [key, map(value, key)]));
 
 // ------ 非同期挿入ヘルパー ------
 const handleAsyncAction = <T>(

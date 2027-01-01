@@ -71,6 +71,9 @@ import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
+import { useLeaveWhenAllBlocked } from "@/features/dishMedia/hooks/useLeaveWhenAllBlocked";
+import { shownIndexOf, withoutDeleted } from "@/features/dishMedia/shownPosts";
+import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 
 const firstParam = (value: string | string[] | undefined): string | null =>
 	typeof value === "string" && value.length > 0 ? value : null;
@@ -124,8 +127,8 @@ export default function MyDishesFeedScreen() {
 	// #1629 一覧に出ていた行の並び（グリッドのセルの順）
 	const [scopeListItems] = useState<MyDishesFeedListItem[]>(() => useMyDishesFeedScopeStore.getState().listItems);
 
-	/** ページャに並べるスコープ */
-	const scopes = useMemo<MyDishesFeedScope[]>(() => {
+	/** 開いた時点の並び */
+	const pinnedScopes = useMemo<MyDishesFeedScope[]>(() => {
 		if (scopeKind === "list") {
 			// #1761 `dishMediaId` は無くてよい（写真の無い記録もページになる）。行を指すのは `itemKey`
 			if (itemKey === null) return [];
@@ -165,7 +168,7 @@ export default function MyDishesFeedScreen() {
 
 	/** 開いた時点で前面に居るページ */
 	const initialScopeIndex = useMemo(() => {
-		if (scopes.length === 0) return 0;
+		if (pinnedScopes.length === 0) return 0;
 		const currentId =
 			scopeKind === "list" && itemKey !== null
 				? feedScopeId({ kind: "item", itemKey, dishMediaId, restaurantId })
@@ -175,15 +178,29 @@ export default function MyDishesFeedScreen() {
 						? feedScopeId({ kind: "restaurant", restaurantId })
 						: null;
 		if (currentId === null) return 0;
-		const index = scopes.findIndex((s) => feedScopeId(s) === currentId);
+		const index = pinnedScopes.findIndex((s) => feedScopeId(s) === currentId);
 		return index >= 0 ? index : 0;
-	}, [date, dishMediaId, itemKey, restaurantId, scopeKind, scopes]);
+	}, [date, dishMediaId, itemKey, pinnedScopes, restaurantId, scopeKind]);
 
-	const [activeScopeIndex, setActiveScopeIndex] = useState(initialScopeIndex);
+	/** ページャに並べるスコープ。#2403 一覧由来では、ブロックした利用者の投稿のページを除く */
+	const deletedIds = useDishMediaEntriesStore((state) => state.deletedIds);
+	const scopes = useMemo(
+		() =>
+			withoutDeleted(
+				pinnedScopes,
+				(s) => s.kind === "item" && s.dishMediaId !== null && deletedIds[s.dishMediaId] === "blocked",
+			),
+		[deletedIds, pinnedScopes],
+	);
+	useLeaveWhenAllBlocked(scopes.length === 0 && pinnedScopes.length > 0);
+
+	// 開いた時点の並びの中の位置で持つ（理由は DishMediaFeed と同じ）
+	const [position, setPosition] = useState(initialScopeIndex);
+	const activeScopeIndex = shownIndexOf(pinnedScopes, position, scopes);
 	// 「開いた位置の手がかり（itemKey / dishMediaId）」は最初に開いたページにだけ渡す。
 	// 別のページで同じ id を探しても居ないので、渡すと必ず先頭へ落ちて無駄になる
 	const initialScopeIdRef = useRef<string | null>(
-		scopes[initialScopeIndex] ? feedScopeId(scopes[initialScopeIndex]) : null,
+		pinnedScopes[initialScopeIndex] ? feedScopeId(pinnedScopes[initialScopeIndex]) : null,
 	);
 
 	// 縦ページャはページ長 = リスト実高、横ページャはページ長 = リスト実幅
@@ -192,11 +209,15 @@ export default function MyDishesFeedScreen() {
 	// ⚠️ 測り直しで pageLength が変わっても contentOffset(px) は据え置かれ、ページ境界から
 	// ずれた位置に取り残される（web のウィンドウリサイズで再現。独立レビュー指摘）。
 	// いま前面のページ境界へ合わせ直す
-	const activeScopeIndexRef = useRef(initialScopeIndex);
+	// #2403 ページが抜けたときと戻ったときも、同じ理由で合わせ直す
+	const activeScopeIndexRef = useRef(activeScopeIndex);
 	useEffect(() => {
-		if (pageLength <= 0) return;
+		activeScopeIndexRef.current = activeScopeIndex;
+	}, [activeScopeIndex]);
+	useEffect(() => {
+		if (pageLength <= 0 || scopes.length === 0) return;
 		pagerRef.current?.scrollToIndex({ index: activeScopeIndexRef.current, animated: false });
-	}, [pageLength]);
+	}, [pageLength, scopes]);
 
 	// ページャの props は identity を固定する（インラインだと activeScopeIndex が動くたびに
 	// マウント中の全ページへ新しい props が流れる。独立レビュー指摘）
@@ -204,11 +225,10 @@ export default function MyDishesFeedScreen() {
 		(event: { nativeEvent: { contentOffset: { x: number; y: number } } }) => {
 			if (pageLength <= 0) return;
 			const offset = isVerticalPager ? event.nativeEvent.contentOffset.y : event.nativeEvent.contentOffset.x;
-			const next = Math.round(offset / pageLength);
-			activeScopeIndexRef.current = next;
-			setActiveScopeIndex((prev) => (prev === next ? prev : next));
+			const next = scopes[Math.round(offset / pageLength)];
+			if (next) setPosition(pinnedScopes.indexOf(next));
 		},
-		[isVerticalPager, pageLength],
+		[isVerticalPager, pageLength, pinnedScopes, scopes],
 	);
 	const getItemLayout = useCallback(
 		(_data: unknown, index: number) => ({ length: pageLength, offset: pageLength * index, index }),
@@ -293,6 +313,7 @@ export default function MyDishesFeedScreen() {
 										itemKey={isInitialScope ? itemKey : null}
 										dishMediaId={isInitialScope ? dishMediaId : null}
 										isActive={index === activeScopeIndex}
+										onAllBlocked={handleClose}
 										/* #1629 進行方向（下）の 1 ページだけ先読みさせる。
 										   オーナー実機報告「5 秒待って下っていくとローディングが 1〜2 秒」の対処。
 										   詳細と «なぜ 1 ページだけか» は MyDishesFeedPage の shouldPrefetch の JSDoc */

@@ -1062,6 +1062,17 @@
 			"description": "オフにすると、「PR」の表示がある投稿を、検索の結果と店舗の投稿の一覧に表示しません。並び順は変わりません。",
 			"emptyTitle": "表示できる投稿がありません",
 			"emptyDescription": "「PR」の投稿は、設定により表示していません。マイページの「端末設定」で変更できます。"
+		},
+		"blockedUsers": {
+			"navigationLabel": "ブロックした利用者",
+			"pageTitle": "ブロックした利用者",
+			"empty": "ブロックした利用者はいません",
+			"loadFailed": "ブロックした利用者を読み込めませんでした",
+			"unblockButton": "ブロックを解除",
+			"unblockTitle": "{{name}}さんのブロックを解除しますか？",
+			"unblockMessage": "お互いの投稿・レビュー・コメントが再び表示されます。",
+			"unblockConfirm": "解除する",
+			"unblocked": "ブロックを解除しました"
 		}
 	},
 	"Dialog": {
@@ -1810,5 +1821,54 @@
 			"invitation": "招待",
 			"instruction": "投稿の依頼・指示"
 		}
+	},
+	"ReviewComments": {
+		"title": "コメント",
+		"entry": "コメントする",
+		"entryCount": "コメント {{count}}件",
+		"empty": "コメントはまだありません",
+		"unavailable": "このコメントは表示できません",
+		"reviewGone": "このレビューは表示できなくなりました",
+		"noName": "名前未設定",
+		"store": "店舗",
+		"replyTo": "{{name}}さんへの返信",
+		"deletedReply": "削除された返信",
+		"reply": "返信",
+		"replyingTo": "{{name}}さんに返信",
+		"placeholder": "コメントを入力",
+		"send": "送信",
+		"resend": "もう一度送信",
+		"remaining": "残り{{count}}文字",
+		"over": "{{count}}文字超えています",
+		"login": "ログインしてコメントする",
+		"menuTitle": "コメントの操作",
+		"reviewMenuTitle": "レビューの操作",
+		"delete": "削除する",
+		"deleteTitle": "コメントを削除しますか？",
+		"deleteMessage": "元に戻せません。",
+		"deleted": "コメントを削除しました",
+		"errors": {
+			"loadFailed": "コメントを読み込めませんでした",
+			"sendFailed": "送信できませんでした。もう一度お試しください。",
+			"replyTargetGone": "返信先のコメントが削除されたため、送信できませんでした。",
+			"reviewGone": "レビューが削除されたため、送信できませんでした。",
+			"tooMany": "続けて送信できる回数を超えました。少し待ってから、もう一度お試しください。",
+			"deleteFailed": "コメントを削除できませんでした"
+		},
+		"accessibility": {
+			"open": "{{name}}さんのレビューへのコメント、{{count}}件",
+			"more": "{{name}}さんのコメントの操作",
+			"moreReview": "{{name}}さんのレビューの操作",
+			"reply": "{{name}}さんに返信",
+			"cancelReply": "返信をやめる"
+		}
+	},
+	"UserBlock": {
+		"action": "この利用者をブロックする",
+		"title": "{{name}}さんをブロックしますか？",
+		"titleWithoutName": "この利用者をブロックしますか？",
+		"message": "お互いの投稿・レビュー・コメントが表示されなくなります。相手には通知されません。マイページから取り消せます。",
+		"confirm": "ブロックする",
+		"done": "ブロックしました"
 	}
 }

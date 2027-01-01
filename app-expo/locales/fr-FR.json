@@ -1062,6 +1062,17 @@
 			"description": "Si cette option est désactivée, les publications marquées « Sponsorisé » n’apparaissent ni dans les résultats de recherche ni dans les publications d’un restaurant. L’ordre ne change pas.",
 			"emptyTitle": "Aucune publication à afficher",
 			"emptyDescription": "Les publications sponsorisées sont masquées selon vos paramètres. Vous pouvez modifier ce choix dans « Paramètres de l'appareil » de votre profil."
+		},
+		"blockedUsers": {
+			"navigationLabel": "Utilisateurs bloqués",
+			"pageTitle": "Utilisateurs bloqués",
+			"empty": "Aucun utilisateur bloqué",
+			"loadFailed": "Impossible de charger les utilisateurs bloqués",
+			"unblockButton": "Débloquer",
+			"unblockTitle": "Débloquer {{name}} ?",
+			"unblockMessage": "Vous verrez à nouveau vos publications, avis et commentaires respectifs.",
+			"unblockConfirm": "Débloquer",
+			"unblocked": "Utilisateur débloqué"
 		}
 	},
 	"Dialog": {
@@ -1810,5 +1821,54 @@
 			"invitation": "Invitation",
 			"instruction": "Demande ou consignes de publication"
 		}
+	},
+	"ReviewComments": {
+		"title": "Commentaires",
+		"entry": "Commenter",
+		"entryCount": "Commentaires ({{count}})",
+		"empty": "Aucun commentaire pour le moment",
+		"unavailable": "Ce commentaire n’est pas disponible",
+		"reviewGone": "Cet avis n’est plus disponible",
+		"noName": "Sans nom",
+		"store": "Restaurant",
+		"replyTo": "Réponse à {{name}}",
+		"deletedReply": "Réponse supprimée",
+		"reply": "Répondre",
+		"replyingTo": "Réponse à {{name}}",
+		"placeholder": "Écrire un commentaire",
+		"send": "Envoyer",
+		"resend": "Renvoyer",
+		"remaining": "{{count}} caractères restants",
+		"over": "{{count}} caractères en trop",
+		"login": "Se connecter pour commenter",
+		"menuTitle": "Options du commentaire",
+		"reviewMenuTitle": "Options de l’avis",
+		"delete": "Supprimer",
+		"deleteTitle": "Supprimer ce commentaire ?",
+		"deleteMessage": "Cette action est irréversible.",
+		"deleted": "Commentaire supprimé",
+		"errors": {
+			"loadFailed": "Impossible de charger les commentaires",
+			"sendFailed": "Impossible d’envoyer le commentaire. Veuillez réessayer.",
+			"replyTargetGone": "Envoi impossible : le commentaire auquel vous répondez a été supprimé.",
+			"reviewGone": "Envoi impossible : l’avis a été supprimé.",
+			"tooMany": "Vous avez envoyé trop de commentaires à la suite. Patientez un instant, puis réessayez.",
+			"deleteFailed": "Impossible de supprimer le commentaire"
+		},
+		"accessibility": {
+			"open": "Commentaires sur l’avis de {{name}} : {{count}}",
+			"more": "Options du commentaire de {{name}}",
+			"moreReview": "Options de l’avis de {{name}}",
+			"reply": "Répondre à {{name}}",
+			"cancelReply": "Annuler la réponse"
+		}
+	},
+	"UserBlock": {
+		"action": "Bloquer cet utilisateur",
+		"title": "Bloquer {{name}} ?",
+		"titleWithoutName": "Bloquer cet utilisateur ?",
+		"message": "Vous ne verrez plus vos publications, avis et commentaires respectifs. Cette personne ne sera pas avertie. Vous pouvez annuler depuis l’onglet Profil.",
+		"confirm": "Bloquer",
+		"done": "Utilisateur bloqué"
 	}
 }

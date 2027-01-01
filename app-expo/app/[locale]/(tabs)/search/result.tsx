@@ -11,6 +11,7 @@ import {
 	DishMediaEntriesStore,
 	selectEntryByMediaId,
 	selectIdsByKey,
+	selectIsEmptiedByBlock,
 	useDishMediaEntriesStore,
 } from "@/stores/useDishMediaEntriesStore";
 import { shallow } from "zustand/shallow";
@@ -122,6 +123,8 @@ export default function ResultScreen() {
 	useEffect(() => {
 		// #828 【設計】0件確定後の退避導線は、取得元ではなく検索結果画面の責務として扱う。
 		if (!entriesKey || isLoading || ids.length > 0 || !initialLocation || !category) return;
+		// #2403 ブロックで空になったのは、見つからなかったのとは違う。DishMediaMap が前の画面へ戻す
+		if (selectIsEmptiedByBlock(entriesKey)(useDishMediaEntriesStore.getState())) return;
 
 		// 同じ0件結果の再レンダーでは重複表示せず、新しい検索条件では再度 fallback を出す。
 		const fallbackKey = `${entriesKey}:${category}:${typeof location === "string" ? location : ""}`;

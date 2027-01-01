@@ -1062,6 +1062,17 @@
 			"description": "关闭后，带有“广告”标识的投稿不会显示在搜索结果和餐厅的投稿列表中。排列顺序不变。",
 			"emptyTitle": "没有可显示的投稿",
 			"emptyDescription": "根据您的设置，广告投稿已隐藏。您可以在个人主页的“设备设置”中更改。"
+		},
+		"blockedUsers": {
+			"navigationLabel": "已屏蔽的用户",
+			"pageTitle": "已屏蔽的用户",
+			"empty": "没有已屏蔽的用户",
+			"loadFailed": "无法加载已屏蔽的用户",
+			"unblockButton": "取消屏蔽",
+			"unblockTitle": "要取消屏蔽{{name}}吗？",
+			"unblockMessage": "双方的投稿、评价和评论将重新显示。",
+			"unblockConfirm": "取消屏蔽",
+			"unblocked": "已取消屏蔽"
 		}
 	},
 	"Dialog": {
@@ -1810,5 +1821,54 @@
 			"invitation": "邀请",
 			"instruction": "委托或指示发布投稿"
 		}
+	},
+	"ReviewComments": {
+		"title": "评论",
+		"entry": "发表评论",
+		"entryCount": "评论 {{count}}条",
+		"empty": "还没有评论",
+		"unavailable": "无法显示此评论",
+		"reviewGone": "此评价已无法显示",
+		"noName": "未设置名称",
+		"store": "店铺",
+		"replyTo": "回复{{name}}",
+		"deletedReply": "已删除的回复",
+		"reply": "回复",
+		"replyingTo": "正在回复{{name}}",
+		"placeholder": "输入评论",
+		"send": "发送",
+		"resend": "重新发送",
+		"remaining": "还可输入{{count}}字",
+		"over": "超出{{count}}字",
+		"login": "登录后发表评论",
+		"menuTitle": "评论操作",
+		"reviewMenuTitle": "评价操作",
+		"delete": "删除",
+		"deleteTitle": "要删除这条评论吗？",
+		"deleteMessage": "删除后无法恢复。",
+		"deleted": "评论已删除",
+		"errors": {
+			"loadFailed": "无法加载评论",
+			"sendFailed": "发送失败，请重试。",
+			"replyTargetGone": "您回复的评论已被删除，无法发送。",
+			"reviewGone": "该评价已被删除，无法发送。",
+			"tooMany": "连续发送次数过多，请稍后再试。",
+			"deleteFailed": "无法删除评论"
+		},
+		"accessibility": {
+			"open": "{{name}}的评价下的评论，{{count}}条",
+			"more": "{{name}}的评论的操作",
+			"moreReview": "{{name}}的评价的操作",
+			"reply": "回复{{name}}",
+			"cancelReply": "取消回复"
+		}
+	},
+	"UserBlock": {
+		"action": "屏蔽此用户",
+		"title": "要屏蔽{{name}}吗？",
+		"titleWithoutName": "要屏蔽此用户吗？",
+		"message": "双方的投稿、评价和评论将互不显示。对方不会收到通知。您可以在“个人资料”中取消。",
+		"confirm": "屏蔽",
+		"done": "已屏蔽"
 	}
 }
