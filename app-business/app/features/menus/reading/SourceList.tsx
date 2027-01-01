@@ -48,7 +48,7 @@ export function SourceList({ reading }: { reading: Reading }) {
 				</div>
 			)}
 			{hasSlots && <p className="text-note text-ink-3">{t("slotsHint")}</p>}
-			<ul className="grid grid-cols-1 gap-x-6 @min-[760px]:grid-cols-2 @min-[1120px]:grid-cols-3">
+			<ul className="grid grid-cols-1 gap-x-6 @min-[760px]:grid-cols-2 @min-[1280px]:grid-cols-3">
 				{sources.map((source) => {
 					const Icon =
 						source.kind !== "photo" ? ICONS[source.kind] : source.url && unseen.has(source.url) ? Image : null;

@@ -95,8 +95,8 @@ describe("登録済みの料理と価格だけが違う行", () => {
 	it("ランチの行では、料理の価格の更新と、ランチの価格の追加を区別する", () => {
 		const [row] = text("鶏の唐揚げ 580").map((one) => editRow(one, { servingSlots: ["lunch"] }));
 		expect(planReading([row], catalog(dish({}))).rows.get(row.id)!.check!.choices).toEqual([
-			"update",
 			"lunch",
+			"update",
 			"new",
 			"skip",
 		]);
@@ -115,6 +115,143 @@ describe("登録済みの料理と価格だけが違う行", () => {
 		expect(kinds(same, planReading(same, untaxed))).toEqual(["same"]);
 		const stated = same.map((row) => ({ ...row, isTaxStated: true }));
 		expect(kinds(stated, planReading(stated, untaxed))).toEqual(["held"]);
+	});
+});
+
+describe("料理名と説明が同じで、価格だけが違う行", () => {
+	const rows = text("鮭の塩焼き 780\n豚の角煮 880\n鮭の塩焼き 980\n豚の角煮 1080");
+
+	it("同じ料理か別の料理かを区別できないため、扱いを選択するまで登録しない", () => {
+		const plan = planReading(rows, catalog());
+		expect(kinds(rows, plan)).toEqual(["create", "create", "held", "held"]);
+		expect(plan.creates.map(({ record }) => record.priceAmount)).toEqual([780, 880]);
+		expect(plan.rows.get(rows[2].id)!.check).toMatchObject({
+			reason: "same_name",
+			choices: ["new", "skip"],
+			value: null,
+		});
+		expect(placeRows(rows, catalog()).map(({ place }) => place)).toEqual(["ready", "ready", "check", "check"]);
+	});
+	it("扱いを選択した行だけを登録する", () => {
+		const chosen = [rows[0], rows[1], choose(rows[2], "new"), choose(rows[3], "skip")];
+		const plan = planReading(chosen, catalog());
+		expect(kinds(chosen, plan)).toEqual(["create", "create", "create", "skipped"]);
+		expect(plan.creates.map(({ record }) => record.priceAmount)).toEqual([780, 880, 980]);
+	});
+	it("選択していない行と同じ内容の行も、登録しないまま残す。一方を登録すると、もう一方はその行にまとめる", () => {
+		const three = text("鮭の塩焼き 780\n鮭の塩焼き 980\n鮭の塩焼き 980");
+		expect(kinds(three, planReading(three, catalog()))).toEqual(["create", "held", "held"]);
+		const chosen = [three[0], choose(three[1], "new"), three[2]];
+		expect(kinds(chosen, planReading(chosen, catalog()))).toEqual(["create", "create", "joined"]);
+	});
+	it("時間帯を選択すると、1 品にまとめる", () => {
+		const slotted = [
+			editRow(rows[0], { servingSlots: ["lunch"] }),
+			rows[1],
+			editRow(rows[2], { servingSlots: ["dinner"] }),
+		];
+		const plan = planReading(slotted, catalog());
+		expect(kinds(slotted, plan)).toEqual(["create", "create", "joined"]);
+		expect(plan.creates[0].record).toMatchObject({ lunchPriceAmount: 780, priceAmount: 980 });
+	});
+});
+
+describe("«価格を更新する» で変わる価格", () => {
+	const checkOf = (slots: MenuItem["servingSlots"], item: Partial<MenuItem>) => {
+		const [row] = text("鶏の唐揚げ 480").map((one) => (slots.length ? editRow(one, { servingSlots: slots }) : one));
+		const { choices, updates } = planReading([row], catalog(dish(item))).rows.get(row.id)!.check!;
+		const [set] = setOf(planReading([choose(row, "update")], catalog(dish(item)))).map((edit) => edit.set);
+		return { first: choices[0], updates, prices: [set.lunchPriceAmount, set.priceAmount] };
+	};
+	it("ランチの行の価格で、ディナーの価格も変わる場合は、ランチの価格として加える選択肢を先に示す", () => {
+		expect(checkOf(["lunch"], {})).toEqual({ first: "lunch", updates: "both", prices: [null, 480] });
+	});
+	it("一方の時間帯の価格だけが変わる場合は、その時間帯を示す", () => {
+		const both = { lunchPriceAmount: 580 };
+		expect(checkOf(["lunch"], both)).toEqual({ first: "update", updates: "lunch", prices: [480, 680] });
+		expect(checkOf(["dinner"], both)).toEqual({ first: "update", updates: "dinner", prices: [580, 480] });
+		expect(checkOf(["dinner"], {})).toEqual({ first: "update", updates: "dinner", prices: [680, 480] });
+		expect(checkOf([], both)).toEqual({ first: "update", updates: "dinner", prices: [580, 480] });
+	});
+	it("料理の価格が 1 つの場合は、時間帯を示さない", () => {
+		expect(checkOf([], {})).toEqual({ first: "update", updates: "all", prices: [null, 480] });
+		expect(checkOf(["lunch"], { servingSlots: ["lunch"] })).toEqual({
+			first: "update",
+			updates: "all",
+			prices: [null, 480],
+		});
+	});
+});
+
+describe("ディナーのみの料理をランチにも提供する行", () => {
+	const left = dish({ servingSlots: ["dinner"], lunchPriceAmount: 580 });
+	const withoutColumn = "商品番号,料理名,価格,提供の時間帯\nkaraage,鶏の唐揚げ,680,";
+	const withColumn = "商品番号,料理名,価格,ランチの価格,提供の時間帯\nkaraage,鶏の唐揚げ,680,580,";
+	const answer = (row: DraftRow, lunch: "keep" | "drop"): DraftRow => ({ ...row, answers: { lunch } });
+
+	it.each([
+		["無い", withoutColumn],
+		["ある", withColumn],
+	])("以前に登録したランチの価格が残る場合は、選択するまで更新しない（ランチの価格の列が%s表）", (_, content) => {
+		const rows = table(content);
+		const plan = planReading(rows, catalog(left));
+		expect(kinds(rows, plan)).toEqual(["held"]);
+		expect(plan.updates).toHaveLength(0);
+		expect(plan.rows.get(rows[0].id)).toMatchObject({
+			followUps: [{ kind: "lunch", lunch: 580, price: 680, isBoth: true, value: null }],
+		});
+		expect(placeRows(rows, catalog(left))[0].place).toBe("check");
+		const setBy = (lunch: "keep" | "drop") => setOf(planReading([answer(rows[0], lunch)], catalog(left)))[0].set;
+		expect(setBy("keep")).toEqual({ servingSlots: [] });
+		expect(setBy("drop")).toEqual({ servingSlots: [], priceAmount: 680, lunchPriceAmount: null });
+	});
+	it("残るランチの価格を、行に示す", () => {
+		const [row] = table(withoutColumn);
+		expect(planReading([row], catalog(left)).rows.get(row.id)!.keptLunch).toBe(580);
+	});
+	it("表でランチの価格を変更・削除した場合と、ランチの価格が残っていない場合は、確認を求めない", () => {
+		const setBy = (content: string, item: MenuItem) => setOf(planReading(table(content), catalog(item)))[0].set;
+		expect(setBy(withColumn.replace("580", "600"), left)).toMatchObject({ lunchPriceAmount: 600 });
+		expect(setBy(withColumn.replace("580", ""), left)).toMatchObject({ lunchPriceAmount: null });
+		expect(setBy(withoutColumn, { ...left, lunchPriceAmount: null })).toEqual({ servingSlots: [] });
+	});
+	it("商品番号の無い表では、画面に示していない価格を使わない", () => {
+		const rows = table("料理名,価格,提供の時間帯\n鶏の唐揚げ,780,");
+		expect(planReading(rows, catalog(left)).rows.get(rows[0].id)!.check!.incoming.lunchPriceAmount).toBeNull();
+		expect(setOf(planReading([choose(rows[0], "update")], catalog(left)))[0].set).toEqual({
+			priceAmount: 780,
+			lunchPriceAmount: null,
+			servingSlots: [],
+		});
+	});
+});
+
+describe("同じ名前のサイズを、ランチとディナーに分けて登録した料理", () => {
+	const size = (priceDelta: number, servingSlot: "lunch" | "dinner" | null, name = "大盛り") => ({
+		kind: "size" as const,
+		name,
+		priceDelta,
+		servingSlot,
+	});
+	const sized = dish({ priceAmount: 580, options: [size(100, "lunch"), size(200, "dinner"), size(-50, null, "小盛り")] });
+	const sheet = (price: number, sizes: string) =>
+		`商品番号,料理名,価格,サイズ別の価格\nkaraage,鶏の唐揚げ,${price},"${sizes}"`;
+
+	it("サイズの価格だけを変更しても、それぞれの時間帯を引き継ぐ", () => {
+		const rows = table(sheet(580, "大盛り 700円 / 大盛り 800円 / 小盛り 530円"));
+		expect(setOf(planReading(rows, catalog(sized)))[0].set.options).toEqual([
+			size(120, "lunch"),
+			size(220, "dinner"),
+			size(-50, null, "小盛り"),
+		]);
+	});
+	it("件数が変わり、どの時間帯のサイズかを決められない行は、確認するまで登録せず、サイズを変更しない", () => {
+		const rows = table(sheet(600, "大盛り 700円 / 小盛り 550円"));
+		const plan = planReading(rows, catalog(sized));
+		expect(kinds(rows, plan)).toEqual(["held"]);
+		expect(plan.rows.get(rows[0].id)!.followUps).toEqual([{ kind: "sizes", value: null }]);
+		const [{ set }] = setOf(planReading([{ ...rows[0], answers: { sizes: "keep" } }], catalog(sized)));
+		expect(set).toEqual({ priceAmount: 600, lunchPriceAmount: null });
 	});
 });
 

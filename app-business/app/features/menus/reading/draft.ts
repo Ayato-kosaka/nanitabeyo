@@ -58,8 +58,12 @@ export type DraftRow = Omit<ReadingRow, "issues"> & {
 	category: DishCategoryChoice | null;
 	/** 登録済みの料理・ほかの行との関係について、店舗が選択した扱い */
 	choice: MenuChoice | null;
+	/** 登録済みの料理を更新する前の確認（plan.ts の FollowUp）への回答 */
+	answers?: FollowUpAnswers;
 	extra: ExtraValues;
 };
+/** lunch: 以前に登録したランチの価格を使うか（keep）、ディナーと同じ価格にするか（drop） / sizes: サイズを変更しないことを確認した */
+export type FollowUpAnswers = { lunch?: "keep" | "drop"; sizes?: "keep" };
 export type RowEdit = Partial<Pick<DraftRow, "name" | "price" | "lunchPrice" | "servingSlots" | "section">>;
 
 /** 画面の欄と、表の項目 */
@@ -111,6 +115,7 @@ export const editRow = (row: DraftRow, edit: RowEdit): DraftRow => {
 		...row,
 		...edit,
 		choice: "name" in edit ? null : row.choice,
+		answers: undefined,
 		fields: [...new Set([...row.fields, ...fields])],
 		unread: row.unread.filter((field) => !fields.includes(field)),
 		issues: row.issues.filter((issue) => !SETTLED_BY[issue].some((key) => keys.includes(key))),

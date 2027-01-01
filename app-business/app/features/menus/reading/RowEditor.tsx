@@ -17,7 +17,7 @@ import { RowTreatment } from "./RowTreatment";
 
 /** 広い幅では列をそろえる。列の見出しと同じ幅を使う */
 export const ROW_COLUMNS =
-	"@min-[1000px]:grid-cols-[minmax(0,1fr)_184px_116px_150px_118px_118px_44px] @min-[1000px]:gap-x-2.5 @min-[1000px]:items-center";
+	"@min-[1000px]:grid-cols-[minmax(0,1fr)_184px_132px_150px_118px_118px_44px] @min-[1000px]:gap-x-2.5 @min-[1000px]:items-center";
 const NO_SECTION = "-";
 const FIELD_NAMES = new Map(IMPORT_FIELDS.menus.map(({ id, label }) => [id, label]));
 
@@ -130,7 +130,7 @@ export const RowEditor = memo(
 							<AmountInput
 								aria-label={t("lunchPrice", { name: row.name })}
 								unit={t("yen")}
-								placeholder={t("lunchPriceSame")}
+								placeholder={plan.keptLunch === null ? t("lunchPriceSame") : plan.keptLunch.toLocaleString("ja-JP")}
 								value={row.lunchPrice}
 								onChange={(lunchPrice) => change(editRow(row, { lunchPrice }))}
 							/>
@@ -211,6 +211,7 @@ export const RowEditor = memo(
 						name={row.name}
 						plan={plan}
 						onChoose={(choice) => change({ ...confirmRow(row), choice: choice === "join" ? null : choice })}
+						onAnswer={(answer) => change({ ...row, answers: { ...row.answers, ...answer } })}
 					/>
 				</div>
 			</li>

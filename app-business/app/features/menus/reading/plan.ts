@@ -3,7 +3,7 @@
  *
  * 【設計】
  * - 判定は、ファイルの取り込みの API と同じ規則（shared/domain/import/planMenus.ts）を使う。入力の方法によって結果が異ならないように、
- *   この画面だけの規則を作らない。
+ *   追加・更新・変更なしの判定に、この画面だけの規則を作らない。この画面で加えるのは、登録する前に店舗の確認を求める条件だけとする。
  * - 判断が必要な行が残っていても、ほかの行は登録できる。残した行は登録せず、画面に残す。
  * - 読み取り元に無い項目は、登録済みの値を変えない。写真に説明が無いことは、説明を削除する意味ではない。
  * - 店舗が選択した後も、選択を変更できるように、選択する前の判定も持つ。
@@ -18,11 +18,13 @@ import {
 	type MenuCheckReason,
 	type MenuChoice,
 	type MenuImportPlan,
+	inheritSizeSlots,
 	type PlanAction,
 	planMenuImport,
 } from "@shared/domain/import";
 import { nameKey } from "@shared/domain/import/text";
 import { MENU_LABELS, servedSlots, type MenuItem, type MenuLabel, type ServingSlot } from "@shared/domain/menu";
+import { lunchCheckOf, lunchPriceOf, servesBoth } from "../serving";
 import { isLunchOnly, isWaiting, lacksDinner, recordOf, type DraftRow, type RowPlace } from "./draft";
 
 /** join: ランチとディナーの行を 1 品にまとめる（選択しない場合の扱い） */
@@ -42,7 +44,20 @@ export type RowCheck = {
 	current: Compared;
 	/** 比べた料理が登録済みか。false は、読み取ったほかの行 */
 	isRegistered: boolean;
+	/**
+	 * «価格を更新する» で変わる価格。both: ランチとディナーの両方が、ランチの行の価格になる / lunch・dinner: 一方だけが変わる /
+	 * all: 読み取った価格のとおりに変わる
+	 */
+	updates: "all" | "both" | ServingSlot;
 };
+/**
+ * 登録済みの料理を更新する前に、店舗の確認が必要な内容。確認するまで、この行を登録しない。
+ * lunch: 更新するとランチにも提供し、以前に登録したランチの価格（lunch）をお客様に表示する。price はディナーの価格 /
+ * sizes: 同じ名前のサイズの件数が変わり、どの時間帯のサイズかを決められないため、サイズを変更しない
+ */
+export type FollowUp =
+	| { kind: "lunch"; lunch: number; price: number | null; isBoth: boolean; value: "keep" | "drop" | null }
+	| { kind: "sizes"; value: "keep" | null };
 /** 変更する項目。画面の文言（menuMessages）のキーで持つ */
 export type ChangedField =
 	| "section"
@@ -69,12 +84,15 @@ export type RowKind = "held" | "create" | "update" | "same" | "joined" | "skippe
 export type RowPlan = {
 	kind: RowKind;
 	check: RowCheck | null;
+	followUps: readonly FollowUp[];
 	/** まとめる先、または更新する料理の名前 */
 	target: string | null;
 	/** 登録済みの料理の種類。登録済みの料理でない場合は undefined */
 	category: string | null | undefined;
 	/** ランチとディナーの行をまとめた、または価格を更新した後の価格 */
 	prices: Pick<ImportedMenuItem, "priceAmount" | "lunchPriceAmount" | "servingSlots"> | null;
+	/** 行に書かれておらず、登録済みの値のまま残るランチの価格。欄に示す */
+	keptLunch: number | null;
 	changed: readonly ChangedField[];
 };
 export type NewDish = { row: DraftRow; record: ImportedMenuItem };
@@ -89,6 +107,7 @@ export type ReadingPlan = {
 type Catalog = Pick<MenuCatalog, "items" | "sections">;
 type Action = PlanAction<ImportedMenuItem>;
 
+const sizesOf = ({ options }: Pick<MenuItem, "options">) => options.filter(({ kind }) => kind === "size");
 const existingOf = (item: MenuItem, sectionNames: ReadonlyMap<string, string>): ExistingMenuItem => ({
 	id: item.id,
 	itemId: item.id,
@@ -112,7 +131,8 @@ const existingOf = (item: MenuItem, sectionNames: ReadonlyMap<string, string>): 
 	isSignature: item.isSignature,
 	servingSlots: item.servingSlots,
 	isPublished: item.isPublished,
-	sizes: item.options.filter(({ kind }) => kind === "size").map(({ name, priceDelta }) => ({ name, priceDelta })),
+	sizes: sizesOf(item).map(({ name, priceDelta }) => ({ name, priceDelta })),
+	sizeSlots: sizesOf(item).map(({ servingSlot }) => servingSlot),
 	sortOrder: 0,
 });
 
@@ -126,6 +146,9 @@ function keepRegistered(record: ImportedMenuItem, row: DraftRow, item: ExistingM
 	if (record.sizes.length === 0 && !row.fields.includes("sizes")) kept.sizes = item.sizes;
 	if (choice === "lunch") delete kept.servingSlots;
 	const filled = { ...record, ...kept };
+	// 一方の時間帯だけに提供する料理に残っている価格は、番号の無い行では使わない（planMenus.ts の compare と同じ）
+	const isHiddenLunch = !row.fields.includes("lunch_price") && item.servingSlots.length === 1;
+	if (isHiddenLunch && record.itemId !== item.id) return { ...filled, lunchPriceAmount: null };
 	// 一方の時間帯だけの行は、価格を 1 つだけ持つ
 	if (filled.servingSlots.length === 1) return { ...filled, lunchPriceAmount: null };
 	return filled.lunchPriceAmount === filled.priceAmount ? { ...filled, lunchPriceAmount: null } : filled;
@@ -216,6 +239,14 @@ function joinedWith(action: Action, row: DraftRow, lead: DraftRow | undefined, i
 	);
 }
 
+/**
+ * 料理名と説明が同じで、価格だけが違う行。同じ料理の価格の違い（ランチとディナーなど）か、別の料理かを区別できない。
+ * 別の料理として登録すると、同じ料理がお客様に 2 件表示されるため、店舗が選択するまで登録しない
+ */
+export const isNamesake = ({ reason, incoming, current }: RowCheck): boolean =>
+	reason === "same_name" && incoming.description === current.description;
+
+/** 店舗が選択しない場合の扱い */
 const DEFAULTS: Partial<Record<RowCheck["reason"], RowChoice>> = {
 	same_name: "new",
 	section_differs: "join",
@@ -236,9 +267,6 @@ export function planReading(rows: readonly DraftRow[], catalog: Catalog): Readin
 	const isReady = (row: DraftRow) => !isWaiting(row) && !lacksDinner(row);
 
 	const before = runPlan(named, existing, registered, () => null);
-	// 確認が残っている行は登録しないため、ほかの行とまとめる対象からも除く
-	const plan = runPlan(named, existing, registered, (row) => (isReady(row) ? row.choice : "skip"));
-
 	const checksOf = ({ checks, actions }: MenuImportPlan): Map<number, RowCheck> => {
 		const found = new Map(checks.map((check) => [check.rowNo, toCheck(check, named[check.rowNo - 1], existing)]));
 		for (const action of actions) {
@@ -256,12 +284,28 @@ export function planReading(rows: readonly DraftRow[], catalog: Catalog): Readin
 					incoming: comparedOf(recordOf(row, null)),
 					current: comparedOf(current),
 					isRegistered: lead === undefined,
+					updates: "all",
 				});
 		}
 		return found;
 	};
 	const firstChecks = checksOf(before);
-	const checks = checksOf(plan);
+	/** 価格だけが違う同じ名前の行のうち、店舗が扱いを選択していないもの */
+	const namesakes = new Map<string, RowCheck>();
+	// 確認が残っている行は登録しないため、ほかの行とまとめる対象からも除く
+	const runChosen = () =>
+		runPlan(named, existing, registered, (row) => (isReady(row) && !namesakes.has(row.id) ? row.choice : "skip"));
+	let plan = runChosen();
+	let checks = checksOf(plan);
+	for (;;) {
+		const found = [...checks].filter(
+			([rowNo, check]) => named[rowNo - 1].choice === null && !check.isHeld && isNamesake(check),
+		);
+		if (found.length === 0) break;
+		for (const [rowNo, check] of found) namesakes.set(named[rowNo - 1].id, check);
+		plan = runChosen();
+		checks = checksOf(plan);
+	}
 
 	const creates: NewDish[] = [];
 	const updates: DishUpdate[] = [];
@@ -278,12 +322,22 @@ export function planReading(rows: readonly DraftRow[], catalog: Catalog): Readin
 	named.forEach((row, index) => {
 		const rowNo = index + 1;
 		const action = actionOf.get(rowNo)!;
-		const isHeldByRow = !isReady(row);
-		const found = checks.get(rowNo) ?? (row.choice !== null || isHeldByRow ? firstChecks.get(rowNo) : undefined);
+		const namesake = namesakes.get(row.id);
+		const isHeldByRow = !isReady(row) || namesake !== undefined;
+		const found =
+			namesake ?? checks.get(rowNo) ?? (row.choice !== null || isHeldByRow ? firstChecks.get(rowNo) : undefined);
 		const check = found
 			? { ...found, value: row.choice ?? (isHeldByRow ? null : (DEFAULTS[found.reason] ?? null)) }
 			: null;
-		const base = { check, target: null, category: undefined, prices: null, changed: [] };
+		const base = {
+			check,
+			followUps: [],
+			target: null,
+			category: undefined,
+			prices: null,
+			keptLunch: row.lunchPrice === null && check?.isRegistered ? check.incoming.lunchPriceAmount : null,
+			changed: [],
+		};
 		if (isHeldByRow || (action.type === "skip" && action.reason === "needs_choice"))
 			return void plans.set(row.id, { ...base, kind: "held" });
 		if (action.type === "create") {
@@ -292,12 +346,18 @@ export function planReading(rows: readonly DraftRow[], catalog: Catalog): Readin
 		}
 		if (action.type === "update" || action.type === "unchanged") {
 			const item = items.get(action.targetId)!;
-			const patch = action.type === "update" ? patchOf(action.patch, item) : {};
+			const read = action.type === "update" ? patchOf(action.patch, item) : {};
+			const followUps = followUpsOf(action, item, read, row, check);
+			const isLunchDropped = followUps.some(({ kind, value }) => kind === "lunch" && value === "drop");
+			const patch = isLunchDropped ? { ...read, lunchPriceAmount: null } : read;
 			const changed = changedFields(patch);
-			if (changed.length > 0) updates.push({ item, patch });
+			const isAsking = followUps.some(({ value }) => value === null);
+			if (changed.length > 0 && !isAsking) updates.push({ item, patch });
 			return void plans.set(row.id, {
 				...base,
-				kind: changed.length > 0 ? "update" : "same",
+				followUps,
+				keptLunch: row.lunchPrice === null && row.choice !== "lunch" ? lunchOf(pricesAfter(item, patch)) : null,
+				kind: isAsking ? "held" : changed.length > 0 ? "update" : "same",
 				target: item.name,
 				category: item.dishCategory?.name ?? null,
 				prices: changed.includes("price") ? { ...comparedOf(action.record), ...pricesAfter(item, patch) } : null,
@@ -307,6 +367,9 @@ export function planReading(rows: readonly DraftRow[], catalog: Catalog): Readin
 		if (action.type === "into_row") {
 			const lead = actionOf.get(action.intoRowNo);
 			const record = lead && "record" in lead ? lead.record : null;
+			// まとめる先の行が確認中の場合は、この行も登録されないため、画面に残す
+			if (plans.get(named[action.intoRowNo - 1].id)?.kind === "held")
+				return void plans.set(row.id, { ...base, kind: "held" });
 			return void plans.set(row.id, {
 				...base,
 				kind: "joined",
@@ -318,10 +381,48 @@ export function planReading(rows: readonly DraftRow[], catalog: Catalog): Readin
 	});
 	for (const row of rows)
 		if (!plans.has(row.id))
-			plans.set(row.id, { kind: "held", check: null, target: null, category: undefined, prices: null, changed: [] });
+			plans.set(row.id, {
+				kind: "held",
+				check: null,
+				followUps: [],
+				target: null,
+				category: undefined,
+				prices: null,
+				keptLunch: null,
+				changed: [],
+			});
 	const counts = { held: 0, create: 0, update: 0, same: 0, joined: 0, skipped: 0 };
 	for (const { kind } of plans.values()) counts[kind] += 1;
 	return { rows: plans, creates, updates, counts };
+}
+
+function followUpsOf(
+	action: Extract<Action, { type: "update" | "unchanged" }>,
+	item: MenuItem,
+	patch: Partial<ImportedMenuItem>,
+	{ answers }: DraftRow,
+	check: RowCheck | null,
+): FollowUp[] {
+	const after = pricesAfter(item, patch);
+	const lunch = lunchPriceOf(after);
+	// 価格の違いを示した行では、ランチの価格も示した上で、店舗が更新を選択している
+	const isLeft = check?.reason !== "price_differs" && lunch !== null && lunchCheckOf(item, after) === "left";
+	const sizes = action.kept.find(({ field }) => field === "sizes")?.incoming as ImportedMenuItem["sizes"] | undefined;
+	const isSizesKept = sizes !== undefined && inheritSizeSlots(sizes, sizesOf(item)) === null;
+	return [
+		...(isLeft
+			? [
+					{
+						kind: "lunch" as const,
+						lunch,
+						price: after.priceAmount,
+						isBoth: servesBoth(after),
+						value: answers?.lunch ?? null,
+					},
+				]
+			: []),
+		...(isSizesKept ? [{ kind: "sizes" as const, value: answers?.sizes ?? null }] : []),
+	];
 }
 
 /** まとめた行で料理の種類を確定している場合は、その種類を使う */
@@ -357,6 +458,22 @@ function toCheck(check: MenuCheck, row: DraftRow, existing: readonly ExistingMen
 		row.price !== null &&
 		isDinnerServed;
 	if (isLunchPossible) choices.splice(choices.indexOf("update") + 1, 0, "lunch");
+	const slot = onlySlot(row.servingSlots);
+	const isBoth = servesBoth(current);
+	const updates: RowCheck["updates"] = !isBoth
+		? "all"
+		: slot === "lunch"
+			? current.lunchPriceAmount === null
+				? "both"
+				: "lunch"
+			: slot === "dinner" || (current.lunchPriceAmount !== null && !row.fields.includes("lunch_price"))
+				? "dinner"
+				: "all";
+	// ランチの行の価格で、ディナーの価格まで変わる選択肢を先に置かない
+	if (updates === "both" && choices.includes("lunch")) {
+		choices.splice(choices.indexOf("lunch"), 1);
+		choices.unshift("lunch");
+	}
 	return {
 		reason: check.reason,
 		isHeld: check.isHeld,
@@ -368,6 +485,7 @@ function toCheck(check: MenuCheck, row: DraftRow, existing: readonly ExistingMen
 		},
 		current: { ...current, priceIncludesTax: item?.priceIncludesTax ?? null },
 		isRegistered: item !== undefined,
+		updates,
 	};
 }
 
@@ -379,6 +497,8 @@ function patchOf(patch: Partial<ImportedMenuItem>, item: MenuItem): Partial<Impo
 	if (rest.labels) rest.labels = rest.labels.filter(isMenuLabel);
 	return rest;
 }
+/** ランチの価格の欄を表示する料理に、別に登録しているランチの価格 */
+const lunchOf = (item: ReturnType<typeof pricesAfter>) => (servesBoth(item) ? item.lunchPriceAmount : null);
 const pricesAfter = (item: MenuItem, patch: Partial<ImportedMenuItem>) => ({
 	priceAmount: patch.priceAmount === undefined ? item.priceAmount : patch.priceAmount,
 	lunchPriceAmount: patch.lunchPriceAmount === undefined ? item.lunchPriceAmount : patch.lunchPriceAmount,
@@ -459,15 +579,15 @@ function valuesOf(
 			en: { ...(name ? { name } : {}), ...(description ? { description } : {}) },
 		};
 	}
-	if (record.sizes) {
-		// 表に無い項目（選択できる時間帯）は、同じ名前のサイズから引き継ぐ
-		const slots = new Map(item.options.filter(({ kind }) => kind === "size").map((one) => [one.name, one.servingSlot]));
+	// 表に無い項目（選択できる時間帯）は、登録済みのサイズから引き継ぐ
+	const slots = record.sizes && inheritSizeSlots(record.sizes, sizesOf(item));
+	if (record.sizes && slots) {
 		set.options = [
-			...record.sizes.map((size) => ({
+			...record.sizes.map((size, index) => ({
 				kind: "size" as const,
 				name: size.name,
 				priceDelta: size.priceDelta,
-				servingSlot: slots.get(size.name) ?? null,
+				servingSlot: slots[index],
 			})),
 			...item.options.filter(({ kind }) => kind !== "size"),
 		];
