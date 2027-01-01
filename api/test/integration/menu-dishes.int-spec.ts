@@ -26,6 +26,7 @@ import {
   idsOf,
   newDish,
   openShop as openShopOf,
+  readCatalog,
   readDishes,
   readRestaurantMedia,
   readSuggested,
@@ -906,9 +907,16 @@ describe('昼と夜の価格と売り切れ', () => {
       slot,
       isPaused,
     });
-  const pausedSlots = async ({ store }: Shop) =>
-    (await store.manager.call<StorePage>('get', store.path('/page'))).data
-      .pausedSlots;
+  /** 停止中の時間帯。店舗ページの設定と料理の一覧に、同じ値を返す */
+  const pausedSlots = async ({ store }: Shop) => {
+    const page = await store.manager.call<StorePage>(
+      'get',
+      store.path('/page'),
+    );
+    const { pausedSlots: slots } = await readCatalog(store);
+    expect(slots).toEqual(page.data.pausedSlots);
+    return slots;
+  };
 
   it('昼だけ・夜だけ・両方のメニューの停止が、店舗詳細・店舗の投稿の一覧・店舗提案に反映される。お客様の投稿は残り、再開すると元に戻る', async () => {
     const shop = await openShop();

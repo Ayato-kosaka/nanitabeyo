@@ -89,6 +89,8 @@ export type MenuCatalog = {
 	tax: TaxToday;
 	/** 店舗のいまの営業日 */
 	serviceDate: string;
+	/** 店舗がメニュー全体の提供を停止している時間帯（`PUT page/slots/visibility`）。この時間帯だけの料理は、お客様に表示しない */
+	pausedSlots: readonly ServingSlot[];
 	/** 店舗認証が完了しているか。完了までは、公開中の料理もお客様に表示しない */
 	canPublish: boolean;
 	/** 店舗のページと結び付いていない店舗（練習用・申請中）では、料理を登録できない */

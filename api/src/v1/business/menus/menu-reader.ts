@@ -82,6 +82,22 @@ export class MenuReader {
     ).serviceDate;
   }
 
+  /** メニュー全体の提供を停止している時間帯。店舗ページを登録していない店舗には無い */
+  async pausedSlots({
+    storeId,
+    restaurantId,
+  }: {
+    storeId: string;
+    restaurantId: string | null;
+  }): Promise<ServingSlot[]> {
+    if (!restaurantId) return [];
+    const page = await this.transaction.db.restaurant_profiles.findFirst({
+      where: { restaurant_id: restaurantId, owner_store_id: storeId },
+      select: { paused_slots: true },
+    });
+    return (page?.paused_slots ?? []) as ServingSlot[];
+  }
+
   async tax(serviceDate: string): Promise<TaxToday> {
     const rows = await this.transaction.db.tax_rates.findMany({
       where: { country: 'JP' },

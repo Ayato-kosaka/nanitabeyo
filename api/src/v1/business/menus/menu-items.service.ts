@@ -84,14 +84,16 @@ export class MenuItemsService {
 
   async list(store: StoreContext): Promise<MenuCatalog> {
     const serviceDate = await this.reader.serviceDate(store);
-    const [contents, tax] = await Promise.all([
+    const [contents, tax, pausedSlots] = await Promise.all([
       this.reader.contents(store.storeId, serviceDate),
       this.reader.tax(serviceDate),
+      this.reader.pausedSlots(store),
     ]);
     return {
       ...contents,
       tax,
       serviceDate,
+      pausedSlots,
       canPublish: store.isVerified,
       isLinked: store.restaurantId !== null,
     };
