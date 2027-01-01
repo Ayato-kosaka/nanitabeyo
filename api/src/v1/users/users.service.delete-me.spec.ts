@@ -53,6 +53,7 @@ import {
   SupabaseAdminNotConfiguredError,
   SupabaseAdminService,
 } from '../../core/supabase-admin/supabase-admin.service';
+import { NO_USER_BLOCKS } from '../../../test/no-user-blocks';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const DELETED_AT = new Date('2026-08-23T12:00:00.000Z');
@@ -142,6 +143,7 @@ describe('UsersService#deleteMe (#1511)', () => {
         { provide: DishMediaService, useValue: {} },
         { provide: DishCategoriesRepository, useValue: {} },
         { provide: CloudTasksService, useValue: {} },
+        NO_USER_BLOCKS,
         { provide: RestaurantsRepository, useValue: {} },
         { provide: RestaurantsAssembler, useValue: {} },
         { provide: DishMediaAssembler, useValue: {} },

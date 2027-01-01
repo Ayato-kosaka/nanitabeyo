@@ -22,6 +22,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { CloudTasksService } from '../../core/cloud-tasks/cloud-tasks.service';
 import type { SubmitDishCategoryGroupVoteDto } from '@shared/v1/dto';
+import { NO_USER_BLOCKS } from '../../../test/no-user-blocks';
 
 const SESSION_ID = 'session-uuid';
 const USER_ID = 'voter-user-uuid';
@@ -86,6 +87,7 @@ describe('DishCategoryGroupVotesService#submitVote GRP-04 投票完了通知', (
         { provide: PrismaService, useValue: prisma },
         { provide: AppLoggerService, useValue: logger },
         { provide: CloudTasksService, useValue: cloudTasks },
+        NO_USER_BLOCKS,
       ],
     }).compile();
 

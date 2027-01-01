@@ -17,14 +17,58 @@ import { COMMENT_NOTICE } from '@shared/domain/reviewComment';
 import { toInstant } from '@shared/domain/serviceDate';
 import { PrismaNotifications } from '../../../../shared/converters/convert_notifications';
 import { STORE_NAME, storeNameOf } from '../business/stores/store-name';
+import { isStoreMedia } from '../dish-media/store-media';
 import { findNotifiedComments } from '../review-comments/comment-recipients';
+import { UserBlocks } from '../user-blocks/user-blocks.service';
 
 @Injectable()
 export class NotificationsRepository {
   constructor(
     private readonly prisma: PrismaService,
     private readonly logger: AppLoggerService,
+    private readonly blocks: UserBlocks,
   ) {}
+
+  /**
+   * #2402 ブロックのために、受信者に表示しない通知の ID。一覧・未読の件数・プッシュ通知のすべてで使う。
+   *
+   * 【設計】
+   * - 相手の全員が、ブロックの関係にある人の通知を表示しない。相手のいない通知（予約・店舗の返信など）は除かない。
+   * - 対象のレビューか、レビューの写真が、ブロックの関係にある人のものである通知も表示しない。写真の場所に
+   *   「削除されました」と表示すると、相手が居ることが分かるため、項目ごと除く。店舗の返信は、レビューを表示していれば残す。
+   * - 通知の行は変えない。ブロックを取り消すと、元のとおりに表示する。
+   */
+  async findHiddenNotificationIds(
+    recipientId: string,
+    /** 1 件だけを調べるときの通知の ID */
+    only?: string,
+  ): Promise<string[]> {
+    const blockedIds = [...(await this.blocks.of(recipientId))];
+    if (blockedIds.length === 0) return [];
+    const isBlocked = (author: Prisma.Sql) =>
+      Prisma.sql`${author} = ANY(${blockedIds}::uuid[])`;
+    const rows = await this.prisma.prisma.$queryRaw<{ id: string }[]>`
+      SELECT notice.id FROM notification_recipients recipient
+      JOIN notifications notice ON notice.id = recipient.notification_id
+      LEFT JOIN dish_review_comments comment
+        ON notice.target_table = ${COMMENT_NOTICE} AND comment.id = notice.target_id
+      LEFT JOIN dish_reviews review
+        ON review.id = CASE notice.target_table WHEN 'dish_reviews' THEN notice.target_id ELSE comment.dish_review_id END
+      LEFT JOIN dish_media dm ON dm.id = review.created_dish_media_id
+      WHERE recipient.recipient_id = ${recipientId}::uuid
+        ${only ? Prisma.sql`AND notice.id = ${only}::uuid` : Prisma.empty}
+        AND (${isBlocked(Prisma.sql`review.user_id`)}
+          OR (notice.actor_ids <> '{}' AND (notice.actor_ids <@ ${blockedIds}::uuid[]
+            OR (${isBlocked(Prisma.sql`dm.user_id`)} AND NOT (${isStoreMedia()})))))`;
+    return rows.map(({ id }) => id);
+  }
+
+  private async whereShownTo(
+    recipientId: string,
+  ): Promise<Prisma.notification_recipientsWhereInput> {
+    const hidden = await this.findHiddenNotificationIds(recipientId);
+    return hidden.length === 0 ? {} : { notification_id: { notIn: hidden } };
+  }
 
   /**
    * 通知一覧を取得（キーセットページング）
@@ -60,6 +104,7 @@ export class NotificationsRepository {
 
     const where: Prisma.notification_recipientsWhereInput = {
       recipient_id: recipientId,
+      ...(await this.whereShownTo(recipientId)),
     };
 
     // #通知機能 【設計】キーセットページング: (thread_updated_at, notification_id) < (afterThreadUpdatedAt, afterId)
@@ -98,7 +143,20 @@ export class NotificationsRepository {
         ? `${(last as any).thread_updated_at?.toISOString() ?? last.created_at.toISOString()}_${last.notification_id}`
         : null;
 
-    return { items, nextCursor };
+    // #2402 まとめ表示の人数と名前からも、ブロックの関係にある人を除く
+    const blocked = new Set(await this.blocks.of(recipientId));
+    return {
+      items: items.map((item) => ({
+        ...item,
+        notifications: {
+          ...item.notifications,
+          actor_ids: item.notifications.actor_ids.filter(
+            (id) => !blocked.has(id),
+          ),
+        },
+      })),
+      nextCursor,
+    };
   }
 
   /**
@@ -121,6 +179,7 @@ export class NotificationsRepository {
       where: {
         recipient_id: recipientId,
         thread_updated_at: { gt: lastReadAt },
+        ...(await this.whereShownTo(recipientId)),
       } as any,
     });
 

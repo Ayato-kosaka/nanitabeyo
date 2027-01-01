@@ -125,12 +125,18 @@ export class RestaurantsService {
     // #1779 使うのは id と image_path だけ。落とす列（image_url / plus_code）を
     // 読まない呼び出し元からも渡せるよう、必要な 2 列だけを要求する。
     restaurants: Pick<PrismaRestaurants, 'id' | 'image_path'>[],
+    /** #2402 見る人。ブロックの関係にある人の投稿を、店の画像に使わない */
+    viewerId: string | undefined,
   ): Promise<Map<string, ThumbnailUrlSource>> {
     const ids = restaurants.filter((r) => !r.image_path).map((r) => r.id);
     if (ids.length === 0) return new Map();
 
     return this.prisma.withTransaction((tx: Prisma.TransactionClient) =>
-      this.dishMediaRepository.findFallbackThumbnailsByRestaurantIds(tx, ids),
+      this.dishMediaRepository.findFallbackThumbnailsByRestaurantIds(
+        tx,
+        ids,
+        viewerId,
+      ),
     );
   }
 
@@ -621,6 +627,7 @@ export class RestaurantsService {
   /* ------------------------------------------------------------------ */
   async searchRestaurants(
     dto: QueryRestaurantsDto,
+    viewerId?: string,
   ): Promise<QueryRestaurantsResponse> {
     this.logger.debug('SearchRestaurants', 'searchRestaurants', {
       lat: dto.lat,
@@ -641,6 +648,7 @@ export class RestaurantsService {
     // #1780 画像を持たない店の代替サムネイルを 1 クエリでまとめて引いてから詰める
     const fallbacks = await this.fetchFallbackThumbnails(
       results.map((r) => r.restaurant),
+      viewerId,
     );
 
     // レスポンス変換は assembler に統一
@@ -658,6 +666,7 @@ export class RestaurantsService {
   /* ------------------------------------------------------------------ */
   async createRestaurant(
     dto: CreateRestaurantDto,
+    viewerId?: string,
   ): Promise<CreateRestaurantResponse> {
     this.logger.debug('CreateRestaurant', 'createRestaurant', {
       dto,
@@ -711,7 +720,10 @@ export class RestaurantsService {
       }
 
       const meta = await this.fetchRestaurantMeta(restaurant.id);
-      const fallbacks = await this.fetchFallbackThumbnails([restaurant]);
+      const fallbacks = await this.fetchFallbackThumbnails(
+        [restaurant],
+        viewerId,
+      );
 
       return {
         restaurant: this.assembler.enrichRestaurantsWithImageUrls(
@@ -765,7 +777,10 @@ export class RestaurantsService {
       });
 
       const meta = await this.fetchRestaurantMeta(restaurant.id);
-      const fallbacks = await this.fetchFallbackThumbnails([restaurant]);
+      const fallbacks = await this.fetchFallbackThumbnails(
+        [restaurant],
+        viewerId,
+      );
       return {
         restaurant: this.assembler.enrichRestaurantsWithImageUrls(
           restaurant,
@@ -820,7 +835,10 @@ export class RestaurantsService {
     それでも呼ぶのは、**既存店が createRestaurant を通り抜けてくる**（同じ place_id で
     2 回目以降）ときに «画像がある店だけ画像が出ない» のを作らないため。
     */
-    const fallbacks = await this.fetchFallbackThumbnails([restaurant]);
+    const fallbacks = await this.fetchFallbackThumbnails(
+      [restaurant],
+      viewerId,
+    );
 
     return {
       restaurant: this.assembler.enrichRestaurantsWithImageUrls(
@@ -861,6 +879,7 @@ export class RestaurantsService {
           tx,
           restaurantId,
           dto,
+          userId,
         ),
     );
 
@@ -1011,6 +1030,7 @@ export class RestaurantsService {
         await this.dishMediaRepository.findFallbackThumbnailsByRestaurantIds(
           tx,
           [restaurantId],
+          undefined, // 共有と検索結果のためのページで、見る人を区別しない
         );
       const post = posts.get(restaurantId);
       if (post) return { path: post.thumbnail_path, isFromPost: true };
@@ -1041,6 +1061,7 @@ export class RestaurantsService {
   /* ------------------------------------------------------------------ */
   async getRestaurantById(
     restaurantId: string,
+    viewerId?: string,
   ): Promise<GetRestaurantByIdResponse> {
     this.logger.debug('GetRestaurantById', 'getRestaurantById', {
       restaurantId,
@@ -1078,7 +1099,10 @@ export class RestaurantsService {
       averageRating: reviewStats.averageRating,
     });
 
-    const fallbacks = await this.fetchFallbackThumbnails([restaurant]);
+    const fallbacks = await this.fetchFallbackThumbnails(
+      [restaurant],
+      viewerId,
+    );
 
     return {
       restaurant: this.assembler.enrichRestaurantsWithImageUrls(
@@ -1101,6 +1125,7 @@ export class RestaurantsService {
   /* ------------------------------------------------------------------ */
   async getRestaurantByGooglePlaceId(
     dto: QueryRestaurantsByGooglePlaceIdDto,
+    viewerId?: string,
   ): Promise<QueryRestaurantsByGooglePlaceIdResponse | null> {
     this.logger.debug(
       'GetRestaurantByGooglePlaceId',
@@ -1129,7 +1154,10 @@ export class RestaurantsService {
     });
 
     // ここも assembler に統一
-    const fallbacks = await this.fetchFallbackThumbnails([restaurant]);
+    const fallbacks = await this.fetchFallbackThumbnails(
+      [restaurant],
+      viewerId,
+    );
     return this.assembler.enrichRestaurantsWithImageUrls(
       restaurant,
       fallbacks.get(restaurant.id),

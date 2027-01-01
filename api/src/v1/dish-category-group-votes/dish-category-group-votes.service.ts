@@ -31,6 +31,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { CloudTasksService } from '../../core/cloud-tasks/cloud-tasks.service';
+import { UserBlocks } from '../user-blocks/user-blocks.service';
 import { DishCategoryGroupVotesRepository } from './dish-category-group-votes.repository';
 import { DishCategoryGroupVotesAssembler } from './dish-category-group-votes.assembler';
 
@@ -42,6 +43,7 @@ export class DishCategoryGroupVotesService {
     private readonly prisma: PrismaService,
     private readonly logger: AppLoggerService,
     private readonly cloudTasks: CloudTasksService,
+    private readonly blocks: UserBlocks,
   ) {}
 
   private validateCreateCandidates(dto: CreateDishCategoryGroupVoteDto): void {
@@ -195,6 +197,7 @@ export class DishCategoryGroupVotesService {
       const entity = await this.repo.findDetailByShareToken(
         this.prisma.prisma,
         shareToken,
+        await this.blocks.of(viewerUserId),
       );
 
       if (!entity) {
@@ -418,6 +421,14 @@ export class DishCategoryGroupVotesService {
         },
       );
 
+      // #2402 保存した候補は、参加者の全員が使う。応答からだけ、ブロックの関係にある人の投稿を除く
+      const blockedIds = await this.blocks.of(userId);
+      if (blockedIds.length > 0)
+        result.dishMediaIds = await this.repo.filterLiveDishMediaIds(
+          this.prisma.prisma,
+          result.dishMediaIds,
+          blockedIds,
+        );
       return result;
     } catch (error) {
       this.logger.error(

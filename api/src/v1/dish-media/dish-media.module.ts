@@ -21,6 +21,8 @@ import { TranscoderModule } from '../../core/transcoder/transcoder.module';
 import { CloudTasksModule } from '../../core/cloud-tasks/cloud-tasks.module';
 import { DishMediaAssembler } from './dish-media.assembler';
 import { LedgerCoreModule } from '../../core/ledger';
+import { RemoteConfigModule } from '../../core/remote-config/remote-config.module';
+import { UserBlocksModule } from '../user-blocks/user-blocks.module';
 import { PostDisclosuresModule } from '../business/ads/post-disclosures.module';
 import { RestaurantsModule } from '../restaurants/restaurants.module';
 import { CookieQueueModule } from 'src/core/cookie-queue/cookie-queue.module';
@@ -34,6 +36,8 @@ import { CookieQueueModule } from 'src/core/cookie-queue/cookie-queue.module';
     CloudTasksModule, // Cloud Tasks サービス
     PostDisclosuresModule, // #2197 投稿の «PR» 表示
     LedgerCoreModule, // #2377 確定の後に行う処理（店舗の下書きの投稿の登録）
+    RemoteConfigModule, // #2402 コメントを公開しているか
+    UserBlocksModule, // #2402 ブロックの関係にある人の投稿とレビューを除く
     CookieQueueModule, // CDN Signed Cookie キューイングサービス
     forwardRef(() => RestaurantsModule), // RestaurantsAssembler で署名付きURL生成のため
     forwardRef(() => AuthModule), // 双方向依存を避けるため forwardRef

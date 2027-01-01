@@ -104,13 +104,17 @@ export const IS_SHOWN_IF_ADDED_DM = Prisma.sql`
         AND rmi.deleted_at IS NULL
       WHERE rmim.dish_media_id = dm.id), true)))`;
 
+/** 店舗が登録した写真・動画か。利用者の投稿を、店舗が自分の料理に付けたものは含まない */
+export const isStoreMedia = (dm = Prisma.sql`dm`) =>
+  Prisma.sql`${dm}.owner_store_id IS NOT NULL`;
+
 /**
  * 同じ料理に複数のメディアがあるときの優先順（小さいほうが先）。
  * 利用者と SNS の投稿 → 店舗の写真・動画 → 外部から取り込んだ写真
  */
 export const ORIGIN_RANK_OF_DM = Prisma.sql`
   CASE
-    WHEN dm.owner_store_id IS NOT NULL THEN 1
+    WHEN ${isStoreMedia()} THEN 1
     WHEN dm.user_id IS NULL AND dm.render_type = 'stored' THEN 2
     ELSE 0
   END`;

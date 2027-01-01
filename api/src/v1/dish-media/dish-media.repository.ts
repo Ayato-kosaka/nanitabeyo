@@ -62,10 +62,18 @@ import type { RestaurantOpeningStatus } from '../../../../shared/utils/openingHo
 import { USABLE_DISH_MEDIA_CONDITIONS } from './usable-dish-media-filter';
 import {
   findUnlistedStoreMediaIds,
+  isStoreMedia,
   ORIGIN_RANK_OF_DM,
   STORE_ORDER_OF_DM,
 } from './store-media';
 import { canSaveMedia } from './store-media-writes';
+// #2402 ブロックの関係にある人の投稿・レビューを除く。除く相手は、このファイルの中で読む（呼び出し元の渡し忘れを防ぐ）
+import {
+  exceptPostsBy,
+  wherePostsExcept,
+  whereReviewsExcept,
+} from '../user-blocks/user-blocks';
+import { UserBlocks } from '../user-blocks/user-blocks.service';
 // #1780 店の代表画像を dish_media サムネイルから出すときの入力型（URL の組み立ては Assembler）
 import type { ThumbnailUrlSource } from './dish-media.assembler';
 
@@ -133,6 +141,7 @@ export class DishMediaRepository {
     private readonly prisma: PrismaService,
     private readonly logger: AppLoggerService,
     private readonly cls: ClsService,
+    private readonly blocks: UserBlocks,
   ) {}
 
   /* ------------------------------------------------------------------ */
@@ -153,6 +162,7 @@ export class DishMediaRepository {
       excludedIds.length > 0
         ? Prisma.sql` AND NOT (dm.id = ANY(${[...excludedIds]}::uuid[]))`
         : Prisma.empty;
+    const blockedIds = await this.blocks.of(userId, tx);
 
     /*
       #288 / #1666 【設計】「選んだ timeSlot の窓に営業しているか」を3値（open/closed/unknown）
@@ -299,7 +309,7 @@ export class DishMediaRepository {
            候補集合から除外する。closedRestaurantIds は JS 側で3値判定を済ませた結果
            （shared/utils/openingHours.ts）。「分からない」店（大多数）と timeSlot 未指定時は
            ここに入らないので無条件で候補に残る。 */
-        AND NOT (d.restaurant_id = ANY(${closedRestaurantIds}::uuid[]))${excluded}
+        AND NOT (d.restaurant_id = ANY(${closedRestaurantIds}::uuid[]))${excluded}${exceptPostsBy(blockedIds)}
     ),
     -- 距離計算
     geo AS (
@@ -607,8 +617,10 @@ export class DishMediaRepository {
   async findFallbackThumbnailsByRestaurantIds(
     tx: Prisma.TransactionClient,
     restaurantIds: string[],
+    viewerId: string | undefined,
   ): Promise<Map<string, ThumbnailUrlSource>> {
     if (restaurantIds.length === 0) return new Map();
+    const blockedIds = await this.blocks.of(viewerId, tx);
 
     const rows = await tx.$queryRaw<
       {
@@ -635,7 +647,7 @@ export class DishMediaRepository {
         AND dm.thumbnail_path <> ''
         /* #1798 「使える dish_media」の判定は usable-dish-media-filter.ts へ一本化してある。
            店の顔に «削除済み / 退会者の投稿 / 実体が届いていない / 再生不能» を出さない。 */
-        ${USABLE_DISH_MEDIA_CONDITIONS}
+        ${USABLE_DISH_MEDIA_CONDITIONS}${exceptPostsBy(blockedIds)}
       ORDER BY
         d.restaurant_id,
         COALESCE(dmar.like_total, 0) DESC,
@@ -663,7 +675,9 @@ export class DishMediaRepository {
     tx: Prisma.TransactionClient,
     restaurantId: string,
     { limit = 42, cursor: cursorStr }: QueryRestaurantDishMediaDto,
+    viewerId: string | undefined,
   ) {
+    const blockedIds = await this.blocks.of(viewerId, tx);
     // #1599 カーソルはクライアントから来る任意の文字列なので、形を検証してから使う。
     //
     // 以前は `Number(...)` と `split('_')[1]` の結果を無検証で raw SQL へ流していた。
@@ -718,7 +732,7 @@ export class DishMediaRepository {
              ⚠️ 置き場所は「各 dish につきいいね数最大の1件」を選ぶ ROW_NUMBER より前段である。
                 後段で弾くと、除外対象の行が代表に選ばれた dish が丸ごと欠落し、
                 使える次点メディアまで巻き添えで消える（#1257 で実際に踏んだ罠）。 */
-          ${USABLE_DISH_MEDIA_CONDITIONS}
+          ${USABLE_DISH_MEDIA_CONDITIONS}${exceptPostsBy(blockedIds)}
       ),
       ranked AS (
         SELECT
@@ -864,12 +878,14 @@ export class DishMediaRepository {
 
     // #1599 `id` は複合カーソルの第 2 キーにだけ使う（呼び出し側は参照しない）
     let result: { id: string; dish_media_id: string; created_at: Date }[] = [];
+    const blockedIds = await this.blocks.of(userId);
     if (isAnonymous) {
       // 匿名ユーザーの場合は reactions テーブルから取得
       const whereClause: Prisma.reactionsWhereInput = {
         user_id: userId,
         target_type: 'dish_media',
         action_type: 'like',
+        ...(await this.whereNotReactedToPostsBy(blockedIds, userId, 'like')),
       };
       // #1599 `(created_at, id)` の複合カーソル
       Object.assign(whereClause, buildCursorFilter(cursor));
@@ -891,6 +907,9 @@ export class DishMediaRepository {
       // 通常ユーザーの場合は dish_media_likes テーブルから取得
       const whereClause: Prisma.dish_media_likesWhereInput = {
         user_id: userId,
+        ...(blockedIds.length > 0 && {
+          dish_media: wherePostsExcept(blockedIds),
+        }),
       };
       // #1599 `(created_at, id)` の複合カーソル
       Object.assign(whereClause, buildCursorFilter(cursor));
@@ -950,6 +969,11 @@ export class DishMediaRepository {
       user_id: userId,
       target_type: 'dish_media',
       action_type: 'save',
+      ...(await this.whereNotReactedToPostsBy(
+        await this.blocks.of(userId),
+        userId,
+        'save',
+      )),
     };
     // #1599 `(created_at, id)` の複合カーソル
     Object.assign(whereClause, buildCursorFilter(cursor));
@@ -989,6 +1013,26 @@ export class DishMediaRepository {
   }
 
   /**
+   * #2402 いいね・保存（reactions）の一覧から、この利用者たちの投稿を除く条件。
+   * reactions は投稿との対応（外部キー）を持たないため、本人が反応した投稿のうち、除くものの ID を先に読む。
+   */
+  private async whereNotReactedToPostsBy(
+    authorIds: readonly string[],
+    userId: string,
+    actionType: 'like' | 'save',
+  ): Promise<Prisma.reactionsWhereInput> {
+    if (authorIds.length === 0) return {};
+    const hidden = await this.prisma.prisma.$queryRaw<{ id: string }[]>`
+      -- target_id を uuid に直すのは、投稿への反応だけに絞った後（理由は my-dishes.query.ts の M-1）
+      WITH reacted AS MATERIALIZED (
+        SELECT target_id FROM reactions
+        WHERE user_id = ${userId}::uuid AND target_type = 'dish_media' AND action_type = ${actionType})
+      SELECT dm.id FROM reacted JOIN dish_media dm ON dm.id = reacted.target_id::uuid
+      WHERE dm.user_id = ANY(${[...authorIds]}::uuid[]) AND NOT (${isStoreMedia()})`;
+    return { target_id: { notIn: hidden.map(({ id }) => id) } };
+  }
+
+  /**
    * dishMediaIds から DishMediaEntryEntity 配列を構築
    *  - dish_media 本体 / dishes.restaurants
    *  - user の like/save 状態 (dish_media_likes + reactions)
@@ -1013,10 +1057,17 @@ export class DishMediaRepository {
        * ⚠️ 検索結果・店舗フィード・投票候補へは渡さないこと（オーナー確定で «黙って除外» 側）。
        */
       includeDeleted?: boolean;
+      /**
+       * #2402 見る人。ブロックの関係にある人の投稿とレビューを除く。省くと userId。
+       * ほかの利用者のレビューの一覧では、userId が一覧の持ち主になるため、別に渡す
+       */
+      viewerId?: string;
     },
   ): Promise<DishMediaEntryEntity[]> {
     const { userId, reviewLimit = 6, includeDeleted = false } = option;
     if (dishMediaIds.length === 0) return [];
+
+    const blockedIds = await this.blocks.of(option.viewerId ?? userId);
 
     const preferredLanguageCodes = normalizePreferredLanguageCodes(
       option.preferredLanguageCodes,
@@ -1035,6 +1086,8 @@ export class DishMediaRepository {
         id: { in: dishMediaIds },
         ...(includeDeleted ? {} : { deleted_at: null }),
         ...NOT_AUTHORED_BY_DELETED_USER,
+        // #2402 includeDeleted でも除く。「削除されました」と表示すると、相手が居ることが分かるため
+        ...wherePostsExcept(blockedIds),
       },
       include: {
         dish_media_likes: { where: { user_id: userId } }, // User がいいねしているか
@@ -1061,7 +1114,11 @@ export class DishMediaRepository {
             dish_reviews: {
               // #1513 削除済みレビューは本文欄に出さない
               // #1511 同じ料理に付いた «他人の» レビューのうち、退会者のものも落とす
-              where: { deleted_at: null, ...NOT_AUTHORED_BY_DELETED_USER },
+              where: {
+                deleted_at: null,
+                ...NOT_AUTHORED_BY_DELETED_USER,
+                ...whereReviewsExcept(blockedIds),
+              },
               orderBy: { created_at: 'asc' }, // #509 【設計】dish_reviews の並び順を古い→新しいに統一
               take: reviewLimit,
               include: { users: true },
@@ -1090,6 +1147,7 @@ export class DishMediaRepository {
       dishMedias.map((m) => m.dish_id),
       preferredLanguageCodes,
       reviewLimit,
+      blockedIds,
     );
 
     // Get all dish IDs to calculate aggregates
@@ -1311,6 +1369,7 @@ export class DishMediaRepository {
     dishIds: string[],
     preferredLanguageCodes: string[],
     reviewLimit: number,
+    blockedIds: readonly string[],
   ): Promise<Map<string, DishReviewWithUser[]>> {
     const result = new Map<string, DishReviewWithUser[]>();
     if (preferredLanguageCodes.length === 0 || dishIds.length === 0) {
@@ -1333,6 +1392,7 @@ export class DishMediaRepository {
             AND: [
               { OR: buildLanguageWhereClause(preferredLanguageCodes) },
               NOT_AUTHORED_BY_DELETED_USER,
+              whereReviewsExcept(blockedIds),
             ],
           },
           orderBy: { created_at: 'asc' }, // #509 【設計】古い→新しい
@@ -1409,6 +1469,19 @@ export class DishMediaRepository {
     return cnt > 0;
   }
 
+  /** #2402 渡した投稿のうち、この利用者たちが投稿したもの。削除された投稿も含み、店舗の写真・動画は含まない */
+  async findDishMediaIdsPostedBy(
+    dishMediaIds: string[],
+    authorIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    if (dishMediaIds.length === 0 || authorIds.length === 0) return new Set();
+    const rows = await this.prisma.prisma.$queryRaw<{ id: string }[]>`
+      SELECT dm.id FROM dish_media dm
+      WHERE dm.id = ANY(${dishMediaIds}::uuid[])
+        AND dm.user_id = ANY(${[...authorIds]}::uuid[]) AND NOT (${isStoreMedia()})`;
+    return new Set(rows.map(({ id }) => id));
+  }
+
   /**
    * #1395 dish ごとの「最新メディア」を引く。
    *
@@ -1420,8 +1493,10 @@ export class DishMediaRepository {
    */
   async findLatestDishMediaIdsByDishIds(
     dishIds: string[],
+    viewerId: string,
   ): Promise<Map<string, string>> {
     if (dishIds.length === 0) return new Map();
+    const blockedIds = await this.blocks.of(viewerId);
 
     const rows = await this.prisma.prisma.$queryRaw<
       { dish_id: string; id: string }[]
@@ -1433,7 +1508,7 @@ export class DishMediaRepository {
       -- #2247 店舗の写真・動画を、利用者の «食べた» 記録の代表にしない
       WHERE dm.dish_id = ANY(${dishIds}::uuid[])
         AND dm.deleted_at IS NULL
-        AND dm.owner_store_id IS NULL
+        AND dm.owner_store_id IS NULL${exceptPostsBy(blockedIds)}
       ORDER BY dm.dish_id, dm.created_at DESC, dm.id DESC
     `;
 

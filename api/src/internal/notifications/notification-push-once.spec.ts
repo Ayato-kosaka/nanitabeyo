@@ -21,6 +21,7 @@ import { NotificationsService } from '../../v1/notifications/notifications.servi
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { UsersService } from '../../v1/users/users.service';
+import { NO_USER_BLOCKS } from '../../../test/no-user-blocks';
 
 jest.mock('src/core/config/env', () => ({
   env: { API_NODE_ENV: 'test', DB_SCHEMA: 'test' },
@@ -87,7 +88,11 @@ describe('#1599 通知ジョブの再配送で Push を二重に送らない', (
         NotificationJobService,
         {
           provide: NotificationsRepository,
-          useValue: { upsertNotification, claimPushDelivery },
+          useValue: {
+            upsertNotification,
+            claimPushDelivery,
+            findHiddenNotificationIds: jest.fn().mockResolvedValue([]),
+          },
         },
         {
           provide: NotificationsService,
@@ -114,6 +119,7 @@ describe('#1599 通知ジョブの再配送で Push を二重に送らない', (
           },
         },
         { provide: AppLoggerService, useValue: logger },
+        NO_USER_BLOCKS,
         {
           provide: UsersService,
           useValue: {

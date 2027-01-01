@@ -34,13 +34,20 @@ import { DishMediaService } from '../../dish-media/dish-media.service';
 import { IS_ITEM_OF_DM, ORIGIN_RANK_OF_DM } from '../../dish-media/store-media';
 import { VISIBLE_DISH_MEDIA_CONDITIONS } from '../../dish-media/usable-dish-media-filter';
 import { PostDisclosures } from '../ads/post-disclosures';
+import { exceptPostsBy } from '../../user-blocks/user-blocks';
+import { UserBlocks } from '../../user-blocks/user-blocks.service';
 import { MenuReader } from '../menus/menu-reader';
 import { type PublishedStore, PublishedStores } from './published-stores';
 
 /** 1 店舗で集計する素材の上限。店舗の素材を先に、投稿はいいねの多い順に読む */
 const MAX_MEDIA = 2_000;
 
-type Query = { language: string; selectedCategoryId: string | null };
+type Query = {
+  language: string;
+  selectedCategoryId: string | null;
+  /** #2402 見る人。ブロックの関係にある人の投稿を、表紙・枚数・素材から除く */
+  viewerId: string;
+};
 type Built = {
   sections: MenuSection[];
   items: MenuItem[];
@@ -64,6 +71,7 @@ export class StoreDishesService {
     private readonly posts: DishMediaService,
     private readonly disclosures: PostDisclosures,
     private readonly storage: StorageService,
+    private readonly blocks: UserBlocks,
   ) {}
 
   async list(restaurantId: string, query: Query): Promise<RestaurantDishes> {
@@ -84,7 +92,6 @@ export class StoreDishesService {
     cardId: string,
     query: Query &
       Pick<z.output<typeof dishCardMediaInput>, 'cursor' | 'limit'>,
-    viewerId: string,
   ): Promise<DishCardMedia> {
     const { cards, categories } = await this.build(restaurantId, query);
     const card = cards.find((one) => one.id === cardId);
@@ -98,7 +105,7 @@ export class StoreDishesService {
     const [{ items }, [summary]] = await Promise.all([
       this.posts.fetchDishMediaEntryItems(
         page.map((one) => one.id),
-        { userId: viewerId },
+        { userId: query.viewerId },
       ),
       this.toSummaries([card]),
     ]);
@@ -126,12 +133,12 @@ export class StoreDishesService {
 
   private async build(
     restaurantId: string,
-    { language, selectedCategoryId }: Query,
+    { language, selectedCategoryId, viewerId }: Query,
   ): Promise<Built> {
     const store = await this.stores.find(restaurantId);
     const [{ sections, items, tax }, media] = await Promise.all([
       this.listed(store),
-      this.findMedia(restaurantId, store?.storeId ?? null),
+      this.findMedia(restaurantId, store?.storeId ?? null, viewerId),
     ]);
     const categories = await this.findCategories(
       [
@@ -182,7 +189,9 @@ export class StoreDishesService {
   private async findMedia(
     restaurantId: string,
     storeId: string | null,
+    viewerId: string,
   ): Promise<CardMedia[]> {
+    const blockedIds = await this.blocks.of(viewerId);
     const rows = await this.transaction.db.$queryRaw<
       {
         id: string;
@@ -218,7 +227,7 @@ export class StoreDishesService {
       JOIN dishes d ON d.id = dm.dish_id
       LEFT JOIN dish_media_analysis_results dmar ON dmar.dish_media_id = dm.id
       WHERE d.restaurant_id = ${restaurantId}::uuid
-        ${VISIBLE_DISH_MEDIA_CONDITIONS}
+        ${VISIBLE_DISH_MEDIA_CONDITIONS}${exceptPostsBy(blockedIds)}
       ORDER BY dm.owner_store_id IS NULL, like_count DESC, ${ORIGIN_RANK_OF_DM}, dm.created_at DESC, dm.id
       LIMIT ${MAX_MEDIA}`;
     return rows.map((row) => ({

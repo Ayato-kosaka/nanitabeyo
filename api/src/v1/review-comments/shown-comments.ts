@@ -3,6 +3,7 @@ import {
   parseCompositeCursor,
 } from '../../core/pagination/composite-cursor';
 import { Prisma, type PrismaClient } from '../../../../shared/prisma/client';
+import { isBlockedBetween } from '../user-blocks/user-blocks';
 
 /** `comment`（dish_review_comments）を、書いた人・店舗・運営が削除しておらず、書いた人が退会していないか */
 export const IS_KEPT_COMMENT = Prisma.sql`
@@ -30,16 +31,25 @@ export const IS_SHOWN_COMMENT = Prisma.sql`
       AND page.owner_store_id = comment.owner_store_id AND page.is_published
     WHERE replied.id = comment.dish_review_id))`;
 
-/** `comment` を書いた利用者と viewer の、どちらかが相手をブロックしているか。自分のコメントと、店舗の返信は対象にしない */
-export const isBlockedBetween = (viewer: Prisma.Sql) => Prisma.sql`
-  EXISTS (SELECT 1 FROM reactions block
-    WHERE block.target_type = 'users' AND block.action_type = 'block' AND comment.user_id <> ${viewer} AND (
-      (block.user_id = ${viewer} AND block.target_id = comment.user_id::text)
-      OR (block.user_id = comment.user_id AND block.target_id = (${viewer})::text)))`;
-
 /** 利用者 1 人に表示するコメント */
 export const isShownTo = (userId: string) => Prisma.sql`
-  ${IS_SHOWN_COMMENT} AND NOT ${isBlockedBetween(Prisma.sql`${userId}::uuid`)}`;
+  ${IS_SHOWN_COMMENT} AND NOT ${isBlockedBetween(Prisma.sql`${userId}::uuid`, Prisma.sql`comment.user_id`)}`;
+
+/** レビューごとの、見る人に表示できるコメントの件数。コメントの無いレビューは含まない */
+export async function countShownComments(
+  db: Pick<PrismaClient, '$queryRaw'>,
+  reviewIds: readonly string[],
+  viewerId: string | undefined,
+): Promise<ReadonlyMap<string, number>> {
+  if (reviewIds.length === 0) return new Map();
+  const rows = await db.$queryRaw<{ id: string; count: number }[]>`
+    SELECT comment.dish_review_id AS id, count(*)::int AS count
+    FROM dish_review_comments comment
+    WHERE comment.dish_review_id = ANY(${[...reviewIds]}::uuid[])
+      AND ${viewerId ? isShownTo(viewerId) : IS_SHOWN_COMMENT}
+    GROUP BY comment.dish_review_id`;
+  return new Map(rows.map(({ id, count }) => [id, count]));
+}
 
 export type CommentRow = {
   id: string;

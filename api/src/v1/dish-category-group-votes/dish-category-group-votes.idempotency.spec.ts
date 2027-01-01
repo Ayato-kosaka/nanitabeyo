@@ -38,6 +38,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { DishCategoryGroupVotesAssembler } from './dish-category-group-votes.assembler';
 import { DishCategoryGroupVotesRepository } from './dish-category-group-votes.repository';
 import { DishCategoryGroupVotesService } from './dish-category-group-votes.service';
+import { NO_USER_BLOCKS } from '../../../test/no-user-blocks';
 
 /** Prisma の unique 制約違反。`meta.target` は列名の配列で来るケースを既定にする。 */
 class FakeUniqueViolation extends Error {
@@ -204,6 +205,7 @@ describe('DishCategoryGroupVotesService.create の冪等化 (#1507)', () => {
           provide: CloudTasksService,
           useValue: { enqueueNotification: jest.fn() },
         },
+        NO_USER_BLOCKS,
       ],
     }).compile();
 

@@ -7,6 +7,7 @@ import { LoggerModule } from '../../core/logger/logger.module';
 import { RemoteConfigModule } from '../../core/remote-config/remote-config.module';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { UserBlocksModule } from '../user-blocks/user-blocks.module';
 import { UsersModule } from '../users/users.module';
 import { ReviewCommentsController } from './review-comments.controller';
 import { ReviewCommentsService } from './review-comments.service';
@@ -23,6 +24,7 @@ import { StoreCommentNoticesService } from './store-comment-notices.service';
     NotificationsModule,
     PrismaModule,
     RemoteConfigModule,
+    UserBlocksModule,
     UsersModule,
   ],
   controllers: [ReviewCommentsController],

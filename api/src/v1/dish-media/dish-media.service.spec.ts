@@ -33,6 +33,7 @@ import { CloudTasksService } from '../../core/cloud-tasks/cloud-tasks.service';
 import { ClsService } from 'nestjs-cls';
 import type { CreateDishMediaViewDto } from '@shared/v1/dto';
 import { env } from '../../core/config/env';
+import { RemoteConfigService } from '../../core/remote-config/remote-config.service';
 
 const DISH_MEDIA_ID = 'dish-media-uuid';
 const IMPRESSION_ID = 'impression-uuid';
@@ -119,6 +120,10 @@ describe('DishMediaService テレメトリの FK 違反ハンドリング', () =
         { provide: ClsService, useValue: { get: jest.fn() } },
         { provide: PostDisclosures, useValue: disclosures },
         { provide: OutboxDispatcher, useValue: { kick: jest.fn() } },
+        {
+          provide: RemoteConfigService,
+          useValue: { areReviewCommentsPublic: async () => false },
+        },
       ],
     }).compile();
 
@@ -145,7 +150,7 @@ describe('DishMediaService テレメトリの FK 違反ハンドリング', () =
       );
       const shown = jest
         .spyOn(service, 'fetchDishMediaEntryItems')
-        .mockResolvedValue({ items: [] });
+        .mockResolvedValue({ items: [], commentCounts: new Map() });
       await service.findByCriteria(
         { location: '35,139', radius: 500, categoryId: 'c', excludesSponsored },
         USER_ID,
@@ -569,6 +574,10 @@ describe('DishMediaService #1560 投稿とレビューの 1 トランザクシ�
           useValue: { attach: jest.fn().mockResolvedValue(SPONSORSHIP) },
         },
         { provide: OutboxDispatcher, useValue: { kick: jest.fn() } },
+        {
+          provide: RemoteConfigService,
+          useValue: { areReviewCommentsPublic: async () => false },
+        },
       ],
     }).compile();
     service = module.get<DishMediaService>(DishMediaService);

@@ -18,6 +18,7 @@ import {
   COMMENT_NOTICE_TEXTS,
 } from '@shared/domain/reviewComment';
 import { findCommentRecipients } from '../../v1/review-comments/comment-recipients';
+import { UserBlocks } from '../../v1/user-blocks/user-blocks.service';
 
 @Injectable()
 export class NotificationJobService {
@@ -27,6 +28,7 @@ export class NotificationJobService {
     private readonly prisma: PrismaService,
     private readonly logger: AppLoggerService,
     private readonly userService: UsersService,
+    private readonly blocks: UserBlocks,
   ) {}
 
   /**
@@ -106,6 +108,17 @@ export class NotificationJobService {
       return;
     }
 
+    // 2-4. #2402 ブロックの関係にある人の反応は、通知を作らず、プッシュ通知も送らない。
+    // 作ると、表示しない反応で通知の時刻が進み（既読の通知が未読に戻る）、表示できる人が actor_ids から押し出される
+    if ((await this.blocks.of(recipientId)).includes(actorId)) {
+      this.logger.log(
+        'BlockedUserNotificationSkipped',
+        'processNotificationJob',
+        { actorId, recipientId },
+      );
+      return;
+    }
+
     // 3. トランザクション内で通知を upsert
     const { notificationId, isNew } = await this.prisma.withTransaction(
       (tx: Prisma.TransactionClient) =>
@@ -128,6 +141,13 @@ export class NotificationJobService {
       actorId,
       recipientId,
     });
+
+    // #2402 一覧に表示しない通知（対象のレビューの写真が、ブロックの関係にある人のものなど）は、送らない
+    const [hidden] = await this.repo.findHiddenNotificationIds(
+      recipientId,
+      notificationId,
+    );
+    if (hidden) return;
 
     // 4. #1510 SET-02 プッシュ配信の可否をユーザー設定で判定する
     //

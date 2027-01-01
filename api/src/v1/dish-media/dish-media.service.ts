@@ -37,6 +37,8 @@ import { DishMediaAssembler } from './dish-media.assembler';
 import { PostDisclosures } from '../business/ads/post-disclosures';
 import { enqueueDraftPosts } from '../business/content/store-post-jobs';
 import { OutboxDispatcher } from '../../core/ledger';
+import { RemoteConfigService } from '../../core/remote-config/remote-config.service';
+import { countShownComments } from '../review-comments/shown-comments';
 import {
   DeleteDishMediaResponse,
   DishMediaEntry,
@@ -61,6 +63,7 @@ export class DishMediaService {
     private readonly cls: ClsService,
     private readonly disclosures: PostDisclosures,
     private readonly dispatcher: OutboxDispatcher,
+    private readonly remoteConfig: RemoteConfigService,
   ) {}
 
   /* ------------------------------------------------------------------ */
@@ -170,9 +173,17 @@ export class DishMediaService {
        * 詳細は `DishMediaRepository.getDishMediaEntriesByIds` の JSDoc を参照
        */
       includeDeleted?: boolean;
+      /** #2402 見る人。省くと userId（getDishMediaEntriesByIds の JSDoc を参照） */
+      viewerId?: string;
+      /** #2402 呼び出し元が応答に加えるレビュー。投稿に付くレビューと一緒に、コメントの件数を数える */
+      extraReviewIds?: readonly string[];
     },
-  ): Promise<{ items: DishMediaEntry[] }> {
-    if (!dishMediaIds.length) return { items: [] };
+  ): Promise<{
+    items: DishMediaEntry[];
+    /** レビューの ID ごとの、コメントの件数。extraReviewIds を渡した呼び出し元が使う */
+    commentCounts: ReadonlyMap<string, number>;
+  }> {
+    if (!dishMediaIds.length) return { items: [], commentCounts: new Map() };
 
     // #1052 【設計】呼び出し元が明示しない場合は端末言語（x-app-language）で補う。
     // これを入れないと search 以外の 5 経路（?ids= / 店舗詳細 / 投稿・いいね・保存タブ /
@@ -189,13 +200,36 @@ export class DishMediaService {
 
     // #2197 «PR» の表示はここ 1 か所で足す。検索・店舗・一覧・投稿の画面は、すべてここを通る
     const { items } = this.assembler.toDishMediaEntry(dishMediaEntries);
-    const sponsors = await this.disclosures.of(
-      items.map((item) => item.dish_media.id),
-    );
-    for (const { dish_media: media } of items) {
+    const [sponsors, commentCounts] = await Promise.all([
+      this.disclosures.of(items.map((item) => item.dish_media.id)),
+      this.countComments(
+        [
+          ...items.flatMap((item) => item.dish_reviews.map(({ id }) => id)),
+          ...(option.extraReviewIds ?? []),
+        ],
+        option.viewerId ?? option.userId,
+      ),
+    ]);
+    for (const { dish_media: media, dish_reviews: reviews } of items) {
       media.sponsorship = sponsors.get(media.id) ?? null;
+      for (const review of reviews)
+        review.commentCount = commentCounts.get(review.id) ?? 0;
     }
-    return { items };
+    return { items, commentCounts };
+  }
+
+  /** #2402 見る人に表示できるコメントの件数。公開の前（v1_review_comments_enabled）は、数えずに空を返す */
+  private async countComments(
+    reviewIds: readonly string[],
+    viewerId: string,
+  ): Promise<ReadonlyMap<string, number>> {
+    return (await this.remoteConfig.areReviewCommentsPublic())
+      ? countShownComments(
+          this.prisma.prisma,
+          [...new Set(reviewIds)],
+          viewerId,
+        )
+      : new Map();
   }
 
   /**

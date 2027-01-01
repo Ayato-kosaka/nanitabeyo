@@ -97,13 +97,6 @@ export class NotificationsService {
           .map((item) => item.notifications.target_id),
       },
     );
-    const reviewMap = new Map(
-      reviews.map((r) => [
-        r.id,
-        { ...r, ...convertPrismaToSupabase_DishReviews(r) },
-      ]),
-    );
-
     // #2377 コメントと返信の通知に、レビューと、返信した店舗の名前を添える
     const commentMap = await this.repo.findCommentTargets(
       userId,
@@ -126,15 +119,26 @@ export class NotificationsService {
         ...[...commentMap.values()].flatMap(({ mediaId }) => mediaId ?? []),
       ]),
     );
-    const { items: dishMediaItems } =
+    const { items: dishMediaItems, commentCounts } =
       await this.dishMediaService.fetchDishMediaEntryItems(uniqueDishMediaIds, {
         userId,
+        extraReviewIds: reviews.map((review) => review.id),
         // #1513 墓標「削除されました」を出す画面。行を消さずに中身だけ差し替えるため、
         // 削除済みの dish_media も受け取る（詳細は getDishMediaEntriesByIds の JSDoc）
         includeDeleted: true,
       });
     const dishMediaMap = new Map(
       dishMediaItems.map((entry) => [entry.dish_media.id, entry]),
+    );
+    const reviewMap = new Map(
+      reviews.map((r) => [
+        r.id,
+        {
+          ...r,
+          ...convertPrismaToSupabase_DishReviews(r),
+          commentCount: commentCounts.get(r.id) ?? 0,
+        },
+      ]),
     );
 
     // #1506 GRP-04: dish_category_group_vote_sessions ターゲットの shareToken を一括取得

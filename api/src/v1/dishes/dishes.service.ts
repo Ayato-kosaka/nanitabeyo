@@ -835,6 +835,7 @@ export class DishesService {
             isMine: false, // #1513 インポートなので自分のものではない（編集・削除の導線は出さない）
             isLiked: false, // 初期状態ではいいねされていない
             likeCount: 0, // 初期状態ではいいね数は 0
+            commentCount: 0, // #2402 取り込んだばかりのレビューにコメントは無い
           })),
         };
         return BulkImportDishesResponseEntry;
@@ -995,7 +996,8 @@ export class DishesService {
   ): SupabaseDishReviews[] {
     // #829 【設計】assembler が付与した表示用 field は handler payload には戻さない。
     return reviews.map((review) => {
-      const { username, isLiked, likeCount, ...supabaseReview } = review;
+      const { username, isLiked, likeCount, commentCount, ...supabaseReview } =
+        review;
       return supabaseReview;
     });
   }

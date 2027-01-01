@@ -26,6 +26,7 @@ import { NotificationsService } from '../../v1/notifications/notifications.servi
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { UsersService } from 'src/v1/users/users.service';
+import { NO_USER_BLOCKS } from '../../../test/no-user-blocks';
 
 const HOST_ID = 'host-user-uuid';
 const VOTER_ID = 'voter-user-uuid';
@@ -65,6 +66,7 @@ describe('NotificationJobService GRP-04 投票完了通知', () => {
   let repo: {
     upsertNotification: jest.Mock;
     claimPushDelivery: jest.Mock;
+    findHiddenNotificationIds: jest.Mock;
   };
   let notificationsService: {
     sendPushNotification: jest.Mock;
@@ -121,6 +123,7 @@ describe('NotificationJobService GRP-04 投票完了通知', () => {
           return { notificationId: created.id, isNew: true };
         },
       ),
+      findHiddenNotificationIds: jest.fn().mockResolvedValue([]),
       claimPushDelivery: jest.fn(
         async (
           notificationId: string,
@@ -185,6 +188,7 @@ describe('NotificationJobService GRP-04 投票完了通知', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: AppLoggerService, useValue: logger },
         { provide: UsersService, useValue: usersService },
+        NO_USER_BLOCKS,
       ],
     }).compile();
 

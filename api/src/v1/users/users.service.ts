@@ -30,6 +30,7 @@ import {
   QueryMeDishCategoryGroupVotesDto,
 } from '@shared/v1/dto';
 
+import { UserBlocks } from '../user-blocks/user-blocks.service';
 import { UsersRepository } from './users.repository';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { DishMediaRepository } from '../dish-media/dish-media.repository';
@@ -87,6 +88,7 @@ export class UsersService {
     private readonly storage: StorageService,
     private readonly supabaseAdmin: SupabaseAdminService,
     private readonly businessMembers: MembersService,
+    private readonly blocks: UserBlocks,
   ) {}
 
   async getUserByIds(userId: string[]) {
@@ -107,6 +109,7 @@ export class UsersService {
   async getUserDishReviews(
     userId: string,
     dto: QueryUserDishReviewsDto,
+    viewerId: string,
   ): Promise<{
     data: DishMediaEntry[];
     nextCursor: string | null;
@@ -115,6 +118,10 @@ export class UsersService {
       userId,
       cursor: dto.cursor,
     });
+
+    // #2402 ブロックの関係にある人のレビューの一覧は、レビューの無い人と同じに返す
+    const blockedIds = await this.blocks.of(viewerId);
+    if (blockedIds.includes(userId)) return { data: [], nextCursor: null };
 
     const { items: reviews, nextCursor } =
       await this.dishMediaRepo.findDishReviewsByUser(userId, {
@@ -128,16 +135,25 @@ export class UsersService {
     // それでもメディアが 1 件も無い dish は、このエンドポイントの型
     // （DishMediaEntry = メディア 1 件が主語）では表現できないため返せない。
     // 写真なし記録を落とさずに見せるのは GET /v1/users/me/dishes?status=eaten の役目である。
-    const reviewsWithoutMedia = reviews.filter(
-      (r) => toNullableId(r.created_dish_media_id) === null,
+    //
+    // #2402 写真がブロックの関係にある人のものであるレビューも、写真の無いレビューと同じに扱う。
+    const hiddenMediaIds = await this.dishMediaRepo.findDishMediaIdsPostedBy(
+      reviews.flatMap((r) => toNullableId(r.created_dish_media_id) ?? []),
+      blockedIds,
     );
+    const ownMediaIdOf = (review: (typeof reviews)[number]): string | null => {
+      const id = toNullableId(review.created_dish_media_id);
+      return id !== null && hiddenMediaIds.has(id) ? null : id;
+    };
+    const reviewsWithoutMedia = reviews.filter((r) => ownMediaIdOf(r) === null);
     const fallbackMediaIdByDishId =
       await this.dishMediaRepo.findLatestDishMediaIdsByDishIds(
         Array.from(new Set(reviewsWithoutMedia.map((r) => r.dish_id))),
+        viewerId,
       );
 
     const resolveMediaId = (review: (typeof reviews)[number]): string | null =>
-      toNullableId(review.created_dish_media_id) ??
+      ownMediaIdOf(review) ??
       fallbackMediaIdByDishId.get(review.dish_id) ??
       null;
 
@@ -153,6 +169,8 @@ export class UsersService {
     const dishMediaEntryItemsResult =
       await this.dishMediaService.fetchDishMediaEntryItems(uniqueDishMediaIds, {
         userId,
+        viewerId,
+        extraReviewIds: reviews.map((review) => review.id),
         // #1513 墓標「削除されました」を出す画面。行を消さずに中身だけ差し替えるため、
         // 削除済みの dish_media も受け取る（詳細は getDishMediaEntriesByIds の JSDoc）
         includeDeleted: true,
@@ -200,6 +218,8 @@ export class UsersService {
               {
                 ...review,
                 ...convertPrismaToSupabase_DishReviews(review),
+                commentCount:
+                  dishMediaEntryItemsResult.commentCounts.get(review.id) ?? 0,
               },
               ...dishMediaEntryItem.dish_reviews.filter(
                 (dr) => dr.id !== review.id,

@@ -20,6 +20,8 @@ import {
   buildMyDishesOldestWantSaveQuery,
   buildMyDishesPageQuery,
 } from './my-dishes.query';
+import { userBlocksOf } from '../user-blocks/user-blocks';
+import { UserBlocks } from '../user-blocks/user-blocks.service';
 import {
   buildCursorFilter,
   buildCursorOrderBy,
@@ -185,6 +187,7 @@ export class UsersRepository {
   constructor(
     private readonly prisma: PrismaService,
     private readonly logger: AppLoggerService,
+    private readonly blocks: UserBlocks,
   ) {}
 
   /* ================================================================== */
@@ -218,7 +221,12 @@ export class UsersRepository {
       hasCursor: cursor !== null,
     });
 
-    const query = buildMyDishesPageQuery(userId, dto, cursor);
+    const query = buildMyDishesPageQuery(
+      userId,
+      dto,
+      cursor,
+      await this.blocks.of(userId),
+    );
     if (!query) return { items: [], hasMore: false };
 
     const rows = await this.prisma.prisma.$queryRaw<MyDishRawRow[]>(query);
@@ -294,7 +302,11 @@ export class UsersRepository {
       hasArea: dto.lat !== undefined,
     });
 
-    const query = buildMyDishMapPinsQuery(userId, dto);
+    const query = buildMyDishMapPinsQuery(
+      userId,
+      dto,
+      await this.blocks.of(userId),
+    );
     if (!query) return { items: [], truncated: false };
 
     const rows = await this.prisma.prisma.$queryRaw<MyDishPinRawRow[]>(query);
@@ -872,10 +884,3 @@ export class UsersRepository {
     });
   }
 }
-
-/** 利用者のブロック。登録は、料理カテゴリーのブロックと同じく、端末から直接行う（app-expo/lib/reactions.ts） */
-const userBlocksOf = (userId: string) => ({
-  user_id: userId,
-  target_type: 'users',
-  action_type: 'block',
-});

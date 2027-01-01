@@ -8,6 +8,7 @@
 // dish_id ごとに正しく仕分けて computePriceBand へ渡しているか」という配線だけ。
 
 import { DishMediaRepository } from './dish-media.repository';
+import { noUserBlocks } from '../../../test/no-user-blocks';
 
 describe('#1774 DishMediaRepository.findPriceBandsByDishIds', () => {
   const findMany = jest.fn();
@@ -20,6 +21,7 @@ describe('#1774 DishMediaRepository.findPriceBandsByDishIds', () => {
       prisma as never,
       { debug: jest.fn(), warn: jest.fn() } as never,
       {} as never,
+      noUserBlocks,
     );
   });
 

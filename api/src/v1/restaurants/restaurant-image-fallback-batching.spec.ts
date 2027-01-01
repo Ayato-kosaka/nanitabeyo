@@ -21,6 +21,8 @@ import type { QueryRestaurantsDto } from '@shared/v1/dto';
  */
 describe('#1780 代替サムネイルは 1 クエリでまとめて引く', () => {
   const TX = {} as never;
+  // #2402 ブロックの関係にある人の投稿を除くため、見る人を渡す
+  const VIEWER_ID = 'viewer';
   let service: RestaurantsService;
   let findFallbacks: jest.Mock;
   let searchNearbyRestaurants: jest.Mock;
@@ -74,11 +76,10 @@ describe('#1780 代替サムネイルは 1 クエリでまとめて引く', () =
   });
 
   const search = () =>
-    service.searchRestaurants({
-      lat: 35,
-      lng: 139,
-      radius: 1000,
-    } as QueryRestaurantsDto);
+    service.searchRestaurants(
+      { lat: 35, lng: 139, radius: 1000 } as QueryRestaurantsDto,
+      VIEWER_ID,
+    );
 
   it('画像を持たない店が何件あってもクエリは 1 回だけ', async () => {
     searchNearbyRestaurants.mockResolvedValue([
@@ -90,7 +91,11 @@ describe('#1780 代替サムネイルは 1 クエリでまとめて引く', () =
     await search();
 
     expect(findFallbacks).toHaveBeenCalledTimes(1);
-    expect(findFallbacks).toHaveBeenCalledWith(TX, ['r1', 'r2', 'r3']);
+    expect(findFallbacks).toHaveBeenCalledWith(
+      TX,
+      ['r1', 'r2', 'r3'],
+      VIEWER_ID,
+    );
   });
 
   it('image_path を持つ店は問い合わせない（代替が要らない）', async () => {
@@ -101,7 +106,7 @@ describe('#1780 代替サムネイルは 1 クエリでまとめて引く', () =
 
     await search();
 
-    expect(findFallbacks).toHaveBeenCalledWith(TX, ['r2']);
+    expect(findFallbacks).toHaveBeenCalledWith(TX, ['r2'], VIEWER_ID);
   });
 
   it('全店が image_path を持つならクエリを撃たない', async () => {
