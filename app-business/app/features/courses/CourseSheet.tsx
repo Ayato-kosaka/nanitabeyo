@@ -26,6 +26,7 @@ import {
 import { AmountInput } from "../menus/AmountInput";
 import { Disclosure } from "../menus/Disclosure";
 import { TranslationsField } from "../menus/TranslationsField";
+import { hasDecimalsLeft, stopAtDecimals } from "../menus/wholeNumber";
 import { ImageField } from "../photos/ImageField";
 import {
 	courseChange,
@@ -69,7 +70,7 @@ export function CourseSheet({
 	const problems = draftProblems(draft);
 	const change = courseChange(before, draft);
 	const isDirty = Object.keys(change).length > 0;
-	const close = () => (isDirty ? setIsLeaving(true) : onClose());
+	const close = () => (isDirty || hasDecimalsLeft() ? setIsLeaving(true) : onClose());
 
 	const save = async () => {
 		setHasTried(true);
@@ -77,6 +78,7 @@ export function CourseSheet({
 			focusFirstInvalid("[role=dialog]");
 			return;
 		}
+		if (stopAtDecimals()) return;
 		if (course && !isDirty) return onClose();
 		const result = course
 			? await courses.send("PATCH", `/courses/${id}`, { ...change, lockNo })

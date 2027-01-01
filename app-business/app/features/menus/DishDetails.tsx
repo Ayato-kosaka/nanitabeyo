@@ -7,7 +7,7 @@ import { Checkbox, ChipMultiGroup, Field, Select, Textarea } from "../../ui";
 import { AllergyField } from "./AllergyField";
 import { AmountInput } from "./AmountInput";
 import { Disclosure } from "./Disclosure";
-import type { DraftField, ItemDraft } from "./itemDraft";
+import { enterAmount, type DraftField, type ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { OptionsField } from "./OptionsField";
 import { PANEL } from "./Panel";
@@ -111,14 +111,14 @@ export function DishDetails({
 						<AmountInput
 							unit={t("yen")}
 							value={draft.takeoutPriceAmount}
-							onChange={(takeoutPriceAmount) => onChange({ takeoutPriceAmount })}
+							onChange={(...entered) => onChange(enterAmount(draft, "takeoutPriceAmount", ...entered))}
 						/>
 					</Field>
 					<Field label={t("deliveryPrice")}>
 						<AmountInput
 							unit={t("yen")}
 							value={draft.deliveryPriceAmount}
-							onChange={(deliveryPriceAmount) => onChange({ deliveryPriceAmount })}
+							onChange={(...entered) => onChange(enterAmount(draft, "deliveryPriceAmount", ...entered))}
 						/>
 					</Field>
 					<p className="col-span-2 -mt-1 text-note text-ink-3">{t("notSoldThere")}</p>

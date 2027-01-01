@@ -7,6 +7,7 @@ import { AmountInput } from "./AmountInput";
 import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
 import { money } from "./text";
+import { stopAtDecimals } from "./wholeNumber";
 
 const CHANNELS = {
 	priceStore: "priceAmount",
@@ -74,6 +75,7 @@ export function PriceChangeDialog({
 					variant="primary"
 					disabledReason={changing.length > 0 ? undefined : t(value === null ? "priceNeedValue" : "priceNoChange")}
 					onClick={() => {
+						if (stopAtDecimals()) return;
 						onApply(changeOf);
 						onClose();
 					}}>

@@ -5,11 +5,9 @@ import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { Button, IconButton, Input, Select } from "../../ui";
 import { AmountInput } from "./AmountInput";
-import type { ItemDraft } from "./itemDraft";
+import { blankOption, type DraftOption } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { optionSlotsOf } from "./serving";
-
-type Row = ItemDraft["options"][number];
 
 /** サイズ（大盛り・小）と追加（味玉・チーズ）。金額は «料理の価格との差» で持つ */
 export function OptionsField({
@@ -17,13 +15,13 @@ export function OptionsField({
 	servingSlots,
 	onChange,
 }: {
-	options: readonly Row[];
+	options: readonly DraftOption[];
 	/** 料理を提供する時間帯。«ランチだけのご飯セット» のように、選択できる時間帯を行ごとに指定できる */
 	servingSlots: readonly ServingSlot[];
-	onChange: (options: Row[]) => void;
+	onChange: (options: DraftOption[]) => void;
 }) {
 	const t = useT(menuMessages);
-	const update = (index: number, part: Partial<Row>) =>
+	const update = (index: number, part: Partial<DraftOption>) =>
 		onChange(options.map((row, at) => (at === index ? { ...row, ...part } : row)));
 	return (
 		<div role="group" aria-label={t("options")} className="flex flex-col gap-3">
@@ -33,7 +31,7 @@ export function OptionsField({
 				const isLower = (row.priceDelta ?? 0) < 0;
 				const served = optionSlotsOf(servingSlots, row.servingSlot);
 				return (
-					<div key={index} className="flex flex-wrap items-end gap-x-2 gap-y-2.5 border-t border-line pt-2.5">
+					<div key={row.key} className="flex flex-wrap items-end gap-x-2 gap-y-2.5 border-t border-line pt-2.5">
 						<div className="flex basis-full items-end gap-2">
 							<Cell label={t("optionKind")} className="w-28 shrink-0">
 								<Select
@@ -80,8 +78,8 @@ export function OptionsField({
 									unit={t("yen")}
 									className="w-32"
 									value={row.priceDelta === null ? null : Math.abs(row.priceDelta)}
-									onChange={(amount) =>
-										update(index, { priceDelta: amount === null ? null : isLower ? -amount : amount })
+									onChange={(amount, hasDecimals) =>
+										update(index, { priceDelta: amount === null ? null : isLower ? -amount : amount, hasDecimals })
 									}
 								/>
 							</div>
@@ -106,7 +104,7 @@ export function OptionsField({
 					variant="quiet"
 					icon={<Plus aria-hidden className="size-5" />}
 					className="-ml-3.5 w-fit"
-					onClick={() => onChange([...options, { kind: "size", name: "", priceDelta: null, servingSlot: null }])}>
+					onClick={() => onChange([...options, blankOption()])}>
 					{t("optionAdd")}
 				</Button>
 			)}

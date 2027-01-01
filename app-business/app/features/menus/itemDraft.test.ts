@@ -6,11 +6,16 @@ import { DEMO_CATALOG } from "./demo";
 import {
 	changedFields,
 	changeOf,
+	blankOption,
 	clashingFields,
+	decimalFieldsOf,
 	draftOf,
 	emptyDraft,
+	enterAmount,
 	problemsOf,
+	readableOf,
 	withFields,
+	withoutHiddenDecimals,
 	type DraftMedia,
 } from "./itemDraft";
 import { stockAfter, stockAfterAll, stockChoiceOf, stockStepsTo } from "./serving";
@@ -154,6 +159,44 @@ describe("ほかの担当者の変更との重複", () => {
 		const mine = { ...draftOf(item), servingSlots: ["lunch"] as const };
 		const theirs = draftOf({ ...item, lunchPriceAmount: 580 });
 		expect(withFields(mine, theirs, ["price"])).toMatchObject({ lunchPriceAmount: 580, hasLunchPrice: true });
+	});
+});
+
+describe("小数を入力したままの価格", () => {
+	const saved = draftOf({ ...item, servingSlots: [], lunchPriceAmount: 580, takeoutPriceAmount: 650 });
+	const enter = (
+		draft: typeof saved,
+		...[key, value, hasDecimals]: [Parameters<typeof enterAmount>[1], number | null, boolean]
+	) => ({
+		...draft,
+		...enterAmount(draft, key, value, hasDecimals),
+	});
+
+	it("1 円単位の金額に直すまで、その項目を保存できないものとして扱う", () => {
+		const wrong = enter(enter(saved, "lunchPriceAmount", 580, true), "takeoutPriceAmount", 650, true);
+		expect(decimalFieldsOf(wrong)).toEqual(["price", "takeoutPrice"]);
+		expect(decimalFieldsOf(enter(wrong, "lunchPriceAmount", 600, false))).toEqual(["takeoutPrice"]);
+		expect(decimalFieldsOf({ ...saved, options: [{ ...blankOption(), hasDecimals: true }] })).toEqual(["options"]);
+		expect(decimalFieldsOf(saved)).toEqual([]);
+	});
+	it("見本と保存の前の説明には、切り捨てた金額も、その前に入力した金額も使わず、保存済みの価格を使う", () => {
+		const entered = enter(saved, "lunchPriceAmount", 600, false);
+		expect(readableOf(entered, saved).lunchPriceAmount).toBe(600);
+		expect(readableOf(enter(entered, "lunchPriceAmount", 600, true), saved).lunchPriceAmount).toBe(580);
+	});
+	it("時間帯の変更やランチの価格の削除で欄が無くなると、保存を止めない", () => {
+		const wrong = enter(enter(saved, "lunchPriceAmount", 580, true), "priceAmount", 680, true);
+		expect(withoutHiddenDecimals(wrong)).toBe(wrong);
+		expect(withoutHiddenDecimals({ ...wrong, servingSlots: ["lunch"] }).decimals).toEqual(["lunchPriceAmount"]);
+		expect(withoutHiddenDecimals({ ...wrong, servingSlots: ["dinner"] }).decimals).toEqual(["priceAmount"]);
+		const removed = { ...wrong, lunchPriceAmount: null, hasLunchPrice: false };
+		expect(withoutHiddenDecimals(removed).decimals).toEqual(["priceAmount"]);
+	});
+	it("サイズ・追加の行の、画面だけで使う値を送信しない", () => {
+		const options = [{ ...blankOption(), name: "大盛り", priceDelta: 300 }];
+		expect(changeOf({ ...saved, options }, ["options"])).toEqual({
+			options: [{ kind: "size", name: "大盛り", priceDelta: 300, servingSlot: null }],
+		});
 	});
 });
 

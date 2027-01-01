@@ -19,6 +19,7 @@ import {
 	Stepper,
 } from "../../ui";
 import { AmountInput } from "../menus/AmountInput";
+import { hasDecimalsLeft, stopAtDecimals } from "../menus/wholeNumber";
 import { CouponCard } from "./CouponCard";
 import { premiumOf, problemsOf, REUSE_CHOICES, toFields, type CouponDraft } from "./draft";
 import { couponMessages } from "./messages";
@@ -67,6 +68,7 @@ export function CouponSheet({
 			focusFirstInvalid("[role=dialog]");
 			return;
 		}
+		if (stopAtDecimals()) return;
 		if (coupon && !isDirty) return onClose();
 		const fields = toFields(draft);
 		const isSaved = coupon
@@ -91,7 +93,7 @@ export function CouponSheet({
 		<>
 			<Sheet
 				isOpen
-				onClose={() => (isDirty ? setIsLeaving(true) : onClose())}
+				onClose={() => (isDirty || hasDecimalsLeft() ? setIsLeaving(true) : onClose())}
 				title={t(coupon ? "editTitle" : "createTitle")}
 				footer={
 					<Button variant="primary" isBusy={write.isBusy} onClick={() => void save()}>

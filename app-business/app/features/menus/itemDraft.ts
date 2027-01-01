@@ -3,7 +3,7 @@ import type { MenuItemChange, MenuMediaInput } from "@shared/contracts/menus";
 import type { ImageWarning, MenuVideoProblem } from "@shared/contracts/storeMedia";
 import { MAX_MENU_VIDEOS, type MenuItem, type MenuMedia, type MenuOption, type VideoStatus } from "@shared/domain/menu";
 import { CENTER, type Focal } from "@shared/domain/storeImage";
-import { lacksDinnerPrice, savedPrices } from "./serving";
+import { lacksDinnerPrice, savedPrices, shownPriceKeys, type StorePriceKey } from "./serving";
 
 /** この端末で選択した写真。画面を開いている間は、元の写真から表示範囲を変更できる */
 export type PhotoSource = { file: File; url: string; focal: Focal };
@@ -104,9 +104,27 @@ export type ItemDraft = Pick<
 	/** ランチの価格の欄を表示しているか。金額を入力する前と、ランチもディナーと同じ価格の料理を区別する */
 	hasLunchPrice: boolean;
 	media: readonly DraftMedia[];
-	/** null は «サイズ・追加の行を追加したが、差額が未入力» */
-	options: readonly (Omit<MenuOption, "priceDelta"> & { priceDelta: number | null })[];
+	options: readonly DraftOption[];
+	/** 小数を入力したままの価格の欄（AmountInput）。1 円単位の金額に直すまで、値は入力を始める前のままとする */
+	decimals: readonly AmountKey[];
 };
+export type AmountKey = StorePriceKey | "takeoutPriceAmount" | "deliveryPriceAmount";
+export type DraftOption = Omit<MenuOption, "priceDelta"> & {
+	/** 行を削除しても、ほかの行の入力途中の文字が移らないようにするための名前。送信しない */
+	key: string;
+	/** null は «サイズ・追加の行を追加したが、差額が未入力» */
+	priceDelta: number | null;
+	/** 差額に小数を入力したまま */
+	hasDecimals: boolean;
+};
+export const blankOption = (): DraftOption => ({
+	key: crypto.randomUUID(),
+	kind: "size",
+	name: "",
+	priceDelta: null,
+	servingSlot: null,
+	hasDecimals: false,
+});
 
 /** 続けて登録する場合に、直前の料理から引き継ぐ項目 */
 type Carried = Pick<ItemDraft, "priceIncludesTax" | "isAlcohol" | "servingSlots" | "isPublished">;
@@ -137,6 +155,7 @@ export const emptyDraft = (sectionId: string | null, like?: Carried): ItemDraft 
 	translations: {},
 	dishCategory: null,
 	options: [],
+	decimals: [],
 });
 
 export const draftOf = (item: MenuItem): ItemDraft => ({
@@ -165,7 +184,8 @@ export const draftOf = (item: MenuItem): ItemDraft => ({
 	serveUntilMinute: item.serveUntilMinute,
 	translations: item.translations,
 	dishCategory: item.dishCategory,
-	options: item.options,
+	options: item.options.map((option) => ({ ...blankOption(), ...option })),
+	decimals: [],
 });
 
 /** 送信する形。片方だけでは意味が決まらない項目（アレルギー・提供の時刻・掲載期間）は組で持つ */
@@ -215,6 +235,43 @@ export function changeOf(draft: ItemDraft, fields: readonly DraftField[]): MenuI
 	const all = toChange(draft);
 	return Object.assign({}, ...fields.map((field) => all[field])) as MenuItemChange;
 }
+
+// ---- 小数を入力したままの価格 ----
+
+/** 価格の入力。hasDecimals は、小数を入力したままの状態（AmountInput の onChange） */
+export const enterAmount = (
+	{ decimals }: Pick<ItemDraft, "decimals">,
+	key: AmountKey,
+	value: number | null,
+	hasDecimals: boolean,
+): Partial<ItemDraft> => ({
+	[key]: value,
+	decimals: [...decimals.filter((one) => one !== key), ...(hasDecimals ? [key] : [])],
+});
+/** 提供する時間帯の変更などで欄が無くなると、入力途中の文字も消える。その欄を、小数を入力したままとして扱わない */
+export function withoutHiddenDecimals(draft: ItemDraft): ItemDraft {
+	const shown: readonly AmountKey[] = [...shownPriceKeys(draft), "takeoutPriceAmount", "deliveryPriceAmount"];
+	const decimals = draft.decimals.filter((key) => shown.includes(key));
+	return decimals.length === draft.decimals.length ? draft : { ...draft, decimals };
+}
+/** 小数を入力したままの欄を、保存済みの価格に置き換えた内容。お客様への表示の見本と、保存の前の説明に使う */
+export const readableOf = (draft: ItemDraft, saved: ItemDraft): ItemDraft => ({
+	...draft,
+	...Object.fromEntries(draft.decimals.map((key) => [key, saved[key]])),
+});
+const FIELD_OF = {
+	priceAmount: "price",
+	lunchPriceAmount: "price",
+	takeoutPriceAmount: "takeoutPrice",
+	deliveryPriceAmount: "deliveryPrice",
+} as const satisfies Record<AmountKey, DraftField>;
+/** 小数を入力したままの項目。1 つでもある間は保存しない */
+export const decimalFieldsOf = ({ decimals, options }: Pick<ItemDraft, "decimals" | "options">): DraftField[] => [
+	...new Set([
+		...decimals.map((key) => FIELD_OF[key]),
+		...(options.some((option) => option.hasDecimals) ? (["options"] as const) : []),
+	]),
+];
 
 /** 項目が、入力途中の値のどの欄に当たるか */
 const FIELD_KEYS: Readonly<Record<DraftField, readonly (keyof ItemDraft)[]>> = {

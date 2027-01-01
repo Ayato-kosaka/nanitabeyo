@@ -1,6 +1,7 @@
 import { SERVING_SLOTS, type MenuItem } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
 import {
+	amountKeyOf,
 	changedPricesOf,
 	enteredPrices,
 	lacksDinnerPrice,
@@ -11,6 +12,7 @@ import {
 	saveEffectOf,
 	savedPrices,
 	servesBoth,
+	shownPriceKeys,
 	shownPrices,
 	stockAfter,
 	stockAfterAll,
@@ -20,7 +22,6 @@ import {
 	stockFailureOf,
 	stockStillOf,
 	stockStepsTo,
-	withAmount,
 	withoutHiddenPrices,
 	type EnteredPrices,
 } from "./serving";
@@ -83,19 +84,19 @@ describe("店内の価格", () => {
 			for (const lunch of [null, 580])
 				for (const amount of [700, 0, null]) {
 					const item = entered(servingSlots, 680, lunch);
-					const next = { ...item, ...withAmount(item, amount) };
+					const next = { ...item, [amountKeyOf(item)]: amount };
 					expect(shownPrices(next).amount).toBe(amount);
 					if (!lacksDinnerPrice(next)) expect(shownPrices({ servingSlots, ...savedPrices(next) }).amount).toBe(amount);
 				}
 	});
 	it("ランチだけの料理の価格を変更しても、別に登録したディナーの価格は残る。ディナーだけの料理でも、ランチの価格は残る", () => {
 		const lunchOnly = entered(["lunch"], 680, 580);
-		expect(savedPrices({ ...lunchOnly, ...withAmount(lunchOnly, 600) })).toEqual({
+		expect(savedPrices({ ...lunchOnly, [amountKeyOf(lunchOnly)]: 600 })).toEqual({
 			priceAmount: 680,
 			lunchPriceAmount: 600,
 		});
 		const dinnerOnly = entered(["dinner"], 680, 580);
-		expect(savedPrices({ ...dinnerOnly, ...withAmount(dinnerOnly, 700) })).toEqual({
+		expect(savedPrices({ ...dinnerOnly, [amountKeyOf(dinnerOnly)]: 700 })).toEqual({
 			priceAmount: 700,
 			lunchPriceAmount: 580,
 		});
@@ -137,7 +138,7 @@ describe("保存すると、お客様への表示が変わるもの・無くな�
 	const both = of([], 680, 580);
 	const clearedOf = (saved: ReturnType<typeof of>) => ({
 		...enteredPrices(saved),
-		...withAmount(enteredPrices(saved), null),
+		[amountKeyOf(enteredPrices(saved))]: null,
 	});
 	it("一方の時間帯だけに提供する場合は、その時間帯と、残る価格を示す", () => {
 		expect(saveEffectOf(both, entered(["lunch"], 680, 580))).toEqual({
@@ -206,6 +207,23 @@ describe("変更した価格の名前", () => {
 	it("価格が 1 つの料理では、区別しない", () => {
 		expect(changedPricesOf(of([], 680, null), entered([], 700, null))).toEqual(["price"]);
 		expect(changedPricesOf(of(["lunch"], 680, 580), entered(["lunch"], 680, 600))).toEqual(["price"]);
+	});
+	it("小数を入力したままの価格は、値が保存済みのままでも、どちらの価格かを示す", () => {
+		const both = of([], 680, 580);
+		expect(changedPricesOf(both, enteredPrices(both), ["lunchPriceAmount"])).toEqual(["lunch"]);
+		expect(changedPricesOf(both, entered([], 700, 580), ["lunchPriceAmount"])).toEqual(["lunch", "dinner"]);
+		// ランチの価格の欄を追加した直後
+		const single = of([], 680, null);
+		const added = { ...enteredPrices(single), hasLunchPrice: true };
+		expect(changedPricesOf(single, added, ["lunchPriceAmount"])).toEqual(["lunch"]);
+		expect(changedPricesOf(single, enteredPrices(single), ["priceAmount"])).toEqual(["price"]);
+	});
+	it("画面に欄がある価格は、提供する時間帯と、ランチの価格の有無で決まる", () => {
+		expect(shownPriceKeys(entered([], 680, 580))).toEqual(["lunchPriceAmount", "priceAmount"]);
+		expect(shownPriceKeys(entered(["lunch", "dinner"], 680, null))).toEqual(["priceAmount"]);
+		expect(shownPriceKeys(entered(["lunch"], 680, 580))).toEqual(["lunchPriceAmount"]);
+		expect(shownPriceKeys(entered(["lunch"], 680, null))).toEqual(["priceAmount"]);
+		expect(shownPriceKeys(entered(["dinner"], 680, 580))).toEqual(["priceAmount"]);
 	});
 });
 

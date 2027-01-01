@@ -5,9 +5,9 @@ import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { Button, ChipGroup, Field, Input } from "../../ui";
 import { AmountInput } from "./AmountInput";
-import type { ItemDraft } from "./itemDraft";
+import { enterAmount, type ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
-import { lunchPriceOf, SERVE_CHOICES, servesBoth, shownPrices, withAmount, type LunchCheck } from "./serving";
+import { amountKeyOf, lunchPriceOf, SERVE_CHOICES, servesBoth, shownPrices, type LunchCheck } from "./serving";
 import { SLOT_CHOICES, slotChoiceOf } from "./slots";
 import { money } from "./text";
 
@@ -37,7 +37,10 @@ export function ServingField({
 	const choice = slotChoiceOf(draft.servingSlots);
 	const isBoth = servesBoth(draft);
 	const { amount, lunch } = shownPrices(draft);
-	const isInvalid = error !== null && !lunchCheck;
+	const amountKey = amountKeyOf(draft);
+	const hasDecimals = draft.decimals.length > 0;
+	// 小数を入力したままの欄には、AmountInput が理由を示す
+	const isInvalid = error !== null && !lunchCheck && !draft.decimals.includes(amountKey);
 	/** 誤りの内容と、時価の場合の案内 */
 	const [reason, guide] = (error ?? "").split("\n");
 	// 以前のランチの価格は、店舗が選択するまで、決定した価格のように表示しない
@@ -70,23 +73,24 @@ export function ServingField({
 			</div>
 			<div className="flex flex-wrap items-start gap-3">
 				{hasLunchField && (
-					<Field label={t("priceLunch")} className={priceField}>
+					// key は入力する先の価格。時間帯を変更して欄の位置が変わっても、同じ価格の入力途中の文字を残す
+					<Field key="lunchPriceAmount" label={t("priceLunch")} className={priceField}>
 						<AmountInput
 							unit={t("yen")}
 							value={lunch}
 							autoFocus={isAdding && lunch === null}
-							onChange={(lunchPriceAmount) => onChange({ lunchPriceAmount })}
+							onChange={(...entered) => onChange(enterAmount(draft, "lunchPriceAmount", ...entered))}
 						/>
 					</Field>
 				)}
 				{!(isLeft && !isBoth) && (
-					<Field label={t(hasLunchField || isLeft ? "priceDinner" : "price")} className={priceField}>
+					<Field key={amountKey} label={t(hasLunchField || isLeft ? "priceDinner" : "price")} className={priceField}>
 						<AmountInput
 							unit={t("yen")}
 							value={amount}
 							aria-invalid={isInvalid}
 							aria-describedby={isInvalid ? `${errorId} ${guideId}` : undefined}
-							onChange={(value) => onChange(withAmount(draft, value))}
+							onChange={(...entered) => onChange(enterAmount(draft, amountKey, ...entered))}
 						/>
 						{isInvalid && (
 							<p id={errorId} className="text-note font-semibold text-danger">
@@ -126,7 +130,7 @@ export function ServingField({
 						{guide}
 					</p>
 				)}
-				{!isInvalid && hasLunchField && lunch === null && (
+				{!isInvalid && !hasDecimals && hasLunchField && lunch === null && (
 					<p className="-mt-1 basis-full text-note text-ink-3">{t("priceLunchHint")}</p>
 				)}
 				{hasLunchField && (
@@ -150,7 +154,7 @@ export function ServingField({
 							onDrop={() => (draft.lunchPriceAmount === null ? onChange({ priceAmount: null }) : removeLunch())}
 						/>
 					)}
-					{!draft.priceIncludesTax && amount !== null && !isLeft && (
+					{!draft.priceIncludesTax && amount !== null && !isLeft && !hasDecimals && (
 						<p>
 							{lunch === null
 								? t("guestSees", { price: taxed(amount) })

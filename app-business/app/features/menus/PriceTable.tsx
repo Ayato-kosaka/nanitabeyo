@@ -8,6 +8,7 @@ import type { MenuEditor } from "./api";
 import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
 import { Panel } from "./Panel";
+import { stopAtDecimals } from "./wholeNumber";
 
 /** 価格だけを上から続けて入力する。価格の改定の日に、料理を 1 品ずつ開かずに済ませる */
 export function PriceTable({
@@ -24,11 +25,17 @@ export function PriceTable({
 	const t = useT(listMessages);
 	const common = useT(menuMessages);
 	const [prices, setPrices] = useState<ReadonlyMap<string, number | null>>(new Map());
+	/** 小数を入力したままの料理（AmountInput） */
+	const [decimals, setDecimals] = useState<readonly string[]>([]);
+	/** 変更を取り消した回数。欄に残した、小数を入力したままの文字も消す */
+	const [resetCount, setResetCount] = useState(0);
 	const edits = catalog.items.flatMap((item) => {
 		const priceAmount = prices.get(item.id);
 		return priceAmount === undefined || priceAmount === item.priceAmount ? [] : [{ item, set: { priceAmount } }];
 	});
+	const isDirty = edits.length > 0 || decimals.length > 0;
 	const save = async () => {
+		if (stopAtDecimals()) return;
 		const result = await editor.saveItems(edits, t("pricesSaved", { n: edits.length }));
 		if (result.ok) onDone();
 	};
@@ -36,7 +43,7 @@ export function PriceTable({
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<p className="text-body text-ink-3">{t("pricesHint")}</p>
-				<Button disabledReason={edits.length > 0 ? t("pricesUnsaved") : null} onClick={onDone}>
+				<Button disabledReason={isDirty ? t("pricesUnsaved") : null} onClick={onDone}>
 					{t("pricesDone")}
 				</Button>
 			</div>
@@ -52,12 +59,16 @@ export function PriceTable({
 									<li key={item.id} className="flex items-center justify-between gap-3 px-[18px] py-1.5 max-md:px-4">
 										<span className="min-w-0 flex-1 text-body font-semibold">{item.name}</span>
 										<AmountInput
+											key={resetCount}
 											aria-label={`${item.name} ${common("price")}`}
 											unit={common("yen")}
 											className="w-36 shrink-0"
 											placeholder={item.priceNote ?? undefined}
 											value={prices.has(item.id) ? (prices.get(item.id) ?? null) : item.priceAmount}
-											onChange={(price) => setPrices(new Map(prices).set(item.id, price))}
+											onChange={(price, hasDecimals) => {
+												setPrices(new Map(prices).set(item.id, price));
+												setDecimals([...decimals.filter((id) => id !== item.id), ...(hasDecimals ? [item.id] : [])]);
+											}}
 										/>
 									</li>
 								))}
@@ -66,10 +77,14 @@ export function PriceTable({
 					),
 			)}
 			<SaveBar
-				isDirty={edits.length > 0}
+				isDirty={isDirty}
 				isSaving={editor.isBusy}
 				onSave={() => void save()}
-				onDiscard={() => setPrices(new Map())}
+				onDiscard={() => {
+					setPrices(new Map());
+					setDecimals([]);
+					setResetCount((count) => count + 1);
+				}}
 			/>
 		</>
 	);

@@ -61,9 +61,13 @@ export function shownPrices(item: Priced | EnteredPrices): ShownPrices {
 	if (servesLunch(item)) return { amount: isCleared ? null : priceAt(item, "lunch"), lunch: null };
 	return { amount: item.priceAmount, lunch: null };
 }
-/** 表示している価格（shownPrices の amount）を入力し直した値。ランチだけの料理でも、別に登録したディナーの価格は変えない */
-export const withAmount = (item: EnteredPrices, amount: number | null): Partial<StorePrices> =>
-	!servesBoth(item) && servesLunch(item) && item.hasLunchPrice ? { lunchPriceAmount: amount } : { priceAmount: amount };
+export type StorePriceKey = keyof StorePrices;
+/** 表示している価格（shownPrices の amount）を入力する先。ランチだけの料理でも、別に登録したディナーの価格は変えない */
+export const amountKeyOf = (item: EnteredPrices): StorePriceKey =>
+	!servesBoth(item) && servesLunch(item) && item.hasLunchPrice ? "lunchPriceAmount" : "priceAmount";
+/** 画面に欄がある店内の価格 */
+export const shownPriceKeys = (item: EnteredPrices): readonly StorePriceKey[] =>
+	servesBoth(item) && item.hasLunchPrice ? ["lunchPriceAmount", "priceAmount"] : [amountKeyOf(item)];
 /** ランチの価格だけを入力し、ディナーの価格が無い状態。1 件の料理では登録できない（shared/contracts/menus.ts の lunch_price_alone） */
 export const lacksDinnerPrice = (item: Priced): boolean =>
 	servesBoth(item) && item.priceAmount === null && item.lunchPriceAmount !== null;
@@ -116,11 +120,20 @@ export function saveEffectOf(saved: Priced, item: EnteredPrices): SaveEffect | n
 	const amount = next.lunchPriceAmount === null ? null : priceAt(next, left);
 	return { kind: "limited", slot: after[0], kept: amount === null ? null : { slot: left, amount } };
 }
-/** 変更した価格の名前。ランチの価格を別に登録する料理は、どちらの価格かを区別する */
-export function changedPricesOf(saved: Priced, item: EnteredPrices): readonly ("price" | ServingSlot)[] {
+/**
+ * 変更した価格の名前。ランチの価格を別に登録する料理は、どちらの価格かを区別する。
+ * unread は、小数を入力したままの欄。値は保存済みのままでも、保存していない入力として示す
+ */
+export function changedPricesOf(
+	saved: Priced,
+	item: EnteredPrices,
+	unread: readonly string[] = [],
+): readonly ("price" | ServingSlot)[] {
 	const next = savedPrices(item);
-	if (!servesBoth(item) || (saved.lunchPriceAmount === null && next.lunchPriceAmount === null)) return ["price"];
-	return SERVING_SLOTS.filter((slot) => priceAt(saved, slot) !== priceAt(next, slot));
+	const isUnread = { lunch: unread.includes("lunchPriceAmount"), dinner: unread.includes("priceAmount") };
+	const hasLunch = saved.lunchPriceAmount !== null || next.lunchPriceAmount !== null || isUnread.lunch;
+	if (!servesBoth(item) || !hasLunch) return ["price"];
+	return SERVING_SLOTS.filter((slot) => isUnread[slot] || priceAt(saved, slot) !== priceAt(next, slot));
 }
 
 /** 入力中のランチの価格。ランチに提供しない料理と、ディナーと同じ価格の料理は null */
