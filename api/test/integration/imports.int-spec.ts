@@ -887,4 +887,31 @@ describe('料理の取り込み', () => {
     expect(plan).toMatchObject({ restore: 0, keepEdited: 1 });
     expect((await pricesOf(store))[0]).toEqual(['唐揚げ', 700, 850, []]);
   });
+
+  it('同じ名前のサイズを昼と夜に分けた料理は、サイズの価格を変えても、それぞれの時間帯で選べる。件数が変わった表では、サイズを変えない', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    const size = (priceDelta: number, servingSlot: 'lunch' | 'dinner') => ({
+      kind: 'size' as const,
+      name: '大盛り',
+      priceDelta,
+      servingSlot,
+    });
+    const sizes = [size(100, 'lunch'), size(200, 'dinner')];
+    await newDish(store, { name: '唐揚げ', priceAmount: 800, options: sizes });
+    const sizesOf = async () => (await readCatalog(store)).items[0].options;
+    const sheet = (text: string) =>
+      csv('料理名,価格,サイズ別の価格', `唐揚げ,800,"${text}"`);
+    const { id, job } = await load(
+      store,
+      sheet('大盛り 920円 / 大盛り 1020円'),
+    );
+    expect(job).toMatchObject({ status: 'done', failures: [] });
+    expect(await sizesOf()).toEqual([size(120, 'lunch'), size(220, 'dinner')]);
+    await revert(store, id);
+    expect(await sizesOf()).toEqual(sizes);
+    const unclear = await load(store, sheet('大盛り 920円'));
+    expect(unclear.summary).toMatchObject({ updated: 0, keptFields: 1 });
+    expect(await sizesOf()).toEqual(sizes);
+  });
 });

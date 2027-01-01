@@ -6,6 +6,7 @@ import type {
   RevertPlan,
 } from '@shared/domain/import';
 import { isSameValue } from '@shared/domain/import/merge';
+import { inheritSizeSlots } from '@shared/domain/import/sizes';
 import type { ServingSlot, Translations } from '@shared/domain/menu';
 import type { Prisma } from '../../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../../core/business';
@@ -100,6 +101,9 @@ export class MenuImport implements ImportWriter {
           name: option.name,
           priceDelta: Number(option.price_delta_amount),
         })),
+        sizeSlots: row.restaurant_menu_item_options.map(
+          (option) => option.serving_slot as ServingSlot | null,
+        ),
         sortOrder: row.sort_order,
       };
     });
@@ -303,12 +307,21 @@ export class MenuImport implements ImportWriter {
       const where = { menu_item_id: id, kind: 'size' };
       const sizes = await tx.restaurant_menu_item_options.findMany({
         where,
+        orderBy: { sort_order: 'asc' },
         select: { name: true, serving_slot: true },
       });
+      // 表に無い項目（選べる時間帯）は、登録済みのサイズから引き継ぐ
+      const slots = inheritSizeSlots(
+        patch.sizes,
+        sizes.map((row) => ({
+          name: row.name,
+          servingSlot: row.serving_slot as ServingSlot | null,
+        })),
+      );
+      // 確認した後に画面で変更され、引き継ぎ先を決められない場合は、登録済みのサイズを残す
+      if (!slots) return;
       await tx.restaurant_menu_item_options.deleteMany({ where });
-      // 表に無い項目（選べる時間帯）は、同じ名前のサイズから引き継ぐ
-      const slotOf = new Map(sizes.map((row) => [row.name, row.serving_slot]));
-      await writeSizes(tx, [{ id, sizes: patch.sizes }], slotOf);
+      await writeSizes(tx, [{ id, sizes: patch.sizes, slots }]);
     }
   }
 
@@ -334,6 +347,7 @@ export class MenuImport implements ImportWriter {
         id,
         itemId: _itemId,
         sortOrder: _order,
+        sizeSlots: _slots,
         allergenCandidates: _candidates,
         ...record
       }) => ({ id, record, isInUse: inUse.has(id) }),
@@ -455,17 +469,21 @@ function toItemColumns(patch: Partial<ImportedMenuItem>): ItemColumns {
 
 const writeSizes = (
   tx: Tx,
-  items: readonly { id: string; sizes: ImportedMenuItem['sizes'] }[],
-  slotOf: ReadonlyMap<string, string | null> = new Map(),
+  items: readonly {
+    id: string;
+    sizes: ImportedMenuItem['sizes'];
+    /** sizes と同じ順の、選べる時間帯。新しい料理では、料理と同じ時間帯（null）とする */
+    slots?: readonly (ServingSlot | null)[];
+  }[],
 ) =>
   tx.restaurant_menu_item_options.createMany({
-    data: items.flatMap(({ id, sizes }) =>
+    data: items.flatMap(({ id, sizes, slots }) =>
       sizes.map((size, index) => ({
         menu_item_id: id,
         kind: 'size',
         name: size.name,
         price_delta_amount: size.priceDelta,
-        serving_slot: slotOf.get(size.name) ?? null,
+        serving_slot: slots?.[index] ?? null,
         sort_order: index,
       })),
     ),

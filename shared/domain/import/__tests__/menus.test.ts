@@ -191,6 +191,22 @@ test("書き出しを直して戻すと、直した所だけ変わる。消し�
 	assert.deepEqual(made.missingTargetIds, ["i3"]);
 });
 
+test("同じ名前のサイズを昼と夜に分けた料理: 件数が同じなら価格を変え、件数が変わればサイズを変えずに知らせる", () => {
+	const sizes = [
+		{ name: "大盛り", priceDelta: 100 },
+		{ name: "大盛り", priceDelta: 200 },
+	];
+	const [item] = asExisting([{ ...ITEM, sizes }]);
+	const existing = [{ ...item, sizeSlots: ["lunch" as const, "dinner" as const] }];
+	const edit = (next: typeof sizes) => plan(csvOf([{ ...ITEM, sizes: next }]), { existing }).actions[0];
+	const [lunch, dinner] = sizes;
+	const changed = edit([{ ...lunch, priceDelta: 120 }, dinner]);
+	assert.deepEqual(changed.type === "update" && changed.patch, { sizes: [{ ...lunch, priceDelta: 120 }, dinner] });
+	const unclear = edit([{ ...lunch, priceDelta: 120 }]);
+	assert.equal(unclear.type, "unchanged");
+	assert.deepEqual(unclear.type === "unchanged" && unclear.kept.map(({ field }) => field), ["sizes"]);
+});
+
 test("値段だけの表を上げても、説明・アレルギー・大きさは消えない", () => {
 	const csv = "品名,価格\n季節のサラダ,900\n新しい品,500\n";
 	const [held] = plan(csv, { existing: asExisting(ITEMS) }).actions;

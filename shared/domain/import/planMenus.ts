@@ -17,6 +17,7 @@
  * - 昼と夜の一方の価格だけを変えるときは、もう一方の今の価格を変えない。
  * - 見出しだけが違う行は、登録済みとして扱い、見出しを変えない。同じ料理を 2 つの見出しに書いた表を取り込むたびに、
  *   見出しが入れ替わらないようにするため。同じ理由で、1 件の料理に 2 行以上あるときは、2 行目以降は価格だけを反映する。
+ * - 同じ名前のサイズの件数が変わり、選択できる時間帯を引き継げない行は、サイズを変更せず、kept に入れる（sizes.ts）。
  */
 import { SERVING_SLOTS, toStorePrices, type ServingSlot, type StorePrices } from "../menu";
 import type { ColumnMap } from "./columns";
@@ -42,9 +43,14 @@ import {
 	type UsableRow,
 } from "./plan";
 import type { TableCounts } from "./read";
+import { inheritSizeSlots } from "./sizes";
 import { nameKey } from "./text";
 
-export type ExistingMenuItem = ImportedMenuItem & { id: string };
+export type ExistingMenuItem = ImportedMenuItem & {
+	id: string;
+	/** sizes と同じ順の、選択できる時間帯。省略した場合は、すべて料理と同じ時間帯とみなす */
+	sizeSlots?: readonly (ServingSlot | null)[];
+};
 
 /** 確認の画面での店舗の選択。update: 価格を更新する / lunch: 昼の価格として加える / new: 別の料理として登録する / skip: 登録しない */
 export const MENU_CHOICES = ["update", "lunch", "new", "skip"] as const;
@@ -252,7 +258,7 @@ class MenuPlanner {
 		this.columns = new Set(input.map.columns.map(({ field }) => field));
 		this.original = new Map(input.existing.map((item) => [item.id, item]));
 		this.previousByKey = new Map((input.previous ?? []).map((row) => [row.key, row]));
-		for (const { id, ...item } of input.existing) {
+		for (const { id, sizeSlots: _slots, ...item } of input.existing) {
 			const known = { id, rowNo: 0, item };
 			this.byId.set(id, known);
 			this.remember(known);
@@ -444,6 +450,8 @@ class MenuPlanner {
 		)
 			hold(["takeoutPriceAmount", "deliveryPriceAmount"]);
 
+		if (patch.sizes && !this.canInheritSlots(id, patch.sizes)) hold(["sizes"]);
+
 		if (compared.isPriceChanged && !isNumbered) {
 			const isLunch = onlySlotOf(record) === "lunch";
 			const choice = this.input.choices?.[rowNo];
@@ -466,6 +474,12 @@ class MenuPlanner {
 				before[field] = target[field];
 			}
 		this.push(row, known, id, { ...compared, patch, before, kept });
+	}
+
+	private canInheritSlots(id: string, sizes: ImportedMenuItem["sizes"]): boolean {
+		const { sizes: known = [], sizeSlots = [] } = this.original.get(id) ?? {};
+		const slotted = known.map(({ name }, index) => ({ name, servingSlot: sizeSlots[index] ?? null }));
+		return inheritSizeSlots(sizes, slotted) !== null;
 	}
 
 	/** 昼と夜の行を、1 件の料理にまとめる */

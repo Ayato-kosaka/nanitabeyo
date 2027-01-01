@@ -43,3 +43,4 @@ export * from "./planReservations";
 export * from "./read";
 export { convertReservations, type ImportedReservation, type ReservationConvertOptions } from "./reservations";
 export * from "./revert";
+export { inheritSizeSlots, type SizeSlot } from "./sizes";
