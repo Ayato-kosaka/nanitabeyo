@@ -16,6 +16,7 @@ import {
 	showToast,
 	Textarea,
 } from "../../../ui";
+import { useWhen } from "../../org/when";
 import { useSettingsSend } from "../api";
 import { rejectMessages } from "../messages";
 import { FormError, Loaded } from "../SettingsPage";
@@ -35,6 +36,32 @@ export function waitedText(createdAt: string, t: Translate<"days" | "hours" | "s
 	const hours = Math.floor((now - Date.parse(createdAt)) / 3_600_000);
 	if (hours < 1) return t("soon");
 	return hours < 24 ? t("hours", { n: hours }) : t("days", { n: Math.floor(hours / 24) });
+}
+
+const TAKEN = ["EDITED_BY_OTHERS", "VERIFICATION_NOT_PENDING", "NOT_FOUND"];
+/**
+ * 先に処理されていた場合に、そのことを画面の下に示し、true を返す。店舗による申請の取り消しと、内容の削除も同じ応答になる。
+ *
+ * 【設計】一覧を読み直すと、対応済みの項目は一覧から消える。項目の中にエラーを示すと、読まれる前に一緒に消えるため、
+ * 閉じるまで残る通知を使う
+ */
+export function showTaken(code: string | null, t: Translate<"handledByOther">): boolean {
+	if (!code || !TAKEN.includes(code)) return false;
+	showToast({ message: t("handledByOther"), tone: "failed", isMarked: true });
+	return true;
+}
+
+/** 対応した運営の担当者と日時。記録が無い項目は返さない */
+export function useHandledFact() {
+	const t = useT(opsMessages);
+	const when = useWhen("Asia/Tokyo");
+	return (name: string | null, at: string | null): { label: string; value: string }[] => {
+		if (!at) return [];
+		return [
+			...(name ? [{ label: t("handledBy"), value: name }] : []),
+			{ label: t("handledAt"), value: when.dateTime(at) },
+		];
+	};
 }
 
 export function StoreFacts({ store, children }: { store: ReviewStore; children?: ReactNode }) {
@@ -178,7 +205,7 @@ export function DecisionForm({
 		const result = await sendTo("POST", `/v1/admin/${path}/decision`, { ...body, note });
 		setExtra(null);
 		if (result.ok) showToast({ message: t("decided") });
-		else setError(result.error);
+		else if (!showTaken(result.code, t)) setError(result.error);
 	};
 	return (
 		<div className="flex flex-col gap-4 border-t border-line pt-4">

@@ -4,14 +4,21 @@ import { ContentReportCard, StoreReportCard } from "../../features/store-setup/o
 import { ReviewList, StatusFilter } from "../../features/store-setup/ops/parts";
 import { PublishedContents } from "../../features/store-setup/ops/PublishedContents";
 import { contentMessages } from "../../features/store-setup/ops/reviewMessages";
+import { StoppedContents } from "../../features/store-setup/ops/StoppedContents";
 import { useT } from "../../lib/i18n";
 import { ChipGroup, Page } from "../../ui";
 
-const VIEWS = ["reports", "storeReports", "published"] as const;
+const VIEWS = ["reports", "storeReports", "published", "stopped"] as const;
+const QUEUES: readonly View[] = ["reports", "storeReports"];
 type View = (typeof VIEWS)[number];
-const LEADS = { reports: "reportsLead", storeReports: "storeReportsLead", published: "publishedLead" } as const;
+const LEADS = {
+	reports: "reportsLead",
+	storeReports: "storeReportsLead",
+	published: "publishedLead",
+	stopped: "stoppedLead",
+} as const;
 
-/** 掲載内容の審査。通報・店舗情報の報告・店舗が公開した内容 */
+/** 掲載内容の審査。通報・店舗情報の報告・店舗が公開した内容・掲載を停止した内容 */
 export default function OpsContentsScreen() {
 	const t = useT(contentMessages);
 	const [params, setParams] = useSearchParams();
@@ -29,7 +36,7 @@ export default function OpsContentsScreen() {
 					options={VIEWS.map((value) => ({ value, label: t(value) }))}
 				/>
 				<p className="text-body text-ink-2">{t(LEADS[view])}</p>
-				{view !== "published" && <StatusFilter value={status} onChange={(value) => show({ view, status: value })} />}
+				{QUEUES.includes(view) && <StatusFilter value={status} onChange={(value) => show({ view, status: value })} />}
 				{view === "reports" && (
 					<ReviewList<OpsContentReport>
 						path="content-reports"
@@ -47,6 +54,7 @@ export default function OpsContentsScreen() {
 					</ReviewList>
 				)}
 				{view === "published" && <PublishedContents />}
+				{view === "stopped" && <StoppedContents />}
 			</div>
 		</Page>
 	);

@@ -1,28 +1,31 @@
-import type { OpsContentReport, OpsStoreReport } from "@shared/contracts/ops";
+import type { OpsContentReport, OpsReportReason, OpsStoreReport } from "@shared/contracts/ops";
 import { useState, type ReactNode } from "react";
 import { useT } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/time";
-import { Badge, Button, Facts, Field, showToast, Textarea } from "../../../ui";
+import { Badge, Button, Facts, Field, showToast, Textarea, TextLink } from "../../../ui";
 import { flagReasonMessages, voiceMessages } from "../../voices/messages";
 import { useSettingsSend } from "../api";
 import { dateOf } from "../dates";
 import { FormError } from "../SettingsPage";
+import { PostLink } from "./ContentPages";
 import { opsMessages } from "./messages";
-import { waitedText } from "./parts";
+import { showTaken, useHandledFact, waitedText } from "./parts";
+import { ReasonDialog } from "./ReasonDialog";
 import { contentMessages } from "./reviewMessages";
 
 const dayOf = (ms: number) => formatDate(dateOf(new Date(ms).toISOString(), "Asia/Tokyo"));
-const link = "self-start text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4";
+const isoOf = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 
 function useDecision(path: string) {
+	const ops = useT(opsMessages);
 	const { sendTo, isBusy } = useSettingsSend();
 	const [note, setNote] = useState("");
 	const [error, setError] = useState<string | null>(null);
-	const decide = async (decision: string, message: string) => {
+	const decide = async (decision: string, message: string, reason = note.trim()) => {
 		setError(null);
-		const result = await sendTo("POST", `/v1/admin/${path}/decision`, { decision, note: note.trim() || undefined });
+		const result = await sendTo("POST", `/v1/admin/${path}/decision`, { decision, note: reason || undefined });
 		if (result.ok) showToast({ message });
-		else setError(result.error);
+		else if (!showTaken(result.code, ops)) setError(result.error);
 	};
 	return { decide, isBusy, note, setNote, error };
 }
@@ -60,17 +63,20 @@ function Decision({
 	);
 }
 
-/** 口コミ・投稿への通報 1 件。中身を読んで、掲載を継続するか、責任者に回すかを決める */
+/** 口コミ・投稿・コメントへの通報 1 件。中身を読んで、掲載を継続するか、責任者に回すか、コメントを削除するかを決める */
 export function ContentReportCard({ item }: { item: OpsContentReport }) {
 	const t = useT(contentMessages);
 	const ops = useT(opsMessages);
 	const reason = useT(flagReasonMessages);
 	const form = useDecision(`content-reports/${item.id}`);
+	const handled = useHandledFact();
+	const [isRemoving, setIsRemoving] = useState(false);
 	const isOpen = item.status === "pending" || item.status === "reviewing";
+	const isComment = item.kind === "comment";
 	return (
 		<>
 			<CardHead
-				title={`${t(item.kind)}・${item.restaurantName ?? t("restaurant")}`}
+				title={`${t(item.isStoreReply ? "storeReply" : item.kind)}・${item.restaurantName ?? t("restaurant")}`}
 				waiting={isOpen ? ops("waited", { text: waitedText(new Date(item.createdMs).toISOString(), ops) }) : null}
 				status={
 					<>
@@ -95,11 +101,7 @@ export function ContentReportCard({ item }: { item: OpsContentReport }) {
 				{(item.comment || !item.thumbnailUrl) && (
 					<p className="text-body whitespace-pre-line [overflow-wrap:anywhere]">{item.comment ?? t("noText")}</p>
 				)}
-				{item.url && (
-					<a href={item.url} target="_blank" rel="noreferrer" className={link}>
-						{t("openPost")}
-					</a>
-				)}
+				{item.url && <PostLink url={item.url} />}
 			</div>
 			<Facts
 				items={[
@@ -113,20 +115,56 @@ export function ContentReportCard({ item }: { item: OpsContentReport }) {
 							]
 						: []),
 					{ label: t("received"), value: dayOf(item.createdMs) },
+					...handled(item.resolvedByName, isoOf(item.resolvedMs)),
 					...(!isOpen && item.note ? [{ label: t("note"), value: item.note }] : []),
 				]}
 			/>
 			{isOpen && (
 				<Decision form={form} saved={item.note}>
-					<Button isBusy={form.isBusy} onClick={() => void form.decide("keep", t("saved"))}>
-						{t("keep")}
-					</Button>
-					{item.status === "pending" && (
-						<Button isBusy={form.isBusy} onClick={() => void form.decide("escalate", t("escalated"))}>
-							{t("escalate")}
+					{isComment && item.isRemoved ? (
+						// 同じコメントへの別の通報。掲載の継続も削除も選択できないため、完了だけを行う
+						<Button
+							isBusy={form.isBusy}
+							onClick={() => void form.decide("remove", t("saved"), form.note.trim() || t("removedBefore"))}>
+							{t("markActioned")}
 						</Button>
+					) : (
+						<>
+							<Button isBusy={form.isBusy} onClick={() => void form.decide("keep", t("saved"))}>
+								{t("keep")}
+							</Button>
+							{item.status === "pending" && (
+								<Button isBusy={form.isBusy} onClick={() => void form.decide("escalate", t("escalated"))}>
+									{t("escalate")}
+								</Button>
+							)}
+							{isComment && <Button onClick={() => setIsRemoving(true)}>{t("remove")}</Button>}
+						</>
 					)}
 				</Decision>
+			)}
+			{isOpen && isRemoving && (
+				<ReasonDialog
+					title={t("removeTitle")}
+					body={
+						<>
+							<p className="rounded-m bg-surface-2 p-3.5 text-body whitespace-pre-line">
+								{item.comment ?? t("noText")}
+							</p>
+							<p className="text-body text-ink-2">{t(item.isStoreReply ? "removeReplyBody" : "removeBody")}</p>
+						</>
+					}
+					label={t(item.isStoreReply ? "stopReason" : "removeReason")}
+					hint={t(item.isStoreReply ? "removeReplyHint" : "removeReasonHint")}
+					confirmLabel={t("remove")}
+					maxLength={500}
+					// 店舗の返信では、店舗に表示しないメモを、通知の理由に引き継がない
+					initial={item.isStoreReply ? "" : form.note}
+					isBusy={form.isBusy}
+					error={form.error}
+					onConfirm={(reason) => void form.decide("remove", t("commentRemoved"), reason)}
+					onClose={() => setIsRemoving(false)}
+				/>
 			)}
 		</>
 	);
@@ -138,15 +176,21 @@ export function StoreReportCard({ item }: { item: OpsStoreReport }) {
 	const ops = useT(opsMessages);
 	const voice = useT(voiceMessages);
 	const form = useDecision(`store-reports/${item.id}`);
+	const handled = useHandledFact();
 	const isOpen = item.status === "pending";
-	const answer = t(item.storeAnswer ?? "noAnswer");
 	return (
 		<>
 			<CardHead
 				title={item.storeName}
 				waiting={isOpen ? ops("waited", { text: waitedText(new Date(item.createdMs).toISOString(), ops) }) : null}
-				status={!isOpen && <Badge>{t(item.status === "actioned" ? "actioned" : "rejected")}</Badge>}
+				status={
+					<>
+						{item.isShownClosed && <Badge>{t("shownClosed")}</Badge>}
+						{!isOpen && <Badge>{t(item.status === "actioned" ? "actioned" : "rejected")}</Badge>}
+					</>
+				}
 			/>
+			{item.reason && <WhyOperator item={item} reason={item.reason} />}
 			<Facts
 				items={[
 					{ label: t("kind"), value: voice(`field_${item.field}`) },
@@ -159,12 +203,21 @@ export function StoreReportCard({ item }: { item: OpsStoreReport }) {
 							</span>
 						),
 					},
-					{ label: t("answer"), value: item.storeAnswerValue ? `${answer}（${item.storeAnswerValue}）` : answer },
+					...(item.storeAnswer
+						? [{ label: t("answer"), value: t(item.storeAnswer) }]
+						: item.reason === "reported_again"
+							? [{ label: t("answer"), value: t("notYetAnswered") }]
+							: []),
+					...(item.storeAnswerValue ? [{ label: t("storeName"), value: item.storeAnswerValue }] : []),
+					...(item.previousStatus
+						? [{ label: t("history"), value: t("reportedAgain", { result: t(item.previousStatus) }) }]
+						: []),
 					{ label: t("received"), value: dayOf(item.createdMs) },
+					...handled(item.resolvedByName, isoOf(item.resolvedMs)),
 					...(!isOpen && item.note ? [{ label: t("note"), value: item.note }] : []),
 				]}
 			/>
-			{isOpen && (
+			{isOpen && !item.isRequested && (
 				<Decision form={form} saved={item.note}>
 					<Button isBusy={form.isBusy} onClick={() => void form.decide("actioned", t("saved"))}>
 						{t("markActioned")}
@@ -175,5 +228,26 @@ export function StoreReportCard({ item }: { item: OpsStoreReport }) {
 				</Decision>
 			)}
 		</>
+	);
+}
+
+/** 運営が対応する理由。店名と閉店の承認は「店舗の申請」で行うため、申請が未処理の間は、この画面に操作を置かない */
+function WhyOperator({ item, reason }: { item: OpsStoreReport; reason: OpsReportReason }) {
+	const t = useT(contentMessages);
+	const why = {
+		no_store: t("why_no_store"),
+		store_accepted: t(item.field === "name" ? "why_accepted_name" : "why_accepted_closed"),
+		reported_again: t("why_reported_again"),
+		no_answer: t("why_no_answer"),
+		store_closed: t(item.isShownClosed ? "why_store_closed" : "why_store_ended"),
+	}[reason];
+	return (
+		<div className="flex flex-col items-start gap-2">
+			<p className="text-body">
+				{why}
+				{reason === "store_accepted" && t(item.isRequested ? "requested" : "notRequested")}
+			</p>
+			{item.isRequested && <TextLink to="/ops/reviews">{t("openRequests")}</TextLink>}
+		</div>
 	);
 }

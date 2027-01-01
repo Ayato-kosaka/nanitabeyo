@@ -4,9 +4,10 @@ import { useT } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/time";
 import { formatPhone } from "../../../lib/phone";
 import { Badge, Facts, Field, Input, RadioList } from "../../../ui";
+import { useWhen } from "../../org/when";
 import { requestKindNames } from "../page/messages";
 import { opsMessages, rejectNames } from "./messages";
-import { DecisionForm, StoreFacts, waitedText } from "./parts";
+import { DecisionForm, StoreFacts, useHandledFact, waitedText } from "./parts";
 
 const NEW = "new";
 /** «35.68, 139.76» を緯度と経度に。地図から写した形のまま貼れるようにする */
@@ -24,6 +25,8 @@ export function RequestCard({ item }: { item: ChangeRequestReview }) {
 	const t = useT(opsMessages);
 	const kind = useT(requestKindNames);
 	const reject = useT(rejectNames);
+	const handled = useHandledFact();
+	const when = useWhen("Asia/Tokyo");
 	const after = item.after as Record<string, string | number | null | undefined>;
 	const before = item.before as Record<string, string | null | undefined>;
 	const [target, setTarget] = useState(item.similar[0]?.id ?? NEW);
@@ -55,7 +58,9 @@ export function RequestCard({ item }: { item: ChangeRequestReview }) {
 				{isPending ? (
 					<span className="text-note font-semibold">{t("waited", { text: waitedText(item.createdAt, t) })}</span>
 				) : (
-					<Badge tone={item.status === "approved" ? "ok" : "danger"}>{t(item.status as "approved")}</Badge>
+					<Badge tone={item.status === "approved" ? "ok" : item.status === "rejected" ? "danger" : "neutral"}>
+						{t(item.status as "approved")}
+					</Badge>
 				)}
 			</div>
 			<StoreFacts store={item.store}>
@@ -69,6 +74,9 @@ export function RequestCard({ item }: { item: ChangeRequestReview }) {
 						...row(t("closedOn"), typeof after.closedOn === "string" ? formatDate(after.closedOn) : null),
 						...row(isNew ? t("memo") : t("why"), item.reason),
 						...row(t("reason"), item.rejectCode && reject(item.rejectCode as "other")),
+						...row(t("withdrawnWhy"), item.withdrawn?.reason && t(item.withdrawn.reason)),
+						...row(t("withdrawnAt"), item.withdrawn && when.dateTime(item.withdrawn.at)),
+						...handled(item.reviewedByName, item.reviewedAt),
 					]}
 				/>
 			</StoreFacts>

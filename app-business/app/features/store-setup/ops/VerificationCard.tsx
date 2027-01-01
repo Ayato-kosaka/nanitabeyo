@@ -3,12 +3,13 @@ import { useT } from "../../../lib/i18n";
 import { Badge, Facts, Notice } from "../../../ui";
 import { methodMessages } from "../messages";
 import { opsMessages, rejectNames } from "./messages";
-import { DecisionForm, OpenDocument, StoreFacts, waitedText } from "./parts";
+import { DecisionForm, OpenDocument, StoreFacts, useHandledFact, waitedText } from "./parts";
 
 export function VerificationCard({ item }: { item: VerificationReview }) {
 	const t = useT(opsMessages);
 	const method = useT(methodMessages);
 	const reject = useT(rejectNames);
+	const handled = useHandledFact();
 	const isPending = item.status === "pending";
 	// 過去の申請には、現在は提供していない方法の値が残っている
 	const known = VERIFICATION_METHODS.find((key) => key === item.method);
@@ -33,6 +34,7 @@ export function VerificationCard({ item }: { item: VerificationReview }) {
 							: []),
 						...(item.previousCount > 0 ? [{ label: t("previous"), value: t("times", { n: item.previousCount }) }] : []),
 						...(item.rejectCode ? [{ label: t("reason"), value: reject(item.rejectCode as "other") }] : []),
+						...handled(item.reviewedByName, item.reviewedAt),
 					]}
 				/>
 			</StoreFacts>

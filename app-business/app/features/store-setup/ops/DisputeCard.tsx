@@ -2,12 +2,12 @@ import { useState } from "react";
 import type { DisputeReview } from "@shared/contracts/stores";
 import { useT } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/time";
-import { Badge, Button, ConfirmDialog, Field, showToast, Textarea } from "../../../ui";
+import { Badge, Button, ConfirmDialog, Facts, Field, showToast, Textarea } from "../../../ui";
 import { useSettingsSend } from "../api";
 import { dateOf } from "../dates";
 import { FormError } from "../SettingsPage";
 import { opsMessages } from "./messages";
-import { OpenDocument, StoreFacts, waitedText } from "./parts";
+import { OpenDocument, showTaken, StoreFacts, useHandledFact, waitedText } from "./parts";
 
 /** 同じ店を 2 つの会社が名乗っている。移すと前の会社の受付が止まるので、必ず確かめの窓を通す */
 export function DisputeCard({ item }: { item: DisputeReview }) {
@@ -16,12 +16,13 @@ export function DisputeCard({ item }: { item: DisputeReview }) {
 	const [note, setNote] = useState("");
 	const [isMoving, setIsMoving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const handled = useHandledFact()(item.reviewedByName, item.reviewedAt);
 	const decide = async (decision: "keep" | "move") => {
 		setError(null);
 		const result = await sendTo("POST", `/v1/admin/disputes/${item.id}/decision`, { decision, note });
 		setIsMoving(false);
 		if (result.ok) showToast({ message: t("decided") });
-		else setError(result.error);
+		else if (!showTaken(result.code, t)) setError(result.error);
 	};
 	return (
 		<>
@@ -45,6 +46,7 @@ export function DisputeCard({ item }: { item: DisputeReview }) {
 					<DocumentOf id={item.claimantDocumentId} />
 				</section>
 			</div>
+			{handled.length > 0 && <Facts items={handled} />}
 			{item.status === "open" && (
 				<div className="flex flex-col gap-4 border-t border-line pt-4">
 					<FormError text={error} />
