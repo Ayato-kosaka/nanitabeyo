@@ -57,6 +57,13 @@ const inOrder = (courses: { courseId: string; quantity: number }[]) =>
 
 /** サイトから届いた姿 1 つ。`at` は控えた時刻（DB の時計） */
 export type Notice = { wish: Wish; at: number };
+/** サイトへ送った、店の変更 1 つ。`at` は届いた時刻。届いたか分からなければ Infinity（どちらも DB の時計） */
+export type Sent = {
+  startMs: number;
+  partySize: number;
+  sentAt: number;
+  at: number;
+};
 /** 予約の履歴 1 件。`at` は操作した時刻。遅くとも、書いたトランザクションが始まった時刻 */
 export type Written = {
   kind: string;
@@ -68,13 +75,15 @@ export type Written = {
 /**
  * サイトの側で変わった項目のうち、台帳とまだ違うもの。
  *
- * #2366 «サイトの側で変わったか» は、台帳のその項目の値が決まった時点にサイトから届いていた姿と、その後の姿を比べて決める。
- * 店が直した項目は、直した後にサイトで変わったときだけ上書きする。
+ * #2366 客がサイトで変えた項目は、通知 1 つずつを、その直前にサイトが持っていた姿と比べて決める。
+ * サイトの姿は、前の通知か、その後に届いた店の変更である。店が送った人数が次の通知に載って戻っても、客の変更ではない。
+ * 店が直した項目は、直した後に客が変えたときだけ上書きする。
  * 途中で変わって元に戻ったものも «変わった» に数える（2 名 → 1 名 → 2 名の最後の 2 名を、落とさない）。
  *
  * @param notices 新しい版から順。先頭が、台帳に入れる姿
  * @param history 書いた順
- * @param toldAt この時刻までに届いた姿とは、値が決まった時点によらず比べる
+ * @param sent 新しい版から順
+ * @param toldAt この時刻までに届いた通知は、値が決まった時点によらず数えない
  */
 export function changesOf(
   notices: readonly [Notice, ...Notice[]],
@@ -82,7 +91,10 @@ export function changesOf(
   row: reservations & {
     reservation_courses: { course_id: string | null; quantity: number }[];
   },
-  toldAt = -Infinity,
+  {
+    sent = [],
+    toldAt = -Infinity,
+  }: { sent?: readonly Sent[]; toldAt?: number } = {},
 ): ReservationChanges | null {
   const [{ wish: next }] = notices;
   const current: Wish = {
@@ -102,14 +114,12 @@ export function changesOf(
     guestLanguage: row.guest_language,
     guestRequest: row.guest_request,
   };
+  const steps = stepsOf(notices, sent);
   const hasMoved = (key: keyof Wish) => {
     const settledAt = Math.max(toldAt, settledAtOf(history, key));
-    const base = notices.findIndex(({ at }) => at <= settledAt);
-    return (
-      base < 0 ||
-      notices
-        .slice(0, base)
-        .some(({ wish }) => !isSame(wish[key], notices[base].wish[key]))
+    return steps.some(
+      ({ wish, at, before }) =>
+        at > settledAt && !before.some((held) => isSame(held[key], wish[key])),
     );
   };
   const changed = (Object.keys(next) as (keyof Wish)[]).filter(
@@ -121,6 +131,38 @@ export function changesOf(
   return changed.length === 0
     ? null
     : Object.fromEntries(changed.map((key) => [key, next[key]]));
+}
+
+/**
+ * 通知を古い版から順に並べ、それぞれの直前にサイトが持っていた姿 `before` を付ける。
+ * 届いたか分からない送信があれば、届いた場合と届かなかった場合の両方。何も分からなければ空
+ */
+function stepsOf(notices: readonly Notice[], sent: readonly Sent[]) {
+  const updates = inTime(sent);
+  let last: Notice | undefined;
+  return inTime(notices).map((notice) => {
+    const { wish, at } = last ?? { wish: undefined, at: -Infinity };
+    let before: Partial<Wish>[] = wish ? [wish] : [];
+    for (const { startMs, partySize, sentAt, at: deliveredAt } of updates) {
+      // 前の通知より先に届いていれば前の通知に載っている。この通知の後に送ったものは、まだ載らない
+      if (deliveredAt <= at || sentAt > notice.at) continue;
+      const held: Partial<Wish> = { ...wish, startMs, partySize };
+      if (wish) held.childCount = Math.min(wish.childCount, partySize);
+      before = deliveredAt <= notice.at ? [held] : [...before, held];
+    }
+    last = notice;
+    return { ...notice, before };
+  });
+}
+/** 古い版から順に並べる。後の版が先に届いていたら、前の版もその時までにサイトを出ている */
+function inTime<T extends { at: number }>(newestFirst: readonly T[]): T[] {
+  let limit = Infinity;
+  return newestFirst
+    .map((item) => {
+      limit = Math.min(limit, item.at);
+      return { ...item, at: limit };
+    })
+    .reverse();
 }
 const lengthOf = (startMs: number, endMs: number) =>
   Math.round((endMs - startMs) / MINUTE);

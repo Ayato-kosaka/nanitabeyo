@@ -8,6 +8,7 @@ import type {
 } from '@shared/contracts/channels';
 import {
   type LedgerCommand,
+  type ReservationChanges,
   targetReservationId,
 } from '@shared/domain/ledger/commands';
 import { reconcile, reconcileAll } from '@shared/domain/ledger/merge';
@@ -41,6 +42,7 @@ import {
   changesOf,
   detailsOf,
   type Notice,
+  type Sent,
   wishOf,
   type Written,
 } from './channel-changes';
@@ -87,7 +89,8 @@ type Seen = {
  * 台帳への書き込みと «反映済み» の記録は、同じトランザクションで確定する。
  *
  * #2366 何を書くかは、店の行のロックの中で決める。ロックの前に決めると、書くまでの間に店が直した内容・
- * 動かした日・取り消しを見落とす。«店が直した» は予約の履歴から読む（`channel-changes.ts`）。
+ * 動かした日・取り消しを見落とす。«店が直した» は予約の履歴から、«客がサイトで変えた» は届いた通知と
+ * サイトへ送った店の変更の記録から読む（`channel-changes.ts`）。
  */
 @Injectable()
 export class ChannelInboundService implements OnModuleInit {
@@ -361,13 +364,15 @@ export class ChannelInboundService implements OnModuleInit {
       },
       include: { reservation_courses: true },
     });
-    const mapped = await this.links.allMappings(connection, db);
     if (!target) {
       if (isOld) return OLDER;
       if (booking.status === 'cancelled') {
         return { result: 'ignored', reason: 'unknown_booking' };
       }
-      const wish = wishOf(booking, mapped);
+      const wish = wishOf(
+        booking,
+        await this.links.allMappings(connection, db),
+      );
       const { startMs, partySize, childCount, seatTypeId, courses } = wish;
       const command: LedgerCommand = {
         type: 'reservation.create',
@@ -418,19 +423,15 @@ export class ChannelInboundService implements OnModuleInit {
         lockNo,
       };
     }
-    const toNotice = (item: Seen): Notice => ({
-      wish: wishOf(item.booking, mapped),
-      at: item.at,
-    });
-    const earlier = seen.slice(1).filter(isReadable);
     // 終わった予約の日時・人数は変わらない。一度知らせた内容を、次の通知でまた受信箱に出さない
     const told = isOccupying(status as ReservationStatus)
       ? undefined
       : seen.find((item) => TOLD.has(item.status) && isReadable(item));
-    const changes = changesOf(
-      [toNotice(latest), ...earlier.map(toNotice)],
-      await this.historyOf(db, id),
+    const changes = await this.changesFrom(
+      db,
+      connection,
       target,
+      seen,
       told?.at,
     );
     if (!changes) return isOld ? OLDER : PROCESSED;
@@ -441,6 +442,27 @@ export class ChannelInboundService implements OnModuleInit {
       isOld,
       lockNo,
     };
+  }
+
+  /** 客がサイトで変えた項目のうち、台帳とまだ違うもの。`seen` の先頭は、予約の内容が残っている通知 */
+  private async changesFrom(
+    db: Tx,
+    connection: channel_connections,
+    target: Parameters<typeof changesOf>[2],
+    [latest, ...earlier]: readonly Seen[],
+    toldAt?: number,
+  ): Promise<ReservationChanges | null> {
+    const mapped = await this.links.allMappings(connection, db);
+    const toNotice = ({ booking, at }: Seen): Notice => ({
+      wish: wishOf(booking, mapped),
+      at,
+    });
+    return changesOf(
+      [toNotice(latest), ...earlier.filter(isReadable).map(toNotice)],
+      await this.historyOf(db, target.id),
+      target,
+      { sent: await this.sentOf(db, connection, target.external_id!), toldAt },
+    );
   }
 
   /** この予約についてサイトから届いた姿の全部。新しい版から順。つなぎ直す前の接続で届いたものも入る */
@@ -455,6 +477,25 @@ export class ChannelInboundService implements OnModuleInit {
       WHERE c.store_id = ${storeId}::uuid AND c.kind = 'site_controller' AND c.adapter = ${adapter}
         AND e.payload->>'externalId' = ${externalId}
       ORDER BY (e.payload->>'revision')::bigint DESC, e.received_at DESC, e.id`;
+  }
+
+  /** この予約についてサイトへ送った店の変更の全部。新しい版から順。つなぎ直す前の接続で送ったものも入る */
+  private async sentOf(
+    db: Tx,
+    { store_id: storeId, adapter }: channel_connections,
+    externalId: string,
+  ): Promise<Sent[]> {
+    const rows = await db.$queryRaw<
+      (Omit<Sent, 'at'> & { at: number | null })[]
+    >`
+      SELECT (extract(epoch FROM u.start_at) * 1000)::float8 AS "startMs", u.party_size AS "partySize",
+        (extract(epoch FROM u.sent_at) * 1000000)::float8 AS "sentAt",
+        (extract(epoch FROM u.delivered_at) * 1000000)::float8 AS at
+      FROM booking.outbound_updates u JOIN booking.channel_connections c ON c.id = u.connection_id
+      WHERE c.store_id = ${storeId}::uuid AND c.kind = 'site_controller' AND c.adapter = ${adapter}
+        AND u.external_id = ${externalId}
+      ORDER BY u.version DESC, u.id DESC`;
+    return rows.map((row) => ({ ...row, at: row.at ?? Infinity }));
   }
 
   /**

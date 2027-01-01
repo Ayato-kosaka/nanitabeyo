@@ -3,6 +3,7 @@ import type { reservations } from '../../../../../shared/prisma/client';
 import {
   changesOf,
   type Notice,
+  type Sent,
   wishOf,
   type Written,
 } from './channel-changes';
@@ -59,6 +60,13 @@ const wrote = (
   at,
   changes: { [field]: { from, to } },
   ...extra,
+});
+/** サイトへ送った店の変更。`at` は届いた時刻 */
+const sent = (sentAt: number, at: number, partySize: number): Sent => ({
+  startMs: START,
+  partySize,
+  sentAt,
+  at,
 });
 const row = (partySize: number, minutes = 120) =>
   ({
@@ -156,5 +164,127 @@ describe('サイトの側で変わった項目', () => {
 
   it('前に届いた姿が無ければ、台帳と違う項目を全部入れる', () => {
     expect(changesOf([notice(20)], [], row(4))).toEqual({ partySize: 2 });
+  });
+
+  describe('店の変更をサイトへ送った後', () => {
+    // 2 名 → 店が 4 名に直して 11 に送った → 店が 3 名に直した（まだ送っていない）
+    const history = [
+      created(2),
+      wrote(10, 'partySize', 2, 4),
+      wrote(15, 'partySize', 4, 3),
+    ];
+    const memo = { partySize: 4, request: '窓側' };
+    const delivered = { sent: [sent(11, 12, 4)] };
+
+    it('送った人数が載って戻っても、客の変更に数えない', () => {
+      expect(
+        changesOf([notice(20, memo), notice(1)], history, row(3), delivered),
+      ).toEqual({ guestRequest: '窓側' });
+    });
+
+    it('送る前の人数で届いたら、客が戻した', () => {
+      expect(
+        changesOf([notice(20), notice(1)], history, row(3), delivered),
+      ).toEqual({ partySize: 2 });
+    });
+
+    it('通知の後に送ったものは、その通知に載っていない', () => {
+      const late = { sent: [sent(21, 22, 4)] };
+      expect(
+        changesOf([notice(20, memo), notice(1)], history, row(3), late),
+      ).toEqual({ partySize: 4, guestRequest: '窓側' });
+    });
+
+    it.each([2, 4])(
+      '送っている途中・届いたか分からない間の %i 名は、どちらも客の変更に数えない',
+      (partySize) => {
+        for (const at of [21, Infinity]) {
+          expect(
+            changesOf([notice(20, { partySize }), notice(1)], history, row(3), {
+              sent: [sent(11, at, 4)],
+            }),
+          ).toBeNull();
+        }
+      },
+    );
+
+    it('届いたか分からない送信の後に次の送信が届いたら、次の内容と比べる', () => {
+      const retried = { sent: [sent(16, 17, 3), sent(11, Infinity, 4)] };
+      expect(
+        changesOf([notice(20, memo), notice(1)], history, row(3), retried),
+      ).toEqual({ partySize: 4, guestRequest: '窓側' });
+    });
+
+    it('古い版の送信が後から届いても、サイトは新しい版のまま', () => {
+      const crossed = { sent: [sent(16, 17, 3), sent(11, 18, 4)] };
+      expect(
+        changesOf([notice(20, memo), notice(1)], history, row(3), crossed),
+      ).toEqual({ partySize: 4, guestRequest: '窓側' });
+    });
+
+    it('前の通知に載って戻った後は、次の通知を前の通知と比べる', () => {
+      const earlier = [notice(20, memo), notice(1)] as const;
+      const edited = [...history, wrote(25, 'partySize', 3, 5)];
+      expect(
+        changesOf(
+          [notice(30, { ...memo, request: '静かな席' }), ...earlier],
+          edited,
+          row(5),
+          delivered,
+        ),
+      ).toEqual({ guestRequest: '静かな席' });
+      expect(
+        changesOf(
+          [notice(30, { partySize: 2 }), ...earlier],
+          edited,
+          row(5),
+          delivered,
+        ),
+      ).toEqual({ partySize: 2 });
+    });
+
+    it('後の版が先に届いても、追い越された通知は送信の後の姿として比べる', () => {
+      const edited = [...history.slice(0, 2), wrote(13, 'partySize', 4, 3)];
+      const last = notice(18, { ...memo, request: '静かな席' });
+      expect(
+        changesOf(
+          [last, notice(20, memo), notice(1)],
+          edited,
+          row(3),
+          delivered,
+        ),
+      ).toEqual({ guestRequest: '静かな席' });
+      expect(
+        changesOf(
+          [last, notice(20, { partySize: 2 }), notice(1)],
+          edited,
+          row(3),
+          delivered,
+        ),
+      ).toEqual({ partySize: 4, guestRequest: '静かな席' });
+    });
+
+    it('人数を減らして送った後、サイトが合わせて減らした子どもの人数は、客の変更に数えない', () => {
+      const family = notice(1, { partySize: 4, childCount: 3 });
+      const fewer = notice(20, {
+        partySize: 2,
+        childCount: 2,
+        request: '窓側',
+      });
+      expect(
+        changesOf(
+          [fewer, family],
+          [created(2), wrote(10, 'partySize', 4, 2)],
+          row(2),
+          { sent: [sent(11, 12, 2)] },
+        ),
+      ).toEqual({ guestRequest: '窓側' });
+    });
+
+    it('通知より前に移した予約でも、送った人数と同じなら客の変更に数えない', () => {
+      expect(
+        changesOf([notice(20, { partySize: 4 })], history, row(3), delivered),
+      ).toBeNull();
+    });
   });
 });

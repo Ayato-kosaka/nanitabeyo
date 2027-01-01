@@ -18,6 +18,10 @@ import { ChannelInboundService } from './channel-inbound.service';
 import { ChannelLinks, linkOf } from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
 import { closedInventory, inventoryOf } from './inventory';
+import {
+  SiteNotReached,
+  type SiteStatusUpdate,
+} from './site-controller.adapter';
 
 const INVENTORY = 'channel.inventory';
 const STATUS = 'channel.status';
@@ -334,15 +338,43 @@ export class ChannelOutboundService implements OnModuleInit {
     if (!target?.external_id || row.status === 'disconnected') return;
     // 待っている間にサイトの側で取り消された。伝えるものが無い
     if (target.cancelled_by === 'media') return;
-    await this.links.adapterOf(row).pushStatus(linkOf(row), {
+    const update: SiteStatusUpdate = {
       externalId: target.external_id,
       version: target.lock_no,
-      status: target.status as Parameters<
-        ReturnType<ChannelLinks['adapterOf']>['pushStatus']
-      >[1]['status'],
+      status: target.status as SiteStatusUpdate['status'],
       startMs: target.start_at.getTime(),
       partySize: target.party_size,
-    });
+    };
+    const adapter = this.links.adapterOf(row);
+    await this.recordSent(row.id, update, () =>
+      adapter.pushStatus(linkOf(row), update),
+    );
+  }
+
+  /**
+   * サイトへ送った内容と、届いた時刻を残す。次の通知に載って戻ったとき、客の変更と取り違えない（channel-changes）。
+   * 送る前に控える。届いた後・記録する前に止まっても、«届いたかもしれない» と分かる
+   */
+  private async recordSent(
+    connectionId: string,
+    { externalId, version, startMs, partySize }: SiteStatusUpdate,
+    push: () => Promise<void>,
+  ): Promise<void> {
+    const { db } = this.transaction;
+    const [{ id }] = await db.$queryRaw<{ id: bigint }[]>`
+      INSERT INTO booking.outbound_updates (connection_id, external_id, version, start_at, party_size)
+      VALUES (${connectionId}::uuid, ${externalId}, ${version}, ${new Date(startMs)}, ${partySize})
+      RETURNING id`;
+    try {
+      await push();
+    } catch (error) {
+      if (error instanceof SiteNotReached) {
+        await db.$executeRaw`DELETE FROM booking.outbound_updates WHERE id = ${id}`;
+      }
+      throw error;
+    }
+    await db.$executeRaw`
+      UPDATE booking.outbound_updates SET delivered_at = clock_timestamp() WHERE id = ${id}`;
   }
 }
 

@@ -25,6 +25,12 @@ export type SiteStatusUpdate = {
 };
 
 /**
+ * 相手に届かなかったと分かっている失敗（つながらない・受け付けなかった）。adapter が投げる。
+ * 返事が来ないなど、届いたかどうか分からない失敗では投げない。届いた店の変更を、客の変更と取り違える（channel-changes）
+ */
+export class SiteNotReached extends Error {}
+
+/**
  * #2194 サイトコントローラーとのつなぎ目。相手の仕様が決まったら、これを継いだクラスを 1 ファイル書いて
  * channels.module.ts の SITE_ADAPTERS に足す（重複・順番・台帳・在庫の数え方は、ほかと同じものが動く）。
  *
