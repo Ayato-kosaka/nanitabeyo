@@ -303,6 +303,31 @@ test("受付管理: メールアドレスが無いお客様への連絡は、未
 	await expect(page.getByRole("dialog", { name: "メールアドレスを登録して送信する" })).toBeVisible();
 });
 
+test("受付管理: 重複した予約をまとめる前にほかの担当者が変更していたら、まとめずに再確認を求める（#2393）", async ({
+	page,
+	guard,
+}, info) => {
+	guard.allow(NETWORK_NOISE);
+	let isEdited = true;
+	const { sent } = await openGuests(page, {
+		kind: "many",
+		answer: ({ path }) => (path.endsWith("/merge") && isEdited ? { status: 409, code: "EDITED_BY_OTHERS" } : undefined),
+	});
+	await page.goto(`${root}/inbox`);
+	await press(page, "1件に統合する");
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("button", { name: "統合する" }).click();
+	await expect(seen(page, "ほかの担当者が先に変更しました。最新の内容を表示しています")).toBeVisible();
+	await expect(seen(page, "予約を1件に統合しました")).toHaveCount(0);
+	await inspect(page, info.project.name, "inbox-merge");
+	// 窓は開いたままで、確認した後にそのまま送り直せる
+	isEdited = false;
+	await dialog.getByRole("button", { name: "統合する" }).click();
+	await expect(seen(page, "予約を1件に統合しました")).toBeVisible();
+	await expect(dialog).toHaveCount(0);
+	expect(sent.filter(({ path }) => path.endsWith("/merge"))).toHaveLength(2);
+});
+
 test("お試しのグルメサイト: 予約を登録すると、内容がそのまま届く", async ({ page }, info) => {
 	const { sent } = await openGuests(page, { kind: "one" });
 	await page.goto(`${root}/settings/integrations`);

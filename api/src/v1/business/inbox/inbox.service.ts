@@ -11,6 +11,8 @@ import type {
   LedgerCommand,
   ReservationChanges,
 } from '@shared/domain/ledger/commands';
+import { isSame } from '@shared/domain/ledger/draft';
+import { reconcile } from '@shared/domain/ledger/merge';
 import type { InboxItem } from '@shared/domain/ledger/types';
 import { cutText } from '@shared/domain/storableText';
 import type { Prisma } from '../../../../../shared/prisma/client';
@@ -19,6 +21,7 @@ import {
   conflict,
   notFound,
   type StoreContext,
+  type Tx,
 } from '../../../core/business';
 import { uuidFrom } from '../../../core/business/content-hash';
 import { LedgerRepository, LedgerWriter } from '../../../core/ledger';
@@ -192,6 +195,9 @@ export class InboxService {
    *
    * 【設計】台帳の操作 3 つに分けて送る（履歴に «何が起きたか» がそのまま残り、1 つずつ元に戻せる）。
    * 途中で落ちても、同じ requestId の送り直しで続きから進む。
+   *
+   * #2393 読んだ後に店舗が変更した予約には書かず、`EDITED_BY_OTHERS` で再確認を求める。確かめるのは、どの書き込みも
+   * 店の行のロックの中とする。書き込みの鍵には読んだ版を入れる（確認した後の送り直しが、前の内容と食い違わないように）。
    */
   async merge(
     { storeId }: StoreContext,
@@ -218,13 +224,28 @@ export class InboxService {
     if (drop.paymentStatus !== 'none') {
       throw conflict('RESERVATION_NOT_MERGEABLE');
     }
-    const write = async (serviceDate: string, command: LedgerCommand) => {
+    const write = async (
+      serviceDate: string,
+      command: LedgerCommand,
+      isStale?: (tx: Tx) => Promise<boolean>,
+    ) => {
       const result = await this.writer.write({
         storeId,
-        mutationId: uuidFrom(requestId, command.type),
+        mutationId: uuidFrom(
+          requestId,
+          command.type,
+          String(keep.lockNo),
+          String(drop.lockNo),
+        ),
         serviceDate,
         command,
         channel: 'staff',
+        judge:
+          isStale &&
+          (async (tx, state, ctx) => {
+            if (await isStale(tx)) throw conflict('EDITED_BY_OTHERS');
+            return reconcile(state, command, ctx);
+          }),
       });
       if (result.outcome === 'rejected') {
         throw conflict('RESERVATION_NOT_MERGEABLE');
@@ -232,27 +253,62 @@ export class InboxService {
     };
     const changes = joined(keep, drop);
     if (!isDone && Object.keys(changes).length > 0) {
-      await write(keep.serviceDate, {
-        type: 'reservation.update',
-        id: keepId,
-        changes,
-      });
+      await write(
+        keep.serviceDate,
+        { type: 'reservation.update', id: keepId, changes },
+        async (tx) =>
+          (await this.isEdited(tx, storeId, keep)) ||
+          (await this.isEdited(tx, storeId, drop)),
+      );
     }
     if (!isDone) {
-      await write(drop.serviceDate, {
-        type: 'reservation.action',
-        id: dropId,
-        action: 'cancel',
-        cancelledBy: 'system',
-        cancelReason: MERGED_REASON,
-      });
+      await write(
+        drop.serviceDate,
+        {
+          type: 'reservation.action',
+          id: dropId,
+          action: 'cancel',
+          cancelledBy: 'system',
+          cancelReason: MERGED_REASON,
+        },
+        // 残すほうは、上で書き足した姿のままか
+        async (tx) =>
+          (await this.isEdited(tx, storeId, drop)) ||
+          (await this.isEdited(tx, storeId, { ...keep, ...changes })),
+      );
     }
     if (item.status === 'open') {
       await write(keep.serviceDate, { type: 'inbox.resolve', id: itemId });
     }
   }
+
+  /** 読んだ後に店舗が内容を変えたか。顧客の自動の結び付けと自動配席は、店舗の変更に数えない */
+  private async isEdited(
+    tx: Tx,
+    storeId: string,
+    seen: Reservation,
+  ): Promise<boolean> {
+    const [now] = await this.ledger.readRows(tx, storeId, 'reservations', [
+      seen.id,
+    ]);
+    if (!now) return true;
+    if (now.lockNo === seen.lockNo) return false;
+    const isChanged = (Object.keys(seen) as (keyof Reservation)[]).some(
+      (key) => !NOT_CONTENT.has(key) && !isSame(seen[key], now[key]),
+    );
+    if (isChanged || now.guestId === seen.guestId) return isChanged;
+    const actor = await this.ledger.readLastActor(tx, seen.id, 'guestId');
+    return actor?.kind !== 'system';
+  }
 }
 
+/** 店舗の操作が無くても変わる項目。卓の移動でも版は進むが、まとめる内容は変わらない */
+const NOT_CONTENT: ReadonlySet<string> = new Set([
+  'lockNo',
+  'updatedMs',
+  'guestId',
+  'isUnassigned',
+]);
 type Reservation = Awaited<
   ReturnType<typeof LedgerRepository.prototype.readRows<'reservations'>>
 >[number];
