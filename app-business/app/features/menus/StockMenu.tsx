@@ -58,17 +58,20 @@ export function StockMenu({
 					items: stockChoicesOf(items).map((choice) => {
 						const targets = stockTargetsOf(choice, items);
 						const results = new Set(targets.map((item) => stockResultText(choice, item, backAt, t)));
-						// 結果が料理によって異なる場合は、共通する内容（戻る時点）だけを添える
-						const result = results.size === 1 ? [...results][0] : t("stockResult_today", { at: backAt });
+						// 結果が料理によって異なる場合は、共通する内容だけを添える。一方の時間帯だけの売り切れでは、もう一方はすべて販売中になる
+						const shared = choice === "lunch" || choice === "dinner" ? (`stockResult_${choice}All` as const) : null;
+						const result = results.size === 1 ? [...results][0] : t(shared ?? "stockResult_today", { at: backAt });
 						return {
 							key: choice,
 							label: t(`stockSet_${choice}`),
-							description:
-								targets.length < items.length ? (
-									t("stockTargets", { n: targets.length })
-								) : result ? (
+							description: result && (
+								<>
+									{targets.length < items.length && (
+										<span className="block">{t("stockTargets", { n: targets.length })}</span>
+									)}
 									<Phrases text={result} />
-								) : undefined,
+								</>
+							),
 							isChecked: choice === current,
 							onSelect: () => {
 								if (choice !== current) onSelect(targets, choice);

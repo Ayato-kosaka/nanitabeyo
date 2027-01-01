@@ -51,7 +51,8 @@ export function Menu({
 					side={side}
 					sideOffset={6}
 					collisionPadding={12}
-					className="z-50 max-h-(--radix-dropdown-menu-content-available-height) max-w-(--radix-dropdown-menu-content-available-width) min-w-60 overflow-y-auto rounded-l border border-line bg-surface py-1.5 shadow-e2">
+					// 幅の上限は、開く向きを決める前から効かせる。折り返す前の高さで下に開くと、上に空きがあっても項目が隠れる
+					className="z-50 max-h-(--radix-dropdown-menu-content-available-height) max-w-[var(--radix-dropdown-menu-content-available-width,calc(100vw-24px))] min-w-60 overflow-y-auto rounded-l border border-line bg-surface py-1.5 shadow-e2">
 					{groups.map((group, index) => (
 						<DropdownMenu.Group
 							key={group.heading ?? index}

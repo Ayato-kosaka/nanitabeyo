@@ -91,17 +91,6 @@ export function ListFilters({
 						</button>
 					}
 				/>
-				{(filters.length > 0 || text !== "") && (
-					<button
-						type="button"
-						onClick={() => {
-							onFilters([]);
-							onText("");
-						}}
-						className={cx(CHIP, LINK_TEXT, "border-transparent font-semibold hover-fine:underline")}>
-						{t("clearFilter")}
-					</button>
-				)}
 			</div>
 		</div>
 	);

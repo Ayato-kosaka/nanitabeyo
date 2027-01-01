@@ -23,7 +23,7 @@ import { ReorderList } from "../../../features/menus/ReorderList";
 import { SectionDialog } from "../../../features/menus/SectionDialog";
 import type { StockContext } from "../../../features/menus/StockMenu";
 import { backAtText, matchesSearch, searchKey } from "../../../features/menus/text";
-import { LINK_ACCENT } from "../../../features/menus/tone";
+import { LINK_ACCENT, LINK_TEXT } from "../../../features/menus/tone";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
@@ -115,6 +115,16 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 	);
 	const groups = useMemo(() => groupItems(sections, shown), [sections, shown]);
 	const isNarrowed = filters.length > 0 || key !== "";
+	const clearFilters = () =>
+		setParams(
+			(current) => {
+				const next = new URLSearchParams(current);
+				next.delete("filter");
+				next.delete("q");
+				return next;
+			},
+			{ replace: true },
+		);
 	/** 営業日が変わると自動で販売中に戻る料理があるか。戻る時点は同じため、行ごとには繰り返さない */
 	const hasTodayStock = shown.some(({ stock, soldOutSlots }) => stock !== "until_back" && soldOutSlots.length > 0);
 	const chosen = items.filter((item) => selected.has(item.id));
@@ -311,10 +321,25 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 								}
 							/>
 							{shown.length > 0 && (isNarrowed || hasTodayStock) && (
-								<div className="flex flex-wrap gap-x-4 gap-y-0.5 border-b border-line px-[18px] py-2 text-note text-ink-3 max-md:px-4">
-									<p role="status" className="empty:hidden">
-										{isNarrowed && t("matched", { n: shown.length })}
+								<div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 border-b border-line px-[18px] py-2 text-note text-ink-3 max-md:px-4">
+									<p role="status" className={cx("empty:hidden", filters.length > 0 && "text-ink-2")}>
+										{isNarrowed &&
+											(filters.length > 0
+												? t("matchedIn", {
+														list: filters.map((filter) => t(`filter_${filter}`)).join("・"),
+														n: shown.length,
+													})
+												: t("matched", { n: shown.length }))}
 									</p>
+									{/* 条件のボタンは横に送る行に並び、幅の狭い画面では、選択中の条件が見えないことがある */}
+									{isNarrowed && (
+										<button
+											type="button"
+											onClick={clearFilters}
+											className={cx("-my-2 min-h-tap font-semibold hover-fine:underline", LINK_TEXT)}>
+											{t("clearFilter")}
+										</button>
+									)}
 									{hasTodayStock && <p>{t("stockBack", { at: backAt })}</p>}
 								</div>
 							)}
@@ -351,7 +376,10 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 								/>
 							)}
 							{isNarrowed && shown.length === 0 ? (
-								<EmptyState title={t("noMatch")} />
+								<EmptyState
+									title={t("noMatch")}
+									action={<Button onClick={clearFilters}>{t("clearFilter")}</Button>}
+								/>
 							) : (
 								groups.map(
 									(group) =>

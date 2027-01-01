@@ -379,6 +379,8 @@ export const menuMessages = defineMessages(
 		stockResult_dinner: "ランチは販売中です。ディナーは\n{at}に戻ります",
 		stockResult_lunchBack: "ディナーは販売中に戻ります。ランチは\n{at}に戻ります",
 		stockResult_dinnerBack: "ランチは販売中に戻ります。ディナーは\n{at}に戻ります",
+		stockResult_lunchAll: "ディナーはすべて販売中になります。ランチは\n{at}に戻ります",
+		stockResult_dinnerAll: "ランチはすべて販売中になります。ディナーは\n{at}に戻ります",
 		stockHint_listed: "選択すると、すぐにお客様への表示に反映されます（保存は不要です）",
 		stockHint_unpublished: "選択すると、すぐに変わります（保存は不要です）。非公開のため、お客様には表示されません",
 		stockHint_notListed: "選択すると、すぐに変わります（保存は不要です）。現在、お客様には表示されていません",
@@ -869,6 +871,8 @@ export const menuMessages = defineMessages(
 		stockResult_dinner: "Lunch stays available. Dinner is back {at}",
 		stockResult_lunchBack: "Dinner goes back on sale. Lunch is back {at}",
 		stockResult_dinnerBack: "Lunch goes back on sale. Dinner is back {at}",
+		stockResult_lunchAll: "All of them become available for dinner. Lunch is back {at}",
+		stockResult_dinnerAll: "All of them become available for lunch. Dinner is back {at}",
 		stockHint_listed: "Guests see this as soon as you choose. You don't need to save.",
 		stockHint_unpublished:
 			"This changes as soon as you choose. You don't need to save. Guests don't see it while it's hidden.",

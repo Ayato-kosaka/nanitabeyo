@@ -38,6 +38,7 @@ export const listMessages = defineMessages(
 		clearFilter: "条件を解除する",
 		noMatch: "条件に一致する料理はありません",
 		matched: "{n}品を表示",
+		matchedIn: "{list}の料理 {n}品を表示",
 		// 一覧
 		listLabel: "料理の一覧",
 		columnDish: "料理",
@@ -162,6 +163,7 @@ export const listMessages = defineMessages(
 		priceAfter: "変更後の価格",
 		priceMore: "ほか {n}品",
 		priceWithLunch: "{n}品は、ランチとディナーの両方の価格が変わります",
+		priceOthersKept: "{n}品は、持ち帰り・配達の価格を別に登録しています。持ち帰り・配達の価格は変わりません。",
 		priceSkipped: "価格が未設定の {n}品は変更されません",
 		// 削除した料理
 		exportItems: "表計算ファイルに出力する",
@@ -222,6 +224,7 @@ export const listMessages = defineMessages(
 		clearFilter: "Clear filters",
 		noMatch: "No matching dishes",
 		matched: "{n} shown",
+		matchedIn: "{list}: {n} shown",
 		listLabel: "Dishes",
 		columnDish: "Dish",
 		columnPrice: "Price",
@@ -337,6 +340,7 @@ export const listMessages = defineMessages(
 		priceAfter: "New prices",
 		priceMore: "{n} more",
 		priceWithLunch: "Both lunch and dinner prices change for {n}",
+		priceOthersKept: "{n} also have takeout or delivery prices. Those don't change.",
 		priceSkipped: "{n} without a price won't change",
 		exportItems: "Export to a spreadsheet",
 		deletedItems: "Restore deleted dishes",

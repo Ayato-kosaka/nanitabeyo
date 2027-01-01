@@ -82,6 +82,11 @@ export function PriceChangeDialog({
 		return SERVING_SLOTS.map((slot) => ({ slot, before: priceAt(item, slot), after: priceAt(next, slot) }));
 	};
 	const withLunch = changing.filter((item) => changesOf(item).length > 1).length;
+	/** 店内の価格だけを変更し、持ち帰り・配達の価格が元のまま残る料理 */
+	const keepingOthers =
+		field !== "priceAmount"
+			? 0
+			: changing.filter((item) => item.takeoutPriceAmount !== null || item.deliveryPriceAmount !== null).length;
 	const skipped = how === "set" ? 0 : items.filter((item) => item[field] === null).length;
 	return (
 		<Dialog
@@ -133,6 +138,7 @@ export function PriceChangeDialog({
 				<section className="flex flex-col gap-1">
 					<h3 className="text-body font-semibold">{t("priceAfter")}</h3>
 					{withLunch > 0 && <p className="text-note text-ink-2">{t("priceWithLunch", { n: withLunch })}</p>}
+					{keepingOthers > 0 && <p className="text-note text-ink-2">{t("priceOthersKept", { n: keepingOthers })}</p>}
 					<List>
 						{changing.slice(0, SHOWN).map((item) => (
 							<li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-body">
