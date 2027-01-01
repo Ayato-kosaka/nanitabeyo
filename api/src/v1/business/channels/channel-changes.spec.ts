@@ -281,6 +281,24 @@ describe('サイトの側で変わった項目', () => {
       ).toEqual({ guestRequest: '窓側' });
     });
 
+    it('店が元に戻した後も、載って戻った店の人数を、その前の客の変更と取り違えない', () => {
+      const undone = [
+        created(2),
+        wrote(12, 'partySize', 2, 4),
+        wrote(18, 'partySize', 4, 2, { kind: 'undone' }),
+      ];
+      const earlier = [notice(11, { partySize: 3 }), notice(1)] as const;
+      const sentLater = { sent: [sent(13, 14, 4)] };
+      expect(
+        changesOf([notice(20, memo), ...earlier], undone, row(2), sentLater),
+      ).toEqual({ guestRequest: '窓側' });
+      // 客がもう一度 3 名にしていれば、入れる
+      const again = notice(20, { partySize: 3 });
+      expect(changesOf([again, ...earlier], undone, row(2), sentLater)).toEqual(
+        { partySize: 3 },
+      );
+    });
+
     it('通知より前に移した予約でも、送った人数と同じなら客の変更に数えない', () => {
       expect(
         changesOf([notice(20, { partySize: 4 })], history, row(3), delivered),

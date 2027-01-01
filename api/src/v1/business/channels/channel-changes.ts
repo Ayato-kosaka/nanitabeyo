@@ -83,6 +83,7 @@ export type Written = {
  * サイトの姿は、前の通知か、その後に届いた店の変更である。店が送った人数が次の通知に載って戻っても、客の変更ではない。
  * 店が直した項目は、直した後に客が変えたときだけ上書きする。
  * 途中で変わって元に戻ったものも «変わった» に数える（2 名 → 1 名 → 2 名の最後の 2 名を、落とさない）。
+ * 入れるのは、客が最後に変えた値が、最後の通知にも載っているときだけ。違っていれば、載っているのは後から届いた店の値である。
  *
  * @param notices 新しい版から順。先頭が、台帳に入れる姿
  * @param history 書いた順
@@ -120,11 +121,12 @@ export function changesOf(
   };
   const steps = stepsOf(notices, sent);
   const hasMoved = (key: keyof Wish) => {
-    const settledAt = Math.max(toldAt, settledAtOf(history, key));
-    return steps.some(
-      ({ wish, at, before }) =>
-        at > settledAt && !before.some((held) => isSame(held[key], wish[key])),
+    const last = steps.findLast(
+      ({ wish, before }) =>
+        !before.some((held) => isSame(held[key], wish[key])),
     );
+    if (!last || !isSame(last.wish[key], next[key])) return false;
+    return last.at > Math.max(toldAt, settledAtOf(history, key));
   };
   const changed = (Object.keys(next) as (keyof Wish)[]).filter(
     (key) =>

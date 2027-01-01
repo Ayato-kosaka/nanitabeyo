@@ -779,6 +779,26 @@ describe('店の修正とサイトの変更が重なる', () => {
     expect(await find()).toMatchObject({ party_size: 3 });
   });
 
+  describe('止まっていた客の変更より後に店が人数を直し、その修正を元に戻す', () => {
+    let batchId: string;
+    beforeEach(async () => {
+      await receive({ version: 1, adults: 2 });
+      await receiveAndStop({ version: 2, adults: 3 });
+      batchId = randomUUID();
+      await correct({ partySize: 4 }, { mutationId: batchId });
+    });
+
+    it('サイトへ届いていた店の人数が次の通知に載って戻っても、客の人数に数えない', async () => {
+      await settle();
+      await submit({ type: 'batch.undo', batchId });
+      await receive({ version: 3, adults: 4, memo: '窓側で' });
+      await settle();
+      const { party_size: partySize, guest_request: request } = await find();
+      expect(request).toBe('窓側で');
+      expect(partySize).not.toBe(4);
+    });
+  });
+
   it('切れていた端末の修正が後から届いても、押した時刻より後のサイトの変更を残す', async () => {
     await receive({ version: 1, adults: 2 });
     const occurredMs = Date.now();
