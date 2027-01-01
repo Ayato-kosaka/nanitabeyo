@@ -857,6 +857,16 @@ describe('店の修正とサイトの変更が重なる', () => {
       ]);
     });
 
+    it('つなぎ直しても、前の接続で止まった通知を先に台帳に入れる', async () => {
+      const sent = spyOnSent();
+      await reconnect();
+      await correct({ startMs: store.at(19) });
+      await send();
+      expect(sent()).toEqual([
+        { status: 'confirmed', startMs: store.at(19), partySize: 4 },
+      ]);
+    });
+
     it('店の取り消しは、通知が台帳に入らなくても伝える', async () => {
       const sent = spyOnSent();
       await press('cancel');

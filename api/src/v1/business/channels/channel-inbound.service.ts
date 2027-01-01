@@ -166,15 +166,19 @@ export class ChannelInboundService implements OnModuleInit {
   }
 
   /**
-   * 控えたまま台帳に入っていない通知を、いま入れる。入らなければ例外。
+   * 控えたまま台帳に入っていない通知を、いま入れる。入らなければ例外。つなぎ直す前の接続で届いたものも入れる。
    * サイトへ予約の内容を送る前に呼ぶ（変更前の日時・人数を送らない）
    */
   async catchUp(connectionId: string, externalId: string): Promise<void> {
-    const rows = await this.transaction.db.$queryRaw<{ id: string }[]>`
-      SELECT id FROM booking.inbound_events
-      WHERE connection_id = ${connectionId}::uuid AND payload->>'externalId' = ${externalId} AND status = 'received'
-      ORDER BY (payload->>'revision')::bigint, received_at, id`;
-    for (const { id } of rows) await this.process(id);
+    const { db } = this.transaction;
+    const connection = await db.channel_connections.findUnique({
+      where: { id: connectionId },
+    });
+    if (!connection) return;
+    const seen = await this.seenOf(db, connection, externalId);
+    for (const { id, status } of seen.reverse()) {
+      if (status === 'received') await this.process(id);
+    }
   }
 
   /**
