@@ -31,11 +31,24 @@ const BY_KIND: Partial<Record<string, FailureKey>> = {
 	not_found: "gone",
 };
 
+/** 結果を別の文で示した後に続ける場合の言い換え。保存できなかったことを繰り返さない */
+const NEXT: Partial<Record<FailureKey, FailureKey>> = {
+	offline: "nextOffline",
+	server: "nextRetry",
+	unknown: "nextRetry",
+};
+
+function keyOf(error: unknown): FailureKey {
+	if (error instanceof UnreadableImageError) return "unreadable";
+	if (!isApiError(error)) return "unknown";
+	return BY_CODE[error.code ?? ""] ?? BY_KIND[error.kind] ?? "unknown";
+}
 /** 料理・コース・写真の書き込みが断られた理由。«何が起きて、次に何をするか» の 1 文 */
-export function failureText(error: unknown, t: Translate<FailureKey>): string {
-	if (error instanceof UnreadableImageError) return t("unreadable");
-	if (!isApiError(error)) return t("unknown");
-	return t(BY_CODE[error.code ?? ""] ?? BY_KIND[error.kind] ?? "unknown");
+export const failureText = (error: unknown, t: Translate<FailureKey>): string => t(keyOf(error));
+/** できなかった操作の文（failed）に、次に行うことを続ける */
+export function failureAfter(failed: string, error: unknown, t: Translate<FailureKey>): string {
+	const key = keyOf(error);
+	return t("failedThen", { failed, next: t(NEXT[key] ?? key) });
 }
 /** 確かめの窓を閉じただけ。失敗として見せない */
 export const isCancelled = (error: unknown): boolean =>

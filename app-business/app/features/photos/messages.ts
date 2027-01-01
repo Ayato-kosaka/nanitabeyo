@@ -22,6 +22,9 @@ export const failureMessages = defineMessages(
 		rateLimited: "操作が集中しています。1分ほど待ってから再度お試しください",
 		expired: "ログインの有効期限が切れました。再度ログインしてください",
 		unknown: "保存できませんでした。再度お試しください",
+		nextOffline: "インターネットへの接続を確認して、再度お試しください",
+		nextRetry: "しばらくしてから、再度お試しください",
+		failedThen: "{failed}{next}",
 	},
 	{
 		unreadable: "This image couldn't be opened. Choose a JPEG or PNG",
@@ -43,6 +46,9 @@ export const failureMessages = defineMessages(
 		rateLimited: "Too many requests. Try again in a minute",
 		expired: "You've been signed out. Please sign in again",
 		unknown: "Couldn't save. Please try again",
+		nextOffline: "Check your internet connection and try again",
+		nextRetry: "Please try again shortly",
+		failedThen: "{failed} {next}",
 	},
 );
 

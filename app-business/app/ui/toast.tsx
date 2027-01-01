@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { useEffect } from "react";
 import { cx } from "../lib/cx";
 import { createExternalStore, useExternalStore } from "../lib/externalStore";
@@ -14,6 +14,8 @@ import { uiMessages } from "./messages";
 export type ToastInput = {
 	message: string;
 	tone?: "done" | "failed";
+	/** 失敗の知らせを、アイコンと色でも成功と見分けられるようにする */
+	isMarked?: boolean;
 	action?: { label: string; onPress: () => void };
 	/** 消えるまでの時間。null なら閉じるまで残す */
 	durationMs?: number | null;
@@ -63,7 +65,11 @@ export function Toaster() {
 					data-testid="toast"
 					// 通知の文と操作の文言が長い場合は、操作を次の行に送る。横に並べると、スマートフォンでは文が縦に長く折り返す。
 					// 文の幅の下限は min-width で決める。flex-basis で決めると、枠の幅の計算に入らず、短い文でも閉じるボタンが次の行に送られる
-					className="pointer-events-auto flex max-w-[560px] animate-sheet-up flex-wrap items-center justify-end gap-x-1 rounded-m bg-toast py-1 pr-1 pl-4 text-on-toast shadow-e2">
+					className={cx(
+						"pointer-events-auto flex max-w-[560px] animate-sheet-up flex-wrap items-center justify-end gap-x-1 rounded-m py-1 pr-1 pl-4 shadow-e2",
+						toast.isMarked ? "border border-danger bg-danger-tint text-ink" : "bg-toast text-on-toast",
+					)}>
+					{toast.isMarked && <AlertTriangle aria-hidden className="mr-1.5 size-5 shrink-0 text-danger" />}
 					<p className="min-w-44 flex-1 py-2 text-body">{toast.message}</p>
 					<span className="flex shrink-0 items-center gap-1">
 						{toast.action && (

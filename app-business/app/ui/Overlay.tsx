@@ -182,6 +182,7 @@ export function ConfirmDialog({
 	title,
 	body,
 	confirmLabel,
+	cancelLabel,
 	isDanger = true,
 	isBusy,
 }: {
@@ -191,6 +192,8 @@ export function ConfirmDialog({
 	title: string;
 	body: ReactNode;
 	confirmLabel: string;
+	/** 操作を行わずに閉じるボタン。省略すると «戻る» */
+	cancelLabel?: string;
 	isDanger?: boolean;
 	isBusy?: boolean;
 }) {
@@ -211,7 +214,7 @@ export function ConfirmDialog({
 					</ScrollBody>
 					<div className={panelFoot}>
 						<AlertDialog.Cancel asChild>
-							<Button>{t("back")}</Button>
+							<Button>{cancelLabel ?? t("back")}</Button>
 						</AlertDialog.Cancel>
 						<Button variant={isDanger ? "danger" : "primary"} isBusy={isBusy} onClick={onConfirm}>
 							{confirmLabel}
