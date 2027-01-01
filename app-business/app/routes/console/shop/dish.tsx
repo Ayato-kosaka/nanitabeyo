@@ -1,6 +1,6 @@
 import type { ItemsResult, MenuCatalog, NewMenuItem } from "@shared/contracts/menus";
 import type { MenuVideoProblem } from "@shared/contracts/storeMedia";
-import type { VideoPreview } from "@shared/contracts/storeVideos";
+import type { StoreVideo, VideoPreview } from "@shared/contracts/storeVideos";
 import { listingOf, type MenuItem } from "@shared/domain/menu";
 import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
@@ -161,6 +161,8 @@ function DishForm({
 	const [before, setBefore] = useState(initial);
 	const [draft, setDraft] = useState(initial);
 	const [posts, setPosts] = useState<readonly VideoPreview[]>([]);
+	/** 直前の保存で追加できなかった、SNS の投稿 */
+	const [failedPosts, setFailedPosts] = useState<readonly VideoPreview[]>([]);
 	/** 編集を始めた時点の版。ほかの担当者の保存で一覧が新しくなっても、変えない */
 	const lockNo = useRef(item?.lockNo ?? 0);
 	const newId = useRef(crypto.randomUUID());
@@ -243,17 +245,20 @@ function DishForm({
 		}));
 		focusFirstInvalid("main");
 	};
-	/** SNS の投稿を、保存した料理に関連付けて登録する。failed は失敗の文。登録できなかった投稿を返す */
-	const addPosts = async (itemId: string, failed: string): Promise<VideoPreview[]> => {
-		if (posts.length === 0) return [];
+	/** SNS の投稿を、保存した料理に関連付けて登録する。failed は失敗の文。登録できなかった投稿と、下書きになった投稿の有無を返す */
+	const addPosts = async (itemId: string, failed: string): Promise<{ left: VideoPreview[]; hasDraft: boolean }> => {
 		const left: VideoPreview[] = [];
+		let hasDraft = false;
+		if (posts.length === 0) return { left, hasDraft };
 		for (const post of posts) {
 			const body = { url: post.url, menuItemIds: [itemId], dishCategoryId: draft.dishCategory?.id };
-			if (!(await write("POST", "/videos", body, [], failed)).ok) left.push(post);
+			const result = await write<StoreVideo>("POST", "/videos", body, [], failed);
+			if (!result.ok) left.push(post);
+			else if (result.data.draftReason !== null) hasDraft = true;
 		}
 		await client.invalidateQueries({ queryKey: ["videos", store.id] });
 		await client.invalidateQueries({ queryKey: menuKeys.posts(store.id, itemId) });
-		return left;
+		return { left, hasDraft };
 	};
 
 	const add = async (after: After) => {
@@ -325,10 +330,11 @@ function DishForm({
 		}
 		const savedName = saved?.name ?? current.name;
 		const postsFailed = t(saved ? "snsFailedSaved" : "snsFailedOnly", { name: savedName });
-		const left = await addPosts(current.id, postsFailed);
+		const { left, hasDraft } = await addPosts(current.id, postsFailed);
 		if (left.length > 0) {
 			// 入力した投稿を残し、この画面から再度追加できるようにする。保存した項目は、変更として扱わない
 			setPosts(left);
+			setFailedPosts(left);
 			if (!saved) return;
 			lockNo.current = saved.lockNo;
 			const next = draftOf(saved);
@@ -339,7 +345,7 @@ function DishForm({
 			return;
 		}
 		// 投稿だけを追加した場合は、料理の保存の通知が無い。追加した投稿は元に戻せないため、«元に戻す» を付けない
-		if (!saved) showToast({ message: t("saved", { name: savedName }) });
+		if (!saved) showToast({ message: t(hasDraft ? "snsDraft" : "saved", { name: savedName }) });
 		leave();
 	};
 	const run = async (after: After) => {
@@ -567,6 +573,7 @@ function DishForm({
 									sns={
 										<PendingPosts
 											posts={posts}
+											hasFailed={posts.every((post) => failedPosts.includes(post))}
 											onRemove={(url) => setPosts((current) => current.filter((post) => post.url !== url))}
 										/>
 									}

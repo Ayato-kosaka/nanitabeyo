@@ -1,6 +1,7 @@
 import type { VideoPreview } from "@shared/contracts/storeVideos";
 import { Link2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { Badge, Button, Dialog, Field, IconButton, Input, Notice } from "../../ui";
 import { videoMessages } from "../videos/messages";
@@ -66,7 +67,7 @@ export function SnsPostButton({ onAdd }: { onAdd: (post: VideoPreview) => void }
 								</Button>
 							</div>
 						</div>
-						<p className="text-note text-ink-2">{t("snsAdded")}</p>
+						<p className="text-note text-ink-2">{t(found.isAdded ? "snsAddedBefore" : "snsAdded")}</p>
 						{found.playback === "not_playable" && <Notice tone="warn">{t("snsNotPlayable")}</Notice>}
 						{!found.isConfirmed && <Notice tone="warn">{text("unconfirmed")}</Notice>}
 					</div>
@@ -88,8 +89,16 @@ export function SnsPostButton({ onAdd }: { onAdd: (post: VideoPreview) => void }
 	);
 }
 
-/** 保存時に追加する投稿 */
-export function PendingPosts({ posts, onRemove }: { posts: readonly VideoPreview[]; onRemove: (url: string) => void }) {
+/** 保存時に追加する投稿。hasFailed は、すべてが直前の保存で追加できなかった投稿の場合 */
+export function PendingPosts({
+	posts,
+	hasFailed,
+	onRemove,
+}: {
+	posts: readonly VideoPreview[];
+	hasFailed: boolean;
+	onRemove: (url: string) => void;
+}) {
 	const t = useT(menuMessages);
 	const text = useT(videoMessages);
 	const list = useRef<HTMLUListElement>(null);
@@ -100,9 +109,10 @@ export function PendingPosts({ posts, onRemove }: { posts: readonly VideoPreview
 		count.current = posts.length;
 	}, [posts.length]);
 	if (posts.length === 0) return null;
+	const title = t(hasFailed ? "snsFailed" : "snsPending");
 	return (
-		<section aria-label={t("snsPending")} className="flex flex-col gap-2 border-t border-line pt-3">
-			<h3 className="text-note font-semibold">{t("snsPending")}</h3>
+		<section aria-label={title} className="flex flex-col gap-2 border-t border-line pt-3">
+			<h3 className={cx("text-note font-semibold", hasFailed && "text-danger")}>{title}</h3>
 			<ul ref={list} className="flex flex-col gap-2">
 				{posts.map((post) => (
 					<li key={post.url} className="flex items-center gap-3">

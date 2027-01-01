@@ -55,7 +55,8 @@ export function ItemPosts({
 	};
 	const isCategoryChanged = categoryId !== (item.dishCategory?.id ?? null);
 	return (
-		<Panel title={t("posts")} description={t("postsHint")}>
+		// 狭い幅では見出しの補足が折り返すため、見出し行の上下を広げる（1 行に収まる幅では、高さは変わらない）
+		<Panel title={t("posts")} description={t("postsHint")} className="[&>:first-child]:py-3">
 			{error && !data ? (
 				<ErrorState error={error} onRetry={() => void refetch()} />
 			) : !data ? (
@@ -179,9 +180,10 @@ function Post({ post, children }: { post: ItemPost; children: React.ReactNode })
 				<span>{post.provider ? text(`provider_${post.provider}`) : t("postInApp")}</span>
 				<span className="tabular-nums">{when(post.addedMs)}</span>
 			</span>
-			{post.isAddedByStore && (
-				<span>
-					<Badge>{t("postByStore")}</Badge>
+			{(post.isAddedByStore || post.playback === "not_playable") && (
+				<span className="flex flex-wrap gap-1">
+					{post.isAddedByStore && <Badge>{t("postByStore")}</Badge>}
+					{post.playback === "not_playable" && <Badge tone="danger">{text("notPlayable")}</Badge>}
 				</span>
 			)}
 			{children}
