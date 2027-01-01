@@ -38,7 +38,8 @@ export function ShopPage({ page }: { page: StorePage }) {
 	const hours = useSettingsQuery<StoreHours>(store.id, "/hours");
 	const { send, isBusy } = useStoreSend(store.id);
 	const [error, setError] = useState<string | null>(null);
-	const [isHiding, setIsHiding] = useState(false);
+	/** 公開・非公開の確認。変更した後の結果を示す */
+	const [asking, setAsking] = useState<"show" | "hide" | null>(null);
 	const [change, setChange] = useState<ChangeKind | null>(null);
 	// 閉店した店舗で行えるのは、営業再開の申請だけ
 	const isClosed = store.status === "closed";
@@ -61,7 +62,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 	const setPublished = async (isPublished: boolean) => {
 		setError(null);
 		const result = await send("PUT", "/page/visibility", { isPublished });
-		setIsHiding(false);
+		setAsking(null);
 		if (result.ok) showToast({ message: isPublished ? t("shown") : t("hidden") });
 		else setError(result.error);
 	};
@@ -104,7 +105,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 							title={t("stateHidden")}
 							action={
 								canWrite && (
-									<Button isBusy={isBusy} onClick={() => void setPublished(true)}>
+									<Button isBusy={isBusy && asking === null} onClick={() => setAsking("show")}>
 										{t("show")}
 									</Button>
 								)
@@ -125,7 +126,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 								<Button isBusy={isBusy} onClick={() => void confirm()}>
 									{t("confirm")}
 								</Button>
-								<Button variant="quiet" onClick={() => setIsHiding(true)}>
+								<Button variant="quiet" onClick={() => setAsking("hide")}>
 									{t("hide")}
 								</Button>
 							</div>
@@ -184,8 +185,28 @@ export function ShopPage({ page }: { page: StorePage }) {
 				</Section>
 			</aside>
 			<ConfirmDialog
-				isOpen={isHiding}
-				onClose={() => setIsHiding(false)}
+				isOpen={asking === "show"}
+				onClose={() => setAsking(null)}
+				onConfirm={() => void setPublished(true)}
+				title={t("showTitle")}
+				body={
+					<div className="flex flex-col gap-2">
+						<p>{t("showBody")}</p>
+						<ul className="list-disc pl-5">
+							<li>{t("showDishes")}</li>
+							<li>{t("showPhotos")}</li>
+							<li>{t("showPosts")}</li>
+						</ul>
+						<p>{t("showKept")}</p>
+					</div>
+				}
+				confirmLabel={t("show")}
+				isDanger={false}
+				isBusy={isBusy}
+			/>
+			<ConfirmDialog
+				isOpen={asking === "hide"}
+				onClose={() => setAsking(null)}
 				onConfirm={() => void setPublished(false)}
 				title={t("hideTitle")}
 				body={t("hideBody")}
