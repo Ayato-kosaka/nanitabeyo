@@ -73,6 +73,8 @@ export const companyMessages = defineMessages({
 	copyAfter: "変更後",
 	copyUnset: "未設定",
 	copyCoursesNote: "コースと料理は、非公開の状態で追加されます。写真と動画はコピーされません。",
+	copyCourseLimitsNote:
+		"コピー先の店舗に同じ名前の席種・受付の時間帯が無いコースは、その条件が設定されず、すべての席種・時間帯で予約を受け付けます。コースを公開する前に、「曜日・時間・席種・期間」を確認してください。",
 	copyAllergyNote: "アレルギーの情報は「未確認」になります。コピー先の店舗で確認してください。",
 	// 書き出し
 	exportSection: "データのダウンロード",

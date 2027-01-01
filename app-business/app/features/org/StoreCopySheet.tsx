@@ -151,6 +151,7 @@ function Preview({
 			{(isAdding("courses") || isAdding("menus")) && (
 				<Notice>
 					<p>{t("copyCoursesNote")}</p>
+					{isAdding("courses") && <p>{t("copyCourseLimitsNote")}</p>}
 					{isAdding("menus") && <p>{t("copyAllergyNote")}</p>}
 				</Notice>
 			)}

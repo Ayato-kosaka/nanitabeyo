@@ -12,6 +12,7 @@ import { storePageUrl } from "../links/urls";
 import { FormError } from "../SettingsPage";
 import { ChangeSheet, type ChangeKind } from "./ChangeSheet";
 import { GuestPreview } from "./GuestPreview";
+import { MenuSlots } from "./MenuSlots";
 import { itemNames, pageMessages } from "./messages";
 import { RequestList } from "./RequestList";
 
@@ -152,6 +153,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 						})}
 					</List>
 				</Section>
+				{page.isVerified && !isClosed && <MenuSlots page={page} onError={setError} />}
 				<Section title={t("facts")} description={t("factsHint")}>
 					<Facts
 						items={[
