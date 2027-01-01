@@ -79,6 +79,8 @@ type PostRow = DiscoveryCounts &
     otherImageUrl: string | null;
     postCount: number;
   };
+/** 店舗マスターに結び付いている店舗 */
+type LinkedStore = { storeId: string; restaurantId: string };
 type DayRow = DiscoveryDay & { hourly: number[]; updatedMs: number };
 
 /** #2194 «なに食べよ» で見られた数と、そこから来た予約・来店 */
@@ -103,7 +105,7 @@ export class DiscoveryReportService {
     const [current, previous, posts] = await Promise.all([
       this.days(restaurantId, span),
       compare && this.days(restaurantId, compare),
-      this.posts(restaurantId, span, sort, MAX_POSTS),
+      this.posts({ ...store, restaurantId }, span, sort, MAX_POSTS),
     ]);
     return {
       state: 'ready',
@@ -129,11 +131,11 @@ export class DiscoveryReportService {
 
   /** 週間レポートに出す、表示の多い料理。伏せる条件は投稿の一覧と同じ */
   async topDishes(
-    restaurantId: string,
+    store: LinkedStore,
     span: Span,
     limit: number,
   ): Promise<WeekDish[]> {
-    const rows = await this.posts(restaurantId, span, 'impressions', limit);
+    const rows = await this.posts(store, span, 'impressions', limit);
     return rows
       .map((row) => this.toPost(row))
       .map(({ counts, dishMediaId, ...post }) => ({
@@ -165,9 +167,18 @@ export class DiscoveryReportService {
       FROM ads.daily_store_metrics met WHERE ${inSpan(restaurantId, span)} ORDER BY met.date`;
   }
 
-  /** 料理名は、期間の中で最後に集計した日の料理カテゴリー。後で料理の種類を変えても、前の期間の料理名は変わらない */
+  /**
+   * 料理名は、投稿を付けた自店の料理の名前とする。同じ種類の料理が複数ある場合に、料理カテゴリーの名前だけでは区別できないため。
+   * 料理に付けていない投稿は、料理カテゴリーの名前とする。
+   *
+   * 【設計】
+   * - 料理カテゴリーは、期間の中で最後に集計した日のものとする。後で料理の種類を変えても、前の期間の料理名は変わらない。
+   *   料理の名前は、そのカテゴリーの料理だけを使う。
+   * - 複数の料理に付けた写真・投稿（複製した料理など）は、すべての名前を並べる。
+   * - 削除した料理だけに付いている場合は、削除した料理の名前を使う。削除の後も、前の期間の数字がどの料理のものか分かるようにする。
+   */
   private posts(
-    restaurantId: string,
+    { storeId, restaurantId }: LinkedStore,
     span: Span,
     sort: PostSort,
     limit: number,
@@ -181,12 +192,21 @@ export class DiscoveryReportService {
       )
       SELECT counted.*, med.id, med.thumbnail_path, med.thumbnail_processing_status, med.media_type AS "mediaType",
         (extract(epoch FROM med.created_at) * 1000)::double precision AS "postedMs",
-        COALESCE(cat.labels->>'ja', cat.labels->>'en') AS "dishName",
+        COALESCE(item.name, NULLIF(cat.labels->>'ja', ''), cat.label_en) AS "dishName",
         CASE WHEN med.thumbnail_path = '' THEN COALESCE(emb.thumbnail_url, NULLIF(cat.image_url, '')) END AS "otherImageUrl",
         (count(*) OVER ())::int AS "postCount"
       FROM counted JOIN dish_media med ON med.id = counted.dish_media_id AND med.deleted_at IS NULL
       JOIN dishes dsh ON dsh.id = med.dish_id JOIN dish_categories cat ON cat.id = COALESCE(counted.category_id, dsh.category_id)
       LEFT JOIN dish_media_external_embeddings emb ON emb.dish_media_id = med.id
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(
+          string_agg(DISTINCT itm.name, '、') FILTER (WHERE itm.deleted_at IS NULL),
+          string_agg(DISTINCT itm.name, '、')) AS name
+        FROM restaurant_menu_item_media link
+        JOIN restaurant_menu_items itm ON itm.id = link.menu_item_id AND itm.owner_store_id = ${storeId}::uuid
+        JOIN dishes own ON own.id = itm.dish_id AND own.category_id = cat.id
+        WHERE link.dish_media_id = med.id
+      ) item ON true
       ORDER BY ${ORDERS[sort]}, ${ORDERS.impressions}, med.id LIMIT ${limit}::int`;
   }
 

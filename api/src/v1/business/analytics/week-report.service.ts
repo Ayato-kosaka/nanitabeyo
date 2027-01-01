@@ -63,7 +63,11 @@ export class WeekReportService {
       readUpcoming(db, this.ledger, storeId, day, nowMs),
       restaurantId === null
         ? null
-        : this.discoveries.topDishes(restaurantId, span, TOP_DISHES),
+        : this.discoveries.topDishes(
+            { ...store, restaurantId },
+            span,
+            TOP_DISHES,
+          ),
     ]);
     const { series, recordedFrom: since } = facts;
     const total = totalFacts(series.days);

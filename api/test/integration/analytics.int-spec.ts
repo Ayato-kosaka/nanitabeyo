@@ -16,6 +16,7 @@ import {
   addPastReservation,
   type PastReservation,
 } from './support/past-reservation';
+import { changeDish, newDish } from './support/menu';
 import {
   createTestRestaurant,
   createTestStore,
@@ -419,7 +420,11 @@ describe('日報', () => {
     const guest = async (data: object = {}) =>
       (
         await api.db.guests.create({
-          data: { organization_id: store.organizationId, name: '見本', ...data },
+          data: {
+            organization_id: store.organizationId,
+            name: '見本',
+            ...data,
+          },
         })
       ).id;
     const [regular, newcomer] = [await guest(), await guest()];
@@ -514,7 +519,12 @@ describe('予約の分析', () => {
       store_page: 2,
       walk_in: 1,
     });
-    expect(peopleOf(breakdowns.party_size)).toEqual({ 1: 1, 2: 2, 3: 3, 8: 10 });
+    expect(peopleOf(breakdowns.party_size)).toEqual({
+      1: 1,
+      2: 2,
+      3: 3,
+      8: 10,
+    });
     expect(peopleOf(breakdowns.hour)).toEqual({ 18: 15, 21: 1 });
     // 飛び込みは当日。取り込んだ予約は、いつ予約したか分からない
     expect(peopleOf(breakdowns.lead_time)).toEqual({
@@ -525,8 +535,9 @@ describe('予約の分析', () => {
     });
     // どの切り口でも、合計は指標と同じになる
     for (const rows of Object.values(breakdowns)) {
-      const sumOf = (pick: (counts: (typeof rows)[number]['current']) => number) =>
-        rows.reduce((sum, { current }) => sum + pick(current), 0);
+      const sumOf = (
+        pick: (counts: (typeof rows)[number]['current']) => number,
+      ) => rows.reduce((sum, { current }) => sum + pick(current), 0);
       expect(sumOf((row) => row.people)).toBe(total.people);
       expect(sumOf((row) => row.requested)).toBe(total.requested);
       expect(sumOf((row) => row.cancelled)).toBe(total.cancelled);
@@ -600,7 +611,12 @@ describe('予約の分析', () => {
     const lunch = { store_id: storeId, name: 'ランチ', last_entry_minute: 780 };
     await api.db.service_periods.createMany({
       data: [
-        { ...lunch, days_of_week: [1, 2, 3, 4, 5], start_minute: 690, end_minute: 840 },
+        {
+          ...lunch,
+          days_of_week: [1, 2, 3, 4, 5],
+          start_minute: 690,
+          end_minute: 840,
+        },
         { ...lunch, days_of_week: [0, 6], start_minute: 660, end_minute: 900 },
       ],
     });
@@ -911,8 +927,10 @@ describe('«なに食べよ» での動き', () => {
     return report;
   };
   type Counts = Extract<DiscoveryReport, { state: 'ready' }>['days'][number];
-  const totalOf = (days: readonly Counts[], key: Exclude<keyof Counts, 'date'>) =>
-    days.reduce((total, day) => total + day[key], 0);
+  const totalOf = (
+    days: readonly Counts[],
+    key: Exclude<keyof Counts, 'date'>,
+  ) => days.reduce((total, day) => total + day[key], 0);
 
   it('店のページと結び付いていない店舗では、数を出さない', async () => {
     const reply = await store.owner.call(
@@ -956,7 +974,14 @@ describe('«なに食べよ» での動き', () => {
     const report = await readPosts();
     expect(
       (
-        ['impressions', 'viewers', 'saves', 'mapOpens', 'phoneCalls', 'pageViews'] as const
+        [
+          'impressions',
+          'viewers',
+          'saves',
+          'mapOpens',
+          'phoneCalls',
+          'pageViews',
+        ] as const
       ).map((key) => totalOf(report.days, key)),
     ).toEqual([7, 6, 1, 1, 1, 0]);
     // 記録の無い日も 0 の行を返す
@@ -985,6 +1010,72 @@ describe('«なに食べよ» での動き', () => {
     expect(totalOf(report.previous!, 'impressions')).toBe(0);
     // 数え直しても同じ
     expect((await readPosts()).days).toEqual(report.days);
+  });
+
+  it('料理に付けた写真・投稿は、その料理の名前で示す。同じ種類の料理を区別でき、削除した料理の名前も残る', async () => {
+    await link();
+    const plain = await createPost('唐揚げ');
+    const categoryOf = async ({ dish_id: id }: { dish_id: string }) =>
+      (await api.db.dishes.findUniqueOrThrow({ where: { id } })).category_id;
+    const dishCategoryId = await categoryOf(plain);
+    const media = async () => {
+      const { dish_id, media_type, media_path, thumbnail_path } = plain;
+      const data = { dish_id, media_type, media_path, thumbnail_path };
+      return api.db.dish_media.create({
+        data: {
+          ...data,
+          media_processing_status: 'completed',
+          thumbnail_processing_status: 'completed',
+        },
+      });
+    };
+    const attach = (menuItemId: string, dishMediaId: string) =>
+      api.db.restaurant_menu_item_media.create({
+        data: {
+          menu_item_id: menuItemId,
+          dish_media_id: dishMediaId,
+          kind: 'store_post',
+          linked_by: randomUUID(),
+        },
+      });
+    const [zangi, set, copied, other] = [
+      await newDish(store, { name: 'ザンギ', dishCategoryId }),
+      await newDish(store, { name: '唐揚げ定食', dishCategoryId }),
+      await newDish(store, { name: '唐揚げ定食（大盛り）', dishCategoryId }),
+      // 投稿とは種類が異なる料理の名前は使わない
+      await newDish(store, {
+        name: '別の料理',
+        dishCategoryId: await categoryOf(await createPost('焼き鳥')),
+      }),
+    ];
+    const [first, second] = [await media(), await media()];
+    await attach(zangi.id, first.id);
+    for (const { id } of [set, copied, other]) await attach(id, second.id);
+    for (const { id } of [plain, first, second]) await show(id, randomUUID());
+
+    const names = async () => {
+      const { posts } = await readPosts();
+      const nameOf = new Map(
+        posts.map(({ dishMediaId, dishName }) => [dishMediaId, dishName]),
+      );
+      return [plain, first, second].map(({ id }) => nameOf.get(id));
+    };
+    expect(await names()).toEqual([
+      '唐揚げ',
+      'ザンギ',
+      '唐揚げ定食、唐揚げ定食（大盛り）',
+    ]);
+    for (const { id } of [zangi, copied])
+      expect((await changeDish(store, id, { isDeleted: true })).status).toBe(
+        200,
+      );
+    expect(await names()).toEqual(['唐揚げ', 'ザンギ', '唐揚げ定食']);
+    const week = await read<WeekReport>('week');
+    expect(week.dishes?.map(({ dishName }) => dishName).toSorted()).toEqual([
+      'ザンギ',
+      '唐揚げ',
+      '唐揚げ定食',
+    ]);
   });
 
   it('日ごとの集計に、集計した日の料理カテゴリーを記録する。料理の種類を変えた後に数え直しても、過去の料理名は変わらない (番号 49・117・261)', async () => {
