@@ -4,7 +4,8 @@ import { defineMessages } from "../../../lib/i18n";
 /** 運営だけの画面。日本語だけで持つ */
 export const opsMessages = defineMessages({
 	verifications: "本人確認",
-	verificationsLead: "申請の古い順に表示しています。書類の店名と住所が、登録情報と一致することを確認してください。",
+	verificationsLead:
+		"「要対応」は、申請の古い順に表示しています。書類の店名と住所が、登録情報と一致することを確認してください。",
 	requests: "店舗の申請",
 	requestsLead: "店名・住所の変更、閉店、新しい店舗の登録です。承認すると、すぐにお客様に表示されます。",
 	disputes: "登録者の重複",
@@ -63,6 +64,7 @@ export const opsMessages = defineMessages({
 	pointHint: "地図アプリで店舗を長押しすると表示される2つの数値を貼り付けてください",
 	badPoint: "「35.6812, 139.7671」 の形式で入力してください",
 	current: "現在の登録者",
+	formerOwner: "変更前の登録者",
 	claimant: "申請した会社",
 	respondBy: "現在の登録者の回答期限は{date}です",
 	keep: "現在の登録者を維持する",

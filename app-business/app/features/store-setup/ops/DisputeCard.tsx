@@ -38,7 +38,7 @@ export function DisputeCard({ item }: { item: DisputeReview }) {
 			</div>
 			<div className="grid gap-5 md:grid-cols-2">
 				<section className="flex flex-col gap-2">
-					<h3 className="text-body font-semibold">{t("current")}</h3>
+					<h3 className="text-body font-semibold">{t(item.status === "moved" ? "formerOwner" : "current")}</h3>
 					<StoreFacts store={item.current} />
 					<DocumentOf id={item.currentDocumentId} />
 				</section>

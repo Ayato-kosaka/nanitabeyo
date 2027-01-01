@@ -146,14 +146,16 @@ export function ContentReportCard({ item }: { item: OpsContentReport }) {
 									{t("escalate")}
 								</Button>
 							)}
-							{isComment && <Button onClick={() => setIsRemoving(true)}>{t("remove")}</Button>}
+							{isComment && (
+								<Button onClick={() => setIsRemoving(true)}>{t(item.isStoreReply ? "removeReply" : "remove")}</Button>
+							)}
 						</>
 					)}
 				</Decision>
 			)}
 			{isOpen && isRemoving && (
 				<ReasonDialog
-					title={t("removeTitle")}
+					title={t(item.isStoreReply ? "removeReplyTitle" : "removeTitle")}
 					body={
 						<>
 							<p className="rounded-m bg-surface-2 p-3.5 text-body whitespace-pre-line">
@@ -164,13 +166,15 @@ export function ContentReportCard({ item }: { item: OpsContentReport }) {
 					}
 					label={t(item.isStoreReply ? "stopReason" : "removeReason")}
 					hint={t(item.isStoreReply ? "removeReplyHint" : "removeReasonHint")}
-					confirmLabel={t("remove")}
+					confirmLabel={t(item.isStoreReply ? "removeReply" : "remove")}
 					maxLength={500}
 					// 店舗の返信では、店舗に表示しないメモを、通知の理由に引き継がない
 					initial={item.isStoreReply ? "" : form.note}
 					isBusy={form.isBusy}
 					error={form.error}
-					onConfirm={(reason) => void form.decide("remove", t("commentRemoved"), reason)}
+					onConfirm={(reason) =>
+						void form.decide("remove", t(item.isStoreReply ? "replyRemoved" : "commentRemoved"), reason)
+					}
 					onClose={() => setIsRemoving(false)}
 				/>
 			)}

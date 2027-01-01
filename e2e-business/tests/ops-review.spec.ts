@@ -60,7 +60,7 @@ test("停止中の内容: 停止した理由・日・担当者を示し、投稿
 	await rows.first().getByRole("button", { name: "停止を解除する" }).click();
 	const dialog = page.getByRole("alertdialog", { name: "停止を解除しますか？" });
 	await expect(dialog).toContainText("三軒茶屋駅前本店」の投稿は、再びお客様に表示されます。");
-	await expect(dialog).toContainText("料理との関連付けは、解約の間に停止した投稿を除いて戻りません。");
+	await expect(dialog).toContainText("投稿者が選択した料理との関連付けは戻りません。");
 	await expect(dialog).toContainText("店舗のオーナーに通知します。");
 	await inspect(page);
 	await dialog.getByRole("button", { name: "戻る" }).click();
@@ -203,14 +203,14 @@ test("店舗の返信を削除する場合は、理由が店舗に通知され�
 	const target = card(page, "ご指摘の内容は事実と異なります");
 	await expect(target).toContainText("店舗の返信・");
 	await target.getByRole("textbox", { name: "運営用メモ" }).fill("社内の確認の記録");
-	await target.getByRole("button", { name: "コメントを削除する" }).click();
-	const dialog = page.getByRole("dialog", { name: "コメントを削除しますか？" });
+	await target.getByRole("button", { name: "返信を削除する" }).click();
+	const dialog = page.getByRole("dialog", { name: "返信を削除しますか？" });
 	await expect(dialog).toContainText("店舗のオーナーへの通知に表示されます");
 	const reason = dialog.getByRole("textbox", { name: "店舗に通知する理由" });
 	await expect(reason).toHaveValue("");
 	await reason.fill("事実の確認ができない内容のため");
-	await dialog.getByRole("button", { name: "コメントを削除する" }).click();
-	await expect(page.getByText("コメントを削除しました")).toBeVisible();
+	await dialog.getByRole("button", { name: "返信を削除する" }).click();
+	await expect(page.getByText("返信を削除しました")).toBeVisible();
 	expect(ops.sent.at(-1)?.body).toEqual({
 		decision: "remove",
 		status: "pending",
@@ -304,6 +304,9 @@ test("取り下げの申請を、対応済みの一覧に理由とともに示�
 	const unknown = card(page, "移転しました");
 	await expect(unknown).toContainText("取り下げた日時");
 	await expect(unknown).not.toContainText("取り下げの理由");
+	// 登録者を変更した後の「登録者の重複」では、変更前の会社を「現在の登録者」と表示しない
+	await expect(page.getByRole("heading", { name: "変更前の登録者" })).toHaveCount(1);
+	await expect(page.getByRole("heading", { name: "現在の登録者" })).toHaveCount(0);
 });
 
 test("ほかの担当者が先に対応していた場合は、閉じるまで残る通知で示し、一覧を読み直す", async ({ page, guard }) => {
@@ -330,9 +333,9 @@ test("ほかの担当者が先に対応していた場合は、閉じるまで�
 	await card(page, "料理と関係のない宣伝です").getByRole("button", { name: "掲載を継続する" }).click();
 	await close();
 	await expect(card(page, "料理と関係のない宣伝です")).toHaveCount(0);
-	await button(page, "コメントを削除する").first().click();
+	await button(page, "返信を削除する").first().click();
 	await page.getByRole("dialog").getByRole("textbox").fill("理由");
-	await page.getByRole("dialog").getByRole("button", { name: "コメントを削除する" }).click();
+	await page.getByRole("dialog").getByRole("button", { name: "返信を削除する" }).click();
 	await close();
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 
