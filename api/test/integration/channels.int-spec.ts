@@ -10,6 +10,8 @@ import type {
 import { BusinessTransaction } from '../../src/core/business';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
+import { ChannelLinks } from '../../src/v1/business/channels/channel-links.service';
+import { ChannelNotices } from '../../src/v1/business/channels/channel-notices.service';
 import { ChannelOutboundService } from '../../src/v1/business/channels/channel-outbound.service';
 import { startTestApi, type TestApi } from './support/api';
 import {
@@ -757,6 +759,69 @@ describe('店の修正とサイトの変更が重なる', () => {
       party_size: 3,
       guest_request: '静かな席で',
     });
+  });
+
+  // 読んでから書くまでの間に、店の操作が入る
+  it('対応表を自動で結び付ける間に、店の人が選んだ対応は消えない', async () => {
+    const links = api.get(ChannelLinks);
+    const where = { connection_id: id, external_id: 'plan-new' };
+    const plans = [{ code: 'plan-new', name: '季節の御膳コース', count: 2 }];
+    const chosen = await api.db.courses.create({
+      data: { store_id: store.storeId, name: '店の人が選ぶコース' },
+    });
+    await receive({ version: 1, plans });
+    await api.db.courses.create({
+      data: { store_id: store.storeId, name: '季節の御膳' },
+    });
+    const mappings = links.mappings.bind(links);
+    jest.spyOn(links, 'mappings').mockImplementationOnce(async (...args) => {
+      const read = await mappings(...args);
+      const { id: mappingId } = await api.db.channel_mappings.findFirstOrThrow({
+        where,
+      });
+      const path = `/channels/site-controller/mappings/${mappingId}`;
+      await store.owner.call('put', store.path(path), {
+        internalId: chosen.id,
+      });
+      return read;
+    });
+    await links.saveCatalog(
+      { connectionId: id, storeId: store.storeId },
+      {
+        seatTypes: [],
+        courses: [{ code: 'plan-new', name: '季節の御膳コース' }],
+      },
+    );
+    expect(
+      await api.db.channel_mappings.findFirstOrThrow({ where }),
+    ).toMatchObject({ internal_id: chosen.id, mapped_by: 'manual' });
+  });
+
+  it('解除と同時に押した «再開» で、解除した接続は戻らない', async () => {
+    const links = api.get(ChannelLinks);
+    const get = links.get.bind(links);
+    const path = store.path('/channels/site-controller/status');
+    jest.spyOn(links, 'get').mockImplementationOnce(async (storeId) => {
+      const read = await get(storeId);
+      await store.owner.call('put', path, { status: 'disconnected' });
+      return read;
+    });
+    const resumed = await store.owner.call('put', path, { status: 'active' });
+    expect(resumed.code).toBe('CHANNEL_NOT_CONNECTED');
+    expect(await overview()).toBeNull();
+  });
+
+  it('解除と照合が重なっても、解除した接続の知らせは受信箱に残らない', async () => {
+    const row = await api.db.channel_connections.findUniqueOrThrow({
+      where: { id },
+    });
+    await store.owner.call(
+      'put',
+      store.path('/channels/site-controller/status'),
+      { status: 'disconnected' },
+    );
+    await api.get(ChannelNotices).raise(row, 'channel_mismatch', 1, {});
+    expect(await inboxOf('channel_mismatch')).toEqual([]);
   });
 
   it('読めない電文が同時に 2 通届いても、受信箱には 1 件', async () => {

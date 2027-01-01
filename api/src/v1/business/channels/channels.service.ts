@@ -91,11 +91,12 @@ export class ChannelsService {
   ): Promise<void> {
     const row = await this.links.get(store.storeId);
     await this.transaction.run(async (tx) => {
-      await tx.channel_connections.update({
-        where: { id: row.id },
+      // 読んだ後に、ほかの人が解除していることがある。解除した接続は戻さない
+      const { count } = await tx.channel_connections.updateMany({
+        where: { id: row.id, status: { not: 'disconnected' } },
         data: { status, updated_at: new Date() },
-        select: { id: true },
       });
+      if (count === 0) throw notFound('CHANNEL_NOT_CONNECTED');
       await this.record(tx, store, `channel.${status}`, {
         adapter: row.adapter,
       });

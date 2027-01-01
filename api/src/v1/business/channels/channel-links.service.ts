@@ -146,23 +146,13 @@ export class ChannelLinks {
       if (row?.internal_id === internalId && row.external_name === name) {
         continue;
       }
-      const data = { external_name: name, internal_id: internalId };
-      await db.channel_mappings.upsert({
-        where: {
-          connection_id_kind_external_id: {
-            connection_id: link.connectionId,
-            kind,
-            external_id: code,
-          },
-        },
-        create: {
-          connection_id: link.connectionId,
-          kind,
-          external_id: code,
-          ...data,
-        },
-        update: { ...data, updated_at: new Date() },
-      });
+      // 読んだ後に、店の人が選んでいることがある。自動で結び付けたものだけを書き換える
+      await db.$executeRaw`
+        INSERT INTO booking.channel_mappings AS m (connection_id, kind, external_id, external_name, internal_id)
+        VALUES (${link.connectionId}::uuid, ${kind}, ${code}, ${name}, ${internalId}::uuid)
+        ON CONFLICT (connection_id, kind, external_id) DO UPDATE
+        SET external_name = EXCLUDED.external_name, internal_id = EXCLUDED.internal_id, updated_at = now()
+        WHERE m.mapped_by = 'auto'`;
     }
   }
 
