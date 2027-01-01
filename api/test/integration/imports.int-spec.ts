@@ -421,14 +421,14 @@ describe('予約の取り込み', () => {
 });
 
 // #2364 途中で止まった取り込みは、残りだけをやり直す。やり直しで «登録し終えた» と取り違えると、予約が失われる
-describe('取り込みの途中で 1 回失敗する', () => {
+describe('取り込みの途中で失敗する', () => {
   afterEach(() => jest.restoreAllMocks());
   const WRITES = /^(create|update|upsert|delete|\$executeRaw)/;
   /**
-   * 取り込みを進める処理の、`n` 回目の書き込みを失敗させる。
+   * 取り込みを進める処理の、`n` 回目の書き込みを失敗させる。`twice` は、続けて 2 回とも失敗させる。
    * `stop` は処理がそこで停止した場合で、その回の残りの読み書きは 1 つも届かない
    */
-  const failWrite = (n: number, mode: 'once' | 'stop') => {
+  const failWrite = (n: number, mode: 'once' | 'twice' | 'stop') => {
     const runner = api.get(ImportRunner) as unknown as {
       step: (jobId: string, attempt: number) => Promise<void>;
       cached: object | null;
@@ -439,7 +439,9 @@ describe('取り込みの途中で 1 回失敗する', () => {
     let isStopped = false;
     const reach = (name: string) => {
       if (WRITES.test(name)) count += 1;
-      const isHit = count === n && WRITES.test(name);
+      const isHit =
+        WRITES.test(name) &&
+        (count === n || (mode === 'twice' && count === n + 1));
       if (isHit && mode === 'stop') isStopped = true;
       if (isHit || isStopped) throw new Error('DB_LOST');
     };
@@ -477,7 +479,7 @@ describe('取り込みの途中で 1 回失敗する', () => {
           isStopped = false;
         }),
     );
-    return { isReached: () => count >= n };
+    return { isReached: () => count >= (mode === 'twice' ? n + 1 : n) };
   };
   /** やり直しまでの待ち時間を飛ばして、終わるまで進める */
   const finish = async (store: TestStore, id: string, planKey: string) => {
@@ -517,8 +519,10 @@ describe('取り込みの途中で 1 回失敗する', () => {
   it.each([
     ['future_reservations', 'stop'],
     ['future_reservations', 'once'],
+    ['future_reservations', 'twice'],
     ['past_reservations', 'stop'],
     ['past_reservations', 'once'],
+    ['past_reservations', 'twice'],
   ] as const)(
     '%s: どの書き込みで失敗しても（%s）、やり直した後に顧客と予約がそろう',
     async (kind, mode) => {
@@ -561,6 +565,44 @@ describe('取り込みの途中で 1 回失敗する', () => {
           ],
         })),
       );
+    },
+  );
+
+  // やり直しても登録できない行を待ち続けると、残りの行も登録されない
+  it.each(['future_reservations', 'past_reservations'] as const)(
+    '%s: 行の内容が原因の失敗は、やり直さずにその行だけを結果に残す',
+    async (kind) => {
+      const store = await openStore();
+      const known = await api.db.guests.create({
+        data: {
+          organization_id: store.organizationId,
+          name: '青木 花',
+          phone_e164: '+819055550001',
+        },
+      });
+      const planned = await preview(store, kind, FILES[kind]);
+      expect(planned.data).toMatchObject({ newGuests: 1 });
+      const runner = api.get(ImportRunner) as unknown as {
+        step: (jobId: string, attempt: number) => Promise<void>;
+      };
+      const step = runner.step.bind(runner);
+      // 内容を確かめた後に、結び付ける相手の顧客が削除された
+      const spy = jest
+        .spyOn(runner, 'step')
+        .mockImplementation(async (...args) => {
+          await api.db.guests.deleteMany({ where: { id: known.id } });
+          return step(...args);
+        });
+      const job = await finish(store, planned.id, planned.data.planKey);
+      expect(job).toMatchObject({
+        status: 'done',
+        failures: [{ rowNo: 3, code: 'WRITE_FAILED' }],
+      });
+      expect(spy).toHaveBeenCalledTimes(1);
+      const rows = await api.db.reservations.findMany({
+        where: { store_id: store.storeId },
+      });
+      expect(rows.map((row) => row.external_id)).toEqual(['N-2']);
     },
   );
 

@@ -1,9 +1,16 @@
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import {
+  HttpException,
+  Injectable,
+  Logger,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { IMPORT_TARGETS, type ImportTarget } from '@shared/contracts/imports';
 import { IMPORT_REVERT_DAYS, planRevert } from '@shared/domain/import';
+import { Prisma } from '../../../../../../shared/prisma/client';
 import {
   AuditService,
   BusinessTransaction,
+  readDbError,
   type Tx,
 } from '../../../../core/business';
 import {
@@ -236,7 +243,11 @@ export class ImportRunner implements OnModuleInit {
     return done;
   }
 
-  /** まとめて登録できなければ 1 行ずつ登録し、登録できない行だけを結果に残す */
+  /**
+   * まとめて登録できなければ 1 行ずつ登録し、登録できない行だけを結果に残す。
+   * #2364 一時的な失敗を結果に残すと、その行はやり直されず、予約が登録されないまま «完了» になる。
+   * 投げ直して、後でこの行からやり直す（続けて失敗したときの扱いは `step`）
+   */
   private async applyChunk(
     writer: ImportWriter,
     job: RunningJob,
@@ -253,8 +264,8 @@ export class ImportRunner implements OnModuleInit {
     for (const action of chunk) {
       try {
         await writer.apply(job, [action]);
-      } catch {
-        // DB に接続できないときは、この記録も失敗して、後でこの行からやり直す
+      } catch (error) {
+        if (!isRowFault(error)) throw error;
         await this.transaction.db.import_rows.createMany({
           data: [toFailedRow(job.id, action, 'WRITE_FAILED')],
           skipDuplicates: true,
@@ -419,6 +430,24 @@ export class ImportRunner implements OnModuleInit {
     }
     return purged;
   }
+}
+
+/**
+ * 行の内容が原因で、やり直しても登録できない失敗か。ほかの失敗（接続の切断・時間切れ・ロック待ち）は、
+ * 後でやり直せば登録できる。種類の分からない失敗は、予約を失わないように «やり直す» 側に入れる
+ */
+function isRowFault(error: unknown): boolean {
+  if (
+    error instanceof HttpException ||
+    error instanceof TypeError ||
+    error instanceof RangeError ||
+    // 値を DB に送る前に断られた（日付ではない・文字が壊れている）
+    error instanceof Prisma.PrismaClientValidationError ||
+    error instanceof Prisma.PrismaClientUnknownRequestError
+  )
+    return true;
+  // 22: 値の形式・桁、23: 参照先・重複・検査の制約
+  return /^2[23]/.test(readDbError(error)?.sqlState ?? '');
 }
 
 const planPath = (filePath: string) => `${filePath}.plan`;
