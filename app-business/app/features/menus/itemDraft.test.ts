@@ -52,7 +52,7 @@ describe("料理の変更", () => {
 		const after = { ...draftOf(item), allergens: ["chicken", "wheat"] as MenuItem["allergens"] };
 		expect(changedFields(draftOf(item), after)).toEqual([]);
 	});
-	it("変更した項目だけを送信する。昼と夜の価格は 1 組で送信する", () => {
+	it("変更した項目だけを送信する。ランチとディナーの価格は 1 組で送信する", () => {
 		const before = draftOf({ ...item, lunchPriceAmount: 650 });
 		const after = { ...before, priceAmount: 720, description: "  にんにく醤油  " };
 		expect(changeOf(after, changedFields(before, after))).toEqual({
@@ -123,19 +123,19 @@ describe("料理の変更", () => {
 	});
 });
 
-describe("昼の価格だけの登録", () => {
-	it("昼と夜の両方に提供する料理で、夜の価格が空欄の場合だけ、理由を示す", () => {
+describe("ランチの価格だけの登録", () => {
+	it("ランチとディナーの両方に提供する料理で、ディナーの価格が空欄の場合だけ、理由を示す", () => {
 		const draft = { ...draftOf(item), priceAmount: null, lunchPriceAmount: 580, hasLunchPrice: true };
 		expect(problemsOf(draft)).toMatchObject({ price: "needPrice" });
 		expect(problemsOf({ ...draft, servingSlots: ["lunch"] })).not.toHaveProperty("price");
 		expect(problemsOf({ ...draft, servingSlots: ["dinner"] })).not.toHaveProperty("price");
 		expect(problemsOf({ ...draft, priceAmount: 680 })).not.toHaveProperty("price");
 	});
-	it("価格の無い料理に昼の価格だけを入力した場合も、変更として扱う", () => {
+	it("価格の無い料理にランチの価格だけを入力した場合も、変更として扱う", () => {
 		const before = draftOf({ ...item, priceAmount: null, priceNote: "時価" });
 		expect(changedFields(before, { ...before, lunchPriceAmount: 580, hasLunchPrice: true })).toEqual(["price"]);
 	});
-	it("昼の価格の欄を追加しただけでは、変更として扱わない", () => {
+	it("ランチの価格の欄を追加しただけでは、変更として扱わない", () => {
 		const before = draftOf(item);
 		expect(changedFields(before, { ...before, hasLunchPrice: true })).toEqual([]);
 	});
@@ -150,7 +150,7 @@ describe("ほかの担当者の変更との重複", () => {
 		expect(clashingFields(["slots"], ["price"]).sort()).toEqual(["price", "slots"]);
 		expect(clashingFields(["price", "name"], ["slots", "labels"]).sort()).toEqual(["price", "slots"]);
 	});
-	it("現在の内容を残す場合は、昼の価格の欄も、残した内容に合わせる", () => {
+	it("現在の内容を残す場合は、ランチの価格の欄も、残した内容に合わせる", () => {
 		const mine = { ...draftOf(item), servingSlots: ["lunch"] as const };
 		const theirs = draftOf({ ...item, lunchPriceAmount: 580 });
 		expect(withFields(mine, theirs, ["price"])).toMatchObject({ lunchPriceAmount: 580, hasLunchPrice: true });
@@ -174,7 +174,7 @@ describe("直後の取り消し", () => {
 });
 
 describe("売り切れの取り消し", () => {
-	it("昼だけ・夜だけを含むどの操作も、取り消すと元の状態に戻る", () => {
+	it("ランチのみ・ディナーのみを含むどの操作も、取り消すと元の状態に戻る", () => {
 		const at = { stock: "available", soldOutSlots: [], servingSlots: [] } as const;
 		const operations = [
 			["available", null],

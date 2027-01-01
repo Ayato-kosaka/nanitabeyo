@@ -65,7 +65,7 @@ export function CategoryField({
 	isRequired?: boolean;
 	/** 保存済みの種類。渡すと、新しい種類を選択するまで、保存済みの種類のままとする */
 	saved?: DishCategoryChoice | null;
-	/** saved の種類を変更したときの影響。変更の操作を始めた時点で表示する */
+	/** saved の種類を変更したときの影響。新しい種類を選択した後に表示する */
 	effect?: ReactNode;
 }) {
 	const t = useT(menuMessages);
@@ -77,7 +77,6 @@ export function CategoryField({
 	}, [isPicking]);
 	const isOpen = value === null || isPicking;
 	const isChanged = saved !== null && value?.id !== saved.id;
-	const hasEffect = saved !== null && (isPicking || isChanged);
 	const choose = (choice: DishCategoryChoice) => {
 		setIsPicking(false);
 		onChange(choice);
@@ -90,7 +89,11 @@ export function CategoryField({
 	const { isLoading, isReady } = found;
 	const candidates = found.candidates.filter(({ id }) => id !== value?.id);
 	return (
-		<Field label={t("category")} isRequired={isRequired} hint={hasEffect ? undefined : t("categoryHint")} error={error}>
+		<Field
+			label={t("category")}
+			isRequired={isRequired}
+			hint={isChanged || isPicking ? undefined : t("categoryHint")}
+			error={error}>
 			{value && (
 				<div className="flex min-h-tap flex-wrap items-center gap-2">
 					{!isChanged && <Check aria-hidden className="size-5 shrink-0 text-ok" />}
@@ -111,7 +114,15 @@ export function CategoryField({
 				</div>
 			)}
 			{isOpen && (
-				<div ref={picker} tabIndex={-1} data-wide className="flex flex-col gap-1.5 outline-none">
+				<div
+					ref={picker}
+					tabIndex={-1}
+					data-wide
+					className="flex flex-col gap-1.5 outline-none"
+					// 入力欄の下に空きが無いと、候補の一覧が上に開き、料理名の欄を隠す
+					onFocus={(event) =>
+						event.target instanceof HTMLInputElement && event.target.scrollIntoView({ block: "center" })
+					}>
 					{candidates.length > 0 && (
 						<div className="flex flex-wrap items-center gap-2">
 							<span className="text-note text-ink-3">{t("categoryCandidate")}</span>
@@ -133,6 +144,7 @@ export function CategoryField({
 						onTextChange={setText}
 						placeholder={t(candidates.length > 0 ? "categorySearchMore" : "categorySearch")}
 						isLoading={choices.isLoading || query.length < MIN_SEARCH}
+						emptyText={t("categoryEmpty", { text: query })}
 						items={(choices.data ?? []).map((choice) => ({ value: choice.id, label: choice.name }))}
 						onSelect={(choice) => {
 							choose({ id: choice.value, name: choice.label });
@@ -141,7 +153,7 @@ export function CategoryField({
 					/>
 				</div>
 			)}
-			{hasEffect && <div data-wide>{effect}</div>}
+			{isChanged && !isPicking && <div data-wide>{effect}</div>}
 		</Field>
 	);
 }

@@ -55,7 +55,7 @@ export function PriceChangeDialog({
 		if (value === null) return {};
 		const change = toChange(how, value);
 		const roundTo = isRate ? Number(round) : 1;
-		// 店内の価格は、昼の価格を別に登録している料理では、昼と夜の両方を変える
+		// 店内の価格は、ランチの価格を別に登録している料理では、ランチとディナーの両方を変える
 		return field === "priceAmount"
 			? changeStorePrices(item, change, roundTo)
 			: { [field]: changePrice(item[field], change, roundTo) };

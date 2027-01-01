@@ -1,11 +1,10 @@
-import type { LinkedPost } from "@shared/contracts/menus";
-import type { GuestPost } from "@shared/contracts/storeVideos";
+import type { ItemPost } from "@shared/contracts/menus";
 import type { MenuItem } from "@shared/domain/menu";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Badge, Button, ErrorState, showToast, SkeletonRows } from "../../ui";
+import { Badge, Button, ConfirmDialog, ErrorState, showToast, SkeletonRows } from "../../ui";
 import { useWrite } from "../photos/useWrite";
 import { videoMessages } from "../videos/messages";
 import { PostPicture } from "../videos/PostTile";
@@ -16,8 +15,11 @@ import { Panel } from "./Panel";
 import { useWhen } from "./text";
 
 /**
- * この料理のお客様の投稿。候補（料理の種類が同じ投稿）から店舗が確認して関連付け、取り消しもできる。
- * 投稿そのものを非表示にする操作は設けない（投稿の公開は投稿者が決める）。
+ * この料理の投稿。候補（料理の種類が同じ投稿）から店舗が確認して関連付け、取り消しもできる。
+ *
+ * 【設計】お客様の投稿は、関連付けを取り消しても表示されたまま残るため、«元に戻す» を付ける（投稿の公開は投稿者が決める）。
+ * 店舗が追加した投稿は、どの料理からも外すと表示されなくなり、関連付けの操作では元に戻せない。このため、外す操作は
+ * «削除する» とし、先に結果を示して確認する。関連付けの取り消しも同じ結果になるため、«元に戻す» を付けない。
  */
 export function ItemPosts({
 	item,
@@ -34,27 +36,32 @@ export function ItemPosts({
 	const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useItemPosts(item);
 	const linked = data?.pages[0].linked ?? [];
 	const candidates = data?.pages.flatMap((page) => page.candidates.items) ?? [];
-	const change = async (post: GuestPost, isLinking: boolean, isUndo = false) => {
+	/** 削除の確認を表示している、店舗が追加した投稿 */
+	const [removing, setRemoving] = useState<ItemPost | null>(null);
+	const change = async (post: ItemPost, isLinking: boolean, isUndo = false) => {
 		setBusyId(post.id);
-		const result = await write(isLinking ? "PUT" : "DELETE", `/menu-items/${item.id}/posts/${post.id}`);
+		const path = `/menu-items/${item.id}/posts/${post.id}`;
+		const failed = t(isLinking ? "postLinkFailed" : post.isAddedByStore ? "postRemoveFailed" : "postUnlinkFailed");
+		const result = await write(isLinking ? "PUT" : "DELETE", path, undefined, [], failed);
 		if (result.ok) await client.invalidateQueries({ queryKey: menuKeys.posts(store.id, item.id) });
 		setBusyId(null);
 		if (!result.ok || isUndo) return;
 		showToast({
-			message: t(isLinking ? "postLinkedDone" : "postUnlinkedDone"),
-			action: { label: t("undo"), onPress: () => void change(post, !isLinking, true) },
+			message: t(isLinking ? "postLinkedDone" : post.isAddedByStore ? "postRemovedDone" : "postUnlinkedDone"),
+			action: post.isAddedByStore
+				? undefined
+				: { label: t("undo"), onPress: () => void change(post, !isLinking, true) },
 		});
 	};
 	const isCategoryChanged = categoryId !== (item.dishCategory?.id ?? null);
 	return (
-		<Panel title={t("posts")}>
+		<Panel title={t("posts")} description={t("postsHint")}>
 			{error && !data ? (
 				<ErrorState error={error} onRetry={() => void refetch()} />
 			) : !data ? (
 				<SkeletonRows count={2} />
 			) : (
 				<div className="flex flex-col gap-5">
-					<p className="text-note text-ink-3">{t("postsHint")}</p>
 					<Group
 						title={t("postsLinked")}
 						count={linked.length}
@@ -66,6 +73,13 @@ export function ItemPosts({
 									<span>
 										<Badge>{t("postByAuthor")}</Badge>
 									</span>
+								) : post.isAddedByStore ? (
+									<Button
+										aria-label={t("postRemoveN", { n: index + 1 })}
+										isBusy={busyId === post.id}
+										onClick={() => busyId === null && setRemoving(post)}>
+										{t("remove")}
+									</Button>
 								) : (
 									<Button
 										aria-label={t("postUnlinkN", { n: index + 1 })}
@@ -102,6 +116,18 @@ export function ItemPosts({
 					)}
 				</div>
 			)}
+			<ConfirmDialog
+				isOpen={removing !== null}
+				onClose={() => setRemoving(null)}
+				onConfirm={() => {
+					if (removing) void change(removing, false);
+					setRemoving(null);
+				}}
+				title={t("postRemoveTitle")}
+				body={t("postRemoveBody")}
+				confirmLabel={t("remove")}
+				cancelLabel={t("cancel")}
+			/>
 		</Panel>
 	);
 }
@@ -127,7 +153,7 @@ function Group({
 			</h3>
 			{hint && <p className="text-note text-ink-3">{hint}</p>}
 			{children && children.length > 0 ? (
-				<ul className="grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-3">{children}</ul>
+				<ul className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-3">{children}</ul>
 			) : (
 				<p className="text-note text-ink-3">{empty}</p>
 			)}
@@ -135,7 +161,7 @@ function Group({
 	);
 }
 
-function Post({ post, children }: { post: GuestPost | LinkedPost; children: React.ReactNode }) {
+function Post({ post, children }: { post: ItemPost; children: React.ReactNode }) {
 	const t = useT(menuMessages);
 	const text = useT(videoMessages);
 	const when = useWhen();
@@ -152,6 +178,11 @@ function Post({ post, children }: { post: GuestPost | LinkedPost; children: Reac
 			<span className="text-sub whitespace-nowrap text-ink-3">
 				{post.provider ? text(`provider_${post.provider}`) : when(post.addedMs)}
 			</span>
+			{post.isAddedByStore && (
+				<span>
+					<Badge>{t("postByStore")}</Badge>
+				</span>
+			)}
 			{children}
 		</li>
 	);

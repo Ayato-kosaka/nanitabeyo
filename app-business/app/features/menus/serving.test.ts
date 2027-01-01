@@ -4,15 +4,19 @@ import {
 	enteredPrices,
 	lacksDinnerPrice,
 	lunchCheckOf,
+	lunchPriceOf,
+	saveEffectsOf,
 	savedPrices,
 	servesBoth,
 	shownPrices,
+	soldOutChoicesOf,
 	stockAfter,
 	stockAfterAll,
 	stockChoiceOf,
 	stockChoicesOf,
 	stockStepsTo,
 	withAmount,
+	withoutHiddenPrices,
 	type EnteredPrices,
 } from "./serving";
 
@@ -22,21 +26,21 @@ const of = (servingSlots: MenuItem["servingSlots"], priceAmount: number | null, 
 	lunchPriceAmount,
 });
 const entered = (...args: Parameters<typeof of>): EnteredPrices => enteredPrices(of(...args));
-/** 終日・昼と夜・昼だけ・夜だけ */
+/** 終日・ランチとディナー・ランチのみ・ディナーのみ */
 const ALL_SLOTS: readonly MenuItem["servingSlots"][] = [[], ["lunch", "dinner"], ["lunch"], ["dinner"]];
 
 describe("提供する時間帯", () => {
-	it("終日の料理と、昼と夜の料理は、どちらも昼と夜の両方に提供する", () => {
+	it("終日の料理と、ランチとディナーの料理は、どちらもランチとディナーの両方に提供する", () => {
 		expect(ALL_SLOTS.map((servingSlots) => servesBoth({ servingSlots }))).toEqual([true, true, false, false]);
 	});
 });
 
 describe("店内の価格", () => {
-	it("昼の価格は、昼と夜の両方に提供し、昼の価格を別に登録した料理だけに表示する", () => {
+	it("ランチの価格は、ランチとディナーの両方に提供し、ランチの価格を別に登録した料理だけに表示する", () => {
 		expect(shownPrices(of([], 680, 580))).toEqual({ amount: 680, lunch: 580 });
 		expect(shownPrices(of([], 680, null))).toEqual({ amount: 680, lunch: null });
 	});
-	it("昼だけ・夜だけの料理は、その時間帯の価格を 1 つだけ表示する", () => {
+	it("ランチのみ・ディナーのみの料理は、その時間帯の価格を 1 つだけ表示する", () => {
 		expect(shownPrices(of(["lunch"], 680, 580))).toEqual({ amount: 580, lunch: null });
 		expect(shownPrices(of(["lunch"], 680, null))).toEqual({ amount: 680, lunch: null });
 		expect(shownPrices(of(["dinner"], 680, 580))).toEqual({ amount: 680, lunch: null });
@@ -49,12 +53,12 @@ describe("店内の価格", () => {
 					if (lacksDinnerPrice(item)) continue;
 					const shown = shownPrices(item);
 					const after = shownPrices({ servingSlots, ...savedPrices(item) });
-					// 夜と同じ昼の価格は、別の価格として保存しない
+					// ディナーと同じランチの価格は、別の価格として保存しない
 					const expected = shown.lunch === shown.amount ? { ...shown, lunch: null } : shown;
 					expect([servingSlots, price, lunch, after]).toEqual([servingSlots, price, lunch, expected]);
 				}
 	});
-	it("夜の価格が無い料理を昼だけに変更しても、入力した昼の価格を保存する", () => {
+	it("ディナーの価格が無い料理をランチだけに変更しても、入力したランチの価格を保存する", () => {
 		expect(savedPrices(entered(["lunch"], null, 580))).toEqual({ priceAmount: 580, lunchPriceAmount: null });
 	});
 	it("表示している価格を入力し直すと、保存した後もその価格を表示する。空欄にした場合は、価格なしとする", () => {
@@ -67,7 +71,7 @@ describe("店内の価格", () => {
 					if (!lacksDinnerPrice(next)) expect(shownPrices({ servingSlots, ...savedPrices(next) }).amount).toBe(amount);
 				}
 	});
-	it("昼だけの料理の価格を変更しても、別に登録した夜の価格は残る。夜だけの料理でも、昼の価格は残る", () => {
+	it("ランチだけの料理の価格を変更しても、別に登録したディナーの価格は残る。ディナーだけの料理でも、ランチの価格は残る", () => {
 		const lunchOnly = entered(["lunch"], 680, 580);
 		expect(savedPrices({ ...lunchOnly, ...withAmount(lunchOnly, 600) })).toEqual({
 			priceAmount: 680,
@@ -79,11 +83,11 @@ describe("店内の価格", () => {
 			lunchPriceAmount: 580,
 		});
 	});
-	it("昼の価格が夜の価格と同じ場合は、昼の価格を別に保存しない。0 円の昼の価格は保存する", () => {
+	it("ランチの価格がディナーの価格と同じ場合は、ランチの価格を別に保存しない。0 円のランチの価格は保存する", () => {
 		expect(savedPrices(entered([], 680, 680))).toEqual({ priceAmount: 680, lunchPriceAmount: null });
 		expect(savedPrices(entered([], 680, 0))).toEqual({ priceAmount: 680, lunchPriceAmount: 0 });
 	});
-	it("昼の価格だけを入力した場合は、入力した値を残し、夜の価格が無い状態として扱う", () => {
+	it("ランチの価格だけを入力した場合は、入力した値を残し、ディナーの価格が無い状態として扱う", () => {
 		for (const servingSlots of ALL_SLOTS.slice(0, 2)) {
 			const item = entered(servingSlots, null, 580);
 			expect(lacksDinnerPrice(item)).toBe(true);
@@ -94,24 +98,78 @@ describe("店内の価格", () => {
 	});
 });
 
-describe("昼の価格の確認", () => {
-	it("夜だけの料理を昼にも提供するとき、以前の昼の価格が残っていれば確認する", () => {
+describe("新しく登録する料理の価格", () => {
+	it("時間帯を変更する前に入力した、表示していない価格を登録しない", () => {
+		const saved = (servingSlots: MenuItem["servingSlots"]) =>
+			savedPrices(withoutHiddenPrices(entered(servingSlots, 680, 580)));
+		expect(saved(["dinner"])).toEqual({ priceAmount: 680, lunchPriceAmount: null });
+		expect(saved(["lunch"])).toEqual({ priceAmount: 580, lunchPriceAmount: null });
+		expect(saved([])).toEqual({ priceAmount: 680, lunchPriceAmount: 580 });
+		expect(saved(["lunch", "dinner"])).toEqual({ priceAmount: 680, lunchPriceAmount: 580 });
+	});
+	it("どの時間帯でも、表示している価格は変わらない", () => {
+		for (const servingSlots of ALL_SLOTS)
+			for (const lunch of [null, 0, 580]) {
+				const item = entered(servingSlots, 680, lunch);
+				expect(shownPrices(withoutHiddenPrices(item))).toEqual(shownPrices(item));
+			}
+	});
+});
+
+describe("保存すると表示されなくなるもの", () => {
+	it("提供しなくなる時間帯を示す。提供する時間帯を増やす変更と、終日とランチとディナーの間の変更では示さない", () => {
+		const both = of([], 680, 580);
+		expect(saveEffectsOf(both, entered(["lunch"], 680, 580))).toEqual([{ kind: "hidden", slot: "dinner" }]);
+		expect(saveEffectsOf(both, entered(["dinner"], 680, 580))).toEqual([{ kind: "hidden", slot: "lunch" }]);
+		expect(saveEffectsOf(both, entered(["lunch", "dinner"], 700, 580))).toEqual([]);
+		expect(saveEffectsOf(of(["dinner"], 680, null), entered([], 680, null))).toEqual([]);
+	});
+	it("ランチのみとディナーのみを入れ替えた場合は、提供しなくなる時間帯だけを示す", () => {
+		expect(saveEffectsOf(of(["dinner"], 680, null), entered(["lunch"], 680, null))).toEqual([
+			{ kind: "hidden", slot: "dinner" },
+		]);
+	});
+	it("ランチのみの料理の価格を空欄にすると、表示していないディナーの価格も削除されることを示す", () => {
+		const saved = of(["lunch"], 680, 580);
+		const cleared = { ...enteredPrices(saved), ...withAmount(enteredPrices(saved), null) };
+		expect(savedPrices(cleared)).toEqual({ priceAmount: null, lunchPriceAmount: null });
+		expect(saveEffectsOf(saved, cleared)).toEqual([{ kind: "erased", slot: "dinner", amount: 680 }]);
+		// 価格を 1 つだけ登録した料理には、表示していない価格が無い
+		const single = of(["lunch"], 680, null);
+		expect(saveEffectsOf(single, { ...enteredPrices(single), priceAmount: null })).toEqual([]);
+	});
+});
+
+describe("ランチの価格の確認", () => {
+	it("ディナーだけの料理をランチにも提供するとき、以前のランチの価格が残っていれば確認する", () => {
 		const saved = of(["dinner"], 680, 580);
 		expect(lunchCheckOf(saved, of([], 680, 580))).toBe("left");
 		expect(lunchCheckOf(saved, of(["lunch", "dinner"], 680, 580))).toBe("left");
 		expect(lunchCheckOf(saved, of(["lunch"], 680, 580))).toBe("left");
 		expect(lunchCheckOf(saved, of(["dinner"], 700, 580))).toBeNull();
 	});
-	it("残っている昼の価格を入力し直した場合と、もともと昼に提供している場合は確認しない", () => {
+	it("残っているランチの価格を入力し直した場合と、もともとランチに提供している場合は確認しない", () => {
 		expect(lunchCheckOf(of(["dinner"], 680, 580), of([], 680, 600))).toBeNull();
 		expect(lunchCheckOf(of([], 680, 580), of([], 700, 580))).toBeNull();
 		expect(lunchCheckOf(of([], 680, 580), of(["lunch"], 680, 580))).toBeNull();
 	});
-	it("昼の価格を 0 円に変更した場合は確認する。保存済みの 0 円では確認しない", () => {
+	it("ランチの価格を 0 円に変更した場合は確認する。保存済みの 0 円では確認しない", () => {
 		expect(lunchCheckOf(of([], 680, null), of([], 680, 0))).toBe("zero");
 		expect(lunchCheckOf(null, of([], 680, 0))).toBe("zero");
 		expect(lunchCheckOf(of([], 680, 0), of([], 700, 0))).toBeNull();
 		expect(lunchCheckOf(of([], 680, null), of(["dinner"], 680, 0))).toBeNull();
+	});
+	it("価格を 1 つだけ登録した、ランチのみの料理でも、0 円に変更した場合は確認する", () => {
+		expect(lunchCheckOf(of(["lunch"], 680, null), of(["lunch"], 0, null))).toBe("zero");
+		expect(lunchCheckOf(null, of(["lunch"], 0, null))).toBe("zero");
+		expect(lunchCheckOf(of(["lunch"], 0, null), of(["lunch"], 0, null))).toBeNull();
+		expect(lunchCheckOf(of(["dinner"], 680, null), of(["dinner"], 0, null))).toBeNull();
+	});
+	it("確認の対象は、画面に表示しているランチの価格とする", () => {
+		expect(lunchPriceOf(of([], 680, 580))).toBe(580);
+		expect(lunchPriceOf(of(["lunch"], 680, 580))).toBe(580);
+		expect(lunchPriceOf(of(["lunch"], 680, null))).toBe(680);
+		expect([lunchPriceOf(of([], 680, null)), lunchPriceOf(of(["dinner"], 680, 580))]).toEqual([null, null]);
 	});
 });
 
@@ -123,12 +181,23 @@ describe("売り切れ", () => {
 		...stockAfterAll(item, stockStepsTo(choice, item)),
 	}));
 
-	it("昼だけ・夜だけの売り切れは、昼と夜の両方に提供する料理だけで選択できる", () => {
+	it("ランチだけ・ディナーだけの売り切れは、ランチとディナーの両方に提供する料理だけで選択できる", () => {
 		expect(stockChoicesOf(item)).toEqual(["available", "today", "lunch", "dinner", "until_back"]);
 		for (const slot of SERVING_SLOTS)
 			expect(stockChoicesOf({ servingSlots: [slot] })).toEqual(["available", "today", "until_back"]);
 	});
-	it("昼だけの売り切れは、夜を販売中のままとする", () => {
+	it("入力中の時間帯を保存すると選択できる操作を、保存の前から区別して示す", () => {
+		const choices = (saved: MenuItem["servingSlots"], now: MenuItem["servingSlots"]) =>
+			soldOutChoicesOf({ servingSlots: saved }, { servingSlots: now }).map(({ choice, needsSave }) =>
+				needsSave ? `${choice}*` : choice,
+			);
+		expect(choices([], [])).toEqual(["today", "lunch", "dinner", "until_back"]);
+		expect(choices(["dinner"], ["dinner"])).toEqual(["today", "until_back"]);
+		expect(choices(["dinner"], [])).toEqual(["today", "lunch*", "dinner*", "until_back"]);
+		// 販売状況は保存済みの内容に対する操作のため、入力中の変更では選択肢を減らさない
+		expect(choices([], ["dinner"])).toEqual(["today", "lunch", "dinner", "until_back"]);
+	});
+	it("ランチだけの売り切れは、ディナーを販売中のままとする", () => {
 		expect(states.map(({ stock, soldOutSlots }) => [stock, soldOutSlots])).toEqual([
 			["available", []],
 			["today", ["lunch", "dinner"]],
@@ -148,7 +217,7 @@ describe("売り切れ", () => {
 				});
 			}
 	});
-	it("昼だけから夜だけへの変更は、夜を売り切れにしてから、昼を販売中に戻す", () => {
+	it("ランチだけからディナーだけへの変更は、ディナーを売り切れにしてから、ランチを販売中に戻す", () => {
 		const lunchSoldOut = { ...item, soldOutSlots: ["lunch"] as const };
 		expect(stockStepsTo("dinner", lunchSoldOut)).toEqual([
 			{ state: "today", slot: "dinner" },

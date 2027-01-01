@@ -33,7 +33,7 @@ import { money } from "./text";
 const ON_PHOTO = "text-on-fill [text-shadow:0_0_2px_var(--scrim),0_1px_5px_var(--scrim)]";
 /** 管理画面が暗い配色のときも、見本の中は一般向けの画面と同じ配色にする（変えないと写真の上の文字が黒になる） */
 const GUEST_COLORS =
-	"[--ink-2:#374151] [--ink:#111827] [--on-fill:#ffffff] [--scrim:rgba(17,24,39,0.5)] [--surface:#ffffff]"; // design-ok: 一般向けアプリの配色
+	"[--danger:#b91c1c] [--ink-2:#374151] [--ink:#111827] [--on-fill:#ffffff] [--scrim:rgba(17,24,39,0.5)] [--surface:#ffffff]"; // design-ok: 一般向けアプリの配色
 
 /**
  * お客様への表示。入力した内容を、一般向けの一覧の 1 枚と再生画面の形で表示する。
@@ -46,15 +46,12 @@ export function GuestPreview({
 	item,
 	tax,
 	serviceDate,
-	note,
 }: {
 	draft: ItemDraft;
 	/** 登録済みの料理。登録前は null */
 	item: MenuItem | null;
 	tax: TaxToday;
 	serviceDate: string;
-	/** 見本に反映していない入力の説明 */
-	note?: string;
 }) {
 	const t = useT(menuMessages);
 	const { store } = useStore();
@@ -76,6 +73,7 @@ export function GuestPreview({
 	return (
 		<Panel
 			title={t("preview")}
+			description={t("previewHint")}
 			aside={
 				languages.length > 0 && (
 					<Select
@@ -88,15 +86,7 @@ export function GuestPreview({
 				)
 			}>
 			<div className="flex flex-col gap-3">
-				<p className="text-note text-ink-3">{t("previewHint")}</p>
-				{[listingNote, note].map(
-					(text) =>
-						text && (
-							<p key={text} className="rounded-m bg-surface-2 px-3 py-2 text-note text-ink-2">
-								{text}
-							</p>
-						),
-				)}
+				{listingNote && <p className="rounded-m bg-surface-2 px-3 py-2 text-note text-ink-2">{listingNote}</p>}
 				{media.length === 0 && <p className="text-note text-ink-3">{t("previewNoMedia")}</p>}
 				<div className="flex items-start gap-4">
 					<figure className="flex w-[34%] max-w-36 shrink-0 flex-col gap-1.5">
@@ -147,12 +137,26 @@ export function GuestPreview({
 	);
 }
 
-/** 売り切れの表示。昼だけ・夜だけの売り切れは、その時間帯を示す */
+/** 売り切れの表示。ランチだけ・ディナーだけの売り切れは、その時間帯を示す */
 function SoldOutText({ dish, className }: { dish: GuestDish; className: string }) {
 	const t = useT(menuMessages);
 	const [slot] = dish.soldOutSlots;
 	if (!dish.isSoldOut && !slot) return null;
-	return <span className={className}>{t(dish.isSoldOut ? "previewSoldOut" : `previewSoldOut_${slot}`)}</span>;
+	return (
+		<span className={cx("font-bold", className)}>
+			{t(dish.isSoldOut ? "previewSoldOut" : `previewSoldOut_${slot}`)}
+		</span>
+	);
+}
+/** 写真の上に重ねる短い札 */
+const TAG = "w-fit rounded-s bg-surface px-[0.4em] [text-shadow:none]";
+
+/** 一方の時間帯だけに提供する料理の、時間帯の名前。両方の価格を並べる料理では、価格の前に時間帯の名前があるため重ねない */
+function SlotTag({ dish, className }: { dish: GuestDish; className: string }) {
+	const t = useT(menuMessages);
+	const slot = slotChoiceOf(dish.servingSlots);
+	if (slot === "all" || dish.price.lunch !== null) return null;
+	return <span className={cx(TAG, "text-ink", className)}>{t(`serve_${slot}`)}</span>;
 }
 
 const srcOf = (media: DraftMedia) => media.url ?? media.source?.url;
@@ -161,9 +165,6 @@ const srcOf = (media: DraftMedia) => media.url ?? media.source?.url;
 function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }) {
 	const t = useT(menuMessages);
 	const [cover] = media;
-	const slot = slotChoiceOf(dish.servingSlots);
-	// 昼と夜の価格を並べる料理では、価格の前に時間帯の名前があるため、時間帯だけの表示を重ねない
-	const hasSlot = slot !== "all" && dish.price.lunch === null;
 	return (
 		<div className={cx(GUEST_COLORS, "@container relative aspect-9/16 overflow-hidden rounded-s bg-surface-3")}>
 			<Picture media={cover} />
@@ -182,18 +183,16 @@ function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }
 				<div className="flex flex-col leading-snug font-bold">
 					<span className="line-clamp-2 [overflow-wrap:anywhere]">{dish.name || t("previewName")}</span>
 					<span className="flex flex-wrap items-center gap-x-[0.4em] tabular-nums">
-						{hasSlot && (
-							<span className="rounded-s bg-surface px-[0.4em] text-[length:9cqw] text-ink [text-shadow:none]">
-								{t(`serve_${slot}`)}
-							</span>
-						)}
+						<SlotTag dish={dish} className="text-[length:9cqw]" />
 						{priceTexts(dish.price, t).map((text) => (
 							<span key={text} className="inline-block">
 								{text}
 							</span>
 						))}
 					</span>
-					{!dish.isSoldOut && <SoldOutText dish={dish} className="text-[length:9cqw]" />}
+					{!dish.isSoldOut && (
+						<SoldOutText dish={dish} className={cx(TAG, "mt-[2cqw] text-[length:8.8cqw] text-danger")} />
+					)}
 				</div>
 			</div>
 			{dish.isSoldOut && (
@@ -288,7 +287,10 @@ function Player({
 									{dish.price.amount !== null && <span className="text-[length:4cqw]">{t("previewTaxIncluded")}</span>}
 								</span>
 							))}
-							<SoldOutText dish={dish} className="block text-[length:5cqw]" />
+						</p>
+						<p className="flex flex-col gap-[1.5cqw] pt-[1.5cqw]">
+							<SlotTag dish={dish} className="text-[length:4.6cqw]" />
+							<SoldOutText dish={dish} className={cx(TAG, "text-[length:5.4cqw] text-danger")} />
 						</p>
 					</div>
 					<div className="flex shrink-0 flex-col items-center gap-[4cqw]">

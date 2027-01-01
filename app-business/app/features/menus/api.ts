@@ -8,7 +8,7 @@ import type { ItemsResult, LayoutInput, MenuCatalog, MenuItemChange, NewMenuItem
 import type { MenuItem, MenuSection } from "@shared/domain/menu";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import { apiFetch, storePath } from "../../lib/api";
-import { useT } from "../../lib/i18n";
+import { useT, type Translate } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { showToast } from "../../ui";
 import { useWrite } from "../photos/useWrite";
@@ -91,6 +91,9 @@ export function previousValues(item: MenuItem, set: MenuItemChange): MenuItemCha
 	return Object.fromEntries(Object.entries(before).filter(([key]) => changed.includes(key))) as MenuItemChange;
 }
 
+const nameOf = (items: readonly MenuItem[], t: Translate<keyof (typeof menuMessages)["ja"]>): string =>
+	items.length === 1 ? items[0].name : t("nItems", { n: items.length });
+
 export type ItemEdit = { item: MenuItem; set: MenuItemChange };
 
 /** 料理と見出しの操作。売り切れと並べ替えは画面を先に変え、保存できなければ戻す */
@@ -122,7 +125,7 @@ export function useMenuEditor() {
 		[change],
 	);
 
-	/** 販売状況を変更する。操作が 2 回になる料理（昼だけ → 夜だけ）も、結果は 1 回で表示する */
+	/** 販売状況を変更する。操作が 2 回になる料理（ランチだけ → ディナーだけ）も、結果は 1 回で表示する */
 	const setStock = useCallback(
 		async (items: readonly MenuItem[], choice: StockChoice, { isUndo = false }: { isUndo?: boolean } = {}) => {
 			const stepsOf = new Map(items.map((item) => [item.id, stockStepsTo(choice, item)]));
@@ -142,11 +145,21 @@ export function useMenuEditor() {
 					const key = JSON.stringify(steps);
 					groups.set(key, { steps, itemIds: [...(groups.get(key)?.itemIds ?? []), id] });
 				}
+				/** できなかった操作と、現在の販売状況。複数の料理の状態が異なる場合は、状態を書かない */
+				const failedText = (step: StockStep, isStarted: boolean): string => {
+					const name = nameOf(items, t);
+					if (isStarted) return t("stockFailed_partly", { name });
+					const states = new Set(items.map((item) => (stockChoiceOf(item) === "available" ? "available" : "soldOut")));
+					const state = states.size === 1 ? t(`stockStill_${[...states][0]}`) : t("stockStill_mixed");
+					return t(step.state === "available" ? "stockFailed_available" : "stockFailed_soldOut", { name, state });
+				};
 				let isStarted = false;
 				for (const { steps, itemIds } of groups.values()) {
 					let saved: readonly MenuItem[] = [];
 					for (const step of steps) {
-						const result = await write<ItemsResult>("POST", "/menu-items/stock", { itemIds, ...step });
+						const body = { itemIds, ...step };
+						const failed = failedText(step, isStarted);
+						const result = await write<ItemsResult>("POST", "/menu-items/stock", body, [], failed);
 						if (!result.ok) {
 							paint(items);
 							// 途中まで保存した場合は、保存されている状態を読み直す
@@ -160,7 +173,7 @@ export function useMenuEditor() {
 				}
 			}
 			if (isUndo) return;
-			const name = items.length === 1 ? items[0].name : t("nItems", { n: items.length });
+			const name = nameOf(items, t);
 			showToast({
 				message: t(`stockChanged_${choice}`, { name }),
 				action: {
@@ -183,14 +196,17 @@ export function useMenuEditor() {
 	const saveItems = useCallback(
 		async (
 			edits: readonly ItemEdit[],
-			message?: string | ((result: ItemsResult) => Promise<string>),
+			message?: string | ((result: ItemsResult) => string),
 			quietCodes?: readonly string[],
+			/** できなかったことと、その結果の文 */
+			failed?: string,
 		) => {
 			const result = await write<ItemsResult>(
 				"PATCH",
 				"/menu-items",
 				{ items: edits.map(({ item, set }) => ({ id: item.id, lockNo: item.lockNo, set })) },
 				quietCodes,
+				failed,
 			);
 			if (!result.ok) {
 				void reload();
@@ -204,7 +220,7 @@ export function useMenuEditor() {
 			merge(result.data.items);
 			if (message) {
 				showToast({
-					message: typeof message === "string" ? message : await message(result.data),
+					message: typeof message === "string" ? message : message(result.data),
 					action: {
 						label: t("undo"),
 						onPress: () => {
@@ -223,8 +239,8 @@ export function useMenuEditor() {
 	);
 
 	const addItems = useCallback(
-		async (items: readonly NewMenuItem[], quietCodes?: readonly string[]) => {
-			const result = await write<ItemsResult>("POST", "/menu-items", { items }, quietCodes);
+		async (items: readonly NewMenuItem[], quietCodes?: readonly string[], failed?: string) => {
+			const result = await write<ItemsResult>("POST", "/menu-items", { items }, quietCodes, failed);
 			if (result.ok) merge(result.data.items);
 			return result;
 		},
@@ -234,12 +250,13 @@ export function useMenuEditor() {
 	const copyItem = useCallback(
 		async (item: MenuItem) => {
 			const items = [{ sourceId: item.id, id: crypto.randomUUID() }];
-			const result = await write<ItemsResult>("POST", "/menu-items/copy", { items });
+			const failed = t("copyFailed", { name: item.name });
+			const result = await write<ItemsResult>("POST", "/menu-items/copy", { items }, [], failed);
 			if (!result.ok) return null;
 			await reload();
 			return result.data.items.find(({ id }) => id === items[0].id) ?? null;
 		},
-		[reload, write],
+		[reload, t, write],
 	);
 
 	const restoreItem = async (id: string) => {

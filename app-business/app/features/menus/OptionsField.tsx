@@ -15,7 +15,7 @@ export function OptionsField({
 	onChange,
 }: {
 	options: readonly Row[];
-	/** 昼と夜の両方に提供する料理。«昼だけのご飯セット» のように、選択できる時間帯を行ごとに指定できる */
+	/** ランチとディナーの両方に提供する料理。«ランチだけのご飯セット» のように、選択できる時間帯を行ごとに指定できる */
 	hasSlots: boolean;
 	onChange: (options: Row[]) => void;
 }) {
@@ -78,7 +78,7 @@ export function OptionsField({
 							{(hasSlots || row.servingSlot !== null) && (
 								<Select
 									aria-label={t("optionServed", { n })}
-									className="w-28 shrink-0"
+									className="w-44 shrink-0"
 									options={SERVED.map((value) => ({ value, label: t(`serve_${value}`) }))}
 									value={row.servingSlot ?? "both"}
 									onChange={(slot) => update(index, { servingSlot: slot === "both" ? null : slot })}

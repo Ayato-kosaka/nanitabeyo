@@ -101,7 +101,7 @@ export type ItemDraft = Pick<
 > & {
 	description: string;
 	priceNote: string;
-	/** 昼の価格の欄を表示しているか。金額を入力する前と、昼も夜と同じ価格の料理を区別する */
+	/** ランチの価格の欄を表示しているか。金額を入力する前と、ランチもディナーと同じ価格の料理を区別する */
 	hasLunchPrice: boolean;
 	media: readonly DraftMedia[];
 	/** null は «サイズ・追加の行を追加したが、差額が未入力» */

@@ -6,7 +6,7 @@ import { getLocale, type Translate } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { addDays, formatDateShort, formatMinute, joinDateTime } from "../../lib/time";
 import type { menuMessages } from "./messages";
-import { shownPrices } from "./serving";
+import { shownPrices, stockChoiceOf } from "./serving";
 import { slotChoiceOf } from "./slots";
 
 export const money = (amount: number, currency = "JPY") => formatMoney(amount, currency, getLocale());
@@ -35,7 +35,7 @@ export const serveTimeText = (
 	from === null || until === null
 		? t("serveAlways")
 		: t("timeRange", { from: formatMinute(from), until: formatMinute(until) });
-/** 店内の価格。昼の価格を別に登録した料理は、両方を並べる */
+/** 店内の価格。ランチの価格を別に登録した料理は、両方を並べる */
 export function pricesText(item: Parameters<typeof shownPrices>[0], t: T): string {
 	const { amount, lunch } = shownPrices(item);
 	const text = (value: number | null) => (value === null ? t("noPrice") : money(value));
@@ -51,6 +51,19 @@ export function backDayText(serviceDate: string, nowMs: number, timeZone: string
 	const { serviceDate: calendarDate } = toServiceTime(new Date(nowMs), timeZone, 24);
 	if (day === calendarDate) return t("dayToday", { date });
 	return day === addDays(calendarDate, 1) ? t("dayTomorrow", { date }) : date;
+}
+/** 売り切れの対象（target）と、販売中に戻る時点（until）。販売中の料理は null */
+export function soldOutText(
+	item: Parameters<typeof stockChoiceOf>[0],
+	backDay: string,
+	t: T,
+): { target: string; until: string } | null {
+	const choice = stockChoiceOf(item);
+	if (choice === "available") return null;
+	return {
+		target: t(`soldOutNow_${choice}`),
+		until: choice === "until_back" ? t("soldOutStays") : t("soldOutBack", { date: backDay }),
+	};
 }
 /** 掲載する期間 */
 export function periodText({ listedFrom, listedUntil }: Pick<MenuItem, "listedFrom" | "listedUntil">, t: T): string {

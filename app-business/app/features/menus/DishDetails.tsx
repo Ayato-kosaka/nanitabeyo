@@ -9,7 +9,7 @@ import { Disclosure } from "./Disclosure";
 import type { DraftField, ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { OptionsField } from "./OptionsField";
-import { PANEL, Panel } from "./Panel";
+import { PANEL } from "./Panel";
 import { PeriodField } from "./PeriodField";
 import { servesBoth } from "./serving";
 import { ServeTimeField } from "./ServeTimeField";
@@ -18,10 +18,10 @@ import { TranslationsField } from "./TranslationsField";
 
 const NO_SECTION = "none";
 
-/**
- * 登録に必須でない項目。項目ごとに閉じておき、設定した値だけを項目名の下に表示する。
- * 登録の画面では、必須の項目を先に入力できるように、全体を 1 行に閉じておく。
- */
+/** 料理の一覧での見出しの欄。閉じた項目の中にあるため、ほかの欄から移動するときに使う */
+export const SECTION_FIELD_ID = "dish-section";
+
+/** 登録に必須でない項目。全体を 1 行に閉じておき、設定した値だけを示す。開くと、項目ごとに開閉できる */
 export function DishDetails({
 	draft,
 	item,
@@ -61,8 +61,8 @@ export function DishDetails({
 		({ name, servingSlot }) => name.trim() !== "" && servingSlot !== null && !served.includes(servingSlot),
 	);
 	const prices = [
-		draft.takeoutPriceAmount !== null && `${t("takeoutPrice")} ${money(draft.takeoutPriceAmount)}`,
-		draft.deliveryPriceAmount !== null && `${t("deliveryPrice")} ${money(draft.deliveryPriceAmount)}`,
+		draft.takeoutPriceAmount !== null && t("previewTakeout", { price: money(draft.takeoutPriceAmount) }),
+		draft.deliveryPriceAmount !== null && t("previewDelivery", { price: money(draft.deliveryPriceAmount) }),
 		draft.isAlcohol && t("alcohol"),
 	].filter(Boolean);
 	const labels = [draft.isSignature && t("signature"), ...draft.labels.map((label) => t(`label_${label}`))].filter(
@@ -98,16 +98,18 @@ export function DishDetails({
 						onChange={(event) => onChange({ description: event.target.value })}
 					/>
 				</Field>
-				<Field label={t("section")} hint={t("sectionHint")} className="sm:max-w-96">
-					<Select
-						options={[
-							{ value: NO_SECTION, label: t("noSection") },
-							...sections.map(({ id, name }) => ({ value: id, label: name })),
-						]}
-						value={draft.sectionId ?? NO_SECTION}
-						onChange={(value) => onChange({ sectionId: value === NO_SECTION ? null : value })}
-					/>
-				</Field>
+				<div id={SECTION_FIELD_ID}>
+					<Field label={t("section")} hint={t("sectionHint")} className="sm:max-w-96">
+						<Select
+							options={[
+								{ value: NO_SECTION, label: t("noSection") },
+								...sections.map(({ id, name }) => ({ value: id, label: name })),
+							]}
+							value={draft.sectionId ?? NO_SECTION}
+							onChange={(value) => onChange({ sectionId: value === NO_SECTION ? null : value })}
+						/>
+					</Field>
+				</div>
 			</Disclosure>
 			<Disclosure title={t("periodAndHours")} summary={period.join(" ／ ")}>
 				<PeriodField value={draft} today={serviceDate} error={errorOf("period")} onChange={onChange} />
@@ -172,17 +174,25 @@ export function DishDetails({
 			/>
 		</>
 	);
-	if (item)
-		return (
-			<Panel title={t("details")} isFlush>
-				<div className="px-[18px] max-md:px-4 [&>details:first-child]:border-t-0">{rows}</div>
-			</Panel>
-		);
+	const set = [
+		section && t("sectionIs", { name: section.name }),
+		draft.description.trim() !== "" && t("description"),
+		options.length > 0 && t("options"),
+		draft.allergenStatus !== "unchecked" && `${t("allergy")}: ${allergy}`,
+		...prices,
+		...labels,
+		...period,
+	].filter(Boolean);
 	return (
 		<section aria-label={t("details")} className={cx(PANEL, "px-[18px] max-md:px-4 [&>details]:border-t-0")}>
 			<Disclosure
 				title={t("details")}
-				summary={[section && t("sectionIs", { name: section.name }), t("detailsList")].filter(Boolean).join(" ／ ")}>
+				summary={
+					<>
+						{set.length > 0 ? set.join(" ／ ") : t("detailsList")}
+						{hasUnserved && <span className="block font-semibold text-warn">{t("optionsUnserved")}</span>}
+					</>
+				}>
 				<div className="-mt-1 -mb-5">{rows}</div>
 			</Disclosure>
 		</section>

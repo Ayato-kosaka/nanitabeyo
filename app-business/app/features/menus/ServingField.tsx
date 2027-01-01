@@ -1,21 +1,19 @@
 import { guestPrice, type TaxToday } from "@shared/domain/menu";
 import { Plus } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { Button, ChipGroup, Field, Input } from "../../ui";
 import { AmountInput } from "./AmountInput";
 import type { ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
-import { Panel } from "./Panel";
-import { SERVE_CHOICES, servesBoth, shownPrices, withAmount, type LunchCheck } from "./serving";
+import { lunchPriceOf, SERVE_CHOICES, servesBoth, shownPrices, withAmount, type LunchCheck } from "./serving";
 import { SLOT_CHOICES, slotChoiceOf } from "./slots";
 import { money } from "./text";
 
-/** 提供する時間帯と店内の価格。昼の価格は、昼と夜の両方に提供する料理だけに、必要な場合だけ追加する */
+/** 提供する時間帯と店内の価格。ランチの価格は、ランチとディナーの両方に提供する料理だけに、必要な場合だけ追加する */
 export function ServingField({
 	draft,
-	isSaved,
 	tax,
 	error,
 	lunchCheck,
@@ -23,11 +21,9 @@ export function ServingField({
 	onChange,
 }: {
 	draft: ItemDraft;
-	/** 登録済みの料理か。登録済みの料理には、販売状況の欄がある */
-	isSaved: boolean;
 	tax: TaxToday;
 	error: string | null;
-	/** 確認が済んでいない昼の価格 */
+	/** 確認が済んでいないランチの価格 */
 	lunchCheck: LunchCheck | null;
 	onConfirmLunch: () => void;
 	onChange: (part: Partial<ItemDraft>) => void;
@@ -39,7 +35,7 @@ export function ServingField({
 	const isBoth = servesBoth(draft);
 	const { amount, lunch } = shownPrices(draft);
 	const isInvalid = error !== null && !lunchCheck;
-	// 以前の昼の価格は、店舗が選択するまで、決定した価格のように表示しない
+	// 以前のランチの価格は、店舗が選択するまで、決定した価格のように表示しない
 	const isLeft = lunchCheck === "left";
 	const hasLunchField = isBoth && draft.hasLunchPrice && !isLeft;
 	const taxed = (value: number | null) =>
@@ -48,114 +44,109 @@ export function ServingField({
 		setIsAdding(false);
 		onChange({ lunchPriceAmount: null, hasLunchPrice: false });
 	};
+	/** 狭い幅では、価格が 1 つなら税の区分と並べ、2 つなら価格だけで 1 行を使う */
+	const priceField = hasLunchField
+		? "basis-[calc(50%-6px)] @min-[480px]:w-36 @min-[480px]:basis-auto"
+		: "min-w-32 flex-1 @min-[480px]:w-36 @min-[480px]:flex-none";
 	return (
-		<Panel title={t("serving")}>
-			<div className="@container flex flex-col gap-5">
-				<Labelled label={t("servingSlots")}>
-					<ChipGroup
-						label={t("servingSlots")}
-						options={SERVE_CHOICES.map((value) => ({ value, label: t(`serve_${value}`) }))}
-						value={choice}
-						onChange={(next) => onChange({ servingSlots: SLOT_CHOICES[next] })}
-						className="[&>button]:px-3"
-					/>
-					<p className="text-note text-ink-3">
-						{t(`serveHint_${choice}`)}
-						{isSaved && t("serveHintToday")}
+		<section aria-label={t("serving")} className="@container flex flex-col gap-5">
+			<div className="flex flex-col gap-1.5">
+				<span className="text-body font-semibold">{t("servingSlots")}</span>
+				<ChipGroup
+					label={t("servingSlots")}
+					options={SERVE_CHOICES.map((value) => ({ value, label: t(`serve_${value}`) }))}
+					value={choice}
+					onChange={(next) => onChange({ servingSlots: SLOT_CHOICES[next] })}
+					className="grid! grid-cols-2 @min-[480px]:flex!"
+				/>
+				<p className="text-note text-ink-3">{t(`serveHint_${choice}`)}</p>
+			</div>
+			<div className="flex flex-wrap items-end gap-3">
+				{hasLunchField && (
+					<Field label={t("priceLunch")} className={priceField}>
+						<AmountInput
+							unit={t("yen")}
+							value={lunch}
+							autoFocus={isAdding && lunch === null}
+							placeholder={amount?.toLocaleString("ja-JP")}
+							onChange={(lunchPriceAmount) => onChange({ lunchPriceAmount })}
+						/>
+					</Field>
+				)}
+				{!(isLeft && !isBoth) && (
+					<Field label={t(hasLunchField || isLeft ? "priceDinner" : "price")} className={priceField}>
+						<AmountInput
+							unit={t("yen")}
+							value={amount}
+							aria-invalid={isInvalid}
+							aria-describedby={isInvalid ? errorId : undefined}
+							onChange={(value) => onChange(withAmount(draft, value))}
+						/>
+					</Field>
+				)}
+				{isInvalid && (
+					<p
+						id={errorId}
+						className="basis-full text-note font-semibold text-danger @min-[480px]:order-1 @max-[480px]:-mt-1.5">
+						{error}
 					</p>
-				</Labelled>
-				<div className="flex flex-col gap-2">
-					{!(isLeft && !isBoth) && (
-						<div className="flex flex-wrap items-end gap-3">
-							{hasLunchField && (
-								<Field label={t("priceLunch")} className="min-w-0 flex-1 @min-[480px]:w-36 @min-[480px]:flex-none">
-									<AmountInput
-										unit={t("yen")}
-										value={lunch}
-										autoFocus={isAdding && lunch === null}
-										placeholder={amount?.toLocaleString("ja-JP")}
-										onChange={(lunchPriceAmount) => onChange({ lunchPriceAmount })}
-									/>
-								</Field>
-							)}
-							<Field
-								label={t(hasLunchField || isLeft ? "priceDinner" : "price")}
-								className="min-w-0 flex-1 @min-[480px]:w-36 @min-[480px]:flex-none">
-								<AmountInput
-									unit={t("yen")}
-									value={amount}
-									aria-invalid={isInvalid}
-									aria-describedby={isInvalid ? errorId : undefined}
-									onChange={(value) => onChange(withAmount(draft, value))}
-								/>
-							</Field>
-							{isBoth && !isLeft && (
-								<Button
-									icon={!hasLunchField && <Plus aria-hidden className="size-4" />}
-									className={cx("shrink-0 !px-3", hasLunchField && "@max-[480px]:w-full")}
-									onClick={() => {
-										if (hasLunchField) return removeLunch();
-										setIsAdding(true);
-										onChange({ hasLunchPrice: true });
-									}}>
-									{t(hasLunchField ? "priceLunchRemove" : "priceLunchAdd")}
-								</Button>
-							)}
-						</div>
-					)}
-					{isInvalid ? (
-						<p id={errorId} className="text-note font-semibold text-danger">
-							{error}
-						</p>
-					) : (
-						hasLunchField && lunch === null && <p className="text-note text-ink-3">{t("priceLunchHint")}</p>
-					)}
+				)}
+				<ChipGroup
+					label={t("priceTax")}
+					options={[
+						{ value: "in", label: t("taxIncluded") },
+						{ value: "out", label: t("taxExcluded") },
+					]}
+					value={draft.priceIncludesTax ? "in" : "out"}
+					onChange={(value) => onChange({ priceIncludesTax: value === "in" })}
+				/>
+				{isBoth && !isLeft && (
+					<Button
+						variant="quiet"
+						icon={!hasLunchField && <Plus aria-hidden className="size-4" />}
+						// 金額の入力中に誤って押さないように、価格の欄から離れた右端に置く
+						className={hasLunchField ? "ml-auto px-2! text-note! text-ink-2" : "px-2!"}
+						onClick={() => {
+							if (hasLunchField) return removeLunch();
+							setIsAdding(true);
+							onChange({ hasLunchPrice: true });
+						}}>
+						{t(hasLunchField ? "priceLunchRemove" : "priceLunchAdd")}
+					</Button>
+				)}
+				<div className="order-1 -mt-1 flex basis-full flex-col gap-2 text-note text-ink-3 empty:hidden">
+					{!isInvalid && hasLunchField && lunch === null && <p>{t("priceLunchHint")}</p>}
 					{lunchCheck && (
 						<LunchQuestion
 							draft={draft}
 							check={lunchCheck}
 							hasError={error !== null}
 							onKeep={onConfirmLunch}
-							onDrop={removeLunch}
+							onDrop={() => (draft.lunchPriceAmount === null ? onChange({ priceAmount: null }) : removeLunch())}
 						/>
 					)}
-				</div>
-				<div className="flex flex-col gap-2">
-					<div className="flex flex-wrap items-end gap-x-4 gap-y-5">
-						<Labelled label={t("priceTax")}>
-							<ChipGroup
-								label={t("priceTax")}
-								options={[
-									{ value: "in", label: t("taxIncluded") },
-									{ value: "out", label: t("taxExcluded") },
-								]}
-								value={draft.priceIncludesTax ? "in" : "out"}
-								onChange={(value) => onChange({ priceIncludesTax: value === "in" })}
-							/>
-						</Labelled>
-						<Field label={t("priceNote")} className="min-w-48 flex-1">
-							<Input
-								value={draft.priceNote}
-								maxLength={50}
-								placeholder={t("priceNoteHint")}
-								onChange={(event) => onChange({ priceNote: event.target.value })}
-							/>
-						</Field>
-					</div>
 					{!draft.priceIncludesTax && amount !== null && !isLeft && (
-						<p className="text-note text-ink-3">
+						<p>
 							{lunch === null
 								? t("guestSees", { price: taxed(amount) })
 								: t("guestSeesLunch", { price: taxed(amount), lunch: taxed(lunch) })}
 						</p>
 					)}
 				</div>
+				<Field label={t("priceNote")} className="order-2 basis-full">
+					<Input
+						value={draft.priceNote}
+						maxLength={50}
+						placeholder={t("priceNoteHint")}
+						onChange={(event) => onChange({ priceNote: event.target.value })}
+					/>
+				</Field>
 			</div>
-		</Panel>
+		</section>
 	);
 }
 
-/** 昼の価格の確認。現在のお客様への表示と、選択した結果の価格を示す */
+/** ランチの価格の確認。確認が必要な理由と、選択した結果の価格を示す */
 function LunchQuestion({
 	draft,
 	check,
@@ -173,9 +164,11 @@ function LunchQuestion({
 	const t = useT(menuMessages);
 	const bodyId = useId();
 	const text = (value: number | null) => (value === null ? t("noPrice") : money(value));
-	const lunch = text(draft.lunchPriceAmount);
+	const lunch = text(lunchPriceOf(draft));
 	const price = text(draft.priceAmount);
 	const isBoth = servesBoth(draft);
+	// 価格を 1 つだけ登録した料理には、代わりに使う価格が無い
+	const isOnly = draft.lunchPriceAmount === null;
 	return (
 		<div
 			role="group"
@@ -184,26 +177,20 @@ function LunchQuestion({
 			data-invalid={hasError}
 			aria-describedby={bodyId}
 			className="flex flex-col gap-2 rounded-m bg-surface-2 px-3.5 py-3 outline-none">
-			<p className="text-body font-bold">{t("lunchQuestion")}</p>
-			<p id={bodyId} className="text-note text-ink-2">
-				{t(check === "left" ? "lunchLeftBody" : "lunchZeroBody", { lunch, price })}
+			<p
+				role={hasError ? "alert" : undefined}
+				className={cx("text-body font-bold", hasError ? "text-danger" : "text-ink")}>
+				{t("lunchQuestion")}
 			</p>
-			{hasError && (
-				<p role="alert" className="text-note font-semibold text-danger">
-					{t("needLunchCheck")}
-				</p>
-			)}
+			<p id={bodyId} className="text-note text-ink-2">
+				{t(check === "left" ? "lunchLeftBody" : "lunchZeroBody", { lunch })}
+			</p>
 			<div className="flex flex-wrap gap-2">
 				<Button onClick={onKeep}>{t(isBoth ? "lunchKeepBoth" : "lunchKeep", { lunch, price })}</Button>
-				<Button onClick={onDrop}>{t(isBoth ? "lunchDropBoth" : "lunchKeep", { lunch: price, price })}</Button>
+				<Button onClick={onDrop}>
+					{isOnly ? t("lunchClear") : t(isBoth ? "lunchDropBoth" : "lunchKeep", { lunch: price, price })}
+				</Button>
 			</div>
 		</div>
 	);
 }
-
-const Labelled = ({ label, children }: { label: string; children: ReactNode }) => (
-	<div className="flex flex-col gap-1.5">
-		<span className="text-body font-semibold">{label}</span>
-		{children}
-	</div>
-);

@@ -22,7 +22,7 @@ export function guestDishOf(
 		{
 			...values,
 			...savedPrices(draft),
-			// 夜の価格を入力するまでは、昼の価格だけを表示しない（保存もしない）
+			// ディナーの価格を入力するまでは、ランチの価格だけを表示しない（保存もしない）
 			...(lacksDinnerPrice(draft) && { lunchPriceAmount: null }),
 			id: item?.id ?? "",
 			description: description.trim() || null,
@@ -43,7 +43,7 @@ export function guestDishOf(
 	);
 }
 
-/** お客様に表示する価格。昼と夜で異なる料理は、両方を並べる */
+/** お客様に表示する価格。ランチとディナーで異なる料理は、両方を並べる */
 export const priceTexts = (price: GuestPrice, t: T): string[] =>
 	price.lunch
 		? [

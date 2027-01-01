@@ -77,7 +77,7 @@ export const toNewItems = (
 		name: row.name.trim(),
 		description: row.description,
 		priceAmount: row.price,
-		// 価格を空欄にした料理には、昼の価格だけを登録できない
+		// 価格を空欄にした料理には、ランチの価格だけを登録できない
 		lunchPriceAmount: row.price === null ? null : row.lunchPrice,
 		priceNote: row.priceNote,
 		priceIncludesTax: row.isTaxIncluded,

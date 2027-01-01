@@ -20,7 +20,7 @@ describe("お客様への表示の価格", () => {
 		expect(text({ priceNote: "2 名様から、前日までに要予約" })).toBe("previewConditions");
 		expect(text({})).toBe("previewAskPrice");
 	});
-	it("昼の価格が異なる料理は両方を、昼だけ・夜だけの料理はその時間帯の価格だけを表示する", () => {
+	it("ランチの価格が異なる料理は両方を、ランチのみ・ディナーのみの料理はその時間帯の価格だけを表示する", () => {
 		const ja = ((key: string, vars?: { price?: string }) => `${key}:${vars?.price ?? ""}`) as typeof t;
 		const texts = (part: Partial<ItemDraft>) => {
 			const draft = {
@@ -39,9 +39,9 @@ describe("お客様への表示の価格", () => {
 		]);
 		expect(texts({ servingSlots: ["lunch"] })).toEqual([expect.stringContaining("580")]);
 		expect(texts({ servingSlots: ["dinner"] })).toEqual([expect.stringContaining("680")]);
-		// 夜の価格を消した直後に、昼の価格だけを表示しない
+		// ディナーの価格を消した直後に、ランチの価格だけを表示しない
 		expect(texts({ priceAmount: null })).toEqual(["previewAskPrice:"]);
-		// 昼だけに提供する料理では、夜の価格が無くても、入力した価格を表示する
+		// ランチだけに提供する料理では、ディナーの価格が無くても、入力した価格を表示する
 		expect(texts({ priceAmount: null, servingSlots: ["lunch"] })).toEqual([expect.stringContaining("580")]);
 	});
 });
