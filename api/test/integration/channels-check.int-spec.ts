@@ -5,6 +5,7 @@ import type {
   PracticeSiteInput,
 } from '@shared/contracts/channels';
 import { OutboxDispatcher } from '../../src/core/ledger';
+import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
 import {
   ChannelOutboundService,
   DOWN_NOTICE_MS,
@@ -200,6 +201,26 @@ describe('予約の照合', () => {
     expect(await inboxOf('channel_mismatch')).toMatchObject([
       { status: 'done' },
     ]);
+  });
+
+  // #2366 まだ台帳に入れていない変更を «店の変更が伝わっていない» と取り違えると、変更前の人数をサイトへ送ってしまう
+  it('取り込み待ちの通知がある予約は、照合で前の人数をサイトへ送らない', async () => {
+    const booking = await book();
+    const stop = jest
+      .spyOn(api.get(ChannelInboundService), 'process')
+      .mockRejectedValueOnce(new Error('crash'));
+    await store.staff.call('post', store.path('/channels/practice-site'), {
+      type: 'change',
+      externalId: booking.externalId,
+      partySize: 4,
+    });
+    stop.mockRestore();
+    await age();
+    expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
+    await settle();
+    expect(await reservations()).toMatchObject([{ partySize: 4 }]);
+    await age();
+    expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
   });
 
   it('前のシステムから移した予約は、サイトに無くても不一致に数えない', async () => {

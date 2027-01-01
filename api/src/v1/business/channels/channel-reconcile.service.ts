@@ -26,7 +26,7 @@ type LedgerRow = {
   partySize: number;
   /** 照合を始めたあとに変わった。サイトの控えのほうが古いので、比べない */
   isFresh: boolean;
-  /** 店の変更が、まだサイトへ送られていない */
+  /** 店の変更がまだサイトへ送られていない、またはサイトの通知がまだ台帳に入っていない */
   isWaiting: boolean;
 };
 /** 次の照合まで覚えておくこと。画面に出す分と同じ所に置く */
@@ -179,7 +179,9 @@ export class ChannelReconcileService {
         r.updated_at >= ${at} AS "isFresh",
         EXISTS (SELECT 1 FROM booking.outbox o WHERE o.store_id = r.store_id AND o.connection_id = ${connectionId}::uuid
           AND o.topic = 'channel.status' AND o.status IN ('pending', 'sending')
-          AND o.coalesce_key = r.id::text) AS "isWaiting"
+          AND o.coalesce_key = r.id::text)
+        OR EXISTS (SELECT 1 FROM booking.inbound_events i WHERE i.connection_id = ${connectionId}::uuid
+          AND i.payload->>'externalId' = r.external_id AND i.status = 'received') AS "isWaiting"
       FROM booking.reservations r
       WHERE r.store_id = ${storeId}::uuid AND r.source = 'site_controller' AND r.external_id IS NOT NULL
         AND (r.external_id = ANY(${site.map(({ externalId }) => externalId)})
