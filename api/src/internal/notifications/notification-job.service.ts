@@ -17,7 +17,10 @@ import {
   COMMENT_NOTICE,
   COMMENT_NOTICE_TEXTS,
 } from '@shared/domain/reviewComment';
-import { findCommentRecipients } from '../../v1/review-comments/comment-recipients';
+import {
+  commentPushData,
+  findCommentRecipients,
+} from '../../v1/review-comments/comment-recipients';
 import { UserBlocks } from '../../v1/user-blocks/user-blocks.service';
 
 @Injectable()
@@ -211,7 +214,12 @@ export class NotificationJobService {
       return;
     }
 
-    await this.service.sendPushNotification(recipientId, message);
+    await this.service.sendPushNotification(recipientId, {
+      ...message,
+      ...(targetTable === COMMENT_NOTICE && {
+        data: commentPushData(targetId),
+      }),
+    });
   }
 
   /**

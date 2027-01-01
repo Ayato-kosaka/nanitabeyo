@@ -123,6 +123,9 @@ export class NotificationsService {
       await this.dishMediaService.fetchDishMediaEntryItems(uniqueDishMediaIds, {
         userId,
         extraReviewIds: reviews.map((review) => review.id),
+        requiredReviewIds: [...commentMap.values()].map(
+          ({ reviewComment }) => reviewComment.dishReviewId,
+        ),
         // #1513 墓標「削除されました」を出す画面。行を消さずに中身だけ差し替えるため、
         // 削除済みの dish_media も受け取る（詳細は getDishMediaEntriesByIds の JSDoc）
         includeDeleted: true,

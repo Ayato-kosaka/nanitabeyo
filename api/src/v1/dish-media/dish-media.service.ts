@@ -177,6 +177,8 @@ export class DishMediaService {
       viewerId?: string;
       /** #2402 呼び出し元が応答に加えるレビュー。投稿に付くレビューと一緒に、コメントの件数を数える */
       extraReviewIds?: readonly string[];
+      /** #2403 件数の上限に関わらず、投稿に付けるレビュー（getDishMediaEntriesByIds の JSDoc を参照） */
+      requiredReviewIds?: readonly string[];
     },
   ): Promise<{
     items: DishMediaEntry[];

@@ -16,7 +16,11 @@ import { RemoteConfigService } from '../../core/remote-config/remote-config.serv
 import { STORE_NAME, storeNameOf } from '../business/stores/store-name';
 import { NotificationsRepository } from '../notifications/notifications.repository';
 import { NotificationsService } from '../notifications/notifications.service';
-import { commentNoticeKey, findCommentRecipients } from './comment-recipients';
+import {
+  commentNoticeKey,
+  commentPushData,
+  findCommentRecipients,
+} from './comment-recipients';
 
 const TOPIC = 'review.store_comment';
 type Payload = { commentId: string };
@@ -96,6 +100,7 @@ export class StoreCommentNoticesService implements OnModuleInit {
     await push.sendPushNotification(userId, {
       title: storeName,
       body: COMMENT_NOTICE_TEXTS[kind][noticeLanguageOf(preferred_locale)],
+      data: commentPushData(commentId),
     });
   }
 }

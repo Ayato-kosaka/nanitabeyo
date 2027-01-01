@@ -9,6 +9,7 @@ import type {
   VoiceCommentPage,
   VoicePage,
 } from '@shared/contracts/voices';
+import { COMMENT_NOTICE } from '@shared/domain/reviewComment';
 import type {
   DishReviewComment,
   NotificationItem,
@@ -682,7 +683,7 @@ describe('公開の切り替え', () => {
 });
 
 describe('通知', () => {
-  it('レビューの投稿者と返信の相手に知らせる。両方に当たる人には 1 件だけ、自分の操作は知らせない (番号 8)', async () => {
+  it('レビューの投稿者と返信の相手に知らせる。両方に当たる人には 1 件だけ、自分の操作は知らせない。プッシュ通知に、開くコメントを付ける (番号 8)', async () => {
     const shop = await reviewed();
     const { reviewId, author, mediaId } = shop;
     const guest = await createPerson();
@@ -715,11 +716,65 @@ describe('通知', () => {
     }
     expect(push.mock.calls).toContainEqual([
       author.userId,
-      { title: 'テスト食堂', body: 'あなたのレビューに返信しました' },
+      {
+        title: 'テスト食堂',
+        body: 'あなたのレビューに返信しました',
+        data: {
+          type: COMMENT_NOTICE,
+          commentId: notices[1].notification.target_id,
+        },
+      },
     ]);
     expect(push.mock.calls).toContainEqual([
       guest.userId,
-      { title: author.name, body: 'あなたのコメントに返信しました' },
+      {
+        title: author.name,
+        body: 'あなたのコメントに返信しました',
+        data: { type: COMMENT_NOTICE, commentId: answer.id },
+      },
+    ]);
+  });
+
+  it('同じ料理にレビューが多くても、投稿に、コメントの付いたレビューを 1 件だけ添える', async () => {
+    const { reviewId, author, mediaId } = await reviewed();
+    const [guest, other] = [await createPerson(), await createPerson()];
+    const { dish_id } = await api.db.dish_reviews.findUniqueOrThrow({
+      where: { id: reviewId },
+    });
+    const writeOthers = (from: number, days: number) =>
+      api.db.dish_reviews.createMany({
+        data: Array.from({ length: 6 }, (_, i) => ({
+          dish_id,
+          comment: `ほかの人のレビュー${from + i}`,
+          original_language_code: 'ja',
+          user_id: other.userId,
+          rating: 4,
+          created_at: new Date(Date.now() + days * 86_400_000),
+        })),
+      });
+    const reviewsOf = async () => {
+      const [{ dishMediaEntries }] = await noticesOf(author);
+      expect(dishMediaEntries?.dish_media.id).toBe(mediaId);
+      return dishMediaEntries!.dish_reviews;
+    };
+    await comment(guest, reviewId, 'コメント');
+
+    // 上限（6 件）に入っている間は、重ねて付けない
+    await writeOthers(1, 1);
+    expect(
+      (await reviewsOf()).filter(({ id }) => id === reviewId),
+    ).toHaveLength(1);
+
+    await writeOthers(7, -1);
+    const shown = (await reviewsOf()).filter(({ id }) => id === reviewId);
+    expect(shown).toMatchObject([
+      {
+        username: author.name,
+        comment: 'おいしい',
+        rating: 5,
+        isMine: true,
+        commentCount: 1,
+      },
     ]);
   });
 

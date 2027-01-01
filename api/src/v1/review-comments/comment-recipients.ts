@@ -41,6 +41,12 @@ export function findCommentRecipients(
 export const commentNoticeKey = (kind: CommentNoticeKind, commentId: string) =>
   `${COMMENT_NOTICE}:${kind}:${commentId}`;
 
+/** #2403 プッシュ通知に付ける情報。アプリは、これを読んで、そのコメントを開く（app-expo の readCommentPush） */
+export const commentPushData = (commentId: string) => ({
+  type: COMMENT_NOTICE,
+  commentId,
+});
+
 /** 通知の一覧に添える、コメントの付いたレビュー。読む人に表示していないコメントは返さない */
 export function findNotifiedComments(
   db: Db,

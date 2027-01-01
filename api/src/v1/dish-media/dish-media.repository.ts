@@ -1062,9 +1062,19 @@ export class DishMediaRepository {
        * ほかの利用者のレビューの一覧では、userId が一覧の持ち主になるため、別に渡す
        */
       viewerId?: string;
+      /**
+       * #2403 このレビューが付いた投稿には、reviewLimit に入らない場合も付ける。
+       * お知らせからコメントを開く画面が、コメントの付いたレビューを表示するため
+       */
+      requiredReviewIds?: readonly string[];
     },
   ): Promise<DishMediaEntryEntity[]> {
-    const { userId, reviewLimit = 6, includeDeleted = false } = option;
+    const {
+      userId,
+      reviewLimit = 6,
+      includeDeleted = false,
+      requiredReviewIds = [],
+    } = option;
     if (dishMediaIds.length === 0) return [];
 
     const blockedIds = await this.blocks.of(option.viewerId ?? userId);
@@ -1149,6 +1159,18 @@ export class DishMediaRepository {
       reviewLimit,
       blockedIds,
     );
+    const requiredReviews =
+      requiredReviewIds.length === 0
+        ? []
+        : await this.prisma.prisma.dish_reviews.findMany({
+            where: {
+              id: { in: [...requiredReviewIds] },
+              deleted_at: null,
+              ...NOT_AUTHORED_BY_DELETED_USER,
+              ...whereReviewsExcept(blockedIds),
+            },
+            include: { users: true },
+          });
 
     // Get all dish IDs to calculate aggregates
     const dishIds = dishMedias.map((m) => m.dish_id);
@@ -1193,15 +1215,19 @@ export class DishMediaRepository {
     // 優先度付け・slice の前に id を集めると、表示しないレビューまで
     // reactions の IN 句へ流れ込み、クエリが不必要に膨らむ。
     const reviewsByDishMediaId = new Map(
-      dishMedias.map((m) => [
-        m.id,
-        prioritizeReviewsByLanguage(
+      dishMedias.map((m) => {
+        const reviews = prioritizeReviewsByLanguage(
           m.dishes.dish_reviews,
           preferredReviewsByDish.get(m.dish_id) ?? [],
           preferredLanguageCodes,
           reviewLimit,
-        ),
-      ]),
+        );
+        const missing = requiredReviews.filter(
+          ({ id, created_dish_media_id }) =>
+            created_dish_media_id === m.id && !reviews.some((r) => r.id === id),
+        );
+        return [m.id, [...reviews, ...missing]];
+      }),
     );
 
     const allReviewIds = [...reviewsByDishMediaId.values()].flatMap((reviews) =>
