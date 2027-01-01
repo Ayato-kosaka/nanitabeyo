@@ -78,13 +78,14 @@ export class PaymentJobs {
     });
   }
 
-  /** 1 時間ごと。期限・カードを外す時刻・押し忘れ・突き合わせ・口座の状態 */
+  /** 1 時間ごと。期限・カードを外す時刻・押し忘れ・突き合わせ・申し立てと口座の状態 */
   hourly(): Promise<{ settled: number; reminded: number; accounts: number }> {
     return this.context.runAs({ kind: 'system', job: 'payment' }, async () => {
       let settled = 0;
       for (const id of await this.findDue()) {
         if (await this.recheck(id)) settled += 1;
       }
+      await this.events.recheckDisputes(BATCH);
       return {
         settled,
         reminded: await this.remind(),

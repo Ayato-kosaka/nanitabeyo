@@ -1682,8 +1682,9 @@ describe('処理が重なったとき・途中で止まったとき', () => {
     return { open, opened };
   };
   type Calls = 'chargeSaved' | 'createPayment' | 'refund';
+  type Reads = 'retrieveDispute';
   /** 決済会社は 1 回目の頼みを処理したが、返事だけがまだ届かない */
-  function holdReply<T = { id: string }>(method: Calls) {
+  function holdReply<T = { id: string }>(method: Calls | Reads) {
     const { fake } = api.get(PaymentGateways);
     const original = fake[method] as (...input: unknown[]) => Promise<T>;
     const [arrival, release] = [deferred(), deferred()];
@@ -2151,6 +2152,98 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       await api.get(PaymentJobs).hourly();
       expect(isWaived).toBe(true);
       expect(await openInbox(booking.id)).toEqual([]);
+    });
+  });
+
+  describe('3. 支払いの異議申し立て', () => {
+    async function disputed() {
+      const own = await openShop({ name: '前払い', kind: 'prepay' });
+      const booking = await book(own);
+      const main = await mainOf(booking.id);
+      const { fake } = api.get(PaymentGateways);
+      const object = {
+        type: 'dispute' as const,
+        id: `dp_${randomUUID()}`,
+        amountMinor: 2000,
+        status: 'needs_response',
+        reason: 'fraudulent',
+        evidenceDueMs: Date.now() + 7 * DAY,
+      };
+      const turn = (status: string) =>
+        fake.write(object.id, { ...object, status });
+      const send = () =>
+        notify(
+          'connect',
+          eventOf(own, 'charge.dispute.updated', {
+            id: object.id,
+            payment_intent: main.provider_payment_id,
+          }),
+        );
+      const shown = async () => ({
+        status: (
+          await api.db.disputes.findUnique({
+            where: { provider_dispute_id: object.id },
+          })
+        )?.status,
+        isDisputed: (await reservation(booking.id)).is_disputed,
+      });
+      await turn('needs_response');
+      return { own, booking, turn, send, shown };
+    }
+    const WON = { status: 'won', isDisputed: false };
+
+    it.each([
+      ['初めての通知', false],
+      ['2 回目からの通知', true],
+    ])(
+      '古い姿を読んだ処理が遅れて書いても、終了した申し立てを戻さない（%s）',
+      async (_name, isKnown) => {
+        const { booking, turn, send, shown } = await disputed();
+        if (isKnown) await send();
+        const held = holdReply('retrieveDispute');
+        const slow = send();
+        await held.reached();
+        await turn('won');
+        await send();
+        expect(await shown()).toEqual(WON);
+        held.release();
+        await slow;
+        expect(await shown()).toEqual(WON);
+        expect(await openInbox(booking.id)).toEqual(
+          isKnown ? ['disputed'] : [],
+        );
+      },
+    );
+
+    it('終了の通知が届かなくても、1 日 1 回の取得し直しで終わる。未終了の間は、知らせを増やさない', async () => {
+      const { own, booking, turn, send, shown } = await disputed();
+      await send();
+      const item = await api.db.inbox_items.findFirstOrThrow({
+        where: { reservation_id: booking.id, kind: 'payment', status: 'open' },
+      });
+      await write(own, { type: 'inbox.resolve', id: item.id });
+      const calls = jest.spyOn(
+        api.get(PaymentGateways).fake,
+        'retrieveDispute',
+      );
+      const jobs = api.get(PaymentJobs);
+      const start = Date.now();
+      travelTo(start + 23 * HOUR);
+      await jobs.hourly();
+      expect(calls).not.toHaveBeenCalled();
+      travelTo(start + 25 * HOUR);
+      await jobs.hourly();
+      await jobs.hourly();
+      expect(calls).toHaveBeenCalledTimes(1);
+      expect(await openInbox(booking.id)).toEqual([]);
+
+      await turn('won');
+      travelTo(start + 50 * HOUR);
+      await jobs.hourly();
+      expect(await shown()).toEqual(WON);
+      travelTo(start + 80 * HOUR);
+      await jobs.hourly();
+      expect(calls).toHaveBeenCalledTimes(2);
     });
   });
 
