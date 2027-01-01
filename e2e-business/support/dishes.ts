@@ -15,7 +15,7 @@ import type {
 } from "@shared/contracts/menus";
 import type { MenuReading } from "@shared/contracts/menuReading";
 import type { MenuVideoUpload, UploadedMenuPhoto } from "@shared/contracts/storeMedia";
-import type { AddVideoInput, VideoPreview } from "@shared/contracts/storeVideos";
+import type { AddVideoInput, StoreVideo, VideoPreview } from "@shared/contracts/storeVideos";
 import {
 	stockColumns,
 	stockOf,
@@ -431,8 +431,21 @@ export class FakeDishes {
 					suggestedItemIds: [],
 					isAdded: false,
 				} satisfies VideoPreview);
-			case "POST /videos":
-				return ok({ id: idOf(40_000), ...(body as AddVideoInput) });
+			case "POST /videos": {
+				const { url, menuItemIds = [], dishCategoryId = null } = body as AddVideoInput;
+				return ok({
+					id: idOf(40_000),
+					provider: "instagram",
+					url,
+					thumbnailUrl: pictureOf(3),
+					dishName: null,
+					dishCategoryId,
+					playback: "playable",
+					menuItemIds,
+					// 本人確認が完了していない店舗では、下書きに保存する
+					draftReason: this.catalog.canPublish ? null : "pending",
+				} satisfies StoreVideo);
+			}
 		}
 		return fail(404, "NOT_FAKED");
 	}
