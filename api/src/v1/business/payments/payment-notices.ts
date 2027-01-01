@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { env } from '../../../core/config/env';
-import { BusinessTransaction, unavailable } from '../../../core/business';
+import {
+  BusinessTransaction,
+  type Tx,
+  unavailable,
+} from '../../../core/business';
 import { payLinkToken } from '../../../core/business/secrets';
 import {
   enqueueOutbox,
+  LedgerRepository,
   LedgerWriter,
   OutboxDispatcher,
   OutboxRegistry,
@@ -28,70 +33,89 @@ export const PAYMENT_INBOX_CODES = [
 export type PaymentInboxCode = (typeof PAYMENT_INBOX_CODES)[number];
 
 type Target = Pick<ReservationMoney, 'storeId' | 'reservationId'>;
+/** トランザクションが確定した後に呼ぶ。端末へ知らせ、積んだものを送り始める */
+export type Announce = () => void;
+const NOTHING: Announce = () => undefined;
+/** 下ろそうとした知らせが、その間にまた要るようになった */
+class StillNeeded extends Error {}
 
-/** #2197 お金のことを客と店に知らせる。送るのはメッセージの担当で、ここは «送るもの» を積むだけ */
+/**
+ * #2197 お金のことを客と店に知らせる。送るのはメッセージの担当で、ここは «送るもの» を積むだけ。
+ *
+ * 【設計】知らせの元になった状態の更新と、同じトランザクションで積む。分けると、間で止まったときに、
+ * 状態だけが進み、知らせを積み直すきっかけが残らない（#2363）。
+ */
 @Injectable()
 export class PaymentNotices {
   constructor(
     private readonly transaction: BusinessTransaction,
+    private readonly ledger: LedgerRepository,
     private readonly writer: LedgerWriter,
     private readonly registry: OutboxRegistry,
     private readonly dispatcher: OutboxDispatcher,
   ) {}
 
-  askToPay(target: Target, paymentId: string): Promise<void> {
+  askToPay(tx: Tx, target: Target, paymentId: string): Promise<Announce> {
     return this.tell(
+      tx,
       'message.payment_request',
       target,
       paymentId,
       'pay_link_needed',
     );
   }
-  askForCard(target: Target, paymentId: string): Promise<void> {
+  askForCard(tx: Tx, target: Target, paymentId: string): Promise<Announce> {
     return this.tell(
+      tx,
       'message.payment_request',
       target,
       paymentId,
       'card_again_needed',
     );
   }
-  feeCharged(fee: PaymentRecord): Promise<void> {
-    return this.tell('message.fee_charged', fee, fee.id, null);
+  feeCharged(tx: Tx, fee: PaymentRecord): Promise<Announce> {
+    return this.tell(tx, 'message.fee_charged', fee, fee.id, null);
   }
 
   /** 受信箱に «人が決めること» を置く。同じことが残っていれば足さない */
   async askStore(
+    tx: Tx,
     { storeId, reservationId }: Target,
     code: PaymentInboxCode,
     details: Record<string, string | number | null> = {},
-  ): Promise<void> {
-    const seq = await this.transaction.run(async (tx) => {
-      const same = await tx.inbox_items.findFirst({
-        where: {
-          store_id: storeId,
-          reservation_id: reservationId,
-          kind: 'payment',
-          status: 'open',
-          payload: { path: ['code'], equals: code },
-        },
-        select: { id: true },
-      });
-      if (same) return null;
-      return this.writer.addInboxItem(tx, storeId, {
+  ): Promise<Announce> {
+    // 調べる前に握る。同時に来たもう 1 つと、同じ知らせを 2 つ置かない
+    await this.ledger.lockStore(tx, storeId);
+    const same = await tx.inbox_items.findFirst({
+      where: {
+        store_id: storeId,
+        reservation_id: reservationId,
         kind: 'payment',
-        reservationId,
-        payload: { code, ...details },
-      });
+        status: 'open',
+        payload: { path: ['code'], equals: code },
+      },
+      select: { id: true },
     });
-    if (seq !== null) this.writer.announce(storeId, seq);
+    if (same) return NOTHING;
+    const seq = await this.writer.addInboxItem(tx, storeId, {
+      kind: 'payment',
+      reservationId,
+      payload: { code, ...details },
+    });
+    return () => this.writer.announce(storeId, seq);
   }
 
-  /** 決まったことの項目を、受信箱から下ろす。店の人が片付けた記録とは分ける（した人 = 決済） */
+  /**
+   * 決まったことの項目を、受信箱から下ろす。店の人が片付けた記録とは分ける（した人 = 決済）。
+   * `settledCodes` は店の行を握った後にもう一度呼ぶ。読んだ後に置かれた知らせは下ろさない
+   */
   async clear(
     target: Target & Pick<ReservationMoney, 'serviceDate'>,
-    codes: readonly PaymentInboxCode[],
+    settledCodes: (tx: Tx) => Promise<readonly PaymentInboxCode[]>,
   ): Promise<void> {
-    const items = await this.transaction.db.inbox_items.findMany({
+    const { db } = this.transaction;
+    const codes = await settledCodes(db);
+    const items = await db.inbox_items.findMany({
       where: {
         store_id: target.storeId,
         reservation_id: target.reservationId,
@@ -101,41 +125,48 @@ export class PaymentNotices {
           payload: { path: ['code'], equals: code },
         })),
       },
-      select: { id: true },
+      select: { id: true, payload: true },
     });
-    for (const { id } of items) {
-      await this.writer.write({
-        storeId: target.storeId,
-        serviceDate: target.serviceDate,
-        mutationId: randomUUID(),
-        command: { type: 'inbox.resolve', id },
-        channel: 'staff',
-        actor: { kind: 'system', job: 'payment' },
-      });
+    for (const { id, payload } of items) {
+      const { code } = payload as { code: PaymentInboxCode };
+      try {
+        await this.writer.write({
+          storeId: target.storeId,
+          serviceDate: target.serviceDate,
+          mutationId: randomUUID(),
+          command: { type: 'inbox.resolve', id },
+          channel: 'staff',
+          actor: { kind: 'system', job: 'payment' },
+          alongside: async (tx) => {
+            if (!(await settledCodes(tx)).includes(code))
+              throw new StillNeeded();
+          },
+        });
+      } catch (error) {
+        if (!(error instanceof StillNeeded)) throw error;
+      }
     }
   }
 
   /** 送る係がまだ無い環境では、店に «リンクを送ってください» と頼む */
   private async tell(
+    tx: Tx,
     topic: string,
     target: Target,
     paymentId: string,
     fallback: PaymentInboxCode | null,
-  ): Promise<void> {
+  ): Promise<Announce> {
     if (!this.registry.findHandler(topic)) {
-      if (fallback) await this.askStore(target, fallback);
-      return;
+      return fallback ? this.askStore(tx, target, fallback) : NOTHING;
     }
-    await this.transaction.run((tx) =>
-      enqueueOutbox(tx, target.storeId, [
-        {
-          topic,
-          payload: { reservationId: target.reservationId, paymentId },
-          coalesceKey: `${topic}:${paymentId}`,
-        },
-      ]),
-    );
-    this.dispatcher.kick();
+    await enqueueOutbox(tx, target.storeId, [
+      {
+        topic,
+        payload: { reservationId: target.reservationId, paymentId },
+        coalesceKey: `${topic}:${paymentId}`,
+      },
+    ]);
+    return () => this.dispatcher.kick();
   }
 }
 

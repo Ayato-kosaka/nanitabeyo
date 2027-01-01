@@ -29,6 +29,7 @@ import {
 import { PaymentGateways } from './gateway/payment-gateways';
 import { toPolicy } from './payment-policies';
 import {
+  MAX_TRIES,
   type PaymentRecord,
   PaymentsStore,
   type ReservationMoney,
@@ -153,13 +154,17 @@ export class GuestPayService {
             // 席が決まってから確定する。決まらなければ、請求の跡を残さずに放せる
             isManualCapture: !isFee,
           });
-    const latest = await this.store.find({ id: payment.id });
-    if (latest && !latest.intentId) {
-      if (!(await this.store.applyIntent(latest, intent))) {
-        throw new GatewayUnavailableError('ROW_BUSY');
+    for (let count = 0; count < MAX_TRIES; count++) {
+      const latest = await this.store.find({ id: payment.id });
+      if (latest?.status === 'cancelled' || latest?.status === 'failed') {
+        // 作っている間に、店が免除した・客が選び直した。払える状態を残さない
+        await gateway.cancel({ ...ref, id: intent.id });
+        throw conflict('PAYMENT_STATE_CHANGED');
       }
+      if (!latest || latest.intentId) return intent;
+      if (await this.settlement.apply(latest, intent)) return intent;
     }
-    return intent;
+    throw new GatewayUnavailableError('ROW_BUSY');
   }
 
   private async agree(

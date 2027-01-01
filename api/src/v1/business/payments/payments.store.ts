@@ -59,9 +59,10 @@ export type PaymentRecord = {
   createdMs: number;
   updatedMs: number;
   lockNo: number;
-  /** キャンセル料の行だけ: 次に試す時刻と、何回試したか */
+  /** キャンセル料の行だけ: 次に試す時刻と、何回試したか、返事を待っている途中か */
   nextAttemptMs: number | null;
   attempts: number;
+  isSending: boolean;
   autoChargeAfterHours: number | null;
 };
 
@@ -91,6 +92,14 @@ export type ReservationMoney = {
   main: PaymentRecord | null;
   fee: PaymentRecord | null;
   terms: CancellationTerms | null;
+};
+
+/** 姿を写したことで変わったこと。連絡が要るかどうかを決める */
+export type AppliedIntent = {
+  /** この更新で «支払い済み» になった */
+  isPaid: boolean;
+  /** 受け付けられた返金が、後から断られた */
+  isRefundRefused: boolean;
 };
 
 type Row = {
@@ -263,6 +272,7 @@ export class PaymentsStore {
             ? charge.next_attempt_at.getTime()
             : null,
         attempts: charge?.attempts ?? 0,
+        isSending: charge?.status === 'sent',
         autoChargeAfterHours:
           row.reservation_policies?.auto_charge_after_hours ?? null,
       };
@@ -339,84 +349,90 @@ export class PaymentsStore {
 
   /**
    * 決済会社の «いまの姿» を行に写す。返金も一緒に写す（店が決済会社の画面で直接返したものも入る）。
-   * 誰かが先に直していたら false。
+   * 誰かが先に直していたら null。呼ぶのは Settlement だけ（結果で要る連絡を、同じトランザクションで積むため）
    */
   async applyIntent(
+    tx: Tx,
     record: PaymentRecord,
     intent: GatewayIntent,
     extra: Prisma.paymentsUpdateManyMutationInput = {},
-  ): Promise<boolean> {
+  ): Promise<AppliedIntent | null> {
     if (intent.paymentId !== null && intent.paymentId !== record.id) {
       throw new Error('PAYMENT_INTENT_MISMATCH');
     }
-    return this.transaction.run(async (tx) => {
-      const isWritten = await this.update(tx, record, {
-        ...(intent.kind === 'setup'
-          ? { provider_setup_id: intent.id }
-          : { provider_payment_id: intent.id }),
-        provider_customer_id: intent.customerId ?? record.customerId,
-        provider_payment_method_id:
-          intent.paymentMethodId ?? record.paymentMethodId,
-        card_brand: intent.card?.brand ?? record.cardBrand,
-        card_last4: intent.card?.last4 ?? record.cardLast4,
-        status: nextStatus(record, intent),
-        captured_minor: intent.capturedMinor,
-        refunded_minor: intent.refundedMinor,
-        ...(intent.feeMinor === null
-          ? {}
-          : { provider_fee_minor: intent.feeMinor }),
-        capture_before:
-          intent.captureBeforeMs === null
-            ? null
-            : new Date(intent.captureBeforeMs),
-        failure_code:
-          record.failureCode === WAIVED ? WAIVED : intent.failureCode,
-        ...extra,
-      });
-      if (!isWritten) return false;
-      for (const refund of intent.refunds) {
-        const known = await tx.refunds.findFirst({
-          where: {
-            payment_id: record.id,
-            OR: [
-              { provider_refund_id: refund.id },
-              ...(refund.refundId ? [{ id: refund.refundId }] : []),
-            ],
-          },
-          select: { id: true, status: true, provider_refund_id: true },
-        });
-        if (known) {
-          // 変わっていない行の時刻は動かさない。断られてからの時間を、次に頼む時の判断に使う
-          const isSame =
-            known.status === refund.status &&
-            known.provider_refund_id === refund.id;
-          if (!isSame) {
-            await tx.refunds.update({
-              where: { id: known.id },
-              data: {
-                provider_refund_id: refund.id,
-                status: refund.status,
-                updated_at: new Date(Date.now()),
-              },
-              select: { id: true },
-            });
-          }
-          continue;
-        }
-        await tx.refunds.create({
-          data: {
-            payment_id: record.id,
-            provider_refund_id: refund.id,
-            amount_minor: refund.amountMinor,
-            status: refund.status,
-            reason: 'external',
-            idempotency_key: `external:${refund.id}`,
-          },
-          select: { id: true },
-        });
-      }
-      return true;
+    const isWritten = await this.update(tx, record, {
+      ...(intent.kind === 'setup'
+        ? { provider_setup_id: intent.id }
+        : { provider_payment_id: intent.id }),
+      provider_customer_id: intent.customerId ?? record.customerId,
+      provider_payment_method_id:
+        intent.paymentMethodId ?? record.paymentMethodId,
+      card_brand: intent.card?.brand ?? record.cardBrand,
+      card_last4: intent.card?.last4 ?? record.cardLast4,
+      status: nextStatus(record, intent),
+      captured_minor: intent.capturedMinor,
+      refunded_minor: intent.refundedMinor,
+      ...(intent.feeMinor === null
+        ? {}
+        : { provider_fee_minor: intent.feeMinor }),
+      capture_before:
+        intent.captureBeforeMs === null
+          ? null
+          : new Date(intent.captureBeforeMs),
+      failure_code: record.failureCode === WAIVED ? WAIVED : intent.failureCode,
+      ...extra,
     });
+    if (!isWritten) return null;
+    let isRefundRefused = false;
+    for (const refund of intent.refunds) {
+      const known = await tx.refunds.findFirst({
+        where: {
+          payment_id: record.id,
+          OR: [
+            { provider_refund_id: refund.id },
+            ...(refund.refundId ? [{ id: refund.refundId }] : []),
+          ],
+        },
+        select: { id: true, status: true, provider_refund_id: true },
+      });
+      if (known) {
+        // 変わっていない行の時刻は動かさない。断られてからの時間を、次に頼む時の判断に使う
+        const isSame =
+          known.status === refund.status &&
+          known.provider_refund_id === refund.id;
+        if (!isSame) {
+          isRefundRefused ||=
+            known.status === 'pending' &&
+            known.provider_refund_id !== null &&
+            refund.status === 'failed';
+          await tx.refunds.update({
+            where: { id: known.id },
+            data: {
+              provider_refund_id: refund.id,
+              status: refund.status,
+              updated_at: new Date(Date.now()),
+            },
+            select: { id: true },
+          });
+        }
+        continue;
+      }
+      await tx.refunds.create({
+        data: {
+          payment_id: record.id,
+          provider_refund_id: refund.id,
+          amount_minor: refund.amountMinor,
+          status: refund.status,
+          reason: 'external',
+          idempotency_key: `external:${refund.id}`,
+        },
+        select: { id: true },
+      });
+    }
+    return {
+      isPaid: record.status !== 'succeeded' && intent.state === 'succeeded',
+      isRefundRefused,
+    };
   }
 
   /**
@@ -475,22 +491,13 @@ export class PaymentsStore {
     return { id, key: nextKey };
   }
 
-  /** 決済会社が受け付けたまま、まだ決まっていない返金 */
-  pendingRefunds(paymentId: string): Promise<{ id: string }[]> {
-    return this.transaction.db.refunds.findMany({
-      where: {
-        payment_id: paymentId,
-        status: 'pending',
-        provider_refund_id: { not: null },
-      },
-      select: { id: true },
-    });
-  }
-
   /** 断られたまま、代わりの返金がまだ通っていないものがあるか */
-  async hasFailedRefund({ payments }: ReservationMoney): Promise<boolean> {
+  async hasFailedRefund(
+    { payments }: ReservationMoney,
+    tx: Tx = this.transaction.db,
+  ): Promise<boolean> {
     for (const { id } of payments) {
-      const last = await this.transaction.db.refunds.findFirst({
+      const last = await tx.refunds.findFirst({
         where: { payment_id: id },
         orderBy: { created_at: 'desc' },
         select: { status: true, provider_refund_id: true },
@@ -512,18 +519,12 @@ export class PaymentsStore {
   /** 呼ぶ前に残す。途中で落ちても、見回りが拾ってやり直せる */
   async noteOperation(
     paymentId: string,
-    kind:
-      | 'create_intent'
-      | 'capture'
-      | 'cancel'
-      | 'charge_fee'
-      | 'refund'
-      | 'detach_card',
+    kind: 'create_intent' | 'capture' | 'cancel' | 'refund' | 'detach_card',
     key: string,
     options: { amountMinor?: number; requestedBy?: string | null } = {},
-  ): Promise<{ attempts: number }> {
+  ): Promise<void> {
     const now = Date.now();
-    const row = await this.transaction.db.operations.upsert({
+    await this.transaction.db.operations.upsert({
       where: { idempotency_key: key },
       create: {
         payment_id: paymentId,
@@ -541,9 +542,53 @@ export class PaymentsStore {
         next_attempt_at: new Date(now + RETRY_AFTER_MS),
         updated_at: new Date(now),
       },
-      select: { attempts: true },
+      select: { id: true },
     });
-    return row;
+  }
+
+  /** これから送る請求。送る前に止まっても、見回りが拾う */
+  async queueCharge(
+    tx: Tx,
+    paymentId: string,
+    key: string,
+    amountMinor: number,
+  ): Promise<void> {
+    await tx.operations.create({
+      data: {
+        payment_id: paymentId,
+        kind: 'charge_fee',
+        idempotency_key: key,
+        amount_minor: amountMinor,
+        next_attempt_at: new Date(Date.now()),
+      },
+      select: { id: true },
+    });
+  }
+
+  /**
+   * 請求を送る番を取り、何回目かを返す。ほかの処理が送っている途中・まだ時刻ではない・もうやめたなら null。
+   * 店の行を握ってから呼ぶ。返事を受け取れなかった請求は、同じ回数（＝同じ鍵）で送り直す
+   */
+  async claimCharge(tx: Tx, key: string): Promise<number | null> {
+    const now = Date.now();
+    const row = await tx.operations.findUnique({
+      where: { idempotency_key: key },
+      select: { status: true, attempts: true, next_attempt_at: true },
+    });
+    const isWaiting = row?.status === 'queued' || row?.status === 'sent';
+    if (!isWaiting || row.next_attempt_at.getTime() > now) return null;
+    const attempts = row.status === 'sent' ? row.attempts : row.attempts + 1;
+    await tx.operations.update({
+      where: { idempotency_key: key },
+      data: {
+        status: 'sent',
+        attempts,
+        next_attempt_at: new Date(now + RETRY_AFTER_MS),
+        updated_at: new Date(now),
+      },
+      select: { id: true },
+    });
+    return attempts;
   }
 
   /** 断られて終わった回数と、最後に断られた時刻 */
@@ -572,8 +617,9 @@ export class PaymentsStore {
       | { status: 'done' }
       | { status: 'failed'; code: string }
       | { status: 'queued'; code: string; nextAttemptMs: number },
+    tx: Tx = this.transaction.db,
   ): Promise<void> {
-    await this.transaction.db.operations.updateMany({
+    await tx.operations.updateMany({
       where: { idempotency_key: key },
       data: {
         status: result.status,
@@ -589,6 +635,8 @@ export class PaymentsStore {
 
 /** 返事が来ないまま落ちたとき、この時間のあとにやり直す */
 export const RETRY_AFTER_MS = 5 * 60_000;
+/** ほかの処理が先に書いていたとき、読み直してやり直す回数 */
+export const MAX_TRIES = 5;
 
 export const toFacts = (
   money: ReservationMoney,

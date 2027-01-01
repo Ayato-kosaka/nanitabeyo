@@ -117,7 +117,7 @@ export class ProviderEvents {
       case 'setup':
       case 'payment': {
         const payment = await this.find(accountId, about);
-        if (payment) await this.settlement.sync(payment.id);
+        if (payment) await this.settlement.sync(payment.id, about.id);
         return;
       }
       case 'dispute': {
@@ -125,7 +125,9 @@ export class ProviderEvents {
           kind: 'payment',
           id: about.intentId,
         });
-        if (payment) await this.noteDispute(payment, about.id);
+        if (payment) {
+          await this.noteDispute(payment, about.id);
+        }
         return;
       }
       default:
@@ -157,11 +159,7 @@ export class ProviderEvents {
       intent.paymentId !== null
         ? await this.store.find({ id: intent.paymentId })
         : null;
-    if (!payment || payment.accountId !== accountId) return null;
-    if (payment.intentId === null) {
-      await this.store.applyIntent(payment, intent);
-    }
-    return payment;
+    return payment?.accountId === accountId ? payment : null;
   }
 
   private async noteDispute(payment: PaymentRecord, id: string): Promise<void> {
@@ -185,20 +183,26 @@ export class ProviderEvents {
       update: { ...columns, updated_at: new Date(Date.now()) },
       select: { id: true },
     });
-    const open = await this.transaction.db.disputes.count({
-      where: {
-        status: { in: OPEN_DISPUTES },
-        payments: { ref_id: payment.reservationId },
-      },
-    });
-    // 予約の状態そのものは動かさない。印だけ
-    await this.settlement.note(payment, { isDisputed: open > 0 });
-    const needsAnswer = dispute.status.endsWith('needs_response');
-    if (needsAnswer) {
-      await this.notices.askStore(payment, 'disputed', {
-        dueMs: dispute.evidenceDueMs,
+    await this.settlement.commit(payment.storeId, async (tx) => {
+      const open = await tx.disputes.count({
+        where: {
+          status: { in: OPEN_DISPUTES },
+          payments: { ref_id: payment.reservationId },
+        },
       });
-    }
+      // 予約の状態そのものは動かさない。印だけ
+      const announces = [
+        await this.settlement.note(tx, payment, { isDisputed: open > 0 }),
+      ];
+      if (dispute.status.endsWith('needs_response')) {
+        announces.push(
+          await this.notices.askStore(tx, payment, 'disputed', {
+            dueMs: dispute.evidenceDueMs,
+          }),
+        );
+      }
+      return announces;
+    });
     // 申し立てで返金になった分も、もとの支払いを取り直せば写る
     await this.settlement.sync(payment.id);
   }

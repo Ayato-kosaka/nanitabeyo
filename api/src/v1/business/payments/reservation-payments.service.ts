@@ -17,6 +17,7 @@ import {
   conflict,
   notFound,
   type StoreContext,
+  type Tx,
   unprocessable,
 } from '../../../core/business';
 import { LedgerRepository } from '../../../core/ledger';
@@ -139,19 +140,18 @@ export class ReservationPayments {
     const fee = await this.settlement.createFee(money, amountMinor, {
       requestedBy: this.userId(),
       reason,
+      alongside: (tx, paymentId) =>
+        this.audit.record(tx, {
+          organizationId: store.organizationId,
+          storeId: store.storeId,
+          action: 'cancellation_fee.charge_requested',
+          targetType: 'reservation',
+          targetId: money.reservationId,
+          detail: { paymentId, amountMinor, dueMinor: due.feeMinor },
+        }),
     });
     // ほかの人が先に押した・もう済んでいる
     if (!fee) throw conflict('PAYMENT_IN_PROGRESS');
-    await this.transaction.run((tx) =>
-      this.audit.record(tx, {
-        organizationId: store.organizationId,
-        storeId: store.storeId,
-        action: 'cancellation_fee.charge_requested',
-        targetType: 'reservation',
-        targetId: money.reservationId,
-        detail: { paymentId: fee.id, amountMinor, dueMinor: due.feeMinor },
-      }),
-    );
     try {
       await this.settlement.chargeFee(fee, money);
     } catch (error) {
@@ -173,42 +173,46 @@ export class ReservationPayments {
     if (money.main?.status !== 'card_saved' || !due || due.feeMinor === 0) {
       throw conflict('PAYMENT_STATE_CHANGED');
     }
-    let { fee } = money;
-    if (fee && ['succeeded', 'processing'].includes(fee.status)) {
-      throw conflict('PAYMENT_IN_PROGRESS');
-    }
-    if (fee && ['cancelled', 'failed'].includes(fee.status)) fee = null;
-    fee ??= await this.settlement.createFee(money, due.feeMinor, {
-      requestedBy: this.userId(),
-      reason,
-    });
-    if (!fee) throw conflict('PAYMENT_IN_PROGRESS');
-    // 客に送ったリンクが生きていると、免除したあとに払えてしまう
-    const open = fee;
-    if (!(await askGateway(() => this.settlement.stopFee(open)))) {
-      throw conflict('PAYMENT_IN_PROGRESS');
-    }
-    await this.transaction.run(async (tx) => {
-      const latest = (await this.store.find({ id: fee.id }, tx))!;
-      const isWritten = await this.store.update(tx, latest, {
-        status: 'cancelled',
-        failure_code: WAIVED,
-        terms_snapshot: {
-          ...(latest.terms as Prisma.InputJsonObject),
-          waived_by: this.userId(),
-          waived_reason: reason,
-        },
-      });
-      if (!isWritten) throw conflict('PAYMENT_IN_PROGRESS');
-      await this.audit.record(tx, {
+    const waiver = { waived_by: this.userId(), waived_reason: reason };
+    const note = (tx: Tx, paymentId: string) =>
+      this.audit.record(tx, {
         organizationId: store.organizationId,
         storeId: store.storeId,
         action: 'cancellation_fee.waived',
         targetType: 'reservation',
         targetId: money.reservationId,
-        detail: { paymentId: fee.id, dueMinor: due.feeMinor },
+        detail: { paymentId, dueMinor: due.feeMinor },
       });
-    });
+    const { fee } = money;
+    if (!fee || ['cancelled', 'failed'].includes(fee.status)) {
+      const waived = await this.settlement.createFee(money, due.feeMinor, {
+        requestedBy: this.userId(),
+        reason,
+        waiver,
+        alongside: note,
+      });
+      if (!waived) throw conflict('PAYMENT_IN_PROGRESS');
+      return;
+    }
+    const result = await askGateway(() =>
+      this.settlement.closeFee(
+        fee,
+        (latest) => ({
+          status: 'cancelled',
+          failure_code: WAIVED,
+          terms_snapshot: {
+            ...(latest.terms as Prisma.InputJsonObject),
+            ...waiver,
+          },
+        }),
+        async (tx) => {
+          await note(tx, fee.id);
+          return [];
+        },
+      ),
+    );
+    // 払われていた・請求の返事を待っている・ほかの処理が終わらせた。免除したことにすると、通った請求が記録に残らない
+    if (result !== 'closed') throw conflict('PAYMENT_IN_PROGRESS');
   }
 
   /** 決まりとは別に、店が選んで返す。同じ id の 2 回目は 1 回目の結果を返す */

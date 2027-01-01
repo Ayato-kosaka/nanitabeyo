@@ -7,7 +7,11 @@ import {
 import { AppLoggerService } from '../../../core/logger/logger.service';
 import { PaymentAccounts } from './payment-accounts';
 import { PaymentNotices } from './payment-notices';
-import { PaymentsStore, toFacts } from './payments.store';
+import {
+  PaymentsStore,
+  type ReservationMoney,
+  toFacts,
+} from './payments.store';
 import { ProviderEvents } from './provider-events.service';
 import {
   dueFee,
@@ -150,12 +154,21 @@ export class PaymentJobs {
         AND NOT EXISTS (SELECT 1 FROM booking.inbox_items i WHERE i.reservation_id = r.id AND i.kind = 'payment'
           AND i.payload ->> 'code' = 'fee_decision')
       LIMIT ${BATCH}`;
-    for (const money of await this.store.loadMany(rows.map((row) => row.id))) {
-      const due = dueFee(toFacts(money, Date.now()));
-      await this.notices.askStore(money, 'fee_decision', {
-        amountMinor: due?.feeMinor ?? 0,
-        currency: money.main?.currency ?? 'JPY',
-        untilMs: money.reservation.startMs + FEE_CLAIM_MS,
+    for (const { storeId, reservationId } of await this.store.loadMany(
+      rows.map((row) => row.id),
+    )) {
+      await this.settlement.commit(storeId, async (tx) => {
+        // 探してから置くまでの間に、店が請求・免除していることがある
+        const money = await this.store.load(reservationId, tx);
+        if (!money || !isUndecided(money)) return null;
+        const due = dueFee(toFacts(money, Date.now()));
+        return [
+          await this.notices.askStore(tx, money, 'fee_decision', {
+            amountMinor: due?.feeMinor ?? 0,
+            currency: money.main?.currency ?? 'JPY',
+            untilMs: money.reservation.startMs + FEE_CLAIM_MS,
+          }),
+        ];
       });
     }
     return rows.length;
@@ -187,3 +200,10 @@ export class PaymentJobs {
     return count;
   }
 }
+
+/** 請求するかどうかを、まだ誰も決めていない */
+const isUndecided = ({ reservation, fee }: ReservationMoney) =>
+  reservation.paymentStatus === 'fee_pending' &&
+  !['pending', 'requires_action', 'processing', 'succeeded'].includes(
+    fee?.status ?? '',
+  );
