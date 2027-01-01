@@ -1,9 +1,17 @@
+import type { StorePage } from "@shared/contracts/stores";
 import type { VoiceSummary } from "@shared/contracts/voices";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { useSettingsQuery } from "../../../features/store-setup/api";
 import { voiceMessages } from "../../../features/voices/messages";
 import { Reports } from "../../../features/voices/Reports";
-import { useVoices, useVoiceSummary, VOICE_FILTERS, type VoiceFilter } from "../../../features/voices/useVoices";
+import {
+	replyVisibilityOf,
+	useVoices,
+	useVoiceSummary,
+	VOICE_FILTERS,
+	type VoiceFilter,
+} from "../../../features/voices/useVoices";
 import { Stars, VoiceRow } from "../../../features/voices/VoiceRow";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
@@ -64,12 +72,24 @@ export default function VoicesScreen() {
 function Voices({ summary }: { summary: VoiceSummary }) {
 	const t = useT(voiceMessages);
 	const [filter, setFilter] = useState<VoiceFilter>("all");
+	const { store } = useStore();
 	const voices = useVoices(filter);
+	// 絞り込みによって結果が変わらないように、絞り込む前の一覧で判断する
+	const all = useVoices("all");
+	const page = useSettingsQuery<StorePage>(store.id, "/page");
+	const visibility = replyVisibilityOf(page.data, all.data?.pages.flatMap(({ items }) => items) ?? []);
 	const rows = voices.data?.pages.flatMap((page) => page.items) ?? [];
 	const isEmpty = summary.reviewCount + summary.postCount === 0;
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="text-note text-ink-3">{t("note")}</p>
+			{summary.canPublish && !isEmpty && visibility !== "shown" && visibility !== "unknown" && (
+				<Notice
+					tone="warn"
+					action={visibility === "page_hidden" && <LinkButton to={`/app/${store.id}/page`}>{t("toPage")}</LinkButton>}>
+					{t(`repliesHidden_${visibility}`)}
+				</Notice>
+			)}
 			{!isEmpty && (
 				<>
 					<dl className="flex flex-wrap gap-x-8 gap-y-2">
@@ -113,7 +133,12 @@ function Voices({ summary }: { summary: VoiceSummary }) {
 				<>
 					<List>
 						{rows.map((voice) => (
-							<VoiceRow key={`${voice.kind}-${voice.id}`} voice={voice} canPublish={summary.canPublish} />
+							<VoiceRow
+								key={`${voice.kind}-${voice.id}`}
+								voice={voice}
+								canPublish={summary.canPublish}
+								visibility={visibility}
+							/>
 						))}
 					</List>
 					{voices.hasNextPage && (

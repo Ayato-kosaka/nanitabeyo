@@ -1,5 +1,5 @@
 import { CONTENT_REPORT_REASON_CODES, type ContentReportReasonCode } from "@shared/api/v1/constants/contentReports";
-import type { Voice } from "@shared/contracts/voices";
+import type { FlagKind } from "@shared/contracts/voices";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { Button, Field, FormStack, RadioList, Sheet, showToast, Textarea } from "../../ui";
@@ -7,7 +7,7 @@ import { flagReasonMessages, voiceMessages } from "./messages";
 import { useVoiceActions } from "./useVoices";
 
 /** 運営への通報。何が起きて、何が起きないかを先に書く */
-export function FlagDialog({ voice, onClose }: { voice: Voice; onClose: () => void }) {
+export function FlagDialog({ target, onClose }: { target: { kind: FlagKind; id: string }; onClose: () => void }) {
 	const t = useT(voiceMessages);
 	const reasonText = useT(flagReasonMessages);
 	const { send, isBusy } = useVoiceActions();
@@ -17,7 +17,7 @@ export function FlagDialog({ voice, onClose }: { voice: Voice; onClose: () => vo
 	const flag = async () => {
 		if (!reason) return setIsMissing(true);
 		const body = { reason, ...(detail.trim() && { detail: detail.trim() }) };
-		if (!(await send("POST", `/voices/${voice.kind}/${voice.id}/flag`, body)).ok) return;
+		if (!(await send("POST", `/voices/${target.kind}/${target.id}/flag`, body)).ok) return;
 		showToast({ message: t("flagSent") });
 		onClose();
 	};

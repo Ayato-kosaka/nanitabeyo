@@ -5,10 +5,11 @@ import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { Badge, Button } from "../../ui";
+import { CommentsSheet } from "./CommentsSheet";
 import { FlagDialog } from "./FlagDialog";
 import { voiceMessages } from "./messages";
 import { ReplySheet } from "./ReplySheet";
-import { useDay } from "./useVoices";
+import { useDay, useIsNear, useVoiceComments, type ReplyVisibility } from "./useVoices";
 
 export function Stars({ rating }: { rating: number }) {
 	const t = useT(voiceMessages);
@@ -28,16 +29,41 @@ export function Stars({ rating }: { rating: number }) {
 	);
 }
 
-/** 口コミ・投稿の 1 件と、店舗の返信。写真・動画の投稿には返信できない */
-export function VoiceRow({ voice, canPublish }: { voice: Voice; canPublish: boolean }) {
+/**
+ * 口コミ・投稿の 1 件と、店舗の返信。写真・動画の投稿には返信できない。
+ *
+ * 【設計】一覧の応答にはコメントの件数が無いため、画面に近づいた口コミのコメントを読み、お客様のコメントがある口コミにだけ
+ * 入口を示す。読み込めなかった場合は、無いとは示さず、開いて確認できる入口を示す。
+ */
+export function VoiceRow({
+	voice,
+	canPublish,
+	visibility,
+}: {
+	voice: Voice;
+	canPublish: boolean;
+	visibility: ReplyVisibility;
+}) {
 	const t = useT(voiceMessages);
 	const day = useDay();
 	const { canPress, isSharedDevice } = useStore();
-	const [open, setOpen] = useState<"reply" | "flag" | null>(null);
+	const [open, setOpen] = useState<"reply" | "flag" | "comments" | null>(null);
 	const canReply = canPress("post:reply");
 	const { reply } = voice;
+	const isReview = voice.kind === "review";
+	const { ref, isNear } = useIsNear<HTMLLIElement>();
+	const comments = useVoiceComments(voice.id, isReview && isNear);
+	const first = comments.data?.pages[0];
+	const count = first?.items.filter((comment) => !comment.isStore).length ?? 0;
+	// 2 ページ目以降を読むまで、全体の件数は分からない
+	const entry =
+		count > 0
+			? t(first?.nextCursor ? "openComments" : "openCommentsN", { n: count })
+			: comments.error && !comments.data
+				? t("openComments")
+				: null;
 	return (
-		<li className="flex flex-col gap-3 py-4">
+		<li ref={ref} className="flex flex-col gap-3 py-4">
 			<div className="flex gap-3">
 				{voice.thumbnailUrl && (
 					<img
@@ -78,14 +104,20 @@ export function VoiceRow({ voice, canPublish }: { voice: Voice; canPublish: bool
 				<div className="rounded-m bg-surface-2 px-3.5 py-3">
 					<p className="flex flex-wrap gap-x-2 text-note text-ink-3">
 						<span className="font-semibold text-ink-2">{t("replyLabel")}</span>
-						<span>{t("replyDate", { date: day(reply.updatedMs) })}</span>
+						<span>{t(reply.isPublished ? "replyDate" : "replyDateHidden", { date: day(reply.updatedMs) })}</span>
 					</p>
 					<p className="max-w-[60ch] text-body [overflow-wrap:anywhere] whitespace-pre-line">{reply.body}</p>
 				</div>
 			)}
+			{entry && (
+				<Button className="w-fit" onClick={() => setOpen("comments")}>
+					{entry}
+				</Button>
+			)}
+			{canReply && canPublish && !isReview && <p className="text-note text-ink-3">{t("noReplyToPost")}</p>}
 			{canReply && (
-				<div className="flex flex-wrap items-center gap-2">
-					{canPublish && voice.kind === "review" && (
+				<div className="flex flex-wrap items-center gap-2 empty:hidden">
+					{canPublish && isReview && (
 						<Button
 							aria-label={`${voice.authorName ?? t("noName")} ${t(reply ? "editReply" : "reply")}`}
 							onClick={() => setOpen("reply")}>
@@ -93,14 +125,26 @@ export function VoiceRow({ voice, canPublish }: { voice: Voice; canPublish: bool
 						</Button>
 					)}
 					{!voice.isFlagged && !isSharedDevice && (
-						<Button variant="quiet" onClick={() => setOpen("flag")}>
+						<Button
+							variant="quiet"
+							className={cx(!(canPublish && isReview) && "-ml-3.5")}
+							onClick={() => setOpen("flag")}>
 							{t("flag")}
 						</Button>
 					)}
 				</div>
 			)}
-			{open === "reply" && <ReplySheet voice={voice} onClose={() => setOpen(null)} />}
-			{open === "flag" && <FlagDialog voice={voice} onClose={() => setOpen(null)} />}
+			{open === "reply" && (
+				<ReplySheet
+					target={{ kind: "review", id: voice.id, authorName: voice.authorName, text: voice.comment, reply }}
+					visibility={visibility}
+					onClose={() => setOpen(null)}
+				/>
+			)}
+			{open === "flag" && <FlagDialog target={voice} onClose={() => setOpen(null)} />}
+			{open === "comments" && (
+				<CommentsSheet voice={voice} visibility={visibility} canPublish={canPublish} onClose={() => setOpen(null)} />
+			)}
 		</li>
 	);
 }
