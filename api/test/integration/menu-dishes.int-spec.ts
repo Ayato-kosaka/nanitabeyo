@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { DishCardMedia } from '@shared/contracts/dishes';
-import type { ItemPosts, ItemsResult } from '@shared/contracts/menus';
+import type {
+  ItemPostCounts,
+  ItemPosts,
+  ItemsResult,
+} from '@shared/contracts/menus';
 import type { StorePage } from '@shared/contracts/stores';
 import type { Tx } from '../../src/core/business';
 import { registerPost } from '../../src/v1/business/content/store-posts';
@@ -183,6 +187,13 @@ const detach = async (shop: Shop, itemId: string, postId: string) => {
   );
   expect(reply.status).toBe(204);
 };
+const countsOf = async (shop: Shop, itemId: string) =>
+  (
+    await shop.store.manager.call<ItemPostCounts>(
+      'get',
+      postOf(shop, itemId, 'counts'),
+    )
+  ).data;
 const stop = (id: string) =>
   api.db.$transaction((tx) => stopStoreMedia(tx, id, { reason: '試験' }));
 const linksOf = (dishMediaId: string) =>
@@ -219,6 +230,94 @@ describe('料理の種類を変える', () => {
         select: { deleted_at: true, added_by_store_id: true },
       }),
     ).toEqual({ deleted_at: null, added_by_store_id: shop.store.storeId });
+  });
+
+  it('変更の前に、残るものと移るものの件数を返す。変更した結果と一致し、退会した利用者と、ほかの料理の分は数えない (#2378)', async () => {
+    const shop = await openShop();
+    const dish = await dishWithPhoto(shop, { name: '鶏' });
+    const other = await newDish(shop.store, { name: 'ほかの鶏' });
+    const photo = await api.db.dish_media.findFirstOrThrow({
+      where: { media_path: dish.photo },
+    });
+    // 移る: 写真、追加した投稿 2 件。このうち «食べたい» に保存されているのは 2 点
+    await save(photo.id);
+    const added = await addPost(shop, 'added', { itemId: dish.id });
+    await save(added);
+    await save(added);
+    await addPost(shop, 'added-2', { itemId: dish.id });
+    // ほかの料理でも使用している投稿は複製するため、保存した側は移らない
+    const shared = await addPost(shop, 'shared', { itemId: dish.id });
+    expect((await attach(shop, other.id, shared)).status).toBe(204);
+    await save(shared);
+    // 残る: お客様の投稿 2 件と、付いているレビュー 1 件
+    const guests = [
+      await addGuestPost(shop, 'guest'),
+      await addGuestPost(shop, 'guest-2'),
+    ];
+    for (const post of guests)
+      expect((await attach(shop, dish.id, post)).status).toBe(204);
+    await save(guests[0]);
+    const unlinked = await addGuestPost(shop, 'unlinked');
+    const review = async (postId: string, isDeletedUser = false) => {
+      const { userId } = await createReader(api);
+      await api.db.dish_reviews.create({
+        data: {
+          dish_id: photo.dish_id,
+          created_dish_media_id: postId,
+          user_id: userId,
+          rating: 5,
+          comment: '感想',
+          original_language_code: 'ja',
+        },
+      });
+      if (isDeletedUser)
+        await api.db.users.update({
+          where: { id: userId },
+          data: { deleted_at: new Date() },
+        });
+    };
+    await review(guests[0]);
+    await review(guests[1], true);
+    await review(unlinked);
+
+    expect(await countsOf(shop, dish.id)).toEqual({
+      guestPosts: 2,
+      reviews: 1,
+      addedPosts: 3,
+      savedMedia: 2,
+    });
+    await change(shop, dish.id, { dishCategoryId: 'Q2' });
+    const rows = await shown(shop.restaurantId);
+    const kept = rows.filter(([kind, , origin]) => kind === 'Q1' && origin);
+    expect(kept.map(([, , origin, key]) => `${origin} ${key}`)).toEqual(
+      expect.arrayContaining(['guest guest', 'guest guest-2']),
+    );
+    expect(
+      rows.filter(([kind, , origin]) => kind === 'Q2' && origin === 'added'),
+    ).toHaveLength(3);
+    for (const [id, moved] of [
+      [photo.id, true],
+      [added, true],
+      [shared, false],
+    ] as const) {
+      const { dish_id } = await api.db.dish_media.findUniqueOrThrow({
+        where: { id },
+      });
+      expect([id, dish_id !== photo.dish_id]).toEqual([id, moved]);
+    }
+    // 種類が未設定の料理では、移すものも残すものも無い
+    await change(shop, dish.id, { isPublished: false, dishCategoryId: null });
+    expect(await countsOf(shop, dish.id)).toEqual({
+      guestPosts: 0,
+      reviews: 0,
+      addedPosts: 0,
+      savedMedia: 0,
+    });
+    const refused = await shop.store.staff.call(
+      'get',
+      postOf(shop, dish.id, 'counts'),
+    );
+    expect(refused.code).toBe('PERMISSION_DENIED');
   });
 
   it('種類を空欄にして保存した後に、別の種類か同じ種類を選んでも、写真と投稿が品目と同じ料理に付く (番号 339・340)', async () => {
@@ -597,6 +696,52 @@ describe('店舗が追加した投稿と、品目の複製', () => {
     expect(data.items).toHaveLength(1);
     await setPageVisibility(api, page, true);
     expect(await listed()).toEqual([1, 1]);
+  });
+
+  it('店舗が追加した投稿を区別して返す。最後の料理から外すと、関連付け直せない。お客様の投稿は関連付け直せる (#2378)', async () => {
+    const shop = await openShop();
+    const dish = await newDish(shop.store, { name: '鶏' });
+    const other = await newDish(shop.store, { name: 'ほかの鶏' });
+    const added = await addPost(shop, 'added', { itemId: dish.id });
+    const guest = await addGuestPost(shop, 'guest');
+    expect((await attach(shop, dish.id, guest)).status).toBe(204);
+    const marks = async (itemId: string) => {
+      const { data } = await shop.store.manager.call<ItemPosts>(
+        'get',
+        shop.store.path(`/menu-items/${itemId}/posts`),
+      );
+      const [linked, candidates] = [data.linked, data.candidates.items].map(
+        (posts) =>
+          new Map(posts.map((post) => [post.id, post.isAddedByStore] as const)),
+      );
+      return { linked, candidates };
+    };
+    const both = new Map([
+      [added, true],
+      [guest, false],
+    ]);
+    expect(await marks(dish.id)).toEqual({
+      linked: both,
+      candidates: new Map(),
+    });
+    expect(await marks(other.id)).toEqual({
+      linked: new Map(),
+      candidates: both,
+    });
+    // ほかの料理に関連付いている間は、外しても関連付け直せる
+    expect((await attach(shop, other.id, added)).status).toBe(204);
+    await detach(shop, dish.id, added);
+    expect((await attach(shop, dish.id, added)).status).toBe(204);
+    await detach(shop, other.id, added);
+    await detach(shop, dish.id, added);
+    await detach(shop, dish.id, guest);
+    const refused = await attach(shop, dish.id, added);
+    expect([refused.status, refused.code]).toEqual([404, 'NOT_FOUND']);
+    expect((await attach(shop, dish.id, guest)).status).toBe(204);
+    expect(await marks(dish.id)).toEqual({
+      linked: new Map([[guest, false]]),
+      candidates: new Map(),
+    });
   });
 
   it('複製は写真と、店舗が付けた投稿を引き継ぐ。投稿者が選択した投稿は引き継がない (番号 330)', async () => {
