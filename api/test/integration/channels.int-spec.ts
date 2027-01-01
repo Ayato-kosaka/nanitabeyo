@@ -643,6 +643,27 @@ describe('店の修正とサイトの変更が重なる', () => {
     ]);
   });
 
+  it('3. 取り消しの間に前の通知が遅れて届いても、店が取り消しを戻すと、サイトの最後の人数になる', async () => {
+    await receive({ version: 1, adults: 2 });
+    await correct({ partySize: 1 });
+    await receive({ version: 3, adults: 2 });
+    await press('cancel');
+    await receive({ version: 2, adults: 1 });
+    expect(await results()).toEqual([
+      'processed',
+      'already_cancelled',
+      'processed',
+    ]);
+    await press('restore');
+    await settle();
+    expect(await find()).toMatchObject({ status: 'confirmed', party_size: 2 });
+    expect(await results()).toEqual([
+      'processed',
+      'older_revision',
+      'processed',
+    ]);
+  });
+
   it('4. 反映の途中に店が別の日へ動かして元に戻しても、反映される', async () => {
     await receive({ version: 1, adults: 2 });
     onNextWrite((write) => async (input) => {

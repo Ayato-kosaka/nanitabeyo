@@ -16,7 +16,7 @@ import {
  * #2366 店の操作とサイトの通知を同時に流し、途中で処理を止めても、台帳が «あるべき姿» になることを確かめる。
  * どの順に重なっても結果が 1 つに決まる筋書きだけを使う。乱数は種を固定し、落ちたときに同じ操作を流し直せる
  */
-const BOOKINGS = 40;
+const BOOKINGS = 48;
 const LANES = 8;
 const DAYS = 20;
 /** 控えた所で止まる割合 */
@@ -102,6 +102,17 @@ const STORIES: readonly ((
       ),
     ]);
     return confirmed(booking, 3);
+  },
+  // 店が直した後に、サイトで変わって元に戻る。その間に、店が取り消して戻す
+  async (booking, random) => {
+    await booking.correct({ partySize: 1 });
+    await Promise.all([
+      booking.press('cancel').then(() => booking.press('restore')),
+      ...shuffled([2, 3], random).map((version) =>
+        booking.notify(version, { adults: version === 2 ? 1 : 2 }),
+      ),
+    ]);
+    return confirmed(booking, 2);
   },
   // 店が取り消した予約は、サイトの変更で生き返らない
   async (booking, random) => {

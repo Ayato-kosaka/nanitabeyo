@@ -381,16 +381,16 @@ export class ChannelInboundService implements OnModuleInit {
           };
     }
     if (status === 'cancelled') {
+      // 店が取り消した予約は、サイトの «まだある» で生き返らせない。取り消しは channel.status で伝わる。
+      // 古い通知も、店が取り消しを戻したら «途中で変わっていた» と数えるので、同じように控える
+      if (target.cancelled_by !== 'media') return HELD;
       if (isOld) return OLDER;
-      // 店が取り消した予約は、サイトの «まだある» で生き返らせない。取り消しは channel.status で伝わる
-      return target.cancelled_by === 'media'
-        ? {
-            command: { type: 'reservation.action', id, action: 'restore' },
-            atMs,
-            booking,
-            isOld,
-          }
-        : HELD;
+      return {
+        command: { type: 'reservation.action', id, action: 'restore' },
+        atMs,
+        booking,
+        isOld,
+      };
     }
     const toNotice = (item: Seen): Notice => ({
       wish: wishOf(item.booking, mapped),
