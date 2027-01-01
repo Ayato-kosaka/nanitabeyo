@@ -200,6 +200,9 @@ export class ProviderEvents {
           ];
           // 毎日の取り直しでは、店が片付けた知らせをもう一度置かない
           const isNews = !isRecheck || known?.status !== dispute.status;
+          if (open === 0) {
+            announces.push(await this.notices.lower(tx, payment, 'disputed'));
+          }
           if (isNews && dispute.status.endsWith('needs_response')) {
             announces.push(
               await this.notices.askStore(tx, payment, 'disputed', {

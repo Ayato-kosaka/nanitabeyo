@@ -2726,6 +2726,21 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       expect(calls).toHaveBeenCalledTimes(2);
     });
 
+    it('決着を記録した直後に、支払いの取り直しだけが失敗しても、知らせを受信箱に残さない', async () => {
+      const { booking, turn, send, shown } = await disputed();
+      await send();
+      expect(await openInbox(booking.id)).toEqual(['disputed']);
+      await turn('won');
+      const reads = jest
+        .spyOn(api.get(PaymentGateways).fake, 'retrieve')
+        .mockRejectedValueOnce(new GatewayUnavailableError('test'));
+      travelTo(Date.now() + 25 * HOUR);
+      await api.get(PaymentJobs).hourly();
+      expect(reads).toHaveBeenCalled();
+      expect(await shown()).toEqual(WON);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
     it('取り直しに失敗した申し立てが、後の申し立ての取り直しを止めない', async () => {
       const [broken, ours] = [await disputed(), await disputed()];
       await broken.send();

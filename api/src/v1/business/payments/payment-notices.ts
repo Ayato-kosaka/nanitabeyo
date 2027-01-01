@@ -105,6 +105,35 @@ export class PaymentNotices {
     return () => this.writer.announce(storeId, seq);
   }
 
+  /** 状態の更新と同じトランザクションで下ろす。更新の後に止まっても、下ろすきっかけを失わない */
+  async lower(
+    tx: Tx,
+    { storeId, reservationId }: Target,
+    code: PaymentInboxCode,
+  ): Promise<Announce> {
+    await this.ledger.lockStore(tx, storeId);
+    const items = await tx.inbox_items.findMany({
+      where: {
+        store_id: storeId,
+        reservation_id: reservationId,
+        kind: 'payment',
+        status: 'open',
+        payload: { path: ['code'], equals: code },
+      },
+      select: { id: true },
+    });
+    let seq: number | null = null;
+    for (const { id } of items) {
+      seq = await this.writer.changeInboxItem(tx, storeId, id, () => ({
+        status: 'done',
+        handledMs: Date.now(),
+      }));
+    }
+    return () => {
+      if (seq !== null) this.writer.announce(storeId, seq);
+    };
+  }
+
   /**
    * 決まったことの項目を、受信箱から下ろす。店の人が片付けた記録とは分ける（した人 = 決済）。
    * `settledCodes` は店の行を握った後にもう一度呼ぶ。読んだ後に置かれた知らせは下ろさない
