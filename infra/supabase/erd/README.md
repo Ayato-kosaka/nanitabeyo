@@ -32,7 +32,7 @@ pnpm db:erd --base <コミット> --head <コミット>   # 2 つの時点の差
 
 ## 領域の一覧
 
-- [予約台帳](#領域-予約台帳)（43 表）: 予約の受付、配席、顧客、通知、外部サイトとの連携
+- [予約台帳](#領域-予約台帳)（44 表）: 予約の受付、配席、顧客、通知、外部サイトとの連携
 - [応援と報酬](#領域-応援と報酬)（17 表）: 投稿の募集、投稿者への報酬、振込、クーポン、効果の集計
 - [事業者・店舗・権限](#領域-事業者店舗権限)（40 表）: 契約の主体、店舗、従業員、ログイン、権限、監査の記録
 - [メニュー・店舗ページ](#領域-メニュー店舗ページ)（18 表）: 一般向けアプリに表示する料理・写真・店舗の情報
@@ -475,6 +475,15 @@ erDiagram
     jsonb payload "処理の内容"
     text status "処理の状態"
   }
+  booking_outbound_updates["外部サイトへの送信記録（booking.outbound_updates）"] {
+    bigint id PK "送信記録 ID"
+    uuid connection_id FK "接続 ID"
+    text external_id "外部の予約番号"
+    integer version "予約の版"
+    timestamptz start_at "来店日時"
+    integer party_size "人数"
+    timestamptz sent_at "送信の開始日時"
+  }
   booking_connection_keys["接続の API キー（booking.connection_keys）"] {
     uuid api_key_id PK, FK "API キー ID"
     uuid connection_id FK "接続 ID"
@@ -503,6 +512,7 @@ erDiagram
   booking_channel_connections ||--o{ booking_channel_mappings : "接続 ID"
   booking_channel_connections ||--o{ booking_inbound_events : "接続 ID"
   booking_channel_connections |o--o{ booking_outbox : "接続 ID"
+  booking_channel_connections ||--o{ booking_outbound_updates : "接続 ID"
   business_api_keys ||--o| booking_connection_keys : "API キー ID"
   booking_channel_connections ||--o{ booking_connection_keys : "接続 ID"
   business_api_keys ||--o{ booking_embed_launches : "API キー ID"

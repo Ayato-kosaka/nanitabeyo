@@ -492,6 +492,22 @@
 			"sent_at": { "name": "送信日時" }
 		}
 	},
+	"outbound_updates": {
+		"name": "外部サイトへの送信記録",
+		"description": "外部の予約サイトへ送信した、店舗による予約の変更 1 回分の内容",
+		"reason": "サイトからの通知のうち、お客様がサイトで変更した項目だけを台帳に反映するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "送信記録 ID" },
+			"connection_id": { "name": "接続 ID" },
+			"external_id": { "name": "外部の予約番号" },
+			"version": { "name": "予約の版", "note": "送信した時点の予約の変更番号" },
+			"start_at": { "name": "来店日時", "note": "送信した内容" },
+			"party_size": { "name": "人数", "note": "送信した内容" },
+			"sent_at": { "name": "送信の開始日時" },
+			"delivered_at": { "name": "到達日時", "note": "空欄は、送信中、または到達したかどうかが不明" }
+		}
+	},
 	"partner_apps": {
 		"name": "連携先サービス",
 		"description": "連携する外部サービス 1 社分の共通設定",
