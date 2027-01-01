@@ -39,11 +39,8 @@ describe("お客様への表示の価格", () => {
 		]);
 		expect(texts({ servingSlots: ["lunch"] })).toEqual([expect.stringContaining("580")]);
 		expect(texts({ servingSlots: ["dinner"] })).toEqual([expect.stringContaining("680")]);
-		// ディナーの価格を消した直後も、入力済みのランチの価格を表示し、ディナーの価格が無いことを示す
-		expect(texts({ priceAmount: null })).toEqual([
-			expect.stringMatching(/^previewLunch:.*580/),
-			"previewDinner:noPrice:",
-		]);
+		// ディナーの価格を消した直後も、入力済みのランチの価格を表示する。入力していない価格は表示しない
+		expect(texts({ priceAmount: null })).toEqual([expect.stringMatching(/^previewLunch:.*580/)]);
 		// ランチだけに提供する料理では、ディナーの価格が無くても、入力した価格を表示する
 		expect(texts({ priceAmount: null, servingSlots: ["lunch"] })).toEqual([expect.stringContaining("580")]);
 	});

@@ -43,13 +43,13 @@ export function guestDishOf(
 
 /**
  * お客様に表示する価格。ランチとディナーで異なる料理は、両方を並べる。
- * ディナーの価格が無い状態は入力の途中だけで、保存できない（lacksDinnerPrice）。入力済みのランチの価格は表示する
+ * ディナーの価格が無い状態は入力の途中だけで、保存できない（lacksDinnerPrice）。入力していない価格は表示しない
  */
 export const priceTexts = (price: GuestPrice, t: T): string[] =>
 	price.lunch
 		? [
 				t("previewLunch", { price: priceText({ ...price, ...price.lunch }, t) }),
-				t("previewDinner", { price: price.amount === null && !price.note ? t("noPrice") : priceText(price, t) }),
+				...(price.amount === null && !price.note ? [] : [t("previewDinner", { price: priceText(price, t) })]),
 			]
 		: [priceText(price, t)];
 /** 1 枚の中の価格。金額が無ければ補足（時価など）、それも無ければ店舗への確認を案内する */

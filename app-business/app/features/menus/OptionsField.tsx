@@ -76,6 +76,7 @@ export function OptionsField({
 								/>
 								<AmountInput
 									aria-label={nameOf(t("optionDelta"))}
+									kind="amount"
 									unit={t("yen")}
 									className="w-32"
 									value={row.priceDelta === null ? null : Math.abs(row.priceDelta)}

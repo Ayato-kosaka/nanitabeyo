@@ -91,9 +91,7 @@ export function GuestPreview({
 				{media.length === 0 && <p className="text-note text-ink-3">{t("previewNoMedia")}</p>}
 				<div className="flex items-start gap-4">
 					<figure className="flex w-[34%] max-w-36 shrink-0 flex-col gap-1.5">
-						<figcaption className="text-sub font-semibold text-ink-3">
-							{t(media.length > 0 ? "previewList" : "previewPriceList")}
-						</figcaption>
+						<figcaption className="text-sub font-semibold text-ink-3">{t("previewList")}</figcaption>
 						{media.length > 0 ? (
 							<Card dish={dish} media={media} />
 						) : (

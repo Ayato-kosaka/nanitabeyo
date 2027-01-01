@@ -92,6 +92,7 @@ export function PriceChangeDialog({
 				</Field>
 				<Field label={t(isRate ? "rate" : "amount")}>
 					<AmountInput
+						kind={isRate ? "rate" : how === "set" ? "price" : "amount"}
 						unit={isRate ? "%" : common("yen")}
 						max={isRate ? 100 : undefined}
 						value={value}

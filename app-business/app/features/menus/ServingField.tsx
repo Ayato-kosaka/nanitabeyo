@@ -1,6 +1,6 @@
 import { guestPrice, type TaxToday } from "@shared/domain/menu";
 import { Minus, Plus } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { Button, ChipGroup, Field, Input } from "../../ui";
@@ -66,14 +66,13 @@ export function ServingField({
 					{t(choice === "all" && lunch !== null && !isLeft ? "serveHint_allPrices" : `serveHint_${choice}`)}
 				</p>
 			</div>
-			<div className="flex flex-wrap items-end gap-3">
+			<div className="flex flex-wrap items-start gap-3">
 				{hasLunchField && (
 					<Field label={t("priceLunch")} className={priceField}>
 						<AmountInput
 							unit={t("yen")}
 							value={lunch}
 							autoFocus={isAdding && lunch === null}
-							placeholder={amount?.toLocaleString("ja-JP")}
 							onChange={(lunchPriceAmount) => onChange({ lunchPriceAmount })}
 						/>
 					</Field>
@@ -89,16 +88,39 @@ export function ServingField({
 						/>
 					</Field>
 				)}
+				{/* 税の区分は両方の価格に適用するため、ランチの価格だけの操作より先に、価格の欄の隣（狭い幅では直下）に置く */}
+				<BesideField className={cx(hasLunchField && "@max-[480px]:hidden")}>
+					<ChipGroup
+						label={t("priceTax")}
+						options={[
+							{ value: "in", label: t("taxIncluded") },
+							{ value: "out", label: t("taxExcluded") },
+						]}
+						value={draft.priceIncludesTax ? "in" : "out"}
+						onChange={(value) => onChange({ priceIncludesTax: value === "in" })}
+					/>
+				</BesideField>
+				{isBoth && !isLeft && !hasLunchField && (
+					<BesideField className="@max-[560px]:hidden">
+						<Button
+							variant="quiet"
+							icon={<Plus aria-hidden className="size-4" />}
+							className={LUNCH_BUTTON}
+							onClick={() => {
+								setIsAdding(true);
+								onChange({ hasLunchPrice: true });
+							}}>
+							{t("priceLunchAdd")}
+						</Button>
+					</BesideField>
+				)}
 				{isInvalid && (
-					<p
-						id={errorId}
-						className="basis-full text-note font-semibold text-danger @min-[480px]:order-1 @max-[480px]:-mt-1.5">
+					<p id={errorId} className="basis-full text-note font-semibold text-danger">
 						{error}
 					</p>
 				)}
-				{/* 税の区分は両方の価格に適用するため、ランチの価格だけの操作とは行を分ける */}
 				{hasLunchField && (
-					<div className="-my-2 basis-full @min-[480px]:order-1">
+					<div className="-my-2 basis-full">
 						<Button
 							variant="quiet"
 							icon={<Minus aria-hidden className="size-4" />}
@@ -108,28 +130,7 @@ export function ServingField({
 						</Button>
 					</div>
 				)}
-				<ChipGroup
-					label={t("priceTax")}
-					options={[
-						{ value: "in", label: t("taxIncluded") },
-						{ value: "out", label: t("taxExcluded") },
-					]}
-					value={draft.priceIncludesTax ? "in" : "out"}
-					onChange={(value) => onChange({ priceIncludesTax: value === "in" })}
-				/>
-				{isBoth && !isLeft && !hasLunchField && (
-					<Button
-						variant="quiet"
-						icon={<Plus aria-hidden className="size-4" />}
-						className={LUNCH_BUTTON}
-						onClick={() => {
-							setIsAdding(true);
-							onChange({ hasLunchPrice: true });
-						}}>
-						{t("priceLunchAdd")}
-					</Button>
-				)}
-				<div className="order-1 -mt-1 flex basis-full flex-col gap-2 text-note text-ink-3 empty:hidden">
+				<div className="-mt-1 flex basis-full flex-col gap-2 text-note text-ink-3 empty:hidden">
 					{!isInvalid && hasLunchField && lunch === null && <p>{t("priceLunchHint")}</p>}
 					{lunchCheck && (
 						<LunchQuestion
@@ -148,7 +149,7 @@ export function ServingField({
 						</p>
 					)}
 				</div>
-				<Field label={t("priceNote")} className="order-2 mt-2 basis-full">
+				<Field label={t("priceNote")} className="mt-2 basis-full">
 					<Input
 						value={draft.priceNote}
 						maxLength={50}
@@ -161,6 +162,16 @@ export function ServingField({
 		</section>
 	);
 }
+
+/** 入力欄の隣に置く操作。欄の名前と同じ高さを空け、欄の下に文が出ても、操作の位置を変えない。className は、空けた行に付ける */
+const BesideField = ({ className, children }: { className?: string; children: ReactNode }) => (
+	<div className="flex flex-col gap-1.5">
+		<span aria-hidden className={cx("text-body", className)}>
+			&nbsp;
+		</span>
+		{children}
+	</div>
+);
 
 /** ランチの価格の確認。確認が必要な理由と、選択した結果の価格を示す */
 function LunchQuestion({
@@ -196,7 +207,7 @@ function LunchQuestion({
 			<p
 				role={hasError ? "alert" : undefined}
 				className={cx("text-body font-bold", hasError ? "text-danger" : "text-ink")}>
-				{t("lunchQuestion")}
+				{t(hasError ? "needLunchPrice" : "lunchQuestion")}
 			</p>
 			<p id={bodyId} className="text-note text-ink-2">
 				{t(check === "left" ? "lunchLeftBody" : "lunchZeroBody", { lunch })}

@@ -148,6 +148,7 @@ export function CouponSheet({
 							{draft.benefitKind === "amount_off" && (
 								<Field label={t("amountOff")} isRequired error={errorOf("benefit_required")}>
 									<AmountInput
+										kind="amount"
 										unit={t("yen")}
 										className="w-44"
 										value={draft.benefitMinor}
@@ -158,6 +159,7 @@ export function CouponSheet({
 							{draft.benefitKind === "percent_off" && (
 								<Field label={t("percentOff")} isRequired error={errorOf("percent_out_of_range")}>
 									<AmountInput
+										kind="rate"
 										unit={t("percentUnit")}
 										className="w-44"
 										max={100}
@@ -180,6 +182,7 @@ export function CouponSheet({
 								{draft.minSpendMinor !== 0 && (
 									<Field label={<span className="sr-only">{t("minSpend")}</span>} error={errorOf("min_spend_invalid")}>
 										<AmountInput
+											kind="amount"
 											unit={t("yen")}
 											className="w-44"
 											value={draft.minSpendMinor}

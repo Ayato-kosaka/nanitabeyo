@@ -186,6 +186,7 @@ export function CampaignForm({
 								: null
 						}>
 						<AmountInput
+							kind="amount"
 							unit={list.currency === "JPY" ? "円" : list.currency}
 							className="w-44"
 							value={draft.budgetMinor}

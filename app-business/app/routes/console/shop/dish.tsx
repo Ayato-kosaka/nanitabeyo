@@ -189,7 +189,10 @@ function DishForm({
 		const problem = hasTried ? problems[field] : undefined;
 		// 送信中は誤りではないため、画面下のバーで完了を待つ
 		if (!problem || problem === "mediaSending") return null;
-		return t(problem === "mediaFailed" ? "needMediaFailed" : problem === "needLunchCheck" ? "lunchQuestion" : problem);
+		if (problem === "mediaFailed") return t("needMediaFailed");
+		if (problem === "needLunchCheck") return t("needLunchPrice");
+		// 登録前の料理は、複製できない
+		return t(problem === "needPrice" && !item ? "needPriceNew" : problem);
 	};
 	const fields = changedFields(before, draft);
 	const isSendingMedia = draft.media.some(isSending);
