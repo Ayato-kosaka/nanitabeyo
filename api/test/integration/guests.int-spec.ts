@@ -487,6 +487,42 @@ describe('結び付けの途中で、店が予約と顧客を直す', () => {
     expect((await detail(chosen.id)).data.allergies).toEqual(['えび']);
   });
 
+  it('やり直しても書けなかったときは、何が起きたかが分かる名前を送信の記録に残す', async () => {
+    const command = store.newReservation({ details: CALLER });
+    const writer = api.get(LedgerWriter);
+    const write = writer.write.bind(writer);
+    let memo = 0;
+    // 自動の処理が書き込む直前に、毎回、店が予約のメモを直す
+    const spy = jest
+      .spyOn(writer, 'write')
+      .mockImplementation(async (input) => {
+        const { actor } = input;
+        if (actor?.kind === 'system' && actor.job === 'guest_link') {
+          memo += 1;
+          await choose(command.id, { staffNote: `メモ ${memo}` });
+        }
+        return write(input);
+      });
+    await save(command);
+    await settle();
+    const failed = await api.db.outbox.findFirstOrThrow({
+      where: { store_id: store.storeId, topic: 'guest.link' },
+      orderBy: { id: 'desc' },
+    });
+    expect(failed).toMatchObject({
+      status: 'pending',
+      last_error: 'GuestLinkChanged',
+    });
+    // 店が直し終えれば、送信待ちの列のやり直しで結び付く
+    spy.mockRestore();
+    await api.db.outbox.update({
+      where: { id: failed.id },
+      data: { next_attempt_at: new Date() },
+    });
+    await settle();
+    expect(await guestOf(command.id)).not.toBeNull();
+  });
+
   it.each([
     ['画面と同じ形の', true],
     ['直す前の値を送らない', false],

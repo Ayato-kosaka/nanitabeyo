@@ -36,8 +36,10 @@ const WATCHED = [
 const PRACTICE_BUDGET_MS = 2 * 60_000;
 /** 読んでから書くまでに店が触った、を何回までやり直すか。残りは送信待ちの列がやり直す */
 const MAX_TRIES = 3;
-/** 読んでから書くまでに、予約か、同じ連絡先の顧客が変わった */
-class Changed extends Error {}
+/** 読んでから書くまでに、予約か、同じ連絡先の顧客が変わった。送信の記録には名前だけが残る */
+class Changed extends Error {
+  override readonly name = 'GuestLinkChanged';
+}
 
 /**
  * #2194 予約と顧客を結び付け、来店の回数を数える。
