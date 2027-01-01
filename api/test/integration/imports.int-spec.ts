@@ -431,6 +431,241 @@ describe('予約の取り込み', () => {
   });
 });
 
+// #2393 確認の画面を見て実行した後、行を書き込むまでの間に、店舗が同じ予約を保存する
+describe('取り込みの実行中に、店舗が予約を変更する', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const HEAD =
+    '予約番号,予約日,時間,人数,お名前,電話番号,メモ,ご要望,テーブル,状況';
+  const DAYS = { future_reservations: DATE, past_reservations: '2026-03-01' };
+  type Kind = keyof typeof DAYS;
+  const fileOf = (kind: Kind, ...rows: string[]) =>
+    csv(HEAD, ...rows.map((row) => row.replace('DAY', DAYS[kind])));
+  const FIRST = [
+    'E-1,DAY,18:00,2,青木 花,090-6666-0001,窓側,,T1,',
+    'E-2,DAY,18:00,2,石田 進,090-6666-0002,,,T2,',
+  ];
+  const importOnce = async (store: TestStore, kind: Kind, rows: string[]) => {
+    const planned = await preview(store, kind, fileOf(kind, ...rows));
+    const job = await run(store, planned.id, planned.data.planKey);
+    expect(job).toMatchObject({ status: 'done', failures: [] });
+    return planned.id;
+  };
+  /** 行を書き込む直前に、1 回だけ `work` を行う */
+  const importWhile = async (
+    store: TestStore,
+    kind: Kind,
+    rows: string[],
+    work: () => Promise<unknown>,
+  ) => {
+    const planned = await preview(store, kind, fileOf(kind, ...rows));
+    expect(planned.data.summary).toMatchObject({ keptFields: 0 });
+    const runner = api.get(ImportRunner) as unknown as {
+      step: (jobId: string, attempt: number) => Promise<void>;
+    };
+    const step = runner.step.bind(runner);
+    const spy = jest
+      .spyOn(runner, 'step')
+      .mockImplementationOnce(async (...args) => {
+        await work();
+        return step(...args);
+      });
+    const job = await run(store, planned.id, planned.data.planKey);
+    expect(spy).toHaveBeenCalled();
+    return job;
+  };
+  const bookingOf = (store: TestStore, externalId: string) =>
+    api.db.reservations.findFirstOrThrow({
+      where: { store_id: store.storeId, external_id: externalId },
+      include: { reservation_tables: true, guests: true },
+    });
+  const save = async (
+    store: TestStore,
+    kind: Kind,
+    command: Parameters<TestStore['mutation']>[0],
+  ) => {
+    const reply = await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(command, { serviceDate: DAYS[kind] }),
+    );
+    expect(reply.data.results[0].reason).toBeNull();
+  };
+
+  it.each(['future_reservations', 'past_reservations'] as const)(
+    '%s: 店舗が変更した項目と顧客はそのまま残し、ほかの項目だけを更新して、更新しなかった項目を結果で返す',
+    async (kind) => {
+      const store = await openStore();
+      await importOnce(store, kind, FIRST);
+      const chosen = await api.db.guests.create({
+        data: {
+          organization_id: store.organizationId,
+          name: '江口 実',
+          phone_e164: '+819066660009',
+        },
+      });
+      const { id } = await bookingOf(store, 'E-1');
+      const other = await bookingOf(store, 'E-2');
+      const job = await importWhile(
+        store,
+        kind,
+        [
+          'E-1,DAY,18:00,4,青木 花子,090-6666-0011,個室,アレルギーの相談,T1,',
+          'E-2,DAY,18:00,3,石田 進,090-6666-0002,,,T2,',
+        ],
+        async () => {
+          await save(store, kind, {
+            type: 'reservation.update',
+            id,
+            changes: { staffNote: '席の希望を確認済み', guestId: chosen.id },
+          });
+        },
+      );
+      expect(job).toMatchObject({ status: 'done', failures: [] });
+      const row = await bookingOf(store, 'E-1');
+      expect(row).toMatchObject({
+        party_size: 4,
+        guest_id: chosen.id,
+        guest_name: '青木 花子',
+        guest_phone_e164: '+819066660011',
+        staff_note: '席の希望を確認済み',
+        guest_request: 'アレルギーの相談',
+      });
+      expect(await bookingOf(store, 'E-2')).toMatchObject({
+        party_size: 3,
+        guest_id: other.guest_id,
+      });
+      expect(job).toMatchObject({
+        keptRows: 1,
+        kept: [
+          {
+            rowNo: 2,
+            guestName: '青木 花子',
+            serviceDate: DAYS[kind],
+            startMs: row.start_at.getTime(),
+            fields: ['staffNote', 'guestId'],
+          },
+        ],
+      });
+      // 結び付けなかった顧客を、予約の無いまま一覧に残さない
+      expect((await guestsOf(store)).map(({ name }) => name)).toEqual([
+        '江口 実',
+        '石田 進',
+        '青木 花',
+      ]);
+    },
+  );
+
+  it.each(['future_reservations', 'past_reservations'] as const)(
+    '%s: 日時を店舗が変更した予約は、日時を元に戻さない。名前か電話番号の片方を変更した予約は、両方と顧客を残す',
+    async (kind) => {
+      const store = await openStore();
+      await importOnce(store, kind, FIRST);
+      const moved = await bookingOf(store, 'E-1');
+      const renamed = await bookingOf(store, 'E-2');
+      const job = await importWhile(
+        store,
+        kind,
+        [
+          'E-1,DAY,20:00,2,青木 花,090-6666-0001,個室,,T1,',
+          'E-2,DAY,18:00,2,石田 進,090-6666-0012,入口の近く,,T2,',
+        ],
+        async () => {
+          await api.db.$executeRaw`
+            UPDATE booking.reservations SET start_at = start_at - interval '30 minutes', end_at = end_at - interval '30 minutes'
+            WHERE id = ${moved.id}::uuid`;
+          await save(store, kind, {
+            type: 'reservation.update',
+            id: renamed.id,
+            changes: { guestPhoneE164: '+819066660022' },
+          });
+        },
+      );
+      expect(job).toMatchObject({ status: 'done', failures: [] });
+      const after = await bookingOf(store, 'E-1');
+      expect(after.start_at.getTime()).toBe(
+        moved.start_at.getTime() - 30 * 60_000,
+      );
+      expect(after.staff_note).toBe('個室');
+      expect(await bookingOf(store, 'E-2')).toMatchObject({
+        guest_phone_e164: '+819066660022',
+        staff_note: '入口の近く',
+      });
+      expect(job.keptRows).toBe(2);
+      expect(job.kept.map(({ rowNo, fields }) => [rowNo, fields])).toEqual([
+        [2, ['startMinute', 'startMs']],
+        [3, ['guestPhoneE164']],
+      ]);
+    },
+  );
+
+  it('店舗が移動した卓と、来店を登録した予約は、ファイルの卓・キャンセルで上書きしない', async () => {
+    const kind = 'future_reservations';
+    const store = await openStore();
+    const [late, early] = [FIRST[0].replace('18:00', '20:30'), FIRST[1]];
+    await importOnce(store, kind, [late, early]);
+    const [seated, moved] = [
+      await bookingOf(store, 'E-1'),
+      await bookingOf(store, 'E-2'),
+    ];
+    const counter = store.tableIds[2];
+    const job = await importWhile(
+      store,
+      kind,
+      [`${late}キャンセル`, early.replace('T2', 'T1')],
+      async () => {
+        // 来店の登録は当日にだけできる。登録した後の状態だけを作る
+        await api.db.reservations.update({
+          where: { id: seated.id },
+          data: { status: 'seated', seated_at: new Date() },
+        });
+        await save(store, kind, {
+          type: 'seating.assign',
+          reservationId: moved.id,
+          tableIds: [counter],
+        });
+      },
+    );
+    expect(job).toMatchObject({ status: 'done', failures: [] });
+    expect((await bookingOf(store, 'E-1')).status).toBe('seated');
+    expect(
+      (await bookingOf(store, 'E-2')).reservation_tables.map(
+        (line) => line.table_id,
+      ),
+    ).toEqual([counter]);
+    expect(job.kept.map(({ rowNo, fields }) => [rowNo, fields])).toEqual([
+      [2, ['status']],
+      [3, ['tableIds']],
+    ]);
+  });
+
+  it('更新しなかった項目は、取り消しても店舗の変更のまま残る', async () => {
+    const kind = 'future_reservations';
+    const store = await openStore();
+    await importOnce(store, kind, FIRST);
+    const { id } = await bookingOf(store, 'E-1');
+    const job = await importWhile(
+      store,
+      kind,
+      ['E-1,DAY,18:00,4,青木 花,090-6666-0001,個室,,T1,', FIRST[1]],
+      () =>
+        save(store, kind, {
+          type: 'reservation.update',
+          id,
+          changes: { partySize: 3 },
+        }),
+    );
+    expect(await bookingOf(store, 'E-1')).toMatchObject({
+      party_size: 3,
+      staff_note: '個室',
+    });
+    await revert(store, job.id);
+    expect(await bookingOf(store, 'E-1')).toMatchObject({
+      party_size: 3,
+      staff_note: '窓側',
+    });
+  });
+});
+
 // #2364 途中で止まった取り込みは、残りだけをやり直す。やり直しで «登録し終えた» と取り違えると、予約が失われる
 describe('取り込みの途中で失敗する', () => {
   afterEach(() => jest.restoreAllMocks());

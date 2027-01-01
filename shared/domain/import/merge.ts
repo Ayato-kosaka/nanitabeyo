@@ -79,6 +79,28 @@ export function threeWay<R extends object>(rules: FieldRules<R>, base: R, curren
 	return { patch, before, kept };
 }
 
+/**
+ * #2393 確認の画面に表示した後に DB の値が変わった項目を、変更から外す。組の項目は、`threeWay` と同じく一緒に外す。
+ * 外した項目の名前は `edited` に入る
+ */
+export function withoutEdited<R extends object>(
+	rules: FieldRules<R>,
+	{ patch, before }: Pick<FieldChanges<R>, "patch" | "before">,
+	now: R,
+	isSame: (field: keyof R & string, now: unknown, before: unknown) => boolean = (_field, a, b) => isSameValue(a, b),
+): Pick<FieldChanges<R>, "patch" | "before"> & { edited: readonly (keyof R & string)[] } {
+	const fields = Object.keys(patch) as (keyof R & string)[];
+	const changed = new Set(fields.filter((field) => !isSame(field, now[field], before[field])));
+	const groups = new Set([...changed].flatMap((field) => rules[field]?.group ?? []));
+	const edited = fields.filter((field) => changed.has(field) || groups.has(rules[field]?.group ?? ""));
+	const isLeft = ([field]: [string, unknown]) => !edited.includes(field as keyof R & string);
+	return {
+		patch: Object.fromEntries(Object.entries(patch).filter(isLeft)) as Partial<R>,
+		before: Object.fromEntries(Object.entries(before).filter(isLeft)) as Partial<R>,
+		edited,
+	};
+}
+
 /** «読めなかった» の印から、項目 ← 列 をたどるための表 */
 export type FieldColumns<R> = Readonly<Partial<Record<keyof R & string, readonly string[]>>>;
 /** 読めなかったときに、空ではなく «ありそうな値» を入れている項目 */

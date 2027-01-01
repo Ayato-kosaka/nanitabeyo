@@ -1,11 +1,20 @@
-import type {
-  ExistingReservation,
-  ImportedReservation,
+import {
+  type ExistingReservation,
+  type ImportedReservation,
+  withoutEditedReservation,
 } from '@shared/domain/import';
 import { toInstant } from '@shared/domain/serviceDate';
 import { cutText } from '@shared/domain/storableText';
 import type { Tx } from '../../../../core/business';
-import { type ImportStore, isoDate } from './import-rows';
+import type { LedgerRepository } from '../../../../core/ledger';
+import {
+  type Applied,
+  guestIdOf,
+  type ImportStore,
+  isoDate,
+  type RunningJob,
+  type WriteAction,
+} from './import-rows';
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -56,6 +65,7 @@ export async function readReservations(
       id: row.id,
       source: row.source,
       code: row.code,
+      guestId: row.guest_id,
       externalId: row.external_id ?? '',
       serviceDate,
       startMinute: Math.round((startMs - midnightOf(serviceDate)) / MINUTE),
@@ -86,6 +96,59 @@ export async function readReservations(
       receivedAtMs: row.created_at.getTime(),
     };
   });
+}
+
+export type ReservationUpdate = Extract<
+  WriteAction<ImportedReservation>,
+  { type: 'update' }
+>;
+/** 顧客を決めるために使う項目。1 つでも店舗が変更していれば、ファイルから決めた顧客を結び付けない */
+const GUEST_KEYS: readonly string[] = [
+  'guestName',
+  'guestPhoneE164',
+  'guestEmail',
+];
+
+/**
+ * #2393 行を書き込む直前の予約（`now`）と見比べ、確認の画面を開いた後に店舗が変更した項目と顧客を、更新から外す。
+ * 比べてから書くまでに店舗が保存しないように、店の行のロックの中で呼ぶ。
+ * 自動配席・顧客の自動の結び付けは店舗の変更ではないので、確認のときのままとみなす
+ */
+export async function withoutStoreEdits(
+  tx: Tx,
+  ledger: LedgerRepository,
+  job: RunningJob,
+  action: ReservationUpdate,
+  now: ExistingReservation,
+): Promise<{
+  patch: Partial<ImportedReservation>;
+  guestId: string | null;
+  applied: Applied;
+}> {
+  const isAutoSeated =
+    action.patch.tableIds !== undefined &&
+    (await ledger.readLastActor(tx, now.id, 'seats'))?.kind === 'auto_assign';
+  const { patch, before, edited } = withoutEditedReservation(
+    action,
+    isAutoSeated ? { ...now, tableIds: action.before.tableIds ?? [] } : now,
+  );
+  const wanted = guestIdOf(job, action.rowNo);
+  const seen = job.plan.guestsBefore?.[action.rowNo];
+  const isGuestEdited =
+    wanted !== null &&
+    seen !== undefined &&
+    seen !== now.guestId &&
+    (await ledger.readLastActor(tx, now.id, 'guestId'))?.kind !== 'system';
+  const isContactEdited = edited.some((field) => GUEST_KEYS.includes(field));
+  return {
+    patch,
+    guestId: isGuestEdited || isContactEdited ? null : wanted,
+    applied: {
+      patch,
+      before,
+      kept: [...edited, ...(isGuestEdited ? ['guestId'] : [])],
+    },
+  };
 }
 
 /** ファイルの期間の予約と、ファイルに番号がある予約 */

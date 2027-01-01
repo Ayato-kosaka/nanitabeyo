@@ -33,7 +33,12 @@ import {
 } from '../../../../core/business';
 import { ImportFiles, notAccepted } from './import-files';
 import { ImportPlanner } from './import-planner';
-import { UNPUBLISHED_ROW, type JobSummary } from './import-rows';
+import {
+  isoDate,
+  type JobSummary,
+  KEPT_ROW,
+  UNPUBLISHED_ROW,
+} from './import-rows';
 import { ImportRunner } from './import-runner';
 
 const DAY_MS = 86_400_000;
@@ -93,7 +98,8 @@ export class ImportsService {
   async get(store: StoreContext, id: string): Promise<ImportJobDetail> {
     const row = await this.find(store, id);
     const { db } = this.transaction;
-    const [failures, unpublishedItems] = await Promise.all([
+    const isKept = { job_id: id, issues: { array_contains: KEPT_ROW } };
+    const [failures, unpublishedItems, keptRows, kept] = await Promise.all([
       db.import_rows.findMany({
         where: { job_id: id, outcome: 'error' },
         orderBy: { row_no: 'asc' },
@@ -103,10 +109,41 @@ export class ImportsService {
       db.import_rows.count({
         where: { job_id: id, issues: { array_contains: UNPUBLISHED_ROW } },
       }),
+      db.import_rows.count({ where: isKept }),
+      db.import_rows.findMany({
+        where: isKept,
+        orderBy: { row_no: 'asc' },
+        take: 100,
+        select: { row_no: true, issues: true, target_id: true },
+      }),
     ]);
+    const bookings = await db.reservations.findMany({
+      where: { id: { in: kept.flatMap((line) => line.target_id ?? []) } },
+      select: {
+        id: true,
+        guest_name: true,
+        service_date: true,
+        start_at: true,
+      },
+    });
+    const bookingOf = new Map(bookings.map((booking) => [booking.id, booking]));
     return {
       ...(await this.toJob(row)),
       unpublishedItems,
+      keptRows,
+      kept: kept.flatMap((line) => {
+        const booking = bookingOf.get(line.target_id ?? '');
+        if (!booking) return [];
+        return [
+          {
+            rowNo: line.row_no,
+            guestName: booking.guest_name,
+            serviceDate: isoDate(booking.service_date)!,
+            startMs: booking.start_at.getTime(),
+            fields: (line.issues as { fields?: string[] }[])[0]?.fields ?? [],
+          },
+        ];
+      }),
       failures: failures.map((failure) => ({
         rowNo: failure.row_no,
         code: (failure.issues as { code: string }[])[0]?.code ?? 'WRITE_FAILED',

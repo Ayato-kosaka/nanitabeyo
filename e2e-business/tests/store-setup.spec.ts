@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { ImportContext } from "@shared/contracts/imports";
+import type { ImportContext, ImportJobDetail, ImportPreview } from "@shared/contracts/imports";
 import { expectAccessible, expectTidy } from "../support/checks";
 import { claiming, disputed, openSetup, waitingCode, type SetupKind } from "../support/storeSetup";
 import { STORE_ID } from "../support/store";
@@ -363,4 +363,101 @@ test("データの取り込みでは料理を選択できず、料理をまと�
 	await page.getByRole("link", { name: "料理をまとめて登録する" }).first().click();
 	await page.getByRole("alertdialog").getByRole("button", { name: "取り込みを中止する" }).click();
 	await expect(page).toHaveURL(/\/menus\/import$/);
+});
+
+test("予約の取り込みの結果に、店舗の変更を残した予約と項目を表示する", async ({ page }) => {
+	const context: ImportContext = {
+		today: TODAY,
+		timeZone: "Asia/Tokyo",
+		dayEndHour: 29,
+		areaCode: null,
+		courses: [],
+		tables: [],
+		defaultStartMinute: 1080,
+		lastColumnMaps: {},
+		canImportMenus: false,
+		isPractice: false,
+	};
+	const summary = {
+		dataRows: 3,
+		create: 0,
+		updated: 3,
+		unchanged: 0,
+		intoRow: 0,
+		skip: 0,
+		ask: 0,
+		skippedBy: {},
+		keptFields: 0,
+		isBalanced: true,
+		isReady: true,
+	} as unknown as ImportPreview["summary"];
+	const preview: ImportPreview = {
+		planKey: "plan",
+		summary,
+		asks: [],
+		menuChecks: [],
+		samples: [],
+		newGuests: 0,
+		missing: 0,
+		needsTaxAnswer: false,
+	};
+	const startMs = Date.parse(`${TODAY}T18:00:00+09:00`);
+	const job: ImportJobDetail = {
+		id: "0193b3c0-0000-7000-8000-0000000000f1",
+		kind: "future_reservations",
+		status: "done",
+		isReverting: false,
+		fileName: "reservations.csv",
+		createdMs: startMs,
+		finishedMs: startMs,
+		summary,
+		progress: null,
+		failedRows: 0,
+		revertUntilMs: null,
+		failures: [],
+		unpublishedItems: 0,
+		keptRows: 2,
+		kept: [
+			{
+				rowNo: 2,
+				guestName: "見本 花子",
+				serviceDate: TODAY,
+				startMs,
+				fields: ["serviceDate", "startMinute", "startMs", "partySize", "guestId"],
+			},
+			{ rowNo: 4, guestName: null, serviceDate: TODAY, startMs, fields: ["tableIds"] },
+		],
+	};
+	const answers: Record<string, unknown> = {
+		"GET /imports/context": context,
+		"GET /imports": [],
+		"POST /imports": job,
+		[`POST /imports/${job.id}/preview`]: preview,
+		[`POST /imports/${job.id}/run`]: job,
+		[`GET /imports/${job.id}`]: job,
+	};
+	await openSetup(page, { answers });
+	await page.goto(`${store}/settings/import`);
+	await page.getByRole("radio", { name: /今後の予約/ }).click();
+	await page
+		.locator("input[type=file]")
+		.first()
+		.setInputFiles({
+			name: "reservations.csv",
+			mimeType: "text/csv",
+			buffer: Buffer.from(`予約番号,予約日,時間,人数,お名前\nA-1,${TODAY},18:00,2,見本 花子\n`),
+		});
+	await page.getByRole("button", { name: "次へ進む" }).click();
+	await page.getByRole("button", { name: "次へ進む" }).click();
+	await page.getByRole("checkbox").click();
+	answers["GET /imports"] = [job];
+	await page.getByRole("button", { name: "3件を登録する" }).click();
+	await expect(seen(page, "2件の予約で、店舗が変更した項目をファイルの値で上書きしませんでした。")).toBeVisible();
+	await expect(seen(page, /^2行目 見本 花子 .+18:00: 日付、時刻、人数、顧客$/)).toBeVisible();
+	await expect(seen(page, /^4行目 お名前なし .+18:00: テーブル$/)).toBeVisible();
+	if (process.env.SHOTS) {
+		await page.screenshot({ path: `shots/imports/${test.info().project.name}-kept.png`, animations: "disabled" });
+	}
+	await expectTidy(page);
+	await expectAccessible(page);
 });

@@ -16,6 +16,8 @@ import { uuidFrom } from '../../../../core/business/content-hash';
 export type StoredPlan = {
   actions: readonly PlanAction<object>[];
   guestLinks: Readonly<Record<number, GuestLink>>;
+  /** 確認の時点で結び付いていた顧客。この記録が無い取り込みでは比べない */
+  guestsBefore?: Readonly<Record<number, string | null>>;
   newGuests: readonly GuestRecord[];
 };
 export type WriteAction<R = object> = Extract<
@@ -65,11 +67,15 @@ export const guestIdOf = (
 const json = (value: object) => value as Prisma.InputJsonObject;
 /** 非公開で登録した（または非公開のまま残した）料理の行。`import_rows.issues` に残す */
 export const UNPUBLISHED_ROW = [{ code: 'UNPUBLISHED' }];
+/** #2393 確認の画面を開いた後に店舗が変更したため、更新しなかった項目がある行。項目の名前は `fields` に残す */
+export const KEPT_ROW = [{ code: 'STORE_EDITED' }];
 /** 実際に書いた内容。`record` はファイルの内容のまま残し、次に取り込むときの比較に使う */
 export type Applied = {
   patch: object;
   before: object;
   isKeptUnpublished?: boolean;
+  /** 店舗の変更を残し、更新しなかった項目 */
+  kept?: readonly string[];
 };
 const OUTCOMES = {
   create: 'created',
@@ -103,6 +109,9 @@ export function toRowData(
       ? { applied: json(written.patch), previous: json(written.before) }
       : {}),
     ...(applied?.isKeptUnpublished ? { issues: UNPUBLISHED_ROW } : {}),
+    ...(applied?.kept?.length
+      ? { issues: [{ ...KEPT_ROW[0], fields: [...applied.kept] }] }
+      : {}),
   };
 }
 

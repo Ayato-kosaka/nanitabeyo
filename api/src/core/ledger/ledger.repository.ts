@@ -471,6 +471,23 @@ export class LedgerRepository {
       .map(toEvent);
   }
 
+  /**
+   * #2393 予約の顧客・卓を最後に決めた人。登録のときに決めた値も含む。一度も決めていなければ null。
+   * 自動の処理が決めた仮の値と、店舗が選択した値を見分けるために使う
+   */
+  async readLastActor(
+    tx: Tx,
+    reservationId: string,
+    field: 'guestId' | 'seats',
+  ): Promise<Pick<LedgerActor, 'kind' | 'name'> | null> {
+    const [row] = await tx.$queryRaw<Pick<LedgerActor, 'kind' | 'name'>[]>`
+      SELECT actor_kind AS kind, actor_name AS name FROM booking.reservation_events
+      WHERE reservation_id = ${reservationId}::uuid
+        AND (jsonb_exists(changes, ${field}) OR changes #>> ARRAY['row', 'to', ${field}] IS NOT NULL)
+      ORDER BY id DESC LIMIT 1`;
+    return row ?? null;
+  }
+
   async writeChangeLog(
     tx: Tx,
     storeId: string,

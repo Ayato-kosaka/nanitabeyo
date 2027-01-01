@@ -1,10 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  CurrentTarget,
-  ImportedReservation,
-  RevertPlan,
+import {
+  type CurrentTarget,
+  type ImportedReservation,
+  type RevertPlan,
+  withoutEditedReservation,
 } from '@shared/domain/import';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
+import type { LedgerContext } from '@shared/domain/ledger/decide';
+import {
+  type Reconciled,
+  reconcile,
+  reconcileAll,
+} from '@shared/domain/ledger/merge';
+import type { LedgerState } from '@shared/domain/ledger/types';
 import {
   type ActorContext,
   BusinessTransaction,
@@ -12,7 +20,7 @@ import {
 } from '../../../../core/business';
 import { uuidFrom } from '../../../../core/business/content-hash';
 import { humanCodeFrom } from '../../../../core/business/secrets';
-import { LedgerWriter } from '../../../../core/ledger';
+import { LedgerRepository, LedgerWriter } from '../../../../core/ledger';
 import {
   createdIdOf,
   guestIdOf,
@@ -24,7 +32,12 @@ import {
   type WriteAction,
 } from './import-rows';
 import type { ImportWriter, RevertingJob } from './import-target';
-import { readReservations, toStaffNote } from './reservation-records';
+import {
+  readReservations,
+  type ReservationUpdate,
+  toStaffNote,
+  withoutStoreEdits,
+} from './reservation-records';
 
 export const IMPORT_ACTOR: ActorContext = { kind: 'system', job: 'import' };
 type Action = WriteAction<ImportedReservation>;
@@ -47,6 +60,7 @@ export class FutureImport implements ImportWriter {
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly writer: LedgerWriter,
+    private readonly ledger: LedgerRepository,
   ) {}
 
   async apply(job: RunningJob, actions: readonly WriteAction[]): Promise<void> {
@@ -55,33 +69,14 @@ export class FutureImport implements ImportWriter {
   }
 
   private async applyOne(job: RunningJob, action: Action): Promise<void> {
-    const commands =
+    const failure =
       action.type === 'create'
-        ? [this.toCreate(job, action)]
+        ? await this.create(job, action)
         : action.type === 'update'
-          ? toCommands(
-              action.targetId,
-              action.patch,
-              guestIdOf(job, action.rowNo),
-            )
-          : [];
-    let failure: string | null = null;
-    for (const [index, command] of commands.entries()) {
-      const result = await this.writer.write({
-        storeId: job.store.storeId,
-        mutationId: uuidFrom('import', job.id, action.rowNo, index),
-        serviceDate: action.record.serviceDate,
-        command,
-        channel: 'staff',
-        actor: IMPORT_ACTOR,
-        isReplay: command.type === 'reservation.create',
-      });
-      if (result.outcome === 'rejected') {
-        failure = result.reason?.code ?? 'rejected';
-        break;
-      }
-    }
-    // 台帳への登録は同じ番号で 2 回呼んでも 1 回しか効かないので、結果を後から残してよい
+          ? await this.update(job, action)
+          : null;
+    // 台帳への登録は同じ番号で 2 回呼んでも 1 回しか効かないので、結果を後から残してよい。
+    // 更新した行の結果は、更新と一緒に残してある
     await this.transaction.db.import_rows.createMany({
       data: [
         failure
@@ -90,6 +85,87 @@ export class FutureImport implements ImportWriter {
       ],
       skipDuplicates: true,
     });
+  }
+
+  /** 断られたときは、その理由 */
+  private async create(
+    job: RunningJob,
+    action: Action,
+  ): Promise<string | null> {
+    const result = await this.writer.write({
+      storeId: job.store.storeId,
+      mutationId: uuidFrom('import', job.id, action.rowNo, 0),
+      serviceDate: action.record.serviceDate,
+      command: this.toCreate(job, action),
+      channel: 'staff',
+      actor: IMPORT_ACTOR,
+      isReplay: true,
+    });
+    return result.outcome === 'rejected'
+      ? (result.reason?.code ?? 'rejected')
+      : null;
+  }
+
+  /**
+   * 登録済みの予約の更新。確認の画面を開いた後に店舗が変更した項目は、上書きしない（#2393）。
+   * 何を更新したかは書き込みの中で決まるため、行の結果も同じトランザクションで残す
+   */
+  private async update(
+    job: RunningJob,
+    action: ReservationUpdate,
+  ): Promise<string | null> {
+    const { targetId: id } = action;
+    const [command] = toCommands(
+      id,
+      action.patch,
+      guestIdOf(job, action.rowNo),
+    );
+    if (!command) return null;
+    const read = async (db: Tx) =>
+      (await readReservations(db, job.store, { ids: [id] }))[0];
+    const seen = await read(this.transaction.db);
+    let row = toRowData(job.id, action);
+    const result = await this.writer.write({
+      storeId: job.store.storeId,
+      mutationId: uuidFrom('import', job.id, action.rowNo, 0),
+      // 日付を店舗が変更した予約は、変更した後の日の台帳で判定する
+      serviceDate: seen
+        ? (withoutEditedReservation(action, seen).patch.serviceDate ??
+          seen.serviceDate)
+        : action.record.serviceDate,
+      command,
+      channel: 'staff',
+      actor: IMPORT_ACTOR,
+      judge: async (tx, state, ctx) => {
+        const now = await read(tx);
+        // 削除された予約は、台帳が断る
+        if (!now) return reconcile(state, command, ctx);
+        const left = await withoutStoreEdits(tx, this.ledger, job, action, now);
+        // 取り消す行では、取り消しだけを行う。取り消せないときに、ほかの項目だけを変えない
+        const isCancelKept =
+          action.patch.status === 'cancelled' && !left.patch.status;
+        const commands = isCancelKept
+          ? []
+          : toCommands(id, left.patch, left.guestId);
+        const { reconciled, failure } = reconcileBoth(state, commands, ctx);
+        row = failure
+          ? toFailedRow(job.id, action, failure)
+          : toRowData(
+              job.id,
+              action,
+              isCancelKept
+                ? { patch: {}, before: {}, kept: ['status'] }
+                : left.applied,
+            );
+        return reconciled;
+      },
+      alongside: async (tx) => {
+        await tx.import_rows.createMany({ data: [row], skipDuplicates: true });
+      },
+    });
+    return result.outcome === 'rejected'
+      ? (result.reason?.code ?? 'rejected')
+      : null;
   }
 
   private toCreate(job: RunningJob, action: Action): LedgerCommand {
@@ -179,6 +255,32 @@ export class FutureImport implements ImportWriter {
         });
     }
   }
+}
+
+/** 項目の変更と卓の変更を、続けて当てる。卓だけが断られたときは、項目の変更を残して、断られた理由を返す */
+function reconcileBoth(
+  state: LedgerState,
+  [first, second]: readonly LedgerCommand[],
+  ctx: LedgerContext,
+): { reconciled: Reconciled; failure: string | null } {
+  const done = first
+    ? reconcile(state, first, ctx)
+    : reconcileAll(state, [], ctx);
+  if (!done.decision.ok || !second) return { reconciled: done, failure: null };
+  const next = reconcile(done.decision.state, second, ctx);
+  if (!next.decision.ok) return { reconciled: done, failure: next.code };
+  return {
+    reconciled: {
+      ...done,
+      decision: {
+        ...next.decision,
+        patch: [...done.decision.patch, ...next.decision.patch],
+        events: [...done.decision.events, ...next.decision.events],
+        warnings: [...done.decision.warnings, ...next.decision.warnings],
+      },
+    },
+    failure: null,
+  };
 }
 
 const ordersOf = (courses: ImportedReservation['courses']) =>

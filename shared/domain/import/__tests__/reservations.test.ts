@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { toPreviousRows, type PlanAction } from "../plan";
-import { planReservationImport, type ExistingReservation, type ReservationPlanInput } from "../planReservations";
+import {
+	planReservationImport,
+	withoutEditedReservation,
+	type ExistingReservation,
+	type ReservationPlanInput,
+} from "../planReservations";
 import type { ExistingGuest } from "../match";
 import {
 	convertReservations,
@@ -525,4 +530,37 @@ test("上げ直し: 日が過ぎて飛ばした行を «ファイルに無い» 
 	const later = plan("future_reservations", csv, { previous, existing, nowMs: NOW + 86_400_000 });
 	assert.deepEqual(typesOf(later.actions), ["already_past", "unchanged"]);
 	assert.deepEqual(later.missingTargetIds, []);
+});
+
+test("確認の後に店舗が変更した項目は、更新から外す。組の項目は一緒に外し、ほかの項目は残す (#2393)", () => {
+	const head = "予約番号,来店日,来店時間,人数,予約者名,電話番号,卓番,店舗メモ";
+	const file = (row: string) => [head, row].join("\n");
+	const first = file("A-1,2026/12/30,18:00,2,見本,9000000001,T1+T2,窓側");
+	const { previous, existing } = runOnce("future_reservations", first);
+	const [seen] = existing;
+	const second = file("A-1,2026/12/30,19:00,3,見本 花子,9000000009,T1,個室");
+	const { actions, guestLinks, guestsBefore } = plan("future_reservations", second, {
+		previous,
+		existing: [{ ...seen, guestId: "g1" }],
+	});
+	const [action] = actions;
+	assert.ok(action.type === "update");
+	assert.deepEqual(guestLinks, { [action.rowNo]: { newGuest: 0 } });
+	assert.deepEqual(guestsBefore, { [action.rowNo]: "g1" });
+	const leave = (edit: Partial<ExistingReservation>) => withoutEditedReservation(action, { ...seen, ...edit });
+
+	const same = leave({ tableIds: [...seen.tableIds].reverse() });
+	assert.deepEqual(same, { patch: action.patch, before: action.before, edited: [] }, "卓の並びの違いは変更ではない");
+
+	const moved = leave({ startMs: seen.startMs + 1_800_000, startMinute: seen.startMinute + 30 });
+	assert.deepEqual(moved.edited, ["startMinute", "startMs"]);
+	assert.ok(!("startMs" in moved.patch) && !("startMs" in moved.before) && moved.patch.partySize === 3);
+
+	const called = leave({ guestPhoneE164: "+819000000005" });
+	assert.deepEqual(
+		called.edited,
+		["guestName", "guestPhoneE164"],
+		"電話番号だけ、または名前だけを替えると別の人になる",
+	);
+	assert.deepEqual(leave({ tableIds: ["k1"] }).edited, ["tableIds"]);
 });
