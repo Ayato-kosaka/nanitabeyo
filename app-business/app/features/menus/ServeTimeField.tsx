@@ -31,6 +31,7 @@ export function ServeTimeField({
 				value={isLimited ? "limited" : "always"}
 				onChange={(value) => (value === "always" ? onChange(null, null) : onChange(11 * 60, 14 * 60))}
 			/>
+			<p className="text-note text-ink-3">{t("serveTimeHint")}</p>
 			{isLimited && (
 				<div className="flex gap-3">
 					<Field label={t("serveFrom")}>

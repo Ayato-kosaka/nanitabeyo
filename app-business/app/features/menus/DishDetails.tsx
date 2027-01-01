@@ -1,5 +1,6 @@
 import { ALLERGEN_WORDS } from "@shared/domain/import/allergens";
 import { MENU_LABELS, servedSlots, type MenuItem, type MenuSection } from "@shared/domain/menu";
+import { ChevronDown } from "lucide-react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { Checkbox, ChipMultiGroup, Field, Select, Textarea } from "../../ui";
@@ -11,12 +12,13 @@ import { menuMessages } from "./messages";
 import { OptionsField } from "./OptionsField";
 import { PANEL } from "./Panel";
 import { PeriodField } from "./PeriodField";
-import { servesBoth } from "./serving";
 import { ServeTimeField } from "./ServeTimeField";
 import { money, periodText, serveTimeText } from "./text";
 import { TranslationsField } from "./TranslationsField";
 
 const NO_SECTION = "none";
+/** 設定した内容の区切り */
+const SEPARATOR = "／";
 
 /** 料理の一覧での見出しの欄。閉じた項目の中にあるため、ほかの欄から移動するときに使う */
 export const SECTION_FIELD_ID = "dish-section";
@@ -47,7 +49,6 @@ export function DishDetails({
 		draft.allergenStatus === "listed" && allergens.length > 0
 			? allergens.join("・")
 			: t(`allergy_${draft.allergenStatus}`);
-	const hasSlots = servesBoth(draft);
 	const options = draft.options
 		.filter(({ name }) => name.trim() !== "")
 		.map(({ name, priceDelta, servingSlot }) => {
@@ -75,22 +76,11 @@ export function DishDetails({
 	const rows = (
 		<>
 			<Disclosure
-				title={t("options")}
-				summary={
-					options.length > 0 && (
-						<>
-							{options.join("、")}
-							{hasUnserved && <span className="block font-semibold text-warn">{t("optionsUnserved")}</span>}
-						</>
-					)
-				}>
-				<OptionsField options={draft.options} hasSlots={hasSlots} onChange={(options) => onChange({ options })} />
-			</Disclosure>
-			<Disclosure
 				title={t("descriptionAndSection")}
+				isOpen
 				summary={[draft.description.trim(), section && t("sectionIs", { name: section.name })]
 					.filter(Boolean)
-					.join(" ／ ")}>
+					.join(SEPARATOR)}>
 				<Field label={t("description")} hint={t("descriptionHint")}>
 					<Textarea
 						value={draft.description}
@@ -111,15 +101,6 @@ export function DishDetails({
 					</Field>
 				</div>
 			</Disclosure>
-			<Disclosure title={t("periodAndHours")} summary={period.join(" ／ ")}>
-				<PeriodField value={draft} today={serviceDate} error={errorOf("period")} onChange={onChange} />
-				<ServeTimeField
-					from={draft.serveFromMinute}
-					until={draft.serveUntilMinute}
-					error={errorOf("serveTime")}
-					onChange={(serveFromMinute, serveUntilMinute) => onChange({ serveFromMinute, serveUntilMinute })}
-				/>
-			</Disclosure>
 			<Disclosure title={t("allergy")} summary={allergy}>
 				<AllergyField
 					draft={draft}
@@ -128,7 +109,7 @@ export function DishDetails({
 					error={errorOf("allergy")}
 				/>
 			</Disclosure>
-			<Disclosure title={t("otherPrices")} summary={prices.join(" ／ ")}>
+			<Disclosure title={t("otherPrices")} summary={prices.join(SEPARATOR)}>
 				<div className="grid grid-cols-2 gap-3">
 					<Field label={t("takeoutPrice")}>
 						<AmountInput
@@ -151,6 +132,25 @@ export function DishDetails({
 					description={t("alcoholBody")}
 					checked={draft.isAlcohol}
 					onChange={(isAlcohol) => onChange({ isAlcohol })}
+				/>
+			</Disclosure>
+			<Disclosure
+				title={t("options")}
+				summary={options.join("、")}
+				note={hasUnserved && <span className="font-semibold text-warn">{t("optionsUnserved")}</span>}>
+				<OptionsField
+					options={draft.options}
+					servingSlots={draft.servingSlots}
+					onChange={(options) => onChange({ options })}
+				/>
+			</Disclosure>
+			<Disclosure title={t("periodAndHours")} summary={period.join(SEPARATOR)}>
+				<PeriodField value={draft} today={serviceDate} error={errorOf("period")} onChange={onChange} />
+				<ServeTimeField
+					from={draft.serveFromMinute}
+					until={draft.serveUntilMinute}
+					error={errorOf("serveTime")}
+					onChange={(serveFromMinute, serveUntilMinute) => onChange({ serveFromMinute, serveUntilMinute })}
 				/>
 			</Disclosure>
 			<Disclosure title={t("labels")} summary={labels.join("・")}>
@@ -177,24 +177,33 @@ export function DishDetails({
 	const set = [
 		section && t("sectionIs", { name: section.name }),
 		draft.description.trim() !== "" && t("description"),
-		options.length > 0 && t("options"),
-		draft.allergenStatus !== "unchecked" && `${t("allergy")}: ${allergy}`,
 		...prices,
-		...labels,
+		options.length > 0 && t("options"),
 		...period,
+		...labels,
 	].filter(Boolean);
+	// アレルギーの «未確認» は、設定を省略してよい項目と見分けられるように、常に先頭に示す
+	const summary = [`${t("allergy")}: ${allergy}`, ...set].join(SEPARATOR);
 	return (
-		<section aria-label={t("details")} className={cx(PANEL, "px-[18px] max-md:px-4 [&>details]:border-t-0")}>
-			<Disclosure
-				title={t("details")}
-				summary={
-					<>
-						{set.length > 0 ? set.join(" ／ ") : t("detailsList")}
-						{hasUnserved && <span className="block font-semibold text-warn">{t("optionsUnserved")}</span>}
-					</>
-				}>
-				<div className="-mt-1 -mb-5">{rows}</div>
-			</Disclosure>
-		</section>
+		<details
+			aria-label={t("details")}
+			className={cx(PANEL, "group/all [&_details[open]>summary_[data-summary]]:hidden")}>
+			<summary className="flex min-h-16 list-none items-center gap-3 px-[18px] py-2.5 max-md:px-4 [&::-webkit-details-marker]:hidden">
+				<span className="flex min-w-0 flex-1 flex-col">
+					<span className="text-section font-bold">{t("details")}</span>
+					{/* 開いた後は、中の各行が同じ内容を示す */}
+					<span className="line-clamp-2 text-note text-pretty text-ink-3 group-open/all:hidden">
+						{summary}
+						{/* 狭い幅では 2 行になるため、表示しない */}
+						{set.length === 0 && <span className="max-md:hidden">{`${SEPARATOR}${t("detailsList")}`}</span>}
+					</span>
+					{hasUnserved && (
+						<span className="text-note font-semibold text-warn group-open/all:hidden">{t("optionsUnserved")}</span>
+					)}
+				</span>
+				<ChevronDown aria-hidden className="size-5 shrink-0 text-ink-3 group-open/all:rotate-180" />
+			</summary>
+			<div className="border-t border-line px-[18px] max-md:px-4 [&>details:first-child]:border-t-0">{rows}</div>
+		</details>
 	);
 }

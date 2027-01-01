@@ -17,7 +17,7 @@ import {
 	type StockState,
 	type StorePrices,
 } from "@shared/domain/menu";
-import type { SlotChoice } from "./slots";
+import { slotChoiceOf, type SlotChoice } from "./slots";
 
 type Served = Pick<MenuItem, "servingSlots">;
 
@@ -28,6 +28,19 @@ export const SERVE_CHOICES = ["all", "both", "lunch", "dinner"] as const satisfi
 /** ランチとディナーの両方に提供する料理か */
 export const servesBoth = ({ servingSlots }: Served): boolean => servedSlots(servingSlots).length === 2;
 const servesLunch = ({ servingSlots }: Served): boolean => servedSlots(servingSlots).includes("lunch");
+
+/**
+ * サイズ・追加を選択できる時間帯の選択肢と、現在の値。null は、選択肢を表示しない（料理と同じ時間帯だけになる）。
+ * 時間帯を限定しない値は、料理を提供する時間帯の名前（終日など）で示す
+ */
+export function optionSlotsOf(
+	servingSlots: MenuItem["servingSlots"],
+	optionSlot: ServingSlot | null,
+): { value: SlotChoice; choices: readonly SlotChoice[] } | null {
+	const whole = slotChoiceOf(servingSlots);
+	if (!servesBoth({ servingSlots }) && (optionSlot === null || optionSlot === whole)) return null;
+	return { value: optionSlot ?? whole, choices: [whole, ...SERVING_SLOTS.filter((slot) => slot !== whole)] };
+}
 
 // ---- 店内の価格 ----
 

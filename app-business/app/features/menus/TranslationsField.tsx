@@ -71,10 +71,9 @@ export function TranslationsField({
 		<Disclosure
 			title={t("languages")}
 			summary={
-				filled.length === 0
-					? t("languagesHint")
-					: t("languagesCount", { list: filled.map((language) => t(`lang_${language}`)).join("・") })
-			}>
+				filled.length > 0 && t("languagesCount", { list: filled.map((language) => t(`lang_${language}`)).join("・") })
+			}
+			note={filled.length === 0 && t("languagesHint")}>
 			<div className="flex flex-col items-start gap-1.5">
 				<Button isBusy={isBusy} icon={<Languages aria-hidden className="size-5" />} onClick={() => void translate()}>
 					{t("autoTranslate")}

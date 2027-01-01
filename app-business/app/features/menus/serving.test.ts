@@ -5,6 +5,7 @@ import {
 	lacksDinnerPrice,
 	lunchCheckOf,
 	lunchPriceOf,
+	optionSlotsOf,
 	saveEffectsOf,
 	savedPrices,
 	servesBoth,
@@ -32,6 +33,18 @@ const ALL_SLOTS: readonly MenuItem["servingSlots"][] = [[], ["lunch", "dinner"],
 describe("提供する時間帯", () => {
 	it("終日の料理と、ランチとディナーの料理は、どちらもランチとディナーの両方に提供する", () => {
 		expect(ALL_SLOTS.map((servingSlots) => servesBoth({ servingSlots }))).toEqual([true, true, false, false]);
+	});
+	it("サイズ・追加の時間帯は、両方に提供する料理だけで選択でき、限定しない値は料理の時間帯の名前で示す", () => {
+		expect(optionSlotsOf([], null)).toEqual({ value: "all", choices: ["all", "lunch", "dinner"] });
+		expect(optionSlotsOf(["lunch", "dinner"], "lunch")).toEqual({
+			value: "lunch",
+			choices: ["both", "lunch", "dinner"],
+		});
+		expect(optionSlotsOf(["lunch"], null)).toBeNull();
+		expect(optionSlotsOf(["lunch"], "lunch")).toBeNull();
+	});
+	it("料理を提供しない時間帯のサイズ・追加が残っている場合は、変更できるように選択肢を示す", () => {
+		expect(optionSlotsOf(["dinner"], "lunch")).toEqual({ value: "lunch", choices: ["dinner", "lunch"] });
 	});
 });
 
