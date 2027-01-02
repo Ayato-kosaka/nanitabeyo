@@ -2277,3 +2277,77 @@ describe('運営の報告の一覧', () => {
     expect(await isListed()).toBe(true);
   });
 });
+
+describe('解約した会社の再開と、店舗ページの公開の状態 (#2401)', () => {
+  const setPublished = async ({ store }: Shop, isPublished: boolean) => {
+    const url = store.path('/page/visibility');
+    const { status } = await store.owner.call('put', url, { isPublished });
+    expect(status).toBe(204);
+  };
+  const isPublished = async ({ store, restaurantId }: Shop) =>
+    (
+      await api.db.restaurant_profiles.findUniqueOrThrow({
+        where: {
+          restaurant_id_owner_store_id: {
+            restaurant_id: restaurantId,
+            owner_store_id: store.storeId,
+          },
+        },
+      })
+    ).is_published;
+
+  it('解約の前に非公開だった店舗ページは、再開の後も非公開のままで、営業時間などの登録は戻る', async () => {
+    const shop = await openShop();
+    await setPublished(shop, false);
+    const [hours, links] = [
+      await api.db.restaurant_opening_hours.count({
+        where: { restaurant_id: shop.restaurantId, source: 'owner' },
+      }),
+      await api.db.restaurant_links.count({
+        where: { restaurant_id: shop.restaurantId, source: 'owner' },
+      }),
+    ];
+    // 2 回繰り返しても変わらない
+    for (let i = 0; i < 2; i++) {
+      await closeAndRestore(shop);
+      expect(await isPublished(shop)).toBe(false);
+    }
+    expect(
+      await api.db.restaurant_opening_hours.count({
+        where: { restaurant_id: shop.restaurantId, source: 'owner' },
+      }),
+    ).toBe(hours);
+    expect(
+      await api.db.restaurant_links.count({
+        where: { restaurant_id: shop.restaurantId, source: 'owner' },
+      }),
+    ).toBe(links);
+    // 再開の後は、店舗が自分で公開できる
+    await setPublished(shop, true);
+    expect(await isPublished(shop)).toBe(true);
+  });
+
+  it('解約の前に公開していた店舗ページは、再開の後に公開に戻る。一度非公開にして公開し直した場合も同じ', async () => {
+    const shop = await openShop();
+    await closeAndRestore(shop);
+    expect(await isPublished(shop)).toBe(true);
+    await setPublished(shop, false);
+    await setPublished(shop, true);
+    await closeAndRestore(shop);
+    expect(await isPublished(shop)).toBe(true);
+  });
+
+  it('1 つの会社に公開と非公開の店舗があるときは、店舗ごとに解約の前の状態へ戻す', async () => {
+    const [hidden, open] = [await openShop(), await openShop()];
+    await api.db.stores.update({
+      where: { id: open.store.storeId },
+      data: { organization_id: hidden.store.organizationId },
+    });
+    await setPublished(hidden, false);
+    await closeAndRestore(hidden);
+    expect([await isPublished(hidden), await isPublished(open)]).toEqual([
+      false,
+      true,
+    ]);
+  });
+});

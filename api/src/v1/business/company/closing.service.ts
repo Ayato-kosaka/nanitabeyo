@@ -307,6 +307,10 @@ export class ClosingService {
               verification_status: true,
             },
           });
+          const hidden = await this.hiddenPages(
+            tx,
+            stores.map(({ id }) => id),
+          );
           for (const store of stores) {
             // 先に営業中へ戻す。閉店中の店舗では、publishAll は何もしない
             await tx.stores.update({
@@ -319,7 +323,9 @@ export class ClosingService {
               select: { id: true },
             });
             if (store.verification_status === 'verified' && store.restaurant_id)
-              await this.publisher.publishAll(tx, store.id, userId);
+              await this.publisher.publishAll(tx, store.id, userId, {
+                isPublished: !hidden.has(store.id),
+              });
           }
           await this.audit.record(tx, {
             organizationId,
@@ -334,6 +340,32 @@ export class ClosingService {
     );
     // 下書きから登録した投稿の、サムネイルを取得する
     this.dispatcher.kick();
+  }
+
+  /**
+   * #2401 解約の前に、店舗が自分で非公開にしていた店舗ページ。解約の処理はすべてのページを非公開にするため、
+   * 公開の状態の列からは区別できない。公開・非公開の操作と運営者の確認は必ず履歴に残るので、その最後の 1 件で判断する
+   */
+  private async hiddenPages(
+    tx: Tx,
+    storeIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    const rows = await tx.audit_logs.findMany({
+      where: {
+        store_id: { in: [...storeIds] },
+        action: {
+          in: ['store.page_published', 'store.page_hidden', 'store.verified'],
+        },
+      },
+      orderBy: { id: 'desc' },
+      distinct: ['store_id'],
+      select: { store_id: true, action: true },
+    });
+    return new Set(
+      rows.flatMap(({ store_id, action }) =>
+        store_id && action === 'store.page_hidden' ? [store_id] : [],
+      ),
+    );
   }
 
   // ---- 猶予が過ぎたあと ----
