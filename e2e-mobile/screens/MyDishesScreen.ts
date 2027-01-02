@@ -1,10 +1,12 @@
 import {
 	DEFAULT_TIMEOUT,
 	by,
+	device,
 	element,
 	existsNow,
 	tapWhenVisible,
 	visibleNow,
+	waitFor,
 	waitUntil,
 	waitUntilGone,
 	waitUntilNotVisible,
@@ -321,6 +323,19 @@ export class MyDishesScreen {
 		await tapWhenVisible(options.skip ? this.skipPhotoButton : this.pickFromLibraryButton, timeout);
 		// 決めるとフォーム（コメント欄）が出る
 		await waitUntilVisible(this.commentInput, timeout);
+	}
+
+	/**
+	 * 価格欄が画面に入るまで、フォームを送る。
+	 *
+	 * #2350 iPhone の画面では、写真とコメント欄の下にある価格欄が、投稿ボタンの帯より下に隠れている（run 53251533506）。
+	 * 利用者もフォームを送ってから押す。フォームのスクロールには testID が無いため、iOS では «価格欄を含むスクロール»
+	 * （`RCTEnhancedScrollView`）で掴む。Android の CI の画面では、送らなくても見えている
+	 */
+	async scrollToPrice(): Promise<void> {
+		if (device.getPlatform() !== "ios") return;
+		const form = by.type("RCTEnhancedScrollView").withDescendant(this.priceInput);
+		await waitFor(element(this.priceInput)).toBeVisible().whileElement(form).scroll(150, "down", 0.5, 0.5);
 	}
 
 	/** 価格を入力する（数値のみ。`isValid` は 0 より大きい有限数を要求する） */

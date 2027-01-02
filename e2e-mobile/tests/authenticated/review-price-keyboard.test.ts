@@ -59,7 +59,7 @@ describeAuthenticated("価格入力がキーボードに隠れない", () => {
 	// ─ テストケース ─
 	// 手順:
 	//   1. レビューフォームまで進む（review-submit-loading.test.ts と同一の導線）
-	//   2. 価格欄をタップしてソフトウェアキーボードを出す
+	//   2. 価格欄が見える位置までフォームを送り、タップしてソフトウェアキーボードを出す
 	//   3. その状態で価格欄が **見えている** ことを検証（隠れていたらここで落ちる）
 	//   4. 実際に打ち込めることも見る（見えていても操作できなければ意味がない）
 	it("価格欄をタップしてキーボードが出ても、価格欄が見えたままである", async () => {
@@ -73,6 +73,8 @@ describeAuthenticated("価格入力がキーボードに隠れない", () => {
 		await myDishes.chooseDishCategoryInRecordFlow("コーヒー", MyDishesScreen.FORM_TIMEOUT);
 		await myDishes.chooseMediaInRecordFlow({}, MyDishesScreen.FORM_TIMEOUT);
 		await myDishes.expectFormLoaded(MyDishesScreen.FORM_TIMEOUT);
+
+		await myDishes.scrollToPrice();
 
 		// タップで «実際にキーボードを出す»。replaceText だけだとキーボードが出ないことがあり、
 		// «隠れる» の再現条件そのものを外してしまう
