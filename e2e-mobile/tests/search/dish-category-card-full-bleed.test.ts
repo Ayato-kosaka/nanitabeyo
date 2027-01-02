@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 
-import { by, element, elementAt, launchAppWithSession } from "../../fixtures/e2e";
+import { by, device, element, elementAt, launchAppWithSession } from "../../fixtures/e2e";
 import { SearchScreen } from "../../screens/SearchScreen";
 import { DishCategoriesScreen } from "../../screens/DishCategoriesScreen";
 import { DISH_CATEGORY_CARD_GUTTER_RATIO } from "@app-expo/features/dishCategories/carouselLayout";
@@ -119,7 +119,11 @@ describe("候補カルーセルのカード幅とスナップ位置(#1212)", () 
 		//    `scale` 倍に描くので、Espresso の «対象が 90% 以上見えていること» を構造的に
 		//    満たせない（実測 81% で "Action will not be performed" になる）。
 		//    等倍で描かれる器（カルーセルのコンテナ）を掴む。スワイプの届く先は同じである
-		await element(carouselContainer).atIndex(0).swipe("left", "fast", 0.75);
+		// #2350 iOS では、この器を掴めない。testID だけを付けた器は、React Native が中身を «子» ではなく «隣» に並べるため、
+		//    Detox は «器が写真に覆われていて操作できない» と判定する。前面のカードの «この料理にする！» から始める
+		//    （指を動かすと、押したことにはならない）
+		const swipeTarget = device.getPlatform() === "ios" ? dishCategories.activeChooseButton : carouselContainer;
+		await element(swipeTarget).atIndex(0).swipe("left", "fast", 0.75);
 
 		// reanimated のスナップアニメーション完了を待つ。画面遷移を伴わない操作のため、
 		// Detox の同期機構だけでは完了を検知できず、アニメーション時間ぶんを明示的に待つ

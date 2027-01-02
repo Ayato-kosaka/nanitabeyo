@@ -72,7 +72,9 @@ describe("地点確認(confirming/confirmed)の状態表示(実 API)", () => {
 		await search.clearLocationIfPresent();
 		await search.typeLocation("渋谷");
 		await waitUntilVisible(search.locationSuggestion(0));
-		assert.equal(await search.readLocationConfirmationHistory(), "-", "選択の前に確認の表示が出ている");
+		// 起動時に現在地の自動取得が済んでいると、選ぶ前に ✓ が 1 回表示されている（`search/index.tsx` の
+		// `requestAutoCurrentLocation`）。取得が終わる時点は決まっていないため、選ぶ前の記録との差で判定する
+		const beforeSelection = await search.readLocationConfirmationHistory();
 
 		await device.disableSynchronization();
 		await tapWhenVisible(search.locationSuggestion(0));
@@ -84,7 +86,7 @@ describe("地点確認(confirming/confirmed)の状態表示(実 API)", () => {
 		});
 		assert.equal(
 			await search.readLocationConfirmationHistory(),
-			"confirming>confirmed",
+			beforeSelection === "-" ? "confirming>confirmed" : `${beforeSelection}>confirming>confirmed`,
 			"確認中のスピナーが、確定の ✓ より前に描画されていない",
 		);
 		assert.equal(

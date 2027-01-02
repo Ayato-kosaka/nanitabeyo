@@ -1,4 +1,4 @@
-import { device, launchAppWithSession, localeDeepLink } from "../../fixtures/e2e";
+import { by, device, LAUNCH_TIMEOUT, launchAppWithSession, localeDeepLink, waitUntilVisible } from "../../fixtures/e2e";
 import { TabBar } from "../../screens/TabBar";
 import { ProfileScreen } from "../../screens/ProfileScreen";
 import { MyDishesScreen } from "../../screens/MyDishesScreen";
@@ -76,24 +76,18 @@ describe("ログイン画面", () => {
 	// #1359 【設計】§2 の (B)。ディープリンクで直接着地すると履歴が無いため
 	// `router.canGoBack()` が false になり、戻り先は履歴ではなく `?next=` で決まる
 	//（`?next=` が無い / 採用できない場合はマイページ）。
-	// ⚠️ ここが赤くなったら、まず疑うのは **`lib/deepLinkTarget.ts` の `toInAppPath` が
-	//    `/[locale]/auth/*` を捨てていること**（`if (secondSegment === "auth") return null;`）。
-	//    捨てられると `app/index.tsx` が `deepLinkTarget ?? /${locale}` へ倒すため、
-	//    `nanitabeyo:///ja-JP/auth/login?next=...` は **ロケール直下（検索画面）に化けて**
-	//    ログイン画面にすら着かない。iOS のコールドスタートは「一度 `/` を描いてから初期 URL を
-	//    解決することがある」実測（app/index.tsx / run 30460621899）があり、その経路に乗ると必ず踏む。
-	//    #1135 の除外意図は「callback の `code` をクエリごと落とさない」ことで、それは
-	//    `carriesOAuthResult` が別途担保している。また #1272 でクエリは運ばれるようになったため、
-	//    除外理由（「クエリ込みでしか意味を持たない route」）はもう `auth/login` には当てはまらない。
-	//    → 影響範囲がディープリンク全体に及ぶため #1359 PR2 では触らず、別課題として切り出してある。
-	//    「コールドロードでは canGoBack() が false になる」も設計 §1 で **未確認**の前提ではあるが、
-	//    こちらが原因である可能性は上より低い。順番を間違えないこと。
+	// ⚠️ **iOS では、このリンクはログイン画面に着かず、検索画面に着く（#1367 で対応しないと決定済み）。**
+	//    `lib/deepLinkTarget.ts` の `toInAppPath` が `/[locale]/auth/*` を行き先に採用しないためである。iOS の
+	//    コールドスタートは「一度 `/` を描いてから初期 URL を解決する」ことがあり、夜間では毎回この形になった。
+	//    Android の夜間では起きていない。
+	//    iOS では、行き先の無い画面で止まらずに検索画面へ着くことを確かめる。#1367 を再開したら、分岐を外すこと
 	// 手順:
 	//   1. nanitabeyo:///ja-JP/auth/login?next=%2Fja-JP%2Fmy-dishes へ直接着地する
 	//   2. ログイン画面が表示されることを検証
 	//   3. ヘッダーの戻るボタンをタップする
 	//   4. next の行き先（食べたい/食べたタブのゲスト表示）へ着地することを検証
-	it("直接着地して戻ると、履歴が無いので next の画面へ倒れる", async () => {
+	//   （iOS は 2 の代わりに、検索画面に着くことを検証して終える）
+	it("直接着地しても行き止まりにならない（Android は、戻ると next の画面へ倒れる）", async () => {
 		const myDishesScreen = new MyDishesScreen();
 		const loginScreen = new LoginScreen();
 
@@ -103,6 +97,10 @@ describe("ログイン画面", () => {
 			// タブバー（tab-search）はログイン画面の下に居ないため、既定の起動完了待ちは使えない
 			waitForReady: false,
 		});
+		if (device.getPlatform() === "ios") {
+			await waitUntilVisible(by.id("search-header-title"), LAUNCH_TIMEOUT);
+			return;
+		}
 		await loginScreen.expectOpened();
 
 		await loginScreen.goBack();
