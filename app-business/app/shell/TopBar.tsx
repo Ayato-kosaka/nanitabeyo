@@ -60,7 +60,7 @@ export function TopBar({
 				<div
 					ref={setSlot}
 					data-bar-slot
-					className="min-w-0 items-center max-md:order-last max-md:w-full max-md:border-t max-md:border-line max-md:pr-2 max-md:pl-4 max-md:empty:hidden md:flex md:pl-3"
+					className="shrink-0 items-center max-md:order-last max-md:w-full max-md:border-t max-md:border-line max-md:pr-2 max-md:pl-4 max-md:empty:hidden md:flex md:pl-3"
 				/>
 				<div className="ml-auto flex h-bar shrink-0 items-center gap-1.5 pr-2 md:pr-4 xl:gap-2 xl:pr-7">
 					<ReceptionMenu />
