@@ -72,6 +72,30 @@ test("後の組の卓を変更するか、予約を取り消すと、席の重�
 	assert.deepEqual(openInbox(run(clashing(), act("next", "cancel"), late()).state), []);
 });
 
+test("重複したまま同じ卓を割り当て直しても、席の重複は残る。空いた卓へ移すと対応済みになる (#2405)", () => {
+	const assign = (tableIds: string[], onConflict: "overlap" | "force") =>
+		({ type: "seating.assign", reservationId: "next", tableIds, onConflict }) as const;
+	for (const onConflict of ["overlap", "force"] as const) {
+		const again = run(clashing(), assign(["T1"], onConflict), late()).state;
+		assert.deepEqual(openInbox(again), ["overlap:overlapped"], onConflict);
+		assert.deepEqual(itemsOf(again)[0].payload.reservationIds, ["first"]);
+	}
+	const free = run(clashing(), act("other", "cancel"), late()).state;
+	assert.deepEqual(openInbox(run(free, assign(["T2"], "overlap"), late()).state), []);
+});
+
+test("ほかの予約の卓へ、重ねて割り当てると、席の重複の知らせが残る (#2405)", () => {
+	const tables = [table("T1", 1, 2), table("T2", 1, 2)];
+	const base = play(
+		store({ tables, settings: { autoAssignEnabled: false } }),
+		phone("a", "19:00", 2, { tableIds: ["T1"] }),
+		phone("b", "19:30", 2, { tableIds: ["T2"] }),
+		phone("c", "17:30", 2, { tableIds: ["T2"] }),
+	);
+	const command = { type: "seating.assign", reservationId: "b", tableIds: ["T1"], onConflict: "force" } as const;
+	assert.deepEqual(openInbox(run(base, command).state), ["overlap:overlapped"]);
+});
+
 test("重複したまま後の組も着席すると、席の重複は残る。どちらかが退店すると対応済みになる", () => {
 	const seat = { ...act("next", "seat"), onConflict: "force" as const };
 	const both = run(clashing(), seat, late()).state;

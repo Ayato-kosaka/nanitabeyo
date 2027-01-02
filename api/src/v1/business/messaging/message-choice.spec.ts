@@ -1,10 +1,6 @@
+import { mergedReason } from '@shared/domain/ledger/merged';
 import { type Contents } from './message-composer';
-import {
-  digestOf,
-  type LastMessage,
-  MERGED_REASON,
-  nextKind,
-} from './message-choice';
+import { digestOf, type LastMessage, nextKind } from './message-choice';
 
 const NOW = Date.parse('2027-01-10T03:00:00Z');
 const HOUR = 3_600_000;
@@ -75,7 +71,10 @@ describe('次に送る知らせ', () => {
     ['サイトの予約', row({ source: 'site_controller' }), null, null],
     [
       '二重の片方を片付けた',
-      row({ ...cancelled, cancel_reason: MERGED_REASON }),
+      row({
+        ...cancelled,
+        cancel_reason: mergedReason({ id: 'b', code: 'B2' }),
+      }),
       sent('confirmed'),
       null,
     ],

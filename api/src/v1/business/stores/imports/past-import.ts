@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AppliedRow,
   CurrentTarget,
   ImportedReservation,
-  RevertPlan,
 } from '@shared/domain/import';
 import type { Prisma } from '../../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../../core/business';
@@ -23,7 +23,12 @@ import {
   uuids,
   type WriteAction,
 } from './import-rows';
-import type { ImportWriter, RevertingJob } from './import-target';
+import {
+  type ImportWriter,
+  planRevertOf,
+  type RevertingJob,
+  type SettleReverted,
+} from './import-target';
 import {
   readReservations,
   type ReservationUpdate,
@@ -214,45 +219,47 @@ export class PastImport implements ImportWriter {
     this.writer.announce(store.storeId, seq);
   }
 
-  readCurrent(
+  async readCurrent(
     db: Tx,
     store: ImportStore,
     created: readonly string[],
     updated: readonly string[],
   ): Promise<CurrentTarget<object>[]> {
-    return readCurrentReservations(db, store, created, updated);
+    const rows = await readCurrentReservations(db, store, created, updated);
+    // 過去の予約の更新では、卓とコースを書かない
+    return rows.map(({ record, ...row }) => {
+      const { tableIds: _tables, courses: _courses, ...written } = record;
+      return { ...row, record: written };
+    });
   }
 
-  async remove(job: RevertingJob, ids: readonly string[]): Promise<void> {
-    const { db } = this.transaction;
-    const guests = await db.$queryRaw<{ id: string }[]>`
-      SELECT DISTINCT guest_id AS id FROM booking.reservations
-      WHERE id = ANY(${uuids(ids)}) AND guest_id IS NOT NULL`;
-    await this.transaction.run(
-      (tx) =>
-        tx.reservations.deleteMany({
-          where: { id: { in: [...ids] }, store_id: job.store.storeId },
-        }),
-      { timeoutMs: 30_000 },
-    );
-    await this.recount(
-      job,
-      { job_id: job.id, row_no: -1 },
-      guests.map((row) => row.id),
-    );
-  }
-
-  async restore(
-    _job: RevertingJob,
-    items: RevertPlan<object>['restore'],
+  async revert(
+    job: RevertingJob,
+    rows: readonly AppliedRow<object>[],
+    settle: SettleReverted,
   ): Promise<void> {
-    await this.transaction.run(
+    const { storeId } = job.store;
+    const ids = [...new Set(rows.map((row) => row.targetId))];
+    const guests = await this.transaction.run(
       async (tx) => {
-        for (const { id, patch } of items)
+        await this.ledger.lockStore(tx, storeId);
+        const plan = await planRevertOf(tx, this, job, rows);
+        const linked = await tx.reservations.findMany({
+          where: { id: { in: [...plan.removeIds] }, guest_id: { not: null } },
+          select: { guest_id: true },
+        });
+        await tx.reservations.deleteMany({
+          where: { id: { in: [...plan.removeIds] }, store_id: storeId },
+        });
+        for (const { id, patch } of plan.restore)
           await this.update(tx, id, patch, null);
+        await settle(tx, ids, plan.keep);
+        return linked.map((row) => row.guest_id!);
       },
       { timeoutMs: 30_000 },
     );
+    if (guests.length > 0)
+      await this.recount(job, { job_id: job.id, row_no: -1 }, guests);
   }
 
   async finishRevert(job: RevertingJob): Promise<void> {

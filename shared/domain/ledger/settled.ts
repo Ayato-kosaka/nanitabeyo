@@ -42,9 +42,17 @@ function isSeatingSettled(state: LedgerState, item: InboxItem, r: Reservation): 
 	// ほかの日の予約は、その日の予約とブロックの全部は読み込んでいない。相手がそろっている席の重複だけを判定する
 	const isWhole = r.serviceDate === state.serviceDate;
 	if (!isWhole && (code !== "overlapped" || others.some((id) => !state.reservations[id]))) return false;
-	const found = conflictsAt(state, tableIds, seat, r.partySize, new Set([r.id]));
-	if (code === "table_blocked") return found.blockIds.length === 0;
-	return code === "overlapped" && !found.reservationIds.some((id) => others.includes(id));
+	return (code === "table_blocked" || code === "overlapped") && !isClashing(state, item, r);
+}
+
+/** 知らせの原因になった重複・ブロックが、いまの卓割りに残っているか */
+function isClashing(state: LedgerState, item: InboxItem, r: Reservation): boolean {
+	const [seat] = seatsOf(state, r.id);
+	if (!seat) return false;
+	const found = conflictsAt(state, tableIdsOf(state, r.id), seat, r.partySize, new Set([r.id]));
+	const { code } = item.payload;
+	if (code === "table_blocked") return found.blockIds.length > 0;
+	return code === "overlapped" && found.reservationIds.some((id) => idsOf(item).includes(id));
 }
 
 /** 同じお客様の予約が、もう 1 件しか残っていない */
@@ -69,6 +77,18 @@ export function isSettled(state: LedgerState, item: InboxItem): boolean {
 			return !isExpected(r);
 		default:
 			return false;
+	}
+}
+
+/**
+ * #2405 卓を選び直した予約の、席の知らせを閉じる。重ねる指定で選び直した後など、重複・ブロックが残っている知らせは、
+ * まだ対応が必要なので残す。別の日から移した予約の知らせは、相手がこの日の台帳に無く、残った重複も無いので閉じる
+ */
+export function closeReseated(draft: Draft, reservationId: string): void {
+	const r = draft.reservation(reservationId);
+	for (const item of Object.values(draft.state.inbox)) {
+		if (item.status !== "open" || item.reservationId !== reservationId || item.kind !== "overlap") continue;
+		if (!isClashing(draft.state, item, r)) draft.closeInbox(item.id);
 	}
 }
 

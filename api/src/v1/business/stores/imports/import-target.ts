@@ -1,4 +1,9 @@
-import type { CurrentTarget, RevertPlan } from '@shared/domain/import';
+import {
+  type AppliedRow,
+  type CurrentTarget,
+  planRevert,
+  type RevertPlan,
+} from '@shared/domain/import';
 import type { Tx } from '../../../../core/business';
 import type { ImportStore, RunningJob, WriteAction } from './import-rows';
 
@@ -8,6 +13,8 @@ export interface ImportWriter {
   readonly chunkSize: number;
   /** 取り消しで、一緒に戻す項目の組 */
   readonly revertTogether?: readonly (readonly string[])[];
+  /** 取り消しで «登録した値» を `readCurrent` の値と比べる前に、書き方の違いをそろえる */
+  comparable?(record: object): object;
   /**
    * 行を登録し、結果を `booking.import_rows` へ同じトランザクションで残す。
    * 例外を投げたら 1 行も登録しない（ImportRunner が 1 行ずつやり直す）
@@ -22,12 +29,43 @@ export interface ImportWriter {
     created: readonly string[],
     updated: readonly string[],
   ): Promise<CurrentTarget<object>[]>;
-  /** 取り消しを 1 回分進める。`import_rows.reverted_at` の更新は呼ぶ側が行う */
-  remove(job: RevertingJob, ids: readonly string[]): Promise<void>;
-  restore(
+  /**
+   * 取り消しを 1 回分進める。#2405 計画した後に店舗が変更した内容を戻さないように、対象をロックした後の値から
+   * 計画し直す（`replan`）。終えた対象は、書き込みと同じトランザクションで `settle` に渡す
+   */
+  revert(
     job: RevertingJob,
-    items: RevertPlan<object>['restore'],
+    rows: readonly AppliedRow<object>[],
+    settle: SettleReverted,
   ): Promise<void>;
   finishRevert?(job: RevertingJob): Promise<void>;
 }
 export type RevertingJob = Pick<RunningJob, 'id' | 'kind' | 'store'>;
+/** 元に戻さずに残したもの。使用中の対象は `fields` が空 */
+export type RevertKept = { id: string; fields: readonly string[] };
+export type SettleReverted = (
+  tx: Tx,
+  ids: readonly string[],
+  kept: readonly RevertKept[],
+) => Promise<void>;
+
+/** 登録した行といまの値から、取り消しで削除するもの・戻す項目・残す項目を決める */
+export async function planRevertOf(
+  db: Tx,
+  writer: ImportWriter,
+  { store }: RevertingJob,
+  rows: readonly AppliedRow<object>[],
+): Promise<RevertPlan<object>> {
+  const idsOf = (type: 'created' | 'updated') =>
+    rows.filter((row) => row.type === type).map((row) => row.targetId);
+  const current = await writer.readCurrent(
+    db,
+    store,
+    idsOf('created'),
+    idsOf('updated'),
+  );
+  const applied = writer.comparable
+    ? rows.map((row) => ({ ...row, after: writer.comparable!(row.after) }))
+    : rows;
+  return planRevert(applied, current, writer.revertTogether);
+}

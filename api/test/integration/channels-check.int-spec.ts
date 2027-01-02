@@ -1227,6 +1227,46 @@ describe('予約の照合', () => {
       await settle();
       expect(pushed).toEqual([]);
     });
+
+    const unsent = () =>
+      api.db.outbox.findMany({
+        where: { store_id: store.storeId, topic: 'channel.status' },
+        select: { connection_id: true, status: true },
+      });
+    it('別のサイトに切り替えた後の変更は、予約を受け付けたサイトの分として控え、いまのサイトへ送らない (#2405)', async () => {
+      await disconnect();
+      await api.db.channel_connections.update({
+        where: { id: first },
+        data: { adapter: 'other' },
+      });
+      await connect();
+      await correct(4);
+      await settle();
+      expect(pushed).toEqual([]);
+      expect(await unsent()).toEqual([
+        { connection_id: first, status: 'failed' },
+      ]);
+    });
+
+    it('接続を解除したままの店の送れなかった記録は、引き継ぐ期間の間だけ残す (#2405)', async () => {
+      await disconnect();
+      await correct(4);
+      await settle();
+      await correct(3);
+      await settle();
+      const sweep = () => api.get(ChannelOutboundService).sweep();
+      await sweep();
+      expect(await unsent()).toHaveLength(2);
+      const daysBack = (days: number) => api.db.$executeRaw`
+        UPDATE booking.reservations SET start_at = now() - ${days} * interval '1 day',
+          end_at = now() - ${days} * interval '1 day' + interval '2 hours' WHERE store_id = ${store.storeId}::uuid`;
+      await daysBack(0.9);
+      await sweep();
+      expect(await unsent()).toHaveLength(2);
+      await daysBack(1.1);
+      await sweep();
+      expect(await unsent()).toEqual([]);
+    });
   });
 
   it('前のシステムから移した予約は、サイトに無くても不一致に数えない', async () => {

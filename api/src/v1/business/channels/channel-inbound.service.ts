@@ -47,7 +47,13 @@ import {
   wishOf,
   type Written,
 } from './channel-changes';
-import { ChannelLinks, isSameSite, mappingKey } from './channel-links.service';
+import {
+  bookingIdOf,
+  ChannelLinks,
+  isSameSite,
+  mappingKey,
+  siteOf,
+} from './channel-links.service';
 
 export const INBOUND = 'channel.inbound';
 /** 照合の一覧で見つけた «届かなかった通知» の番号の頭。サイトの通知の番号と分ける */
@@ -413,7 +419,7 @@ export class ChannelInboundService implements OnModuleInit {
       const { startMs, partySize, childCount, seatTypeId, courses } = wish;
       const command: LedgerCommand = {
         type: 'reservation.create',
-        id: uuidFrom('channel', connection.id, externalId),
+        id: bookingIdOf(connection.id, externalId),
         code: newHumanCode(6),
         source: 'site_controller',
         externalId,
@@ -564,29 +570,48 @@ export class ChannelInboundService implements OnModuleInit {
     { storeId, command, before, after, patch }: LedgerWritten,
     tx: Tx,
   ): Promise<OutboxEntry[]> {
-    const restored: string[] = [];
-    const undone: string[] = [];
-    for (const op of patch) {
-      if (op.table !== 'reservations' || op.op !== 'update') continue;
+    const isUndo = command.type === 'batch.undo';
+    const bookings = patch.flatMap((op) => {
+      if (op.table !== 'reservations' || op.op !== 'update') return [];
       const now = after.reservations[op.id];
       if (!isOccupying(now.status) || !isFromMedia(now) || !now.externalId) {
-        continue;
+        return [];
       }
-      if (before.reservations[op.id]?.status === 'cancelled') {
-        restored.push(now.externalId);
-      }
-      if (command.type === 'batch.undo') undone.push(now.externalId);
+      const isRestored = before.reservations[op.id]?.status === 'cancelled';
+      if (!isRestored && !isUndo) return [];
+      return [{ id: op.id, externalId: now.externalId, isRestored }];
+    });
+    if (bookings.length === 0) return [];
+    const history = await this.links.history(storeId, tx);
+    if (history.length === 0) return [];
+    const entries: OutboxEntry[] = [];
+    for (const site of new Set(bookings.map((row) => siteOf(history, row)))) {
+      const own = bookings.filter((row) => siteOf(history, row) === site);
+      const all = own.map(({ externalId }) => externalId);
+      const restored = own.flatMap((row) =>
+        row.isRestored ? [row.externalId] : [],
+      );
+      entries.push(
+        ...(await this.reopen(tx, site, restored, isUndo ? all : [])),
+      );
     }
-    if (restored.length + undone.length === 0) return [];
-    const connection = await this.links.latest(storeId, tx);
-    if (!connection) return [];
+    return entries;
+  }
+
+  /** 同じサイトから届いた通知のうち、上の 2 つに当たるものを、もう一度処理する */
+  private async reopen(
+    tx: Tx,
+    site: channel_connections,
+    restored: readonly string[],
+    undone: readonly string[],
+  ): Promise<OutboxEntry[]> {
     const rows = await tx.$queryRaw<{ id: string; connection_id: string }[]>`
       WITH seen AS (
         SELECT e.id, e.status, e.error, e.payload, e.payload->>'externalId' AS external_id,
           row_number() OVER (PARTITION BY e.payload->>'externalId'
             ORDER BY (e.payload->>'revision')::bigint DESC, e.received_at DESC, e.id) AS age
         FROM booking.inbound_events e JOIN booking.channel_connections c ON c.id = e.connection_id
-        WHERE ${isSameSite(connection)} AND e.payload->>'externalId' = ANY(${[...restored, ...undone]}))
+        WHERE ${isSameSite(site)} AND e.payload->>'externalId' = ANY(${[...restored, ...undone]}))
       UPDATE booking.inbound_events e SET status = 'received', error = NULL, processed_at = NULL
       FROM seen s
       WHERE s.id = e.id AND s.payload ? 'guest' AND (

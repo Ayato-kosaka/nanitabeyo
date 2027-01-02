@@ -421,13 +421,14 @@ test("予約の取り込みの結果に、店舗の変更を残した予約と�
 		kept: [
 			{
 				rowNo: 2,
-				guestName: "見本 花子",
-				serviceDate: TODAY,
-				startMs,
+				name: "見本 花子",
+				booking: { serviceDate: TODAY, startMs },
 				fields: ["serviceDate", "startMinute", "startMs", "partySize", "guestId"],
 			},
-			{ rowNo: 4, guestName: null, serviceDate: TODAY, startMs, fields: ["tableIds"] },
+			{ rowNo: 4, name: null, booking: { serviceDate: TODAY, startMs }, fields: ["tableIds"] },
 		],
+		revertKeptRows: 0,
+		revertKept: [],
 	};
 	const answers: Record<string, unknown> = {
 		"GET /imports/context": context,
@@ -453,11 +454,42 @@ test("予約の取り込みの結果に、店舗の変更を残した予約と�
 	await page.getByRole("checkbox").click();
 	answers["GET /imports"] = [job];
 	await page.getByRole("button", { name: "3件を登録する" }).click();
-	await expect(seen(page, "2件の予約で、店舗が変更した項目をファイルの値で上書きしませんでした。")).toBeVisible();
+	await expect(seen(page, "2件は、店舗が変更した項目をファイルの値で上書きしませんでした。")).toBeVisible();
 	await expect(seen(page, /^2行目 見本 花子 .+18:00: 日付、時刻、人数、顧客$/)).toBeVisible();
 	await expect(seen(page, /^4行目 お名前なし .+18:00: テーブル$/)).toBeVisible();
 	if (process.env.SHOTS) {
 		await page.screenshot({ path: `shots/imports/${test.info().project.name}-kept.png`, animations: "disabled" });
+	}
+	await expectTidy(page);
+	await expectAccessible(page);
+
+	// #2405 取り消したときに、店舗の変更を残したもの・使用中のため残したもの
+	const reverted: ImportJobDetail = {
+		...job,
+		kind: "menus",
+		status: "reverted",
+		fileName: "menu.csv",
+		keptRows: 0,
+		kept: [],
+		revertKeptRows: 2,
+		revertKept: [
+			{ rowNo: 2, name: "季節の前菜の盛り合わせ", booking: null, fields: ["price", "description"] },
+			{ rowNo: 5, name: "本日の魚料理", booking: null, fields: [] },
+		],
+	};
+	answers["GET /imports"] = [reverted];
+	answers[`GET /imports/${job.id}`] = reverted;
+	await page.goto(`${store}/settings/import`);
+	await expect(seen(page, "店舗が変更した、または使用中の2件は、取り消さずに残しました")).toBeVisible();
+	await page.getByRole("button", { name: "残した内容" }).click();
+	const dialog = page.getByRole("dialog", { name: "残した内容" });
+	await expect(dialog).toContainText(/2行目 季節の前菜の盛り合わせ: .*説明/);
+	await expect(dialog).toContainText("5行目 本日の魚料理: 使用中");
+	if (process.env.SHOTS) {
+		await page.screenshot({
+			path: `shots/imports/${test.info().project.name}-revert-kept.png`,
+			animations: "disabled",
+		});
 	}
 	await expectTidy(page);
 	await expectAccessible(page);

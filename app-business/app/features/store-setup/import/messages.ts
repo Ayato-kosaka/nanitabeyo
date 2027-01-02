@@ -134,8 +134,11 @@ export const importMessages = defineMessages({
 	progress: "{done} / {total}件",
 	resultCounts: "新規{create}件・変更{updated}件・登録しない{skip}件",
 	failedRows: "{count}行を登録できませんでした。",
-	keptRows: "{count}件の予約で、店舗が変更した項目をファイルの値で上書きしませんでした。",
+	keptRows: "{count}件は、店舗が変更した項目をファイルの値で上書きしませんでした。",
 	keptGuest: "顧客",
+	revertKeptRows: "店舗が変更した、または使用中の{count}件は、取り消さずに残しました",
+	revertKeptShow: "残した内容",
+	revertKeptInUse: "使用中",
 	unpublishedItems:
 		"公開中の料理のうち{count}品は、料理の種類が未確定のため非公開にしています。料理の一覧で種類を確定してから、公開してください。",
 	failedStop: "処理が途中で停止しました。登録済みの行は重複しません。",

@@ -13,6 +13,7 @@ import { placeOn } from "./placement";
 import { reject, type LedgerReasonCode } from "./reasons";
 import { checkDay, checkDayOpen, checkOwnDay, ordersOf } from "./reservation";
 import { buildPlan, conflictsAt, isFromMedia, judgePlacement, seatNeedOf, tableIdsOf } from "./select";
+import { closeReseated } from "./settled";
 import type { LedgerState, Reservation } from "./types";
 
 const MINUTE = 60_000;
@@ -235,6 +236,6 @@ export function moveMany(draft: Draft, command: ReservationMoveMany): void {
 			// 店が決めた卓から動いた。固定の印は、元の卓に居る間だけ意味がある
 			...(isMoved && r.lockKind === "table" ? { lockKind: "none" as const, lockReason: null } : {}),
 		});
-		draft.resolveInbox(id, ["overlap"]);
+		closeReseated(draft, id);
 	}
 }

@@ -77,6 +77,9 @@ export const inboxMessages = defineMessages(
 		mergeKeep: "残す予約",
 		mergeBody:
 			"もう一方の予約のご要望・アレルギー・連絡先を、残す予約に引き継ぎます。もう一方の予約はキャンセルになります。お客様へキャンセルの通知は送信しません。",
+		mergeCourse: "コース: {courses}",
+		mergeCourseMoved: "残す予約にコースの登録がないため、もう一方の予約の「{courses}」を引き継ぎます。",
+		mergeCourseKept: "コースは、残す予約の「{kept}」を使用します。もう一方の予約の「{dropped}」は引き継ぎません。",
 		mergeSubmit: "統合する",
 		merged: "予約を1件に統合しました",
 		mergeKeepWeb: "お客様へ送信済みの確認ページは、この予約のものです",
@@ -230,7 +233,7 @@ export const codeMessages = defineMessages(
 		fee_failed: "期限までにキャンセル料が支払われませんでした。お客様への連絡の要否を判断してください。",
 		refund_failed: "返金できませんでした。予約の詳細から、再度返金してください。",
 		refund_decision:
-			"キャンセル料を受け取った予約が、店舗の都合でキャンセルになっています。予約の詳細で、返金の要否を判断してください。",
+			"キャンセル料を受け取った予約が、店舗の都合のキャンセル、または確定に変更されています。予約の詳細で、返金の要否を判断してください。",
 		disputed: "お客様がカード会社に、お支払いへの異議を申し立てました。期限までに回答してください。",
 		payment_account_disconnected:
 			"決済会社との接続が解除されているため、請求または返金の結果を確認できません。会社の「受取口座と入金」で、接続の状態を確認してください。",
@@ -331,7 +334,7 @@ export const codeMessages = defineMessages(
 		fee_failed: "The cancellation fee was not paid in time. Decide whether to contact the guest.",
 		refund_failed: "The refund failed. Try again from the booking.",
 		refund_decision:
-			"The store cancelled a booking whose cancellation fee was already paid. Open the booking and decide whether to refund it.",
+			"The guest paid a cancellation fee, but the store has since cancelled or reinstated the booking. Open the booking and decide whether to refund it.",
 		disputed: "The guest disputed the payment with the card company. Respond before the deadline.",
 		payment_account_disconnected:
 			"The payment company is disconnected, so a charge or refund can't be confirmed. Open “Payouts” and check the connection.",

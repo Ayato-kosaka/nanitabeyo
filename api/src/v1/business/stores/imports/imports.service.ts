@@ -10,6 +10,7 @@ import {
   type ImportStatus,
   IMPORT_TARGETS,
   type ImportTarget,
+  type KeptRow,
   previewImportInput,
 } from '@shared/contracts/imports';
 import {
@@ -37,7 +38,9 @@ import {
   isoDate,
   type JobSummary,
   KEPT_ROW,
-  keptIssueOf,
+  issueOf,
+  REVERT_KEPT_ROW,
+  targetIdOf,
   UNPUBLISHED_ROW,
 } from './import-rows';
 import { ImportRunner } from './import-runner';
@@ -100,64 +103,85 @@ export class ImportsService {
     const row = await this.find(store, id);
     const { db } = this.transaction;
     const isKept = { job_id: id, issues: { array_contains: KEPT_ROW } };
-    const [failures, unpublishedItems, keptRows, lines] = await Promise.all([
-      db.import_rows.findMany({
-        where: { job_id: id, outcome: 'error' },
-        orderBy: { row_no: 'asc' },
-        take: 100,
-        select: { row_no: true, issues: true },
-      }),
-      db.import_rows.count({
-        where: { job_id: id, issues: { array_contains: UNPUBLISHED_ROW } },
-      }),
-      db.import_rows.count({ where: isKept }),
-      db.import_rows.findMany({
-        where: isKept,
-        orderBy: { row_no: 'asc' },
-        take: 100,
-        select: { row_no: true, issues: true, target_id: true },
-      }),
-    ]);
-    const kept = lines.map((line) => {
-      const issue = keptIssueOf(line.issues);
-      return {
-        rowNo: line.row_no,
-        fields: issue?.fields ?? [],
-        targetId: line.target_id ?? issue?.targetId,
-      };
-    });
-    const bookings = await db.reservations.findMany({
-      where: { id: { in: kept.flatMap(({ targetId }) => targetId ?? []) } },
-      select: {
-        id: true,
-        guest_name: true,
-        service_date: true,
-        start_at: true,
-      },
-    });
-    const bookingOf = new Map(bookings.map((booking) => [booking.id, booking]));
+    const [failures, unpublishedItems, keptRows, kept, revertKept] =
+      await Promise.all([
+        db.import_rows.findMany({
+          where: { job_id: id, outcome: 'error' },
+          orderBy: { row_no: 'asc' },
+          take: 100,
+          select: { row_no: true, issues: true },
+        }),
+        db.import_rows.count({
+          where: { job_id: id, issues: { array_contains: UNPUBLISHED_ROW } },
+        }),
+        db.import_rows.count({ where: isKept }),
+        this.readKept(row, KEPT_ROW),
+        this.readKept(row, REVERT_KEPT_ROW),
+      ]);
     return {
       ...(await this.toJob(row)),
       unpublishedItems,
       keptRows,
-      kept: kept.flatMap(({ rowNo, fields, targetId }) => {
-        const booking = bookingOf.get(targetId ?? '');
-        if (!booking) return [];
-        return [
-          {
-            rowNo,
-            guestName: booking.guest_name,
-            serviceDate: isoDate(booking.service_date)!,
-            startMs: booking.start_at.getTime(),
-            fields,
-          },
-        ];
-      }),
+      kept,
+      revertKept,
       failures: failures.map((failure) => ({
         rowNo: failure.row_no,
         code: (failure.issues as { code: string }[])[0]?.code ?? 'WRITE_FAILED',
       })),
     };
+  }
+
+  /** 店舗の変更を残した行。名前と日時は、いまの値を読む（控えに客の情報を残さない） */
+  private async readKept(
+    job: import_jobs,
+    mark: readonly { code: string }[],
+  ): Promise<KeptRow[]> {
+    const { db } = this.transaction;
+    const rows = await db.import_rows.findMany({
+      where: { job_id: job.id, issues: { array_contains: [...mark] } },
+      orderBy: { row_no: 'asc' },
+      take: 100,
+      select: { row_no: true, issues: true, target_id: true },
+    });
+    const ids = rows.flatMap((row) => targetIdOf(row) ?? []);
+    const where = { id: { in: ids } };
+    type Shown = Pick<KeptRow, 'name' | 'booking'>;
+    const shown = new Map<string, Shown>();
+    if (ids.length > 0 && kindOf(job) === 'guests') {
+      const select = { id: true, name: true };
+      for (const guest of await db.guests.findMany({ where, select }))
+        shown.set(guest.id, { name: guest.name, booking: null });
+    } else if (ids.length > 0 && kindOf(job) === 'menus') {
+      const items = await db.restaurant_menu_items.findMany({
+        where,
+        select: { id: true, name: true },
+      });
+      for (const item of items)
+        shown.set(item.id, { name: item.name, booking: null });
+    } else if (ids.length > 0) {
+      const bookings = await db.reservations.findMany({
+        where,
+        select: {
+          id: true,
+          guest_name: true,
+          service_date: true,
+          start_at: true,
+        },
+      });
+      for (const booking of bookings)
+        shown.set(booking.id, {
+          name: booking.guest_name,
+          booking: {
+            serviceDate: isoDate(booking.service_date)!,
+            startMs: booking.start_at.getTime(),
+          },
+        });
+    }
+    return rows.flatMap((row) => {
+      const target = shown.get(targetIdOf(row) ?? '');
+      const fields = issueOf(row.issues, mark)?.fields ?? [];
+      return target ? [{ rowNo: row.row_no, ...target, fields }] : [];
+    });
   }
 
   async upload(
@@ -445,6 +469,8 @@ export class ImportsService {
             },
       failedRows,
       revertUntilMs: isRevertible(row) ? row.expires_at!.getTime() : null,
+      revertKeptRows:
+        row.status === 'reverted' ? (summary.revert?.keep ?? 0) : 0,
     };
   }
 }

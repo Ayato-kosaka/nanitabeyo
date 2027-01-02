@@ -3,7 +3,10 @@ import type { ChannelInventory } from '@shared/contracts/channels';
 import { withoutExpiredHolds } from '@shared/domain/ledger/clock';
 import { isFromMedia } from '@shared/domain/ledger/select';
 import { addDays, toServiceTime } from '@shared/domain/serviceDate';
-import type { channel_connections } from '../../../../../shared/prisma/client';
+import {
+  type channel_connections,
+  Prisma,
+} from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import {
   enqueueOutbox,
@@ -17,7 +20,12 @@ import {
 } from '../../../core/ledger';
 import { isOver } from './channel-changes';
 import { ChannelInboundService } from './channel-inbound.service';
-import { ChannelLinks, isSameSite, linkOf } from './channel-links.service';
+import {
+  ChannelLinks,
+  isSameSite,
+  linkOf,
+  siteOf,
+} from './channel-links.service';
 import { ChannelNotices } from './channel-notices.service';
 import { closedInventory, inventoryOf } from './inventory';
 import {
@@ -38,6 +46,8 @@ const STAFF_DELAY_MS = 60_000;
 export const DOWN_NOTICE_MS = 10 * 60_000;
 /** 通信できない間は、この間隔で «戻ったか» を確かめる。送り直しの間隔は倍々に延びるので、それだけに頼らない */
 const PROBE_MS = 5 * 60_000;
+/** 接続し直したときに、送れていない変更を引き継ぐ期間。来店からこれだけ過ぎた予約は引き継がない */
+const CARRY_OVER = Prisma.sql`interval '1 day'`;
 /** 席の数え方が変わる変更。受信箱・メモだけの変更では送らない */
 const STOCK_TABLES = new Set([
   'reservations',
@@ -89,6 +99,7 @@ export class ChannelOutboundService implements OnModuleInit {
    */
   async sweep(): Promise<{ queued: number }> {
     await this.watchDown();
+    await this.forgetUnsent();
     const rows = await this.transaction.db.$queryRaw<
       { id: string; store_id: string }[]
     >`
@@ -144,7 +155,7 @@ export class ChannelOutboundService implements OnModuleInit {
         JOIN booking.reservations r ON r.store_id = o.store_id AND r.id::text = o.coalesce_key
       WHERE ${isSameSite(row)} AND c.id <> ${row.id}::uuid
         AND o.topic = ${STATUS} AND o.status IN ('pending', 'failed')
-        AND r.start_at > now() - interval '1 day'
+        AND r.start_at > now() - ${CARRY_OVER}
         -- 送れなかった後に、同じ予約の新しい変更が届いている
         AND NOT EXISTS (SELECT 1 FROM booking.outbox n WHERE n.connection_id = o.connection_id AND n.topic = o.topic
           AND n.coalesce_key = o.coalesce_key AND n.status = 'sent' AND n.id > o.id)
@@ -181,6 +192,19 @@ export class ChannelOutboundService implements OnModuleInit {
     return new Set(unsent.map(({ externalId }) => externalId));
   }
 
+  /**
+   * #2405 接続を解除したままの店で、引き継ぐ期間を過ぎた «送れなかった記録» を消す。解除している間も、予約を変更する
+   * たびに控える（carryOver）。引き継がない記録を残すと、接続し直さない店で増え続ける
+   */
+  private async forgetUnsent(): Promise<void> {
+    await this.transaction.db.$executeRaw`
+      DELETE FROM booking.outbox o USING booking.channel_connections c
+      WHERE c.id = o.connection_id AND c.kind = 'site_controller' AND c.status = 'disconnected'
+        AND o.topic = ${STATUS} AND o.status = 'failed'
+        AND NOT EXISTS (SELECT 1 FROM booking.reservations r WHERE r.store_id = o.store_id
+          AND r.id::text = o.coalesce_key AND r.start_at > now() - ${CARRY_OVER})`;
+  }
+
   /** 通信できない状態が続いている店を、受信箱に出す。1 回の停止に 1 件 */
   private async watchDown(): Promise<void> {
     const rows = await this.transaction.db.$queryRaw<
@@ -202,8 +226,9 @@ export class ChannelOutboundService implements OnModuleInit {
     const isStock = patch.some((op) => STOCK_TABLES.has(op.table));
     if (!isReception && !isStock) return [];
     // 接続を解除している間の変更も控える。同じサイトに接続し直したときに送る（carryOver）
-    const row = await this.links.latest(storeId, tx);
-    if (!row) return [];
+    const history = await this.links.history(storeId, tx);
+    if (history.length === 0) return [];
+    const [row] = history;
     const ids = new Set(
       patch.flatMap((op) =>
         op.table === 'reservations'
@@ -233,8 +258,9 @@ export class ChannelOutboundService implements OnModuleInit {
         was.startMs === now.startMs &&
         was.partySize === now.partySize;
       if (isSame) continue;
+      const site = siteOf(history, { id, externalId: now.externalId });
       entries.push({
-        ...statusFor(row.id, id),
+        ...statusFor(site.id, id),
         notBefore: new Date(Date.now() + STAFF_DELAY_MS),
       });
     }

@@ -802,6 +802,29 @@ describe('結び付けの後に、予約の電話番号を訂正する', () => {
     expect(await guestOf(id)).toBe(known.id);
   });
 
+  it('顧客の付け替えを元に戻した後の訂正でも、訂正した番号の顧客に結び付け直す (#2405)', async () => {
+    await addCaller(CALLER.guestPhoneE164);
+    const right = await addCaller(RIGHT);
+    const chosen = await addGuest({ name: '見本 一郎', phoneE164: null });
+    const id = await book({ details: CALLER });
+    const batchId = await change(id, { guestId: chosen.id });
+    await save({ type: 'batch.undo', batchId });
+    await change(id, { guestPhoneE164: RIGHT });
+    expect(await guestOf(id)).toBe(right.id);
+  });
+
+  it('担当者の選択に、ほかの顧客への付け替えと「元に戻す」が続いても、選択した顧客のままにする (#2405)', async () => {
+    const chosen = await addGuest({ name: '見本 一郎', phoneE164: null });
+    const other = await addGuest({ name: '見本 二郎', phoneE164: null });
+    await addCaller(RIGHT);
+    const id = await book({ details: CALLER });
+    await change(id, { guestId: chosen.id });
+    const batchId = await change(id, { guestId: other.id });
+    await save({ type: 'batch.undo', batchId });
+    await change(id, { guestPhoneE164: RIGHT });
+    expect(await guestOf(id)).toBe(chosen.id);
+  });
+
   it('予約の番号を訂正していなければ、店舗が顧客の番号を変えても、結び付けを変えない', async () => {
     const known = await addCaller(CALLER.guestPhoneE164);
     const id = await book({ details: CALLER });
@@ -812,6 +835,113 @@ describe('結び付けの後に、予約の電話番号を訂正する', () => {
     });
     await change(id, { allergies: ['えび', 'かに'] });
     expect(await guestOf(id)).toBe(known.id);
+  });
+});
+
+// #2405 予約の連絡先は、顧客の空欄に自動で加わる。予約を訂正した後に、訂正の前の連絡先を残さない
+describe('予約から顧客に加えた連絡先', () => {
+  const RIGHT = '+819000000009';
+  const EMAIL = 'hanako@example.com';
+  const contactsOf = async (id: string) => {
+    const row = await api.db.guests.findUniqueOrThrow({ where: { id } });
+    return [row.phone_e164, row.email];
+  };
+  /** 連絡先を登録していない顧客を、担当者が選択する。予約の連絡先が顧客に加わる */
+  const chooseBlank = async (extra: object = {}, details: object = {}) => {
+    const guest = await addGuest({
+      name: '見本 一郎',
+      phoneE164: null,
+      ...extra,
+    });
+    const id = await book({ details: { ...CALLER, ...details } });
+    await change(id, { guestId: guest.id });
+    return { id, guestId: guest.id };
+  };
+
+  it('予約の訂正に合わせて更新し、予約から消した連絡先は顧客からも外す', async () => {
+    const { id, guestId } = await chooseBlank({}, { guestEmail: EMAIL });
+    expect(await contactsOf(guestId)).toEqual([CALLER.guestPhoneE164, EMAIL]);
+    await change(id, { guestPhoneE164: RIGHT });
+    expect(await contactsOf(guestId)).toEqual([RIGHT, EMAIL]);
+    await change(id, { guestEmail: null });
+    expect(await contactsOf(guestId)).toEqual([RIGHT, null]);
+  });
+
+  it('別の顧客へ付け替えると、元の顧客から外す。元に戻すと、また加わる', async () => {
+    const { id, guestId } = await chooseBlank();
+    const other = await addGuest({ name: '見本 二郎', phoneE164: null });
+    const batchId = await change(id, { guestId: other.id });
+    expect(await contactsOf(guestId)).toEqual([null, null]);
+    expect(await contactsOf(other.id)).toEqual([CALLER.guestPhoneE164, null]);
+    await save({ type: 'batch.undo', batchId });
+    expect(await contactsOf(guestId)).toEqual([CALLER.guestPhoneE164, null]);
+    expect(await contactsOf(other.id)).toEqual([null, null]);
+  });
+
+  it('訂正した番号の顧客へ自動で結び付け直したときも、元の顧客から外す', async () => {
+    const known = await addGuest({
+      name: '山田 花子',
+      phoneE164: null,
+      email: EMAIL,
+    });
+    const right = await addGuest({ name: '山田 花子', phoneE164: RIGHT });
+    const id = await book({ details: { ...CALLER, guestEmail: EMAIL } });
+    expect(await guestOf(id)).toBe(known.id);
+    await change(id, { guestPhoneE164: RIGHT, guestEmail: null });
+    expect(await guestOf(id)).toBe(right.id);
+    expect(await contactsOf(known.id)).toEqual([null, EMAIL]);
+  });
+
+  it('店舗が登録した連絡先と、予約から加わった後に店舗が保存した連絡先は、変えない', async () => {
+    const registered = await chooseBlank({ phoneE164: CALLER.guestPhoneE164 });
+    const edited = await chooseBlank({}, { guestPhoneE164: '+819000000003' });
+    const { lockNo } = (await detail(edited.guestId)).data;
+    const saved = await store.manager.call(
+      'patch',
+      store.path(`/guests/${edited.guestId}`),
+      { lockNo, phoneE164: '+819000000003' },
+    );
+    expect(saved.status).toBe(200);
+    const other = await addGuest({ name: '見本 二郎', phoneE164: null });
+    for (const { id } of [registered, edited]) {
+      await change(id, { guestPhoneE164: RIGHT });
+      await change(id, { guestId: other.id });
+    }
+    expect(await contactsOf(registered.guestId)).toEqual([
+      CALLER.guestPhoneE164,
+      null,
+    ]);
+    expect(await contactsOf(edited.guestId)).toEqual(['+819000000003', null]);
+  });
+
+  it('登録の記録に連絡先の欄が無い顧客の連絡先は、変えない', async () => {
+    const { id, guestId } = await chooseBlank();
+    const row = await api.db.guests.findUniqueOrThrow({
+      where: { id: guestId },
+    });
+    await api.db.audit_logs.create({
+      data: {
+        organization_id: row.organization_id,
+        store_id: store.storeId,
+        actor_kind: 'staff',
+        action: 'guest.created',
+        target_type: 'guest',
+        target_id: guestId,
+        detail: { filled: [] },
+      },
+    });
+    await change(id, { guestPhoneE164: RIGHT });
+    expect(await contactsOf(guestId)).toEqual([CALLER.guestPhoneE164, null]);
+  });
+
+  it('ほかの予約にも同じ番号がある間は残し、最後の予約を訂正すると更新する', async () => {
+    const { id, guestId } = await chooseBlank();
+    const second = await book({ startMs: store.at(20), details: CALLER });
+    await change(second, { guestId });
+    await change(id, { guestPhoneE164: RIGHT });
+    expect(await contactsOf(guestId)).toEqual([CALLER.guestPhoneE164, null]);
+    await change(second, { guestPhoneE164: RIGHT });
+    expect(await contactsOf(guestId)).toEqual([RIGHT, null]);
   });
 });
 

@@ -18,7 +18,9 @@ import {
 import { AppLoggerService } from '../../../core/logger/logger.service';
 import { erasedGuest } from './guest-eraser.service';
 import {
+  type ContactColumn,
   isLeftover,
+  readContactsOnlyFrom,
   readCorrected,
   readHeardOnlyIn,
   readLeft,
@@ -133,8 +135,47 @@ export class GuestLinkerService implements OnModuleInit {
       });
       if (now?.lock_no !== row.lock_no) throw new Changed();
       await this.addTo(tx, organizationId, guestId, row);
+      await this.correct(tx, organizationId, guestId, row);
     });
     return guestId;
+  }
+
+  /**
+   * #2405 この予約から加えた連絡先を、予約の訂正に合わせる。訂正の前の番号が残ると、誤った宛先へ連絡してしまう。
+   * 店舗が登録・編集した連絡先と、ほかの予約にもある連絡先は変えない（guest-origin.ts）
+   */
+  private async correct(
+    tx: Tx,
+    organizationId: string,
+    guestId: string,
+    row: reservations,
+  ): Promise<void> {
+    const group = await this.guests.findGroup(tx, organizationId, guestId);
+    if (!group) throw new Changed();
+    const { root } = group;
+    const contact = contactOf(row);
+    const isStale = (column: ContactColumn) =>
+      root[column] !== null &&
+      root[column]?.toLowerCase() !== contact[column]?.toLowerCase();
+    if (!isStale('phone_e164') && !isStale('email')) return;
+    const own = await readContactsOnlyFrom(
+      tx,
+      row.id,
+      root,
+      groupIds(group),
+      true,
+    );
+    const stale = own.filter(isStale);
+    if (stale.length === 0) return;
+    await tx.guests.update({
+      where: { id: root.id },
+      data: {
+        ...Object.fromEntries(stale.map((column) => [column, contact[column]])),
+        updated_at: new Date(),
+        lock_no: { increment: 1 },
+      },
+      select: { id: true },
+    });
   }
 
   /** 自動で結び付けた後に訂正した連絡先が、結び付いている顧客のものと違うか */
@@ -229,7 +270,7 @@ export class GuestLinkerService implements OnModuleInit {
 
   /**
    * #2393 予約が離れた顧客を片付ける。この予約から自動で登録しただけの顧客は一覧から外し、ほかの顧客からは
-   * この予約だけから加えたアレルギーを外す。お知らせの同意は、同意した連絡先の顧客に残す。
+   * この予約だけから加えたアレルギーと連絡先を外す。お知らせの同意は、同意した連絡先の顧客に残す。
    *
    * 【設計】行は消さずに、本人の求めで情報を消したときと同じ形にする。元に戻す操作と、切れていた端末の保存が、
    * 後からこの顧客を指すことがある（無い顧客を指す保存は失敗する）。指された予約は `choose` が結び付け直す。
@@ -263,11 +304,23 @@ export class GuestLinkerService implements OnModuleInit {
         return;
       }
       const heard = await readHeardOnlyIn(tx, row.id, root, ids);
-      if (heard.length === 0) return;
+      const hasConsent = await tx.guest_consents.count({
+        where: {
+          guest_id: { in: ids },
+          reservation_id: row.id,
+          kind: 'marketing',
+        },
+      });
+      const contacts =
+        hasConsent > 0
+          ? []
+          : await readContactsOnlyFrom(tx, row.id, root, ids, false);
+      if (heard.length === 0 && contacts.length === 0) return;
       await tx.guests.update({
         where: { id: root.id },
         data: {
           allergies: root.allergies.filter((item) => !heard.includes(item)),
+          ...Object.fromEntries(contacts.map((column) => [column, null])),
           updated_at: new Date(),
           lock_no: { increment: 1 },
         },

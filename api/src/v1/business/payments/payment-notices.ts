@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import type { MergeCode } from '@shared/domain/ledger/merge';
 import { env } from '../../../core/config/env';
 import {
   BusinessTransaction,
@@ -27,7 +28,7 @@ export const PAYMENT_INBOX_CODES = [
   /** リンクの期限までに払われなかった */
   'fee_failed',
   'refund_failed',
-  /** #2393 キャンセル料を受け取った予約が店舗都合のキャンセルになり、返金するか、まだ決めていない */
+  /** #2393・#2405 キャンセル料を受け取った予約が、店舗都合のキャンセルか確定に変わり、返金するか、まだ決めていない */
   'refund_decision',
   /** 不審請求の申し立て。期限までに店が答える */
   'disputed',
@@ -86,7 +87,9 @@ export class PaymentNotices {
     tx: Tx,
     target: Target,
     code: PaymentInboxCode,
-    about: { paymentId: string } | { operationId: string },
+    about:
+      | { paymentId: string; isCancelled?: boolean }
+      | { operationId: string },
   ): Promise<Announce> {
     await this.ledger.lockStore(tx, target.storeId);
     const asked = await tx.inbox_items.count({
@@ -105,12 +108,29 @@ export class PaymentNotices {
     return asked > 0 ? NOTHING : this.askStore(tx, target, code, { ...about });
   }
 
+  /** この予約の «お金のこと» として、`code` を尋ねたことがあるか。店が片付けたものを含む */
+  async hasAsked(
+    tx: Tx,
+    { storeId, reservationId }: Target,
+    code: MergeCode,
+  ): Promise<boolean> {
+    const count = await tx.inbox_items.count({
+      where: {
+        store_id: storeId,
+        reservation_id: reservationId,
+        kind: 'payment',
+        payload: { path: ['code'], equals: code },
+      },
+    });
+    return count > 0;
+  }
+
   /** 受信箱に «人が決めること» を置く。同じことが残っていれば足さない */
   async askStore(
     tx: Tx,
     { storeId, reservationId }: Target,
     code: PaymentInboxCode,
-    details: Record<string, string | number | null> = {},
+    details: Record<string, string | number | boolean | null> = {},
   ): Promise<Announce> {
     // 調べる前に握る。同時に来たもう 1 つと、同じ知らせを 2 つ置かない
     await this.ledger.lockStore(tx, storeId);

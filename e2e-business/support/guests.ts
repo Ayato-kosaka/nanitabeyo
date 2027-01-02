@@ -270,6 +270,27 @@ export const refundCase = (): { reservation: Reservation; ledger: LedgerState; i
 	};
 };
 
+/** 同じ電話番号の予約が 2 件あり、受付管理に統合の案内が出ている台帳。コースは、電話の予約・ネット予約の順（#2405） */
+export const duplicateCase = (phoneCourse: string | null, webCourse: string | null) => {
+	const ledger = ledgerOf("many");
+	const phone: Reservation = { ...NEXT, source: "phone", sourceMedia: null, code: "PHN01" };
+	const web: Reservation = { ...rows[2]!, source: "store_page", sourceMedia: null, code: "WEB01" };
+	const linesOf = (name: string | null) =>
+		name === null ? [] : [{ courseId: null, name, quantity: 2, unitAmount: null, currency: "JPY", note: null }];
+	const item = entry(3, "duplicate", web, { code: "same_phone", reservationIds: [phone.id] });
+	return {
+		phone,
+		web,
+		ledger: {
+			...ledger,
+			reservations: { ...ledger.reservations, [phone.id]: phone, [web.id]: web },
+			courseLines: { ...ledger.courseLines, [phone.id]: linesOf(phoneCourse), [web.id]: linesOf(webCourse) },
+			inbox: { [item.id]: item },
+		} satisfies LedgerState,
+		inbox: [{ ...item, others: [toInbox(phone)] }],
+	};
+};
+
 const settingsOf = (kind: GuestKind): MessageSettings => ({
 	...SETTINGS,
 	templates:
