@@ -136,7 +136,11 @@ export class Settlement {
     reservationId,
   }: Pick<ReservationMoney, 'storeId' | 'reservationId'>): Promise<void> {
     await this.commit(storeId, async (tx) => {
-      const unknown = await this.store.unknownOperations(reservationId, tx);
+      const unknown = await this.store.unknownOperations(
+        reservationId,
+        ASK_TO_RECONNECT_MS,
+        tx,
+      );
       const late = unknown.find(
         (row) => Date.now() >= sentSinceMs(row) + ASK_TO_RECONNECT_MS,
       );
@@ -193,7 +197,11 @@ export class Settlement {
     if (!(await this.store.hasDisputeToAnswer(money.reservationId, tx))) {
       settled.push('disputed');
     }
-    const unknown = await this.store.unknownOperations(money.reservationId, tx);
+    const unknown = await this.store.unknownOperations(
+      money.reservationId,
+      ASK_TO_RECONNECT_MS,
+      tx,
+    );
     if (unknown.length === 0) settled.push('payment_account_disconnected');
     return settled;
   }

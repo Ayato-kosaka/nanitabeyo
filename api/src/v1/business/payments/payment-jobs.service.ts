@@ -9,6 +9,7 @@ import { GatewayAccountHiddenError } from './gateway/payment-gateway';
 import { PaymentAccounts } from './payment-accounts';
 import { PaymentNotices } from './payment-notices';
 import {
+  heldMinor,
   type PaymentRecord,
   PaymentsStore,
   type ReservationMoney,
@@ -124,23 +125,40 @@ export class PaymentJobs {
 
   private async recheck(reservationId: string): Promise<boolean> {
     let money: ReservationMoney | null = null;
+    const errors: unknown[] = [];
     try {
       money = await this.store.load(reservationId);
+      // 前の支払いと、全額を返した支払いは、口座が使えなくても、いまの支払いの続きを止めない
+      const current = [money?.main, money?.fee].flatMap((row) =>
+        row && !(row.status === 'succeeded' && heldMinor(row) <= 0)
+          ? row.id
+          : [],
+      );
+      const review = async (id: string, work: () => Promise<unknown>) => {
+        try {
+          await work();
+        } catch (error) {
+          if (current.includes(id)) throw error;
+          errors.push(error);
+        }
+      };
       for (const payment of money?.payments ?? []) {
-        await this.settlement.resumeRefunds(payment);
+        await review(payment.id, () => this.settlement.resumeRefunds(payment));
       }
       for (const id of await this.findStale(money)) {
-        await this.settlement.refresh(id);
+        await review(id, () => this.settlement.refresh(id));
       }
       await this.settlement.settle(reservationId);
-      return true;
     } catch (error) {
-      this.logFailure('PaymentRecheckFailed', reservationId, error);
-      if (money && error instanceof GatewayAccountHiddenError) {
-        await this.askToReconnect(money);
-      }
-      return false;
+      errors.push(error);
     }
+    for (const error of errors) {
+      this.logFailure('PaymentRecheckFailed', reservationId, error);
+    }
+    if (money && errors.some((e) => e instanceof GatewayAccountHiddenError)) {
+      await this.askToReconnect(money);
+    }
+    return errors.length === 0;
   }
 
   /** 知らせを置けなくても、ほかの予約の見回りを止めない。次の見回りでもう一度置く */

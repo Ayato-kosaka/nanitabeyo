@@ -4095,6 +4095,140 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       },
     );
 
+    it('1・3. 前の支払いの返金が断られたら、払い直した後も店に伝え、予約の詳細から返金できる', async () => {
+      const { own, booking, main, refunds, cancel, detail } = await prepaid();
+      await gateway().setBalanceShort(own.accountId, true);
+      await cancel('store');
+      await act(own, booking.id, 'restore');
+      await drain();
+      await gateway().finishRefunds(refOf(own, main), 'failed');
+      await patrol(2);
+      expect(await refunds()).toEqual([[2000, 'failed']]);
+      const next = await mainOf(booking.id);
+      expect(next.id).not.toBe(main.id);
+      await enterCard({
+        id: booking.id,
+        token: payLinkToken(next.id),
+        call: guestCall(),
+      });
+      await patrol(2, 9);
+      expect(await openInbox(booking.id)).toEqual(['refund_failed']);
+      expect(await detail()).toMatchObject({
+        main: { id: next.id, capturedMinor: 2000 },
+        unreturned: [{ id: main.id, capturedMinor: 2000, refundedMinor: 0 }],
+        refunds: [{ amountMinor: 2000, isUnreturned: true }],
+        actions: { refund: { maxMinor: 2000 } },
+      });
+      await gateway().setBalanceShort(own.accountId, false);
+      const { data } = await own.manager.call<ReservationPaymentDetail>(
+        'post',
+        own.path(`/payments/${main.id}/refunds`),
+        { id: randomUUID(), amountMinor: 2000, reason: 'duplicate' },
+      );
+      expect(data).toMatchObject({
+        unreturned: [],
+        refunds: [{ status: 'succeeded' }],
+      });
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
+    it('1・3. 先に頼んだ返金が断られたら、後から頼んだ別の返金が成功していても店に伝える', async () => {
+      const { own, booking, main, refund, refunds, detail } = await prepaid();
+      await gateway().setBalanceShort(own.accountId, true);
+      await refund(500);
+      await gateway().setBalanceShort(own.accountId, false);
+      await refund(300);
+      await gateway().finishRefunds(refOf(own, main), 'failed');
+      await refundFailed(own, main);
+      await patrol(2, 9);
+      expect(await refunds()).toEqual([
+        [500, 'failed'],
+        [300, 'succeeded'],
+      ]);
+      expect(await openInbox(booking.id)).toEqual(['refund_failed']);
+      expect((await detail()).refunds).toMatchObject([
+        { amountMinor: 500, isUnreturned: true },
+        { amountMinor: 300, isUnreturned: false },
+      ]);
+      await refund(500);
+      expect(await openInbox(booking.id)).toEqual([]);
+      expect((await detail()).refunds).toMatchObject([
+        { isUnreturned: false },
+        { isUnreturned: false },
+        { amountMinor: 500, status: 'succeeded' },
+      ]);
+    });
+
+    it('7. 受け付けられた返金の結果が、口座の接続が切れて 1 日分からなければ、受信箱に 1 回だけ置く', async () => {
+      const { own, booking, main, refund, refunds } = await prepaid();
+      await gateway().setBalanceShort(own.accountId, true);
+      await refund(500);
+      await gateway().setHidden(own.accountId, true);
+      const start = Date.now();
+      await patrolFrom(start, 2, 20);
+      expect(await openInbox(booking.id)).toEqual([]);
+      await patrolFrom(start, 26, 50);
+      expect(await openInbox(booking.id)).toEqual([
+        'payment_account_disconnected',
+      ]);
+      // つながれば、返金がまだ手続き中でも下ろす
+      await gateway().setHidden(own.accountId, false);
+      await patrolFrom(start, 52);
+      expect(await openInbox(booking.id)).toEqual([]);
+      await gateway().finishRefunds(refOf(own, main), 'succeeded');
+      await patrolFrom(start, 54);
+      expect(await refunds()).toEqual([[500, 'succeeded']]);
+    });
+
+    it('前の支払いの口座を見られなくても、新しい口座で払い直した支払いの差額を返す', async () => {
+      const own = await openShop({
+        name: '前払い',
+        kind: 'prepay',
+        noShowRateBp: 5000,
+      });
+      const booking = await book(own);
+      const main = await mainOf(booking.id);
+      const setAccount = (data: object) =>
+        api.db.accounts.updateMany({
+          where: { provider_account_id: own.accountId },
+          data,
+        });
+      await gateway().setBalanceShort(own.accountId, true);
+      await setAccount({ can_charge: false });
+      await own.manager.call('post', own.path(`/payments/${main.id}/refunds`), {
+        id: randomUUID(),
+        amountMinor: 2000,
+        reason: 'adjustment',
+      });
+      await gateway().setHidden(own.accountId, true);
+      await setAccount({ onboarding_status: 'disconnected' });
+      const base = `/v1/business/organizations/${own.organizationId}/payment-account`;
+      await own.owner.call('post', `${base}/onboarding-link`, {});
+      await own.owner.call('post', `${base}/mock-state`, { status: 'active' });
+      await patrol(2);
+      const next = await mainOf(booking.id);
+      expect(next.id).not.toBe(main.id);
+      await enterCard({
+        id: booking.id,
+        token: payLinkToken(next.id),
+        call: guestCall(),
+      });
+      travelTo(own.at(19));
+      await act(own, booking.id, 'no_show');
+      await drain();
+      await patrolFrom(own.at(19), 26, 27);
+      expect(
+        (await rows(booking.id)).map((row) => [
+          row.id,
+          Number(row.captured_minor),
+          Number(row.refunded_minor),
+        ]),
+      ).toEqual([
+        [main.id, 2000, 2000],
+        [next.id, 2000, 1000],
+      ]);
+    });
+
     it('7. 当社の側の失敗・決済会社の不調では、店に接続の確認を求めない', async () => {
       const { booking, refund } = await prepaid();
       jest
