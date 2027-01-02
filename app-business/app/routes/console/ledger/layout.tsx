@@ -138,10 +138,12 @@ export default function LedgerLayout() {
 			{summary && (
 				<p
 					data-testid="day-summary"
-					// スマホで «今日» のボタンが出ている日は、横に入りきらない。組数は一覧の見出しにもある
+					// «今日» のボタンが出ている日は、幅 820px 未満では横に入りきらない。組数は一覧の見出しにもある
 					className={cx(
 						"px-1 whitespace-nowrap text-ink-3 max-[379px]:text-sub max-[359px]:hidden xl:text-ink",
-						date !== today && "max-md:hidden",
+						// #2367 iPad の縦では、組数と人数を 2 段にし、店舗名と受付状況の幅を残す
+						"md:max-lg:w-min md:max-lg:text-sub md:max-lg:leading-[15px] md:max-lg:break-keep md:max-lg:wrap-normal md:max-lg:whitespace-normal",
+						date !== today && "max-[819px]:hidden",
 					)}>
 					{t("summary", { groups: summary.groups, covers: summary.covers })}
 					{summary.walkIns.groups > 0 && (

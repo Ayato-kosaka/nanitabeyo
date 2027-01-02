@@ -107,10 +107,10 @@ export function OperatorButton() {
 			type="button"
 			data-testid="operator"
 			onClick={openStaffPicker}
-			// スマートフォンでは名前を表示せず、アイコンだけになる。その場合も、押す範囲の幅を 44px 以上にする
-			className="flex min-h-tap max-w-44 min-w-tap shrink-0 items-center gap-1.5 rounded-m px-2 text-note font-semibold hover-fine:bg-surface-2 max-md:justify-center">
+			// 1024px 未満では名前を表示せず、アイコンだけになる（#2367）。その場合も、押す範囲の幅を 44px 以上にする
+			className="flex min-h-tap max-w-44 min-w-tap shrink-0 items-center gap-1.5 rounded-m px-2 text-note font-semibold hover-fine:bg-surface-2 max-xl:max-w-28 max-lg:justify-center">
 			<UserRound aria-hidden className="size-5 shrink-0 text-ink-3" strokeWidth={1.75} />
-			<span className="truncate max-md:sr-only">{operator?.name ?? t("nobody")}</span>
+			<span className="truncate max-lg:sr-only">{operator?.name ?? t("nobody")}</span>
 		</button>
 	);
 }

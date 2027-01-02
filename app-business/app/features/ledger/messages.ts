@@ -120,7 +120,7 @@ export const ledgerMessages = defineMessages(
 		allergyLabel: "Allergy: {items}",
 		tags: "Tags",
 		more: "{n} more",
-		summary: "{groups} parties, {covers} guests",
+		summary: "{groups}\u00a0parties, {covers}\u00a0guests",
 		walkInSummary: "Walk-ins {groups} parties, {covers} guests",
 		looseCount: "{n} unassigned",
 		zoomIn: "Zoom in",
