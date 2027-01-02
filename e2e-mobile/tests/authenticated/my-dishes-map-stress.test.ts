@@ -1,5 +1,6 @@
 import { by, describeAuthenticated, device, element, launchAppWithSession, waitFor } from "../../fixtures/e2e";
-import { DEFAULT_TIMEOUT, existsNow, tapWhenVisible } from "../../utils/waits";
+import { mapSurface } from "../../utils/map";
+import { DEFAULT_TIMEOUT, existsNow, tapWhenVisible, waitUntilVisible } from "../../utils/waits";
 import { MyDishesScreen } from "../../screens/MyDishesScreen";
 import { TabBar } from "../../screens/TabBar";
 
@@ -43,22 +44,15 @@ describeAuthenticated("マップの絞り込みで落ちない @authenticated", 
 		await tabBar.gotoMyDishes();
 
 		/*
-		⚠️ **`selectView("map")` を使わない。**
-
-		共有の Screen Object は «そのビューの器が見えていること» を既定のしきい値
-		（Detox は画面上で 75% 以上見えていることを要求する）で待つ。
-		Map ビューは下に常設シート・上に «このエリアで再検索»・右下に ＋ が重なるので、
-		器の露出は 75% を割りうる。iOS の run 32824132327 で実際に割り、
-		**アプリは正常に描けているのにテストだけが 25 秒待って落ちた**（失敗時の
-		スクリーンショットに地図・シート・ボタンが全部写っている）。
-
-		ここで見たいのは «アプリが生きているか» なので、しきい値 1% で待つ。
+		#2350 地図が出ていることは、器ではなく «このエリアで再検索» が見えていることで判定する。
+		testID だけを付けた器は、React Native が地図を «子» ではなく «隣» に並べる。iOS の Detox は
+		«器が地図に覆われている» と数えるため、しきい値を 1% にしても «見えていない» になる。
 		*/
 		// ⚠️ **押す前に «ボタンが出ている» ことを待つ。** タブへ来た直後はまだ描かれておらず、
 		// 素の `tap()` は「要素が無い」で即落ちる（run 32838161590 で実測）
 		await tapWhenVisible(myDishes.viewButton("map"), DEFAULT_TIMEOUT);
-		const map = by.id("my-dishes-map");
-		await waitFor(element(map)).toBeVisible(1).withTimeout(DEFAULT_TIMEOUT);
+		const map = mapSurface("my-dishes-map");
+		await waitUntilVisible(myDishes.mapSearchThisArea);
 		await device.takeScreenshot("map-stress-01-initial");
 
 		/*
@@ -90,31 +84,31 @@ describeAuthenticated("マップの絞り込みで落ちない @authenticated", 
 			await element(map).swipe(i % 2 === 0 ? "left" : "right", "fast", 0.6, 0.5, 0.35);
 			await element(map).swipe("down", "fast", 0.4, 0.5, 0.35);
 		}
-		await waitFor(element(map)).toBeVisible(1).withTimeout(DEFAULT_TIMEOUT); // ← ここで死んでいれば落ちる
+		await waitUntilVisible(myDishes.mapSearchThisArea); // ← ここで死んでいれば落ちる
 		await device.takeScreenshot("map-stress-02-after-pan");
 
 		// 2) 「このエリアで再検索」でピンを取り直す（= マーカーを全部作り直す）
-		await tapWhenVisible(by.id("my-dishes-search-this-area"), DEFAULT_TIMEOUT);
-		await waitFor(element(map)).toBeVisible(1).withTimeout(DEFAULT_TIMEOUT);
+		await tapWhenVisible(myDishes.mapSearchThisArea, DEFAULT_TIMEOUT);
+		await waitUntilVisible(myDishes.mapSearchThisArea);
 
 		// 3) 絞り込み画面へ入って戻る、を繰り返す。適用のたびにピンを引き直す経路
 		for (let i = 0; i < 3; i += 1) {
 			await myDishes.openFilters(DEFAULT_TIMEOUT);
 			await tapWhenVisible(myDishes.filterApplyButton, DEFAULT_TIMEOUT);
-			await waitFor(element(map)).toBeVisible(1).withTimeout(DEFAULT_TIMEOUT);
+			await waitUntilVisible(myDishes.mapSearchThisArea);
 		}
 		await device.takeScreenshot("map-stress-03-after-filters");
 
 		// 4) ビューを行き来する（Map は keep-alive なので破棄されずに残る）
 		for (const view of ["list", "map", "calendar", "map"] as const) {
 			await tapWhenVisible(myDishes.viewButton(view), DEFAULT_TIMEOUT);
-			await waitFor(element(myDishes.view(view))).toBeVisible(1).withTimeout(DEFAULT_TIMEOUT);
+			await myDishes.waitUntilViewVisible(view);
 		}
 
 		// 最後にもう一度地図を動かして、まだ生きていることを確かめる
 		await element(map).swipe("left", "fast", 0.6, 0.5, 0.35);
 		await element(map).swipe("down", "fast", 0.4, 0.5, 0.35);
-		await waitFor(element(map)).toBeVisible(1).withTimeout(DEFAULT_TIMEOUT);
+		await waitUntilVisible(myDishes.mapSearchThisArea);
 		await device.takeScreenshot("map-stress-04-final");
 	});
 });
