@@ -339,7 +339,12 @@ export class StorePublisher {
    * 【設計】解約済みの店舗を認証した場合は何もしない。閉店中の店舗のページと投稿を表示しないため。下書きは残し、
    * 再開のときに、この関数が登録する
    */
-  async publishAll(tx: Tx, storeId: string, userId: string): Promise<void> {
+  async publishAll(
+    tx: Tx,
+    storeId: string,
+    userId: string,
+    { isPublished = true }: { isPublished?: boolean } = {},
+  ): Promise<void> {
     const store = await this.readStore(tx, storeId);
     const { restaurantId } = store;
     if (!store.isVerified || !restaurantId) {
@@ -377,10 +382,10 @@ export class StorePublisher {
       create: {
         restaurant_id: restaurantId,
         owner_store_id: storeId,
-        is_published: true,
+        is_published: isPublished,
         updated_by: userId,
       },
-      update: { is_published: true, updated_at: new Date() },
+      update: { is_published: isPublished, updated_at: new Date() },
       select: { restaurant_id: true },
     });
     if (store.draftHours) {
