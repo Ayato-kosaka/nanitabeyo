@@ -13,6 +13,7 @@ import type {
 import type { TestCard } from '@shared/contracts/payments';
 import { billingPeriodOf } from '@shared/domain/billing';
 import { addDays, toInstant } from '@shared/domain/serviceDate';
+import { AuditService } from '../../src/core/business';
 import { BillingJobs } from '../../src/v1/business/billing/billing-jobs.service';
 import { BillingGateways } from '../../src/v1/business/billing/gateway/billing-gateways';
 import { ProviderEvents } from '../../src/v1/business/payments/provider-events.service';
@@ -830,6 +831,84 @@ describe('引き落とし', () => {
     expect(await invoiceOf(shop, M1)).toMatchObject({ status: 'open' });
     await receive(null);
     expect(await invoiceOf(shop, M1)).toMatchObject({ status: 'paid' });
+  });
+
+  // #2363 2 つの処理が重なる順序を固定する
+  describe('2 つの処理が重なったとき', () => {
+    /** DB の行の順番を待っている処理の数 */
+    const waiting = async () => {
+      const [{ count }] = await api.db.$queryRaw<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      return count;
+    };
+    const until = async (isReady: () => Promise<boolean> | boolean) => {
+      for (let count = 0; count < 100 && !(await isReady()); count++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
+
+    test('«支払いの遅れ» を調べている間に支払いが済んだら、遅れのまま残さない', async () => {
+      const shop = await openShop({ card: 'charge_declined' });
+      for (const day of [5, 8, 12, 19]) await runOn(dayOf(M1, day));
+      const id = (await invoiceOf(shop, M1))!.provider_invoice_id!;
+      let isPaid = false;
+      let works: Promise<unknown>[] = [];
+      await api.db.$transaction(async (tx) => {
+        // 契約の行を握り、«遅れ» と書く直前で待たせる
+        await tx.$queryRaw`SELECT id FROM payments.subscriptions
+          WHERE store_id = ${shop.storeId}::uuid FOR UPDATE`;
+        travelTo(at(dayOf(M1, 20), 3 * 60 + 10));
+        const daily = api.get(BillingJobs).daily();
+        await until(async () => (await waiting()) > 0);
+        await api.get(BillingGateways).fake.setInvoice(id, { status: 'paid' });
+        const event = {
+          id: `evt_${randomUUID()}`,
+          type: 'invoice.paid',
+          accountId: null,
+          isLive: false,
+          about: { kind: 'invoice' as const, id },
+        };
+        const paying = api
+          .get(ProviderEvents)
+          .receive(event)
+          .then(() => (isPaid = true));
+        works = [daily, paying];
+        await until(async () => isPaid || (await waiting()) > 1);
+      });
+      await Promise.all(works);
+      jest.restoreAllMocks();
+      expect(await invoiceOf(shop, M1)).toMatchObject({ status: 'paid' });
+      const contract = await api.db.subscriptions.findFirstOrThrow({
+        where: { store_id: shop.storeId },
+      });
+      expect(contract.status).toBe('active');
+    });
+
+    test('断られた引き落としを 2 つの処理が同時に残しても、履歴は 1 件', async () => {
+      const shop = await openShop({ card: 'charge_declined' });
+      const audit = api.get(AuditService);
+      const original = audit.record.bind(audit) as AuditService['record'];
+      const others: Promise<unknown>[] = [];
+      jest.spyOn(audit, 'record').mockImplementation(async (...input) => {
+        const isOurs =
+          input[1].action === 'billing.payment_failed' &&
+          input[1].organizationId === shop.organizationId;
+        if (isOurs && others.length === 0) {
+          // 数えた後・書く前に、もう 1 つの処理が来る
+          let isDone = false;
+          const second = api.get(BillingJobs).daily();
+          others.push(second.then(() => (isDone = true)));
+          await until(async () => isDone || (await waiting()) > 0);
+        }
+        return original(...input);
+      });
+      travelTo(at(dayOf(M1, 5)));
+      await api.get(BillingJobs).daily();
+      await Promise.all(others);
+      jest.restoreAllMocks();
+      expect(await unpaidNotes(shop)).toEqual({ failed: 1, overdue: 0 });
+    });
   });
 });
 

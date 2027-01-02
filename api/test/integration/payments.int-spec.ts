@@ -15,11 +15,20 @@ import { ANY_BOOKING } from '@shared/domain/paymentPolicy';
 import type { ReservationAction } from '@shared/domain/reservationStatus';
 import type { ActorContext } from '../../src/core/business/actor';
 import { BusinessContextService } from '../../src/core/business/business-context';
+import { payLinkToken } from '../../src/core/business/secrets';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import { BookingPayments } from '../../src/v1/business/payments/booking-payments';
+import {
+  GatewayRejectedError,
+  GatewayUnavailableError,
+} from '../../src/v1/business/payments/gateway/payment-gateway';
 import { PaymentGateways } from '../../src/v1/business/payments/gateway/payment-gateways';
 import { PaymentJobs } from '../../src/v1/business/payments/payment-jobs.service';
+import { PaymentNotices } from '../../src/v1/business/payments/payment-notices';
+import { PaymentsStore } from '../../src/v1/business/payments/payments.store';
+import { ProviderEvents } from '../../src/v1/business/payments/provider-events.service';
 import { Settlement } from '../../src/v1/business/payments/settlement.service';
+import { NotificationsService } from '../../src/v1/notifications/notifications.service';
 import { type Caller, startTestApi, type TestApi } from './support/api';
 import {
   createTestStore,
@@ -1665,5 +1674,1927 @@ describe('予約の動きと決済の状態の表', () => {
     expect(refunded.status).toBe(200);
     travelTo(shop.at(18, 55));
     expect(await undo()).toMatchObject({ code: 'ok' });
+  });
+});
+
+// #2363 2 つの処理が重なる順序と、途中で止まる所を固定する
+describe('処理が重なったとき・途中で止まったとき', () => {
+  const deferred = () => {
+    let open!: () => void;
+    const opened = new Promise<void>((resolve) => (open = resolve));
+    return { open, opened };
+  };
+  type Calls = 'chargeSaved' | 'createPayment' | 'refund';
+  type Reads = 'retrieveDispute' | 'retrieveAccount' | 'setPayoutSchedule';
+  /** 決済会社は 1 回目の頼みを処理したが、返事だけがまだ届かない */
+  function holdReply<T = { id: string }>(method: Calls | Reads) {
+    const { fake } = api.get(PaymentGateways);
+    const original = fake[method] as (...input: unknown[]) => Promise<T>;
+    const [arrival, release] = [deferred(), deferred()];
+    let reply: T;
+    const calls = jest.spyOn(fake, method) as unknown as jest.SpyInstance<
+      Promise<T>,
+      unknown[]
+    >;
+    calls.mockImplementationOnce(async (...input) => {
+      reply = await original(...input);
+      arrival.open();
+      await release.opened;
+      return reply;
+    });
+    const reached = async () => {
+      await arrival.opened;
+      return reply;
+    };
+    return { reached, release: release.open, calls };
+  }
+  /** この予約についての連絡の登録を、1 回だけ失敗させる（登録の直前で止まったのと同じ） */
+  function refuseOnce(
+    method: 'askToPay' | 'askForCard' | 'feeCharged' | 'askStore',
+    reservationId: string,
+  ) {
+    const notices = api.get(PaymentNotices);
+    const original = (
+      notices[method] as (...input: unknown[]) => Promise<never>
+    ).bind(notices) as (...input: unknown[]) => Promise<never>;
+    let count = 0;
+    const calls = jest.spyOn(notices, method) as unknown as jest.SpyInstance<
+      Promise<unknown>,
+      unknown[]
+    >;
+    calls.mockImplementation((...input) => {
+      const isOurs = input.some(
+        (item) =>
+          (item as { reservationId?: string } | null)?.reservationId ===
+          reservationId,
+      );
+      if (!isOurs || count > 0) return original(...input);
+      count += 1;
+      return Promise.reject(new Error('test'));
+    });
+    return () => count;
+  }
+  /** この支払いについて、客へ送るために登録した連絡 */
+  const noticesOf = async (paymentId: string) =>
+    (
+      await api.db.outbox.findMany({
+        where: {
+          topic: { in: ['message.payment_request', 'message.fee_charged'] },
+          payload: { path: ['paymentId'], equals: paymentId },
+        },
+        orderBy: { id: 'asc' },
+      })
+    ).map((row) => row.topic.replace('message.', ''));
+  const noShow = async (store: Shop, id: string) => {
+    travelTo(store.at(19));
+    await act(store, id, 'no_show');
+    await drain();
+    jest.restoreAllMocks();
+  };
+  const charge = (store: Shop, id: string) =>
+    store.manager.call<ReservationPaymentDetail>('post', feePath(store, id), {
+      action: 'charge',
+      amountMinor: 2000,
+    });
+  const waive = (store: Shop, id: string) =>
+    store.manager.call<ReservationPaymentDetail>('post', feePath(store, id), {
+      action: 'waive',
+    });
+  /** 見回りが、止まった呼び出しを拾う時刻 */
+  const tickLater = async () => {
+    travelTo(Date.now() + 6 * MINUTE);
+    await api.get(PaymentJobs).tick();
+    jest.restoreAllMocks();
+  };
+  /** 見回りを、いまからの各時刻に 1 回ずつ動かす */
+  const patrol = (...hours: number[]) => patrolFrom(Date.now(), ...hours);
+  const patrolFrom = async (start: number, ...hours: number[]) => {
+    for (const hour of hours) {
+      travelTo(start + hour * HOUR);
+      await api.get(PaymentJobs).tick();
+      await api.get(PaymentJobs).hourly();
+    }
+    jest.restoreAllMocks();
+  };
+  /** 決済会社の «支払いをやめる» だけが、つながらない */
+  const cutCancel = () =>
+    jest
+      .spyOn(api.get(PaymentGateways).fake, 'cancel')
+      .mockRejectedValue(new GatewayUnavailableError('test'));
+  /** 決済会社の «支払いをやめる» の返事より先に、取り消しの通知が届く */
+  const noticeBeforeCancel = (store: Shop) => {
+    const { fake } = api.get(PaymentGateways);
+    const original = fake.cancel.bind(fake) as typeof fake.cancel;
+    jest.spyOn(fake, 'cancel').mockImplementationOnce(async (ref) => {
+      const intent = await original(ref);
+      const now = Date.now();
+      // 署名の時刻は本物の時計で見る
+      jest.spyOn(Date, 'now').mockRestore();
+      const event = eventOf(store, 'payment_intent.canceled', { id: ref.id });
+      const reply = notify('connect', event);
+      travelTo(now);
+      expect(await reply).toMatchObject({ status: 200 });
+      return intent;
+    });
+  };
+  const feesOf = async (id: string) =>
+    (await rows(id))
+      .filter((row) => row.purpose === 'cancellation_fee')
+      .map((row) => row.status);
+  /** 決済会社の側の、いまの姿 */
+  const intentOf = (store: Shop, row: { provider_payment_id: string | null }) =>
+    api.get(PaymentGateways).fake.retrieve({
+      accountId: store.accountId,
+      kind: 'payment',
+      id: row.provider_payment_id!,
+    });
+  /** この支払いについて、まだ終わっていない «頼むこと» の控え */
+  const waitingOperations = async (paymentId: string) => {
+    // 予約が変わると、続きが後ろでも動く。返金を書いてから控えを終えるまでの間に読まない
+    await drain();
+    const waiting = await api.db.operations.findMany({
+      where: { payment_id: paymentId, status: { in: ['queued', 'sent'] } },
+    });
+    return waiting.map((row) => row.kind);
+  };
+
+  let shop: Shop;
+  beforeAll(async () => {
+    shop = await openShop({}, 20);
+  }, 120_000);
+
+  describe('1. キャンセル料の免除', () => {
+    it('請求の返事を待つ間は免除を受け付けず、断られた後の免除で、客のリンクを止める', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      const held = holdReply('chargeSaved');
+      const charging = charge(shop, booking.id);
+      await held.reached();
+      const early = await waive(shop, booking.id);
+      held.release();
+      const charged = await charging;
+      expect(early).toMatchObject({
+        status: 409,
+        code: 'PAYMENT_IN_PROGRESS',
+      });
+      expect(charged.data).toMatchObject({
+        paymentStatus: 'fee_pending',
+        feePayment: { status: 'requires_action' },
+      });
+      expect((await waive(shop, booking.id)).data).toMatchObject({
+        paymentStatus: 'waived',
+        actions: { link: null },
+      });
+      const fee = await feeOf(booking.id);
+      expect(fee).toMatchObject({ status: 'cancelled' });
+      expect(await noticesOf(fee.id)).toEqual(['payment_request']);
+    });
+
+    it('請求が成立していたら、免除せずに記録し、返金できるようにする', async () => {
+      const booking = await book(shop);
+      await noShow(shop, booking.id);
+      const held = holdReply('chargeSaved');
+      const charging = charge(shop, booking.id);
+      await held.reached();
+      const early = await waive(shop, booking.id);
+      held.release();
+      const charged = await charging;
+      expect(early).toMatchObject({
+        status: 409,
+        code: 'PAYMENT_IN_PROGRESS',
+      });
+      expect(charged.data).toMatchObject({
+        paymentStatus: 'fee_paid',
+        feePayment: { status: 'succeeded', capturedMinor: 2000 },
+        actions: { waive: false, refund: { maxMinor: 2000 } },
+      });
+    });
+
+    it('請求を送る前に免除が確定したら、請求を送らない', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      const settlement = api.get(Settlement);
+      const original = settlement.chargeFee.bind(
+        settlement,
+      ) as Settlement['chargeFee'];
+      const calls = jest.spyOn(api.get(PaymentGateways).fake, 'chargeSaved');
+      jest
+        .spyOn(settlement, 'chargeFee')
+        .mockImplementationOnce(async (...input) => {
+          expect(await waive(shop, booking.id)).toMatchObject({ status: 200 });
+          return original(...input);
+        });
+      const charged = await charge(shop, booking.id);
+      expect(charged.data).toMatchObject({
+        paymentStatus: 'waived',
+        feePayment: { status: 'cancelled' },
+        actions: { link: null },
+      });
+      expect(calls).not.toHaveBeenCalled();
+      expect(await noticesOf((await feeOf(booking.id)).id)).toEqual([]);
+    });
+
+    it('免除の前に決めた自動の請求が、免除の後に始まっても、請求しない', async () => {
+      const auto = await openShop({ autoChargeAfterHours: 24 });
+      const booking = await book(auto);
+      await noShow(auto, booking.id);
+      const settlement = api.get(Settlement);
+      const { fake } = api.get(PaymentGateways);
+      const original = settlement.createFee.bind(
+        settlement,
+      ) as Settlement['createFee'];
+      jest
+        .spyOn(settlement, 'createFee')
+        .mockImplementationOnce(async (...input) => {
+          const now = Date.now();
+          jest.spyOn(Date, 'now').mockRestore();
+          // 免除の後の «カードを外す» だけが、相手につながらない
+          jest
+            .spyOn(fake, 'detachCard')
+            .mockRejectedValueOnce(new GatewayUnavailableError('test'));
+          expect(await waive(auto, booking.id)).toMatchObject({ status: 200 });
+          travelTo(now);
+          return original(...input);
+        });
+      travelTo(auto.at(18) + 25 * HOUR);
+      await run(() => settlement.settle(booking.id));
+      jest.restoreAllMocks();
+      expect(
+        (await rows(booking.id))
+          .filter((row) => row.purpose === 'cancellation_fee')
+          .map((row) => row.status),
+      ).toEqual(['cancelled']);
+      expect(await reservation(booking.id)).toMatchObject({
+        payment_status: 'waived',
+      });
+    });
+
+    it('客がリンクを開いている間に免除したら、カードの入力欄を渡さない', async () => {
+      const booking = await book(shop);
+      await noShow(shop, booking.id);
+      jest
+        .spyOn(api.get(PaymentGateways).fake, 'createCharge')
+        .mockRejectedValueOnce(new GatewayRejectedError('test'));
+      const asked = await charge(shop, booking.id);
+      const token = asked.data.actions.link!.url.split('/').at(-1)!;
+      const held = holdReply('createPayment');
+      const opening = guestCall()('post', payPath(token, '/session'), {
+        isAgreed: true,
+      });
+      const intent = await held.reached();
+      expect(await waive(shop, booking.id)).toMatchObject({ status: 200 });
+      held.release();
+      expect(await opening).toMatchObject({
+        status: 409,
+        code: 'PAYMENT_STATE_CHANGED',
+      });
+      const ref = { accountId: shop.accountId, kind: 'payment' as const };
+      expect(
+        await api.get(PaymentGateways).fake.retrieve({ ...ref, id: intent.id }),
+      ).toMatchObject({ state: 'cancelled' });
+      expect(await feeOf(booking.id)).toMatchObject({ status: 'cancelled' });
+    });
+
+    it.each([
+      ['成立したら記録する', 'success', 'succeeded', 2000, ['fee_charged']],
+      ['断られたら客に頼まない', 'charge_declined', 'cancelled', 0, []],
+    ] as const)(
+      '請求の返事を待つ間に無断キャンセルを取り消しても、%s',
+      async (_name, card, status, captured, notices) => {
+        const booking = await book(shop, card);
+        await noShow(shop, booking.id);
+        const held = holdReply('chargeSaved');
+        const charging = charge(shop, booking.id);
+        await held.reached();
+        await act(shop, booking.id, 'undo_no_show');
+        await drain();
+        held.release();
+        await charging;
+        const fee = await feeOf(booking.id);
+        expect(fee).toMatchObject({ status });
+        expect(Number(fee.captured_minor)).toBe(captured);
+        expect(await noticesOf(fee.id)).toEqual(notices);
+      },
+    );
+
+    it.each(['決済会社につながらない', '処理が止まる'])(
+      '請求の返事を待つ間に取り消し、片付けのときに%sと、もう一度無断キャンセルにした後に、店がもう一度決められる',
+      async (trouble) => {
+        const booking = await book(shop, 'charge_declined');
+        await noShow(shop, booking.id);
+        const held = holdReply('chargeSaved');
+        const charging = charge(shop, booking.id);
+        await held.reached();
+        await act(shop, booking.id, 'undo_no_show');
+        await drain();
+        const broken =
+          trouble === '処理が止まる'
+            ? jest
+                .spyOn(api.get(Settlement), 'settle')
+                .mockRejectedValue(new Error('stopped'))
+            : cutCancel();
+        held.release();
+        await charging;
+        expect(broken).toHaveBeenCalled();
+        jest.restoreAllMocks();
+        const first = await feeOf(booking.id);
+
+        const calls = [
+          jest.spyOn(api.get(PaymentGateways).fake, 'createCharge'),
+          jest.spyOn(api.get(PaymentGateways).fake, 'chargeSaved'),
+        ];
+        travelTo(shop.at(19));
+        await act(shop, booking.id, 'no_show');
+        await drain();
+        // 取り消す前の請求を、店が押さないまま送り直さない
+        for (const call of calls) expect(call).not.toHaveBeenCalled();
+        jest.restoreAllMocks();
+        expect(await feesOf(booking.id)).toEqual(['cancelled']);
+        expect(await intentOf(shop, first)).toMatchObject({
+          state: 'cancelled',
+        });
+        expect((await charge(shop, booking.id)).data).toMatchObject({
+          paymentStatus: 'fee_pending',
+          feePayment: { status: 'requires_action' },
+        });
+        expect(await feesOf(booking.id)).toEqual([
+          'cancelled',
+          'requires_action',
+        ]);
+      },
+    );
+
+    it('送る予定の無くなった請求は、無断キャンセルに戻した後でも、次の見回りで終わる', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      const held = holdReply('chargeSaved');
+      const charging = charge(shop, booking.id);
+      await held.reached();
+      await act(shop, booking.id, 'undo_no_show');
+      await drain();
+      cutCancel();
+      held.release();
+      await charging;
+      travelTo(shop.at(19));
+      await act(shop, booking.id, 'no_show');
+      await drain();
+      jest.restoreAllMocks();
+      await patrol(1);
+      expect(await feesOf(booking.id)).toEqual(['cancelled']);
+      expect(await charge(shop, booking.id)).toMatchObject({ status: 200 });
+    });
+
+    it('リンクを止められないまま店舗都合でキャンセルしたら、カードより先に請求を終わらせる', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      const asked = await charge(shop, booking.id);
+      const token = asked.data.actions.link!.url.split('/').at(-1)!;
+      cutCancel();
+      await act(shop, booking.id, 'undo_no_show');
+      await drain();
+      jest.restoreAllMocks();
+      expect(await feesOf(booking.id)).toEqual(['requires_action']);
+      await act(shop, booking.id, 'cancel', { cancelledBy: 'store' });
+      await drain();
+      const page = await guestCall()<GuestPayPage>('get', payPath(token));
+      expect(page.data).toMatchObject({ state: 'closed' });
+      const fee = await feeOf(booking.id);
+      expect(fee).toMatchObject({ status: 'cancelled' });
+      expect(await intentOf(shop, fee)).toMatchObject({ state: 'cancelled' });
+      expect(await mainOf(booking.id)).toMatchObject({ status: 'released' });
+      expect(await reservation(booking.id)).toMatchObject({
+        payment_status: 'released',
+      });
+      expect(await noticesOf(fee.id)).toEqual(['payment_request']);
+    });
+
+    it('請求の返事を待つ間に店舗都合でキャンセルしても、断りの返事の後に請求が終わる', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      const held = holdReply('chargeSaved');
+      const charging = charge(shop, booking.id);
+      await held.reached();
+      await act(shop, booking.id, 'undo_no_show');
+      await drain();
+      await act(shop, booking.id, 'cancel', { cancelledBy: 'store' });
+      await drain();
+      held.release();
+      expect((await charging).data).toMatchObject({
+        paymentStatus: 'released',
+        actions: { charge: null, waive: false, refund: null, link: null },
+      });
+      const fee = await feeOf(booking.id);
+      expect(fee).toMatchObject({ status: 'cancelled' });
+      expect(await intentOf(shop, fee)).toMatchObject({ state: 'cancelled' });
+      expect(await mainOf(booking.id)).toMatchObject({ status: 'released' });
+      expect(await noticesOf(fee.id)).toEqual([]);
+    });
+
+    it('請求の返事を待つ間に取り消され、返事を書いた直後に処理が止まっても、予約に請求済みと示す', async () => {
+      const booking = await book(shop);
+      await noShow(shop, booking.id);
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.chargeSaved.bind(fake) as typeof fake.chargeSaved;
+      jest.spyOn(fake, 'chargeSaved').mockImplementationOnce(async (input) => {
+        const intent = await original(input);
+        await act(shop, booking.id, 'undo_no_show');
+        await drain();
+        jest
+          .spyOn(api.get(Settlement), 'settle')
+          .mockRejectedValue(new Error('stopped'));
+        return intent;
+      });
+      await charge(shop, booking.id);
+      jest.restoreAllMocks();
+      expect(await feeOf(booking.id)).toMatchObject({ status: 'succeeded' });
+      expect(await reservation(booking.id)).toMatchObject({
+        status: 'confirmed',
+        payment_status: 'fee_paid',
+      });
+    });
+
+    it('免除で決済会社の側をやめた直後に、取り消しの通知が先に届いても、免除できる', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      await charge(shop, booking.id);
+      noticeBeforeCancel(shop);
+      const waived = await waive(shop, booking.id);
+      jest.restoreAllMocks();
+      expect(waived).toMatchObject({
+        status: 200,
+        data: { paymentStatus: 'waived', actions: { link: null } },
+      });
+      expect(await waive(shop, booking.id)).toMatchObject({ status: 409 });
+    });
+
+    it('免除で決済会社の側をやめる間に見回りの時刻が来ても、試し直さずに免除する', async () => {
+      const booking = await book(shop, 'insufficient_funds');
+      await noShow(shop, booking.id);
+      await charge(shop, booking.id);
+      const fee = await feeOf(booking.id);
+      // 試し直す時刻を過ぎているが、見回りはまだ来ていない
+      await api.db.operations.updateMany({
+        where: { payment_id: fee.id, kind: 'charge_fee' },
+        data: { next_attempt_at: new Date(Date.now() - MINUTE) },
+      });
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.cancel.bind(fake) as typeof fake.cancel;
+      const retries = jest.spyOn(fake, 'chargeSaved');
+      jest.spyOn(fake, 'cancel').mockImplementationOnce(async (ref) => {
+        await api.get(PaymentJobs).tick();
+        return original(ref);
+      });
+      expect(await waive(shop, booking.id)).toMatchObject({
+        status: 200,
+        data: { paymentStatus: 'waived' },
+      });
+      expect(retries).not.toHaveBeenCalled();
+      expect(await feesOf(booking.id)).toEqual(['cancelled']);
+      expect(await noticesOf(fee.id)).toEqual([]);
+      expect(await waitingOperations(fee.id)).toEqual([]);
+    });
+
+    it('試し直しの直前に、決済会社の側で支払いが取り消されたら、客に支払いを頼まない', async () => {
+      const booking = await book(shop, 'insufficient_funds');
+      await noShow(shop, booking.id);
+      await charge(shop, booking.id);
+      const fee = await feeOf(booking.id);
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.chargeSaved.bind(fake) as typeof fake.chargeSaved;
+      // 見回りが «いまの姿» を読んだ後・試し直しが届く前に、免除の取り消しが終わる
+      const retries = jest
+        .spyOn(fake, 'chargeSaved')
+        .mockImplementationOnce(async (input) => {
+          await fake.cancel(input);
+          return original(input);
+        });
+      travelTo(Date.now() + 25 * HOUR);
+      await api.get(PaymentJobs).tick();
+      expect(retries).toHaveBeenCalledTimes(1);
+      jest.restoreAllMocks();
+      await drain();
+      expect(await noticesOf(fee.id)).toEqual([]);
+      expect(await feeOf(booking.id)).toMatchObject({ status: 'cancelled' });
+      expect(await waitingOperations(fee.id)).toEqual([]);
+      const page = await guestCall()<GuestPayPage>(
+        'get',
+        payPath(payLinkToken(fee.id)),
+      );
+      expect(page.data).toMatchObject({ state: 'closed' });
+      expect((await waive(shop, booking.id)).data).toMatchObject({
+        paymentStatus: 'waived',
+      });
+    });
+
+    describe('自動で請求する店', () => {
+      async function charged() {
+        const auto = await openShop({ autoChargeAfterHours: 24 });
+        const booking = await book(auto, 'charge_declined');
+        await noShow(auto, booking.id);
+        // 来店の時刻から 1 日たった。免除は本物の時計で押すので、予約の側を動かす
+        await api.db.reservations.update({
+          where: { id: booking.id },
+          data: { start_at: new Date(Date.now() - 25 * HOUR) },
+        });
+        const before = await api.get(PaymentsStore).load(booking.id);
+        await api.get(PaymentJobs).hourly();
+        expect(await feesOf(booking.id)).toEqual(['requires_action']);
+        return { auto, booking, before };
+      }
+
+      it('免除の途中で取り消しの通知が先に届いても、新しい請求を始めない', async () => {
+        const { auto, booking } = await charged();
+        const charges = jest.spyOn(
+          api.get(PaymentGateways).fake,
+          'chargeSaved',
+        );
+        noticeBeforeCancel(auto);
+        const waived = await waive(auto, booking.id);
+        expect(waived).toMatchObject({
+          status: 200,
+          data: { paymentStatus: 'waived', actions: { link: null } },
+        });
+        expect(charges).not.toHaveBeenCalled();
+      });
+
+      it('請求の前に読んだ予約で自動の請求を始めかけても、免除の途中なら始めない', async () => {
+        const { auto, booking, before } = await charged();
+        const fee = await feeOf(booking.id);
+        const ref = { kind: 'payment' as const, id: fee.provider_payment_id! };
+        const { fake } = api.get(PaymentGateways);
+        await fake.cancel({ accountId: auto.accountId, ...ref });
+        await run(() => api.get(Settlement).sync(fee.id));
+        const loads = jest
+          .spyOn(api.get(PaymentsStore), 'load')
+          .mockResolvedValueOnce(before);
+        await run(() => api.get(Settlement).settle(booking.id));
+        expect(loads.mock.calls.length).toBeGreaterThan(1);
+        expect(await feesOf(booking.id)).toEqual(['cancelled']);
+      });
+
+      it('取り消しの通知が先に届いても、もう一度無断キャンセルにしたら、決まりどおりに自動で請求する', async () => {
+        const { auto, booking } = await charged();
+        noticeBeforeCancel(auto);
+        await act(auto, booking.id, 'undo_no_show');
+        await drain();
+        jest.restoreAllMocks();
+        expect(await feesOf(booking.id)).toEqual(['cancelled']);
+        await act(auto, booking.id, 'no_show');
+        await drain();
+        await api.get(PaymentJobs).hourly();
+        expect(await feesOf(booking.id)).toEqual([
+          'cancelled',
+          'requires_action',
+        ]);
+      });
+    });
+
+    it('請求できなかった後に店舗都合でキャンセルしたら、«決めること» に残さない', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      await charge(shop, booking.id);
+      await patrol(15 * 24);
+      expect(await reservation(booking.id)).toMatchObject({
+        payment_status: 'fee_failed',
+      });
+      await act(shop, booking.id, 'undo_no_show');
+      await drain();
+      await act(shop, booking.id, 'cancel', { cancelledBy: 'store' });
+      await drain();
+      expect(await reservation(booking.id)).toMatchObject({
+        payment_status: 'released',
+      });
+      const todo = await shop.manager.call<PaymentList>(
+        'get',
+        shop.path('/reservation-payments?view=todo'),
+      );
+      expect(todo.data.items.map((item) => item.reservationId)).not.toContain(
+        booking.id,
+      );
+    });
+
+    it.each([
+      ['免除', waive],
+      ['請求', charge],
+    ])(
+      '%sを押した後・書く前に、ほかの人が無断キャンセルを取り消したら、何も残さない',
+      async (_name, press) => {
+        const booking = await book(shop);
+        await noShow(shop, booking.id);
+        const settlement = api.get(Settlement);
+        const original = settlement.createFee.bind(
+          settlement,
+        ) as Settlement['createFee'];
+        jest
+          .spyOn(settlement, 'createFee')
+          .mockImplementationOnce(async (...input) => {
+            await act(shop, booking.id, 'undo_no_show');
+            await drain();
+            return original(...input);
+          });
+        expect(await press(shop, booking.id)).toMatchObject({ status: 409 });
+        expect(await feesOf(booking.id)).toEqual([]);
+        // もう一度無断キャンセルになれば、店が改めて決められる
+        await noShow(shop, booking.id);
+        expect((await charge(shop, booking.id)).data).toMatchObject({
+          paymentStatus: 'fee_paid',
+        });
+      },
+    );
+
+    it.each([
+      ['免除しなければ、アプリへ 1 回だけ送る', false, ['payment_request']],
+      ['配信の前に免除したら、アプリへ送らない', true, []],
+    ] as const)('支払いの依頼は、%s', async (_name, isWaived, sent) => {
+      const booking = await book(shop, 'charge_declined');
+      const userId = randomUUID();
+      await api.db.users.create({
+        data: {
+          id: userId,
+          username: `u_${userId.slice(0, 8)}`,
+          preferred_locale: 'ja-JP',
+        },
+      });
+      await api.db.reservations.update({
+        where: { id: booking.id },
+        data: { created_by_kind: 'guest', created_by_id: userId },
+      });
+      // 来店の前の取り消し。過ぎた予約のお知らせは、もともと送らない
+      travelTo(shop.at(12));
+      await act(shop, booking.id, 'cancel', { cancelledBy: 'guest' });
+      await drain();
+      jest.restoreAllMocks();
+      const push = jest
+        .spyOn(NotificationsService.prototype, 'sendPushNotification')
+        .mockResolvedValue();
+      // 配信が遅れている
+      const kick = jest
+        .spyOn(api.get(OutboxDispatcher), 'kick')
+        .mockImplementation(() => undefined);
+      await shop.manager.call('post', feePath(shop, booking.id), {
+        action: 'charge',
+        amountMinor: 1000,
+      });
+      const fee = await feeOf(booking.id);
+      expect(await noticesOf(fee.id)).toEqual(['payment_request']);
+      if (isWaived) {
+        expect(await waive(shop, booking.id)).toMatchObject({ status: 200 });
+      }
+      kick.mockRestore();
+      for (let count = 0; count < 4; count++) await drain();
+      const notices = await api.db.notifications.findMany({
+        where: { target_id: booking.id, action_type: 'payment_request' },
+      });
+      expect(notices.map((row) => row.action_type)).toEqual(sent);
+      const pushed = push.mock.calls.map(
+        ([, message]) => (message.data as { kind: string }).kind,
+      );
+      expect(pushed.filter((kind) => kind === 'payment_request')).toEqual(sent);
+    });
+
+    it('リンクの期限切れを処理する間に免除したら、免除のまま残す', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      await charge(shop, booking.id);
+      const payments = api.get(PaymentsStore);
+      const original = payments.load.bind(payments) as PaymentsStore['load'];
+      const later = Date.now() + 15 * DAY;
+      jest.spyOn(payments, 'load').mockImplementationOnce(async (...input) => {
+        const money = await original(...input);
+        jest.spyOn(Date, 'now').mockRestore();
+        expect(await waive(shop, booking.id)).toMatchObject({ status: 200 });
+        travelTo(later);
+        return money;
+      });
+      travelTo(later);
+      await run(() => api.get(Settlement).settle(booking.id));
+      jest.restoreAllMocks();
+      expect(await feeOf(booking.id)).toMatchObject({
+        status: 'cancelled',
+        failure_code: 'waived',
+      });
+      expect(await reservation(booking.id)).toMatchObject({
+        payment_status: 'waived',
+      });
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
+    it.each(['見回り', '後から届いた通知'])(
+      '請求の返事が届かないまま予約を戻しても、%sで、成立した請求を 1 回だけ記録する',
+      async (first) => {
+        const booking = await book(shop);
+        await noShow(shop, booking.id);
+        const { fake } = api.get(PaymentGateways);
+        const original = fake.chargeSaved.bind(fake) as typeof fake.chargeSaved;
+        let intentId = '';
+        jest
+          .spyOn(fake, 'chargeSaved')
+          .mockImplementationOnce(async (input) => {
+            intentId = (await original(input)).id;
+            throw new GatewayUnavailableError('test');
+          });
+        await charge(shop, booking.id);
+        jest.restoreAllMocks();
+        await act(shop, booking.id, 'undo_no_show');
+        await drain();
+        // 通ったかどうか分からない間は、取りやめたことにしない
+        expect(await feeOf(booking.id)).toMatchObject({ status: 'pending' });
+        const look = [
+          () => patrol(1),
+          () =>
+            notify(
+              'connect',
+              eventOf(shop, 'payment_intent.succeeded', { id: intentId }),
+            ),
+        ];
+        if (first !== '見回り') look.reverse();
+        for (const learn of look) {
+          await learn();
+          const fee = await feeOf(booking.id);
+          expect(fee).toMatchObject({ status: 'succeeded' });
+          expect(Number(fee.captured_minor)).toBe(2000);
+          expect(await noticesOf(fee.id)).toEqual(['fee_charged']);
+        }
+        expect(await reservation(booking.id)).toMatchObject({
+          payment_status: 'fee_paid',
+        });
+      },
+    );
+  });
+
+  describe('2. 客と店舗への連絡', () => {
+    it('成立の通知が、請求の返事より先に届いても、完了の連絡を 1 回だけ登録する', async () => {
+      const booking = await book(shop);
+      await noShow(shop, booking.id);
+      const held = holdReply('chargeSaved');
+      const charging = charge(shop, booking.id);
+      const { id } = await held.reached();
+      const event = eventOf(shop, 'payment_intent.succeeded', { id });
+      await notify('connect', event);
+      await notify('connect', { ...event, id: `evt_${randomUUID()}` });
+      held.release();
+      expect((await charging).data).toMatchObject({
+        paymentStatus: 'fee_paid',
+      });
+      const fee = await feeOf(booking.id);
+      expect(await noticesOf(fee.id)).toEqual(['fee_charged']);
+    });
+
+    it.each([
+      ['完了の連絡', 'success', 'feeCharged', 'fee_charged', 'succeeded'],
+      [
+        '支払いの依頼',
+        'charge_declined',
+        'askToPay',
+        'payment_request',
+        'requires_action',
+      ],
+    ] as const)(
+      '%sの登録が 1 回失敗しても、やり直しの後に 1 回だけ登録する',
+      async (_name, card, method, notice, status) => {
+        const booking = await book(shop, card);
+        await noShow(shop, booking.id);
+        const attempts = jest.spyOn(
+          api.get(PaymentGateways).fake,
+          'chargeSaved',
+        );
+        const refused = refuseOnce(method, booking.id);
+        await charge(shop, booking.id);
+        expect(refused()).toBe(1);
+        const fee = await feeOf(booking.id);
+        expect(await noticesOf(fee.id)).toEqual([]);
+        travelTo(Date.now() + 6 * MINUTE);
+        await api.get(PaymentJobs).tick();
+        await api.get(PaymentJobs).tick();
+        // 断られたカードに、もう一度請求しない
+        expect(attempts).toHaveBeenCalledTimes(1);
+        jest.restoreAllMocks();
+        expect(await feeOf(booking.id)).toMatchObject({ status });
+        expect(await noticesOf(fee.id)).toEqual([notice]);
+      },
+    );
+
+    it('請求を受け付けた直後に止まっても、見回りが続きから請求する', async () => {
+      const booking = await book(shop);
+      await noShow(shop, booking.id);
+      jest
+        .spyOn(api.get(Settlement), 'chargeFee')
+        .mockRejectedValueOnce(new Error('stopped'));
+      await charge(shop, booking.id);
+      jest.restoreAllMocks();
+      expect(await feeOf(booking.id)).toMatchObject({ status: 'pending' });
+      await tickLater();
+      const fee = await feeOf(booking.id);
+      expect(fee).toMatchObject({ status: 'succeeded' });
+      expect(await noticesOf(fee.id)).toEqual(['fee_charged']);
+    });
+
+    it('戻した予約の客へのカードの登録の依頼も、登録が失敗したら、やり直しの後に 1 回だけ登録する', async () => {
+      const booking = await book(shop);
+      await act(shop, booking.id, 'cancel', { cancelledBy: 'guest' });
+      await drain();
+      const refused = refuseOnce('askForCard', booking.id);
+      await act(shop, booking.id, 'restore');
+      await drain();
+      expect(refused()).toBe(1);
+      await run(() => api.get(Settlement).settle(booking.id));
+      const main = await mainOf(booking.id);
+      expect(main).toMatchObject({ status: 'pending' });
+      expect(await noticesOf(main.id)).toEqual(['payment_request']);
+      expect(await rows(booking.id)).toHaveLength(2);
+    });
+
+    it('請求できなかった知らせの登録が 1 回失敗しても、次の見回りで受信箱に置く', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      await charge(shop, booking.id);
+      travelTo(Date.now() + 15 * DAY);
+      const jobs = api.get(PaymentJobs);
+      const refused = refuseOnce('askStore', booking.id);
+      await jobs.hourly();
+      expect(refused()).toBe(1);
+      expect(await openInbox(booking.id)).toEqual([]);
+      await jobs.hourly();
+      await jobs.hourly();
+      expect(await openInbox(booking.id)).toEqual(['fee_failed']);
+    });
+
+    it.each(['処理が止まっても', '取り消しの通知が先に届いても'])(
+      'リンクの期限切れで決済会社の側をやめた直後に%s、請求できなかったことを残し、受信箱に置く',
+      async (trouble) => {
+        const booking = await book(shop, 'charge_declined');
+        await noShow(shop, booking.id);
+        await charge(shop, booking.id);
+        const fee = await feeOf(booking.id);
+        const { fake } = api.get(PaymentGateways);
+        const original = fake.cancel.bind(fake) as typeof fake.cancel;
+        if (trouble === '処理が止まっても') {
+          jest.spyOn(fake, 'cancel').mockImplementationOnce(async (ref) => {
+            await original(ref);
+            throw new Error('stopped');
+          });
+        } else noticeBeforeCancel(shop);
+        const later = Date.now() + 15 * DAY;
+        travelTo(later);
+        await api.get(PaymentJobs).hourly();
+        jest.restoreAllMocks();
+        travelTo(later + 2 * HOUR);
+        await api.get(PaymentJobs).hourly();
+        await api.get(PaymentJobs).hourly();
+        jest.restoreAllMocks();
+        expect(await feeOf(booking.id)).toMatchObject({
+          id: fee.id,
+          status: 'failed',
+        });
+        expect(await reservation(booking.id)).toMatchObject({
+          payment_status: 'fee_failed',
+        });
+        expect(await openInbox(booking.id)).toEqual(['fee_failed']);
+      },
+    );
+
+    it('試し直しを待つ間に、決済会社の側で支払いが取り消されたら、試し直しの予定も終わらせる', async () => {
+      const booking = await book(shop, 'insufficient_funds');
+      await noShow(shop, booking.id);
+      await charge(shop, booking.id);
+      const fee = await feeOf(booking.id);
+      expect(await waitingOperations(fee.id)).toEqual(['charge_fee']);
+      const id = fee.provider_payment_id!;
+      await api.get(PaymentGateways).fake.cancel({
+        accountId: shop.accountId,
+        kind: 'payment',
+        id,
+      });
+      await notify('connect', eventOf(shop, 'payment_intent.canceled', { id }));
+      expect(await feeOf(booking.id)).toMatchObject({ status: 'cancelled' });
+      expect(await waitingOperations(fee.id)).toEqual([]);
+    });
+
+    it('後から断られた返金の知らせの登録が 1 回失敗しても、通知のやり直しで受信箱に置く', async () => {
+      const own = await openShop({ name: '前払い', kind: 'prepay' });
+      const booking = await book(own);
+      const { fake } = api.get(PaymentGateways);
+      await fake.setBalanceShort(own.accountId, true);
+      await act(own, booking.id, 'cancel', { cancelledBy: 'store' });
+      await drain();
+      const main = await mainOf(booking.id);
+      const id = main.provider_payment_id!;
+      const ref = { accountId: own.accountId, kind: 'payment' as const, id };
+      await fake.finishRefunds(ref, 'failed');
+      const refused = refuseOnce('askStore', booking.id);
+      await notify(
+        'connect',
+        eventOf(own, 'refund.failed', { id: 're_1', payment_intent: id }),
+      );
+      expect(refused()).toBe(1);
+      expect(await openInbox(booking.id)).toEqual([]);
+      await tickLater();
+      expect(await openInbox(booking.id)).toEqual(['refund_failed']);
+    });
+
+    it('先に読んだ処理が、後から置かれた知らせを受信箱から下ろさない', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      await charge(shop, booking.id);
+      const settle = () => run(() => api.get(Settlement).settle(booking.id));
+      const payments = api.get(PaymentsStore);
+      const original = payments.hasFailedRefund.bind(
+        payments,
+      ) as PaymentsStore['hasFailedRefund'];
+      // 読んだ後・下ろす前に、期限が切れて «請求できなかった» が置かれる
+      jest
+        .spyOn(payments, 'hasFailedRefund')
+        .mockImplementationOnce(async (...input) => {
+          travelTo(Date.now() + 15 * DAY);
+          await settle();
+          expect(await openInbox(booking.id)).toEqual(['fee_failed']);
+          return original(...input);
+        });
+      await settle();
+      expect(await openInbox(booking.id)).toEqual(['fee_failed']);
+    });
+
+    it('決め忘れを調べている間に免除したら、知らせを置かない', async () => {
+      const booking = await book(shop);
+      await noShow(shop, booking.id);
+      const payments = api.get(PaymentsStore);
+      const original = payments.loadMany.bind(
+        payments,
+      ) as PaymentsStore['loadMany'];
+      const later = shop.at(19) + 15 * HOUR;
+      let isWaived = false;
+      jest.spyOn(payments, 'loadMany').mockImplementation(async (...input) => {
+        const found = await original(...input);
+        // 1 件だけを読む load は、tx も渡す
+        const isBatch = input.length === 1;
+        const isOurs = found.some((row) => row.reservationId === booking.id);
+        if (isBatch && isOurs && !isWaived) {
+          isWaived = true;
+          jest.spyOn(Date, 'now').mockRestore();
+          expect(await waive(shop, booking.id)).toMatchObject({ status: 200 });
+          travelTo(later);
+        }
+        return found;
+      });
+      travelTo(later);
+      await api.get(PaymentJobs).hourly();
+      expect(isWaived).toBe(true);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+  });
+
+  describe('3. 支払いの異議申し立て', () => {
+    async function disputed() {
+      const own = await openShop({ name: '前払い', kind: 'prepay' });
+      const booking = await book(own);
+      const main = await mainOf(booking.id);
+      const { fake } = api.get(PaymentGateways);
+      const object = {
+        type: 'dispute' as const,
+        id: `dp_${randomUUID()}`,
+        amountMinor: 2000,
+        status: 'needs_response',
+        reason: 'fraudulent',
+        evidenceDueMs: Date.now() + 7 * DAY,
+      };
+      const turn = (status: string) =>
+        fake.write(object.id, { ...object, status });
+      const send = () =>
+        notify(
+          'connect',
+          eventOf(own, 'charge.dispute.updated', {
+            id: object.id,
+            payment_intent: main.provider_payment_id,
+          }),
+        );
+      const shown = async () => ({
+        status: (
+          await api.db.disputes.findUnique({
+            where: { provider_dispute_id: object.id },
+          })
+        )?.status,
+        isDisputed: (await reservation(booking.id)).is_disputed,
+      });
+      await turn('needs_response');
+      return { own, booking, turn, send, shown };
+    }
+    const WON = { status: 'won', isDisputed: false };
+
+    it.each([
+      ['初めての通知', false],
+      ['2 回目からの通知', true],
+    ])(
+      '古い姿を読んだ処理が遅れて書いても、終了した申し立てを戻さない（%s）',
+      async (_name, isKnown) => {
+        const { booking, turn, send, shown } = await disputed();
+        if (isKnown) await send();
+        const held = holdReply('retrieveDispute');
+        const slow = send();
+        await held.reached();
+        await turn('won');
+        await send();
+        expect(await shown()).toEqual(WON);
+        held.release();
+        await slow;
+        expect(await shown()).toEqual(WON);
+        // 決着したら、«回答してください» の知らせも下ろす
+        expect(await openInbox(booking.id)).toEqual([]);
+      },
+    );
+
+    it('終了の通知が届かなくても、1 日 1 回の取得し直しで終わる。未終了の間は、知らせを増やさない', async () => {
+      const { own, booking, turn, send, shown } = await disputed();
+      await send();
+      const item = await api.db.inbox_items.findFirstOrThrow({
+        where: { reservation_id: booking.id, kind: 'payment', status: 'open' },
+      });
+      await write(own, { type: 'inbox.resolve', id: item.id });
+      const calls = jest.spyOn(
+        api.get(PaymentGateways).fake,
+        'retrieveDispute',
+      );
+      const jobs = api.get(PaymentJobs);
+      const start = Date.now();
+      travelTo(start + 23 * HOUR);
+      await jobs.hourly();
+      expect(calls).not.toHaveBeenCalled();
+      travelTo(start + 25 * HOUR);
+      await jobs.hourly();
+      await jobs.hourly();
+      expect(calls).toHaveBeenCalledTimes(1);
+      expect(await openInbox(booking.id)).toEqual([]);
+
+      await turn('won');
+      travelTo(start + 50 * HOUR);
+      await jobs.hourly();
+      expect(await shown()).toEqual(WON);
+      travelTo(start + 80 * HOUR);
+      await jobs.hourly();
+      expect(calls).toHaveBeenCalledTimes(2);
+    });
+
+    it('決着を記録した直後に、支払いの取り直しだけが失敗しても、知らせを受信箱に残さない', async () => {
+      const { booking, turn, send, shown } = await disputed();
+      await send();
+      expect(await openInbox(booking.id)).toEqual(['disputed']);
+      await turn('won');
+      const reads = jest
+        .spyOn(api.get(PaymentGateways).fake, 'retrieve')
+        .mockRejectedValueOnce(new GatewayUnavailableError('test'));
+      travelTo(Date.now() + 25 * HOUR);
+      await api.get(PaymentJobs).hourly();
+      expect(reads).toHaveBeenCalled();
+      expect(await shown()).toEqual(WON);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
+    it('取り直しに失敗した申し立てが、後の申し立ての取り直しを止めない', async () => {
+      const [broken, ours] = [await disputed(), await disputed()];
+      await broken.send();
+      await ours.send();
+      await ours.turn('won');
+      const events = api.get(ProviderEvents);
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.retrieveDispute.bind(
+        fake,
+      ) as typeof fake.retrieveDispute;
+      const calls = jest
+        .spyOn(fake, 'retrieveDispute')
+        .mockImplementation((accountId, id) =>
+          accountId === broken.own.accountId
+            ? Promise.reject(new GatewayUnavailableError('test'))
+            : original(accountId, id),
+        );
+      const brokenCalls = () =>
+        calls.mock.calls.filter(
+          ([accountId]) => accountId === broken.own.accountId,
+        ).length;
+      travelTo(Date.now() + 25 * HOUR);
+      // 1 回に調べる件数の上限が、失敗する申し立てで埋まる
+      const recheck = () => run(() => events.recheckDisputes(1));
+      await recheck();
+      await recheck();
+      await recheck();
+      expect(await ours.shown()).toEqual(WON);
+      expect(brokenCalls()).toBe(1);
+      // 失敗した申し立ても、翌日にもう一度調べる
+      await broken.turn('won');
+      calls.mockRestore();
+      travelTo(Date.now() + 25 * HOUR);
+      await recheck();
+      expect(await broken.shown()).toEqual(WON);
+    });
+  });
+
+  describe('4. 店舗の決済の口座', () => {
+    const changed = (own: Shop) =>
+      notify('accounts', {
+        id: `evt_${randomUUID()}`,
+        type: 'v2.core.account[requirements].updated',
+        livemode: false,
+        related_object: { id: own.accountId, type: 'v2.core.account' },
+      });
+    const accountOf = (own: Shop) =>
+      api.db.accounts.findFirstOrThrow({
+        where: { provider_account_id: own.accountId },
+      });
+
+    it('古い姿を読んだ処理が遅れて書いても、停止した口座を «利用できる» に戻さない', async () => {
+      const own = await openShop();
+      const held = holdReply('retrieveAccount');
+      const slow = changed(own);
+      await held.reached();
+      await api
+        .get(PaymentGateways)
+        .fake.setAccountState(own.accountId, 'restricted');
+      await changed(own);
+      const stopped = { onboarding_status: 'restricted', can_charge: false };
+      expect(await accountOf(own)).toMatchObject(stopped);
+      held.release();
+      await slow;
+      expect(await accountOf(own)).toMatchObject(stopped);
+    });
+
+    it('取り直しに失敗する口座がたまっても、ほかの口座の取り直しを止めない', async () => {
+      const own = await openShop();
+      const old = (hours: number) => new Date(Date.now() - hours * HOUR);
+      const prefix = `acct_broken_${randomUUID()}_`;
+      // 1 回に調べる件数の上限と同じ数
+      await api.db.accounts.createMany({
+        data: Array.from({ length: 200 }, (_, index) => ({
+          organization_id: own.organizationId,
+          provider: 'mock',
+          provider_account_id: `${prefix}${index}`,
+          created_at: old(99),
+          updated_at: old(99),
+          synced_at: old(99),
+        })),
+      });
+      const { fake } = api.get(PaymentGateways);
+      await fake.setAccountState(own.accountId, 'restricted');
+      await api.db.accounts.updateMany({
+        where: { provider_account_id: own.accountId },
+        data: { updated_at: old(25), synced_at: old(25) },
+      });
+      const original = fake.retrieveAccount.bind(
+        fake,
+      ) as typeof fake.retrieveAccount;
+      jest
+        .spyOn(fake, 'retrieveAccount')
+        .mockImplementation((id) =>
+          id.startsWith(prefix)
+            ? Promise.reject(new GatewayUnavailableError('test'))
+            : original(id),
+        );
+      await api.get(PaymentJobs).hourly();
+      await api.get(PaymentJobs).hourly();
+      const synced = await accountOf(own);
+      await api.db.accounts.deleteMany({
+        where: { provider_account_id: { startsWith: prefix } },
+      });
+      expect(synced).toMatchObject({ can_charge: false });
+    });
+
+    it('入金の間隔を 2 人が同時に変えても、画面の値と決済会社の設定が一致する', async () => {
+      const own = await openShop();
+      const path = `/v1/business/organizations/${own.organizationId}/payment-account`;
+      const held = holdReply<void>('setPayoutSchedule');
+      const slow = own.owner.call('patch', path, { payoutSchedule: 'weekly' });
+      await held.reached();
+      const fast = await own.owner.call('patch', path, {
+        payoutSchedule: 'monthly',
+      });
+      expect(fast.status).toBe(200);
+      held.release();
+      expect((await slow).status).toBe(200);
+      const last = held.calls.mock.calls.at(-1)![1];
+      expect((await accountOf(own)).payout_schedule).toBe(last);
+    });
+  });
+
+  it('返金が 2 つ重なっても、先の返事が、後の返金の合計を消さない', async () => {
+    const own = await openShop({ name: '前払い', kind: 'prepay' });
+    const booking = await book(own);
+    const main = await mainOf(booking.id);
+    const refund = (amountMinor: number) =>
+      own.manager.call<ReservationPaymentDetail>(
+        'post',
+        own.path(`/payments/${main.id}/refunds`),
+        { id: randomUUID(), amountMinor, reason: 'adjustment' },
+      );
+    const held = holdReply('refund');
+    const slow = refund(300);
+    await held.reached();
+    expect((await refund(500)).status).toBe(200);
+    held.release();
+    expect((await slow).data).toMatchObject({ main: { refundedMinor: 800 } });
+  });
+
+  async function prepaid() {
+    const own = await openShop({ name: '前払い', kind: 'prepay' });
+    const booking = await book(own);
+    const main = await mainOf(booking.id);
+    const refund = (amountMinor: number) =>
+      own.manager.call<ReservationPaymentDetail>(
+        'post',
+        own.path(`/payments/${main.id}/refunds`),
+        { id: randomUUID(), amountMinor, reason: 'adjustment' },
+      );
+    const refunds = async () =>
+      (
+        await api.db.refunds.findMany({
+          where: { payment_id: main.id },
+          orderBy: { created_at: 'asc' },
+        })
+      ).map((row) => [Number(row.amount_minor), row.status]);
+    /** 記録した額と、決済会社が実際に返した額 */
+    const returned = async () => [
+      Number(
+        (await rows(booking.id)).find((row) => row.id === main.id)!
+          .refunded_minor,
+      ),
+      (await intentOf(own, main)).refundedMinor,
+    ];
+    const detail = async () =>
+      (
+        await own.manager.call<ReservationPaymentDetail>(
+          'get',
+          detailPath(own, booking.id),
+        )
+      ).data;
+    const cancel = async (cancelledBy: 'guest' | 'store') => {
+      await act(own, booking.id, 'cancel', { cancelledBy });
+      await drain();
+    };
+    return { own, booking, main, refund, refunds, returned, detail, cancel };
+  }
+
+  describe('店が選んだ返金', () => {
+    it('決済会社につながらなくても、見回りが 1 回だけ返す', async () => {
+      const { main, refund, refunds, returned } = await prepaid();
+      const calls = jest
+        .spyOn(api.get(PaymentGateways).fake, 'refund')
+        .mockRejectedValueOnce(new GatewayUnavailableError('test'))
+        .mockRejectedValueOnce(new GatewayUnavailableError('test'));
+      expect((await refund(2000)).data).toMatchObject({
+        refunds: [{ status: 'pending' }],
+      });
+      const start = Date.now();
+      for (const minutes of [6, 12, 18]) {
+        travelTo(start + minutes * MINUTE);
+        await api.get(PaymentJobs).tick();
+      }
+      const keys = calls.mock.calls.map(([input]) => input.idempotencyKey);
+      jest.restoreAllMocks();
+      expect(keys).toHaveLength(3);
+      expect(new Set(keys).size).toBe(1);
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await refunds()).toEqual([[2000, 'succeeded']]);
+      expect(await waitingOperations(main.id)).toEqual([]);
+    });
+
+    it('受け付けた直後に処理が止まっても、見回りが返す', async () => {
+      const { refund, returned } = await prepaid();
+      jest
+        .spyOn(api.get(Settlement), 'sendRefund')
+        .mockRejectedValueOnce(new Error('stopped'));
+      await refund(500);
+      jest.restoreAllMocks();
+      expect(await returned()).toEqual([0, 0]);
+      await tickLater();
+      expect(await returned()).toEqual([500, 500]);
+    });
+
+    it('返した直後に処理が止まっても、予約の状態が一部返金になる', async () => {
+      const { booking, refund, returned } = await prepaid();
+      jest
+        .spyOn(api.get(Settlement), 'settle')
+        .mockRejectedValueOnce(new Error('stopped'));
+      await refund(500);
+      jest.restoreAllMocks();
+      await tickLater();
+      expect(await returned()).toEqual([500, 500]);
+      expect((await reservation(booking.id)).payment_status).toBe(
+        'partially_refunded',
+      );
+    });
+
+    it('返事だけが届かなかった返金は、鍵の期限の後に見回っても、もう一度頼まない', async () => {
+      const { refund, refunds, returned } = await prepaid();
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.refund.bind(fake) as typeof fake.refund;
+      const calls = jest
+        .spyOn(fake, 'refund')
+        .mockImplementationOnce(async (input) => {
+          await original(input);
+          throw new GatewayUnavailableError('test');
+        });
+      await refund(500);
+      travelTo(Date.now() + 30 * HOUR);
+      await api.get(PaymentJobs).tick();
+      expect(calls).toHaveBeenCalledTimes(1);
+      expect(await returned()).toEqual([500, 500]);
+      expect(await refunds()).toEqual([[500, 'succeeded']]);
+    });
+
+    it('見回りで送り直して断られたら、受信箱に置き、店がもう一度返せる', async () => {
+      const { booking, refund, refunds, returned } = await prepaid();
+      jest
+        .spyOn(api.get(PaymentGateways).fake, 'refund')
+        .mockRejectedValueOnce(new GatewayUnavailableError('test'))
+        .mockRejectedValueOnce(new GatewayRejectedError('test'));
+      await refund(2000);
+      travelTo(Date.now() + 6 * MINUTE);
+      await api.get(PaymentJobs).tick();
+      await api.get(PaymentJobs).tick();
+      jest.restoreAllMocks();
+      expect(await refunds()).toEqual([[2000, 'failed']]);
+      expect(await openInbox(booking.id)).toEqual(['refund_failed']);
+      expect(await refund(2000)).toMatchObject({ status: 200 });
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
+    it('送れていない返金が残ったまま取り消しても、決まりの額より多く返さない', async () => {
+      const { own, booking, refund, refunds, returned } = await prepaid();
+      jest
+        .spyOn(api.get(PaymentGateways).fake, 'refund')
+        .mockRejectedValueOnce(new GatewayUnavailableError('test'));
+      await refund(500);
+      // 当日の取り消し。受け取った額の半分を残す
+      travelTo(own.at(12));
+      await act(own, booking.id, 'cancel', { cancelledBy: 'guest' });
+      await drain();
+      jest.restoreAllMocks();
+      await patrol(1, 2);
+      expect(await returned()).toEqual([1000, 1000]);
+      expect(await refunds()).toEqual([
+        [500, 'succeeded'],
+        [500, 'succeeded'],
+      ]);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+  });
+
+  describe('決まりどおりの返金', () => {
+    /** この支払いの返金だけを、初めの `times` 回断る。頼んだ鍵を返す（見回りは、ほかの試験の予約も見る） */
+    const refuseRefund = (paymentId: string, times = 1) => {
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.refund.bind(fake) as typeof fake.refund;
+      const keys: string[] = [];
+      jest.spyOn(fake, 'refund').mockImplementation(async (input) => {
+        if (!input.idempotencyKey.includes(paymentId)) return original(input);
+        keys.push(input.idempotencyKey);
+        if (keys.length <= times) throw new GatewayRejectedError('test');
+        return original(input);
+      });
+      return keys;
+    };
+    const cutRefund = () =>
+      jest
+        .spyOn(api.get(PaymentGateways).fake, 'refund')
+        .mockRejectedValue(new GatewayUnavailableError('test'));
+    /** 決済会社は返したが、返事だけが届かない */
+    const loseReply = () => {
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.refund.bind(fake) as typeof fake.refund;
+      return jest
+        .spyOn(fake, 'refund')
+        .mockImplementationOnce(async (input) => {
+          await original(input);
+          throw new GatewayUnavailableError('test');
+        });
+    };
+
+    it('断られたら店に伝え、店がすぐに返金をやり直せる', async () => {
+      const { booking, main, refund, refunds, returned, detail, cancel } =
+        await prepaid();
+      refuseRefund(main.id);
+      await cancel('store');
+      jest.restoreAllMocks();
+      expect(await openInbox(booking.id)).toEqual(['refund_failed']);
+      expect(await detail()).toMatchObject({
+        refunds: [{ status: 'failed', amountMinor: 2000 }],
+        actions: { refund: { maxMinor: 2000 } },
+      });
+      expect(await refund(2000)).toMatchObject({
+        status: 200,
+        data: { paymentStatus: 'refunded' },
+      });
+      expect(await openInbox(booking.id)).toEqual([]);
+      await patrol(1, 7, 24);
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await refunds()).toEqual([
+        [2000, 'failed'],
+        [2000, 'succeeded'],
+      ]);
+      expect(await waitingOperations(main.id)).toEqual([]);
+    });
+
+    it('断られるたびに間をおいて頼み直す。店に見せる «返金できなかった額» は増えない', async () => {
+      const { own, booking, main, returned, detail, cancel } = await prepaid();
+      const keys = refuseRefund(main.id, 2);
+      await cancel('store');
+      expect(keys).toHaveLength(1);
+      const start = own.at(19) + 25 * HOUR;
+      const shown = async () =>
+        (await detail()).refunds.map((row) => [row.amountMinor, row.status]);
+      for (const [hours, count] of [
+        [0, 2],
+        [1, 2],
+        [7, 3],
+        [14, 3],
+      ]) {
+        travelTo(start + hours * HOUR);
+        await api.get(PaymentJobs).hourly();
+        expect(keys).toHaveLength(count);
+        jest.spyOn(Date, 'now').mockRestore();
+        expect(await shown()).toEqual([
+          [2000, count === 2 ? 'failed' : 'succeeded'],
+        ]);
+      }
+      // 断られた鍵でもう一度頼むと、決済会社は同じ断りを返し続ける
+      expect(new Set(keys).size).toBe(3);
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
+    it('届かないまま予約を戻したら、返金をやめる。店は残りを返金できる', async () => {
+      const { own, booking, main, refund, returned, detail, cancel } =
+        await prepaid();
+      cutRefund();
+      await cancel('store');
+      await act(own, booking.id, 'restore');
+      await drain();
+      jest.restoreAllMocks();
+      await patrol(1);
+      expect(await returned()).toEqual([0, 0]);
+      expect(await waitingOperations(main.id)).toEqual([]);
+      // やめた返金を «返金できませんでした。再度返金してください» と見せない
+      expect(await detail()).toMatchObject({
+        reservationStatus: 'confirmed',
+        refunds: [],
+      });
+      expect(await openInbox(booking.id)).toEqual([]);
+      expect(await refund(300)).toMatchObject({ status: 200 });
+      expect(await returned()).toEqual([300, 300]);
+    });
+
+    it('届かない間に店が一部を返したら、決まりの残りだけを返す。店はさらに残りも返せる', async () => {
+      const { own, booking, refund, returned, detail, cancel } =
+        await prepaid();
+      travelTo(own.at(12));
+      cutRefund();
+      // 当日の取り消し。受け取った額の半分を返す
+      await cancel('guest');
+      jest.restoreAllMocks();
+      expect(await refund(500)).toMatchObject({ status: 200 });
+      await patrolFrom(own.at(12), 1, 2);
+      expect(await returned()).toEqual([1000, 1000]);
+      expect((await detail()).refunds).toMatchObject([
+        { status: 'succeeded', amountMinor: 500 },
+        { status: 'succeeded', amountMinor: 500 },
+      ]);
+      expect(await refund(1000)).toMatchObject({ status: 200 });
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
+    it('返事だけが届かないまま予約を戻しても、返した額を記録し、2 回返さない', async () => {
+      const { own, booking, refund, refunds, returned, cancel } =
+        await prepaid();
+      const calls = loseReply();
+      await cancel('store');
+      await act(own, booking.id, 'restore');
+      await drain();
+      travelTo(Date.now() + 30 * HOUR);
+      await api.get(PaymentJobs).tick();
+      jest.spyOn(Date, 'now').mockRestore();
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await refunds()).toEqual([[2000, 'succeeded']]);
+      expect(await refund(300)).toMatchObject({ status: 409 });
+      expect(calls).toHaveBeenCalledTimes(1);
+    });
+
+    it('返事を待つ間に見回りと通知が重なっても、1 回だけ頼む', async () => {
+      const { own, booking, main, refunds, returned } = await prepaid();
+      const held = holdReply('refund');
+      await act(own, booking.id, 'cancel', { cancelledBy: 'store' });
+      const draining = drain();
+      await held.reached();
+      await api.get(PaymentJobs).tick();
+      await run(() => api.get(Settlement).settle(booking.id));
+      const early = held.calls.mock.calls.length;
+      held.release();
+      await draining;
+      expect(early).toBe(1);
+      await run(() => api.get(Settlement).sync(main.id));
+      expect(held.calls).toHaveBeenCalledTimes(1);
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await refunds()).toEqual([[2000, 'succeeded']]);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
+    it('頼んだ返金が決済会社に届く前に、返す額が変わっても、結果が出るまで次の返金を始めない', async () => {
+      const { own, booking, main, refunds, returned } = await prepaid();
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.refund.bind(fake) as typeof fake.refund;
+      const [arrival, release] = [deferred(), deferred()];
+      const calls = jest
+        .spyOn(fake, 'refund')
+        .mockImplementationOnce(async (input) => {
+          arrival.open();
+          await release.opened;
+          return original(input);
+        });
+      travelTo(own.at(12));
+      // 当日の取り消しは半分、店舗都合の取り消しは全額を返す
+      await act(own, booking.id, 'cancel', { cancelledBy: 'guest' });
+      const settling = run(() => api.get(Settlement).settle(booking.id));
+      await arrival.opened;
+      await act(own, booking.id, 'restore');
+      await act(own, booking.id, 'cancel', { cancelledBy: 'store' });
+      await run(() => api.get(Settlement).settle(booking.id));
+      const early = calls.mock.calls.length;
+      release.open();
+      await settling;
+      expect(early).toBe(1);
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await refunds()).toEqual([
+        [1000, 'succeeded'],
+        [1000, 'succeeded'],
+      ]);
+      expect(await waitingOperations(main.id)).toEqual([]);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
+    it('断られた後に戻した予約では、«再度返金してください» を下ろす。取り消し直したら、すぐに返金する', async () => {
+      const { own, booking, main, returned, detail, cancel } = await prepaid();
+      refuseRefund(main.id);
+      await cancel('store');
+      jest.restoreAllMocks();
+      expect(await openInbox(booking.id)).toEqual(['refund_failed']);
+      await act(own, booking.id, 'restore');
+      await drain();
+      expect(await openInbox(booking.id)).toEqual([]);
+      expect((await detail()).refunds).toEqual([]);
+      await cancel('store');
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await openInbox(booking.id)).toEqual([]);
+    });
+
+    it('店が決済会社の画面で先に返していて断られたら、店に頼まない', async () => {
+      const { own, booking, main, returned, detail, cancel } = await prepaid();
+      await api.get(PaymentGateways).fake.refund({
+        accountId: own.accountId,
+        kind: 'payment',
+        id: main.provider_payment_id!,
+        refundId: '',
+        amountMinor: 2000,
+        idempotencyKey: randomUUID(),
+      });
+      await cancel('store');
+      expect(await returned()).toEqual([2000, 2000]);
+      expect(await openInbox(booking.id)).toEqual([]);
+      expect((await detail()).refunds).toMatchObject([{ status: 'succeeded' }]);
+    });
+  });
+
+  describe('決済会社に頼んだ結果が分からないとき', () => {
+    type Money = 'createCharge' | 'chargeSaved' | 'refund' | 'capture';
+    /** 決済会社は 1 回目の頼みを実行したが、返事だけが届かない */
+    const loseReply = (method: Money) => {
+      const { fake } = api.get(PaymentGateways);
+      const original = (
+        fake[method] as (input: unknown) => Promise<unknown>
+      ).bind(fake) as (input: unknown) => Promise<unknown>;
+      const calls = jest.spyOn(fake, method) as unknown as jest.SpyInstance<
+        Promise<unknown>,
+        unknown[]
+      >;
+      return calls.mockImplementationOnce(async (input) => {
+        await original(input);
+        throw new GatewayUnavailableError('test');
+      });
+    };
+    /** 決済会社の側の支払いの全部。こちらが番号を知らないものも数える */
+    const intentsOf = async (paymentId: string) =>
+      (
+        await api.db.provider_events.findMany({
+          where: {
+            type: 'mock.object',
+            payload: { path: ['paymentId'], equals: paymentId },
+          },
+        })
+      ).map((row) => {
+        const intent = row.payload as { state: string; capturedMinor: number };
+        return [intent.state, intent.capturedMinor];
+      });
+    const setHidden = (store: Shop, isHidden: boolean) =>
+      api.get(PaymentGateways).fake.setHidden(store.accountId, isHidden);
+    const tickAt = async (ms: number) => {
+      travelTo(ms);
+      await api.get(PaymentJobs).tick();
+    };
+
+    it('決まりどおりの返金の返事が届かず、見回りの時だけ口座が見えなくても、2 回返さない', async () => {
+      const { own, booking, refunds, returned, cancel } = await prepaid();
+      const start = own.at(12);
+      travelTo(start);
+      const calls = loseReply('refund');
+      await cancel('guest');
+      await setHidden(own, true);
+      await tickAt(start + 6 * MINUTE);
+      await tickAt(start + 12 * MINUTE);
+      const hidden = [await refunds(), await openInbox(booking.id)];
+      await setHidden(own, false);
+      await patrolFrom(start, 7, 14);
+      expect(await returned()).toEqual([1000, 1000]);
+      // 返したかどうかが分からない間は、失敗と記録せず、店に頼まない
+      expect(hidden).toEqual([[[1000, 'pending']], []]);
+      expect(await refunds()).toEqual([[1000, 'succeeded']]);
+      expect(await openInbox(booking.id)).toEqual([]);
+      expect(calls).toHaveBeenCalledTimes(1);
+    });
+
+    it('店が選んだ返金でも、口座が見えない間に失敗とせず、受け取った額より多く返させない', async () => {
+      const { own, booking, refund, refunds, returned } = await prepaid();
+      loseReply('refund');
+      await refund(500);
+      await setHidden(own, true);
+      await tickAt(Date.now() + 6 * MINUTE);
+      jest.restoreAllMocks();
+      expect(await refunds()).toEqual([[500, 'pending']]);
+      expect(await openInbox(booking.id)).toEqual([]);
+      expect(await refund(1501)).toMatchObject({ status: 422 });
+      await setHidden(own, false);
+      await tickAt(Date.now() + 12 * MINUTE);
+      jest.restoreAllMocks();
+      expect(await returned()).toEqual([500, 500]);
+      expect(await refunds()).toEqual([[500, 'succeeded']]);
+    });
+
+    it('請求の返事が届かず、見回りの時だけ口座が見えなくても、客に支払いを頼まず、1 回だけ受け取る', async () => {
+      const own = await openShop();
+      const booking = await book(own);
+      await noShow(own, booking.id);
+      loseReply('chargeSaved');
+      await charge(own, booking.id);
+      await setHidden(own, true);
+      const start = Date.now();
+      await tickAt(start + 6 * MINUTE);
+      await tickAt(start + 12 * MINUTE);
+      const { id } = await feeOf(booking.id);
+      expect(await noticesOf(id)).toEqual([]);
+      expect(await feeOf(booking.id)).toMatchObject({ status: 'pending' });
+      await setHidden(own, false);
+      await tickAt(start + 18 * MINUTE);
+      expect(await intentsOf(id)).toEqual([['succeeded', 2000]]);
+      const fee = await feeOf(booking.id);
+      expect(fee).toMatchObject({ status: 'succeeded' });
+      expect(Number(fee.captured_minor)).toBe(2000);
+      expect(await noticesOf(id)).toEqual(['fee_charged']);
+      expect(await waitingOperations(id)).toEqual([]);
+    });
+
+    it('口座が見えない間に請求しても、断られたことにせず、見えるようになってから 1 回だけ受け取る', async () => {
+      const own = await openShop();
+      const booking = await book(own);
+      await noShow(own, booking.id);
+      await setHidden(own, true);
+      expect(await charge(own, booking.id)).toMatchObject({
+        data: { paymentStatus: 'fee_pending' },
+      });
+      const { id } = await feeOf(booking.id);
+      expect(await feeOf(booking.id)).toMatchObject({ status: 'pending' });
+      expect(await noticesOf(id)).toEqual([]);
+      await setHidden(own, false);
+      await tickAt(Date.now() + 6 * MINUTE);
+      expect(await intentsOf(id)).toEqual([['succeeded', 2000]]);
+      expect(await feeOf(booking.id)).toMatchObject({ status: 'succeeded' });
+      expect(await noticesOf(id)).toEqual(['fee_charged']);
+    });
+
+    it('請求の返事が届かないまま鍵の期限を過ぎても、もう一度請求しない', async () => {
+      const booking = await book(shop);
+      await noShow(shop, booking.id);
+      const calls = loseReply('chargeSaved');
+      await charge(shop, booking.id);
+      await tickAt(Date.now() + 25 * HOUR);
+      const fee = await feeOf(booking.id);
+      expect(await intentsOf(fee.id)).toEqual([['succeeded', 2000]]);
+      expect(calls).toHaveBeenCalledTimes(1);
+      expect(fee).toMatchObject({ status: 'succeeded' });
+      expect(Number(fee.captured_minor)).toBe(2000);
+      expect(await noticesOf(fee.id)).toEqual(['fee_charged']);
+    });
+
+    it('支払いを作った返事が届かないまま鍵の期限を過ぎて 2 つ目ができても、請求するのは行に番号を書いた 1 つだけ', async () => {
+      const booking = await book(shop);
+      await noShow(shop, booking.id);
+      const created = loseReply('createCharge');
+      const charged = jest.spyOn(api.get(PaymentGateways).fake, 'chargeSaved');
+      await charge(shop, booking.id);
+      expect(charged).not.toHaveBeenCalled();
+      const start = Date.now();
+      await tickAt(start + 25 * HOUR);
+      await tickAt(start + 50 * HOUR);
+      const fee = await feeOf(booking.id);
+      expect(created).toHaveBeenCalledTimes(2);
+      expect((await intentsOf(fee.id)).sort()).toEqual([
+        ['requires_card', 0],
+        ['succeeded', 2000],
+      ]);
+      expect(charged.mock.calls.map(([input]) => input.id)).toEqual([
+        fee.provider_payment_id,
+      ]);
+      expect(fee).toMatchObject({ status: 'succeeded' });
+      expect(Number(fee.captured_minor)).toBe(2000);
+      expect(await noticesOf(fee.id)).toEqual(['fee_charged']);
+    });
+
+    it('カードを断られた返事が届かないまま鍵の期限を過ぎても、断られたカードへもう一度送らず、依頼は 1 回', async () => {
+      const booking = await book(shop, 'charge_declined');
+      await noShow(shop, booking.id);
+      const calls = loseReply('chargeSaved');
+      await charge(shop, booking.id);
+      const fee = await feeOf(booking.id);
+      expect(await noticesOf(fee.id)).toEqual([]);
+      const start = Date.now();
+      await tickAt(start + 25 * HOUR);
+      await tickAt(start + 50 * HOUR);
+      expect(calls).toHaveBeenCalledTimes(1);
+      expect(await intentsOf(fee.id)).toEqual([['requires_card', 0]]);
+      expect(await feeOf(booking.id)).toMatchObject({
+        status: 'requires_action',
+      });
+      expect(await noticesOf(fee.id)).toEqual(['payment_request']);
+    });
+
+    it.each([
+      ['届いていた', true],
+      ['届いていなかった', false],
+    ])(
+      '請求の結果が分からないまま、同意した日数を過ぎた（%s）。つながった後に、カードへは送らない',
+      async (_, isReceived) => {
+        const own = await openShop();
+        const booking = await book(own);
+        await noShow(own, booking.id);
+        const calls = isReceived
+          ? loseReply('chargeSaved')
+          : jest
+              .spyOn(api.get(PaymentGateways).fake, 'chargeSaved')
+              .mockRejectedValueOnce(new GatewayUnavailableError('test'));
+        await charge(own, booking.id);
+        await setHidden(own, true);
+        const late = own.at(18) + 31 * DAY;
+        await tickAt(late - 2 * DAY);
+        await setHidden(own, false);
+        for (const hours of [0, 1, 2, 26]) {
+          travelTo(late + hours * HOUR);
+          await api.get(PaymentJobs).tick();
+          await api.get(PaymentJobs).hourly();
+        }
+        expect(calls).toHaveBeenCalledTimes(1);
+        const fee = await feeOf(booking.id);
+        expect(Number(fee.captured_minor)).toBe(isReceived ? 2000 : 0);
+        expect(fee.status).toBe(isReceived ? 'succeeded' : 'failed');
+        expect(await intentsOf(fee.id)).toEqual([
+          isReceived ? ['succeeded', 2000] : ['cancelled', 0],
+        ]);
+        expect(await noticesOf(fee.id)).toEqual(
+          isReceived ? ['fee_charged'] : [],
+        );
+        expect(await waitingOperations(fee.id)).toEqual([]);
+      },
+    );
+
+    it('前払いを確定した返事が届かないまま鍵の期限を過ぎても、もう一度確定しない', async () => {
+      const own = await openShop({ name: '前払い', kind: 'prepay' });
+      const booking = await hold(own);
+      await booking.call('post', payPath(booking.token, '/session'), {
+        isAgreed: true,
+      });
+      const calls = loseReply('capture');
+      await booking.call('post', payPath(booking.token, '/test-card'), {
+        card: 'success',
+      });
+      expect(calls).toHaveBeenCalledTimes(1);
+      await tickAt(Date.now() + 25 * HOUR);
+      expect(calls).toHaveBeenCalledTimes(1);
+      const main = await mainOf(booking.id);
+      expect(main).toMatchObject({ status: 'succeeded' });
+      expect(Number(main.captured_minor)).toBe(2000);
+      expect(await waitingOperations(main.id)).toEqual([]);
+    });
+
+    it('支払いを作っている間に別の番号が行に付いたら、客に渡すのは、行に書いた番号の入力欄', async () => {
+      const booking = await hold(shop);
+      const main = await mainOf(booking.id);
+      const { fake } = api.get(PaymentGateways);
+      const original = fake.createSetup.bind(fake) as typeof fake.createSetup;
+      const open = () =>
+        booking.call<{ clientSecret: string }>(
+          'post',
+          payPath(booking.token, '/session'),
+          { isAgreed: true },
+        );
+      const replies: string[] = [];
+      jest.spyOn(fake, 'createSetup').mockImplementationOnce(async (input) => {
+        const intent = await original(input);
+        jest
+          .spyOn(fake, 'createSetup')
+          .mockImplementationOnce((other) =>
+            original({ ...other, idempotencyKey: `${other.idempotencyKey}:2` }),
+          );
+        replies.push((await open()).data.clientSecret);
+        return intent;
+      });
+      replies.push((await open()).data.clientSecret);
+      const { provider_setup_id: id } = await mainOf(booking.id);
+      expect(id).not.toBe(main.provider_setup_id);
+      expect(replies).toHaveLength(2);
+      for (const secret of replies) expect(secret).toContain(id!);
+    });
+  });
+
+  it('決済会社に 1 日より長くつながらなくても、待っていた返金を全部送る', async () => {
+    const { refund, returned } = await prepaid();
+    const { fake } = api.get(PaymentGateways);
+    jest
+      .spyOn(fake, 'refund')
+      .mockRejectedValue(new GatewayUnavailableError('test'));
+    await refund(300);
+    await refund(500);
+    const start = Date.now();
+    const reads = jest
+      .spyOn(fake, 'retrieve')
+      .mockRejectedValue(new GatewayUnavailableError('test'));
+    travelTo(start + 25 * HOUR);
+    await api.get(PaymentJobs).tick();
+    reads.mockRestore();
+    jest.restoreAllMocks();
+    for (const minutes of [10, 20]) {
+      travelTo(start + 25 * HOUR + minutes * MINUTE);
+      await api.get(PaymentJobs).tick();
+    }
+    jest.restoreAllMocks();
+    expect(await returned()).toEqual([800, 800]);
+  });
+
+  it('見回りでつまずく控えがたまっても、ほかの予約の続きを止めない', async () => {
+    const [broken, ours] = [await book(shop), await book(shop)];
+    await noShow(shop, ours.id);
+    jest
+      .spyOn(api.get(Settlement), 'chargeFee')
+      .mockRejectedValueOnce(new Error('stopped'));
+    await charge(shop, ours.id);
+    jest.restoreAllMocks();
+    const main = await mainOf(broken.id);
+    // 1 回に拾う件数の上限と同じ数。どれも、ours より前に時刻が来ている
+    await api.db.operations.createMany({
+      data: Array.from({ length: 200 }, (_, index) => ({
+        payment_id: main.id,
+        kind: 'capture',
+        idempotency_key: `broken:${main.id}:${index}`,
+        status: 'queued',
+        next_attempt_at: new Date(Date.now() - DAY),
+      })),
+    });
+    const settlement = api.get(Settlement);
+    const original = settlement.settle.bind(settlement) as Settlement['settle'];
+    jest
+      .spyOn(settlement, 'settle')
+      .mockImplementation((id) =>
+        id === broken.id
+          ? Promise.reject(new GatewayUnavailableError('test'))
+          : original(id),
+      );
+    await api.get(PaymentJobs).tick();
+    await api.get(PaymentJobs).tick();
+    const fee = await feeOf(ours.id);
+    await api.db.operations.deleteMany({
+      where: { idempotency_key: { startsWith: `broken:${main.id}:` } },
+    });
+    expect(fee).toMatchObject({ status: 'succeeded' });
+  });
+
+  it('選び直しでやめる手続きに、客が先に入力欄を開いていたら、決済会社の側もやめる', async () => {
+    const own = await openShop({ name: '前払い', kind: 'prepay' });
+    const held = await hold(own);
+    const before = (await api.get(PaymentsStore).find({ ref_id: held.id }))!;
+    await held.call('post', payPath(held.token, '/session'), {
+      isAgreed: true,
+    });
+    await api.get(Settlement).abandon(before);
+    const main = await mainOf(held.id);
+    expect(main).toMatchObject({ status: 'cancelled' });
+    expect(
+      await api.get(PaymentGateways).fake.retrieve({
+        accountId: own.accountId,
+        kind: 'payment',
+        id: main.provider_payment_id!,
+      }),
+    ).toMatchObject({ state: 'cancelled' });
   });
 });

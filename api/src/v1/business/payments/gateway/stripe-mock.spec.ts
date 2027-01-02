@@ -80,21 +80,20 @@ suite('決済会社の API の形', () => {
     },
   );
 
-  it('預かったカードへの請求・試し直し・確定・取り消し・返金', async () => {
-    const charged = await payments.chargeSaved({
+  it('預かったカードへの請求を作る・送る・確定・取り消し・返金', async () => {
+    const created = await payments.createCharge({
       accountId,
       tags,
       ...money,
       customerId: 'cus_1test',
-      paymentMethodId: 'pm_1test',
       ...key('charge'),
     });
-    expect(charged.kind).toBe('payment');
+    expect(created.kind).toBe('payment');
     const answers = [
-      await payments.retryCharge({
+      await payments.chargeSaved({
         ...payment,
         paymentMethodId: 'pm_1test',
-        ...key('retry'),
+        ...key('attempt'),
       }),
       await payments.capture({ ...payment, amountMinor: 500, ...key('take') }),
       await payments.cancel(payment),

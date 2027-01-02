@@ -5,6 +5,8 @@
  * - 返すのは «いまの姿»。何が起きたか（通知の中身）ではなく、毎回この姿から台帳を合わせる。
  *   通知が二重に届いても、順番が入れ替わっても、同じ結果になる。
  * - お金が動く呼び出しには必ず idempotencyKey を渡す。同じ鍵の 2 回目は 1 回目の結果が返る。
+ *   決済会社は鍵を 1 日ほどで忘れるので、鍵だけには頼らない。お金が動く呼び出しは、番号（支払い・返金の行）を
+ *   書き留めた後にだけ送り、結果が分からなければ、もう一度送る前に retrieve で確かめる。
  */
 import type { TestCard } from '@shared/contracts/payments';
 
@@ -112,17 +114,19 @@ export interface PaymentGateway {
       isManualCapture: boolean;
     },
   ): Promise<GatewayIntent>;
-  /** 預かったカードへ、客のいない所で請求する。断られても例外にせず、いまの姿を返す */
-  chargeSaved(
+  /** 預かったカードへの請求を作る。ここではお金は動かない。番号を書き留めてから chargeSaved を呼ぶ */
+  createCharge(
     input: NewIntent & {
       amountMinor: number;
       currency: string;
       customerId: string;
-      paymentMethodId: string;
     },
   ): Promise<GatewayIntent>;
-  /** 断られた請求を、同じ支払いのまま、もう一度試す */
-  retryCharge(
+  /**
+   * 作ってある請求を、預かったカードへ、客のいない所で送る。カードに断られても例外にせず、いまの姿を返す。
+   * 断られた後に試し直すときも、同じ支払いのまま呼ぶ（1 つの支払いは 1 回しか成立しない）
+   */
+  chargeSaved(
     input: IntentRef & { paymentMethodId: string; idempotencyKey: string },
   ): Promise<GatewayIntent>;
   retrieve(ref: IntentRef): Promise<GatewayIntent>;
@@ -177,6 +181,8 @@ export interface MockControls {
   ): Promise<AccountSnapshot>;
   /** 店の残高が足りない口座。返金は «手続き中» で止まる */
   setBalanceShort(accountId: string, isShort: boolean): Promise<void>;
+  /** 当社から口座が見えない間。どの呼び出しも GatewayAccountHiddenError になる */
+  setHidden(accountId: string, isHidden: boolean): Promise<void>;
   /** 手続き中の返金の結末 */
   finishRefunds(
     ref: IntentRef,
@@ -190,7 +196,15 @@ export class GatewayUnavailableError extends Error {
     super(`PAYMENT_GATEWAY_UNAVAILABLE:${reason}`);
   }
 }
-/** もう一度呼んでも通らない（設定の誤り・口座が止まっている）。reason は決済会社の code だけで、文は入れない */
+/**
+ * 口座が当社から見えない（接続が切れている・権限が無い）。前に頼んだことが実行されたかどうかも分からないので、
+ * «断られた» とは扱わない。見えるようになるまで待つ
+ */
+export class GatewayAccountHiddenError extends GatewayUnavailableError {}
+/**
+ * 決済会社が «実行しない» と答えた（設定の誤り・もう終わっている支払い）。もう一度呼んでも通らない。
+ * 結果が分からないだけのものを、これにしない。reason は決済会社の code だけで、文は入れない
+ */
 export class GatewayRejectedError extends Error {
   constructor(readonly reason: string) {
     super(`PAYMENT_GATEWAY_REJECTED:${reason}`);
