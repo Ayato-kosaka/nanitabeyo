@@ -178,6 +178,10 @@ export class FakeGateway implements PaymentGateway, MockControls {
     return view(intent);
   };
 
+  /** 本人認証の要否は、選んだカードの種類で決まる */
+  requireAuthentication: PaymentGateway['requireAuthentication'] = (ref) =>
+    this.retrieve(ref);
+
   capture: PaymentGateway['capture'] = (input) =>
     this.changeIntent(input, input.idempotencyKey, (intent) => {
       if (intent.state !== 'authorized') {

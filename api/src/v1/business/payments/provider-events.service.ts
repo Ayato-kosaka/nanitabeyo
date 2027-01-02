@@ -13,7 +13,10 @@ import { PaymentNotices } from './payment-notices';
 import { MAX_TRIES, type PaymentRecord, PaymentsStore } from './payments.store';
 import { Settlement } from './settlement.service';
 
-export const MAX_EVENT_ATTEMPTS = 5;
+/** 続けてやり直す回数。この後は 1 日 1 回、対象の «いまの姿» を取り直す */
+const QUICK_ATTEMPTS = 5;
+/** 1 日 1 回のやり直しも終える回数。30 日たっても処理できなければ、あきらめる */
+const MAX_ATTEMPTS = QUICK_ATTEMPTS + 30;
 /** 決着の付いていない申し立てを、取り直す間隔 */
 const DISPUTE_RECHECK_MS = 24 * 3_600_000;
 /** 決着の付いていない申し立て。これがある間だけ、予約に «申し立て中» を付ける */
@@ -101,6 +104,14 @@ export class ProviderEvents {
         attempts: row.attempts,
         code,
       });
+      if (row.attempts >= MAX_ATTEMPTS) {
+        // もう自動では合わない。対象の支払いを、人が調べる
+        this.logger.error('ProviderEventAbandoned', 'ProviderEvents', {
+          eventId: id,
+          type: row.type,
+          code,
+        });
+      }
       await db.provider_events.update({
         where: { id },
         data: { last_error: code },
@@ -200,7 +211,9 @@ export class ProviderEvents {
           ];
           // 毎日の取り直しでは、店が片付けた知らせをもう一度置かない
           const isNews = !isRecheck || known?.status !== dispute.status;
-          if (open === 0) {
+          if (
+            !(await this.store.hasDisputeToAnswer(payment.reservationId, tx))
+          ) {
             announces.push(await this.notices.lower(tx, payment, 'disputed'));
           }
           if (isNews && dispute.status.endsWith('needs_response')) {
@@ -309,13 +322,18 @@ export class ProviderEvents {
     }
   }
 
-  /** 処理に失敗した通知・受け取った直後に落ちた通知をやり直す */
+  /**
+   * 処理に失敗した通知・受け取った直後に落ちた通知をやり直す。続けて失敗したものも、1 日 1 回は調べ直す
+   * （やめてしまうと、断られた返金が «返金済み» のまま残る。#2399）
+   */
   async retry(limit: number): Promise<number> {
     const now = Date.now();
     const rows = await this.transaction.db.$queryRaw<{ id: string }[]>(
       Prisma.sql`SELECT id FROM payments.provider_events
-        WHERE processed_at IS NULL AND type <> 'mock.object' AND attempts < ${MAX_EVENT_ATTEMPTS}
-          AND received_at < ${new Date(now)}::timestamptz - make_interval(mins => (2 ^ attempts)::int)
+        WHERE processed_at IS NULL AND type <> 'mock.object' AND attempts < ${MAX_ATTEMPTS}
+          AND received_at < ${new Date(now)}::timestamptz - CASE WHEN attempts < ${QUICK_ATTEMPTS}
+            THEN make_interval(mins => (2 ^ attempts)::int)
+            ELSE make_interval(days => attempts - ${QUICK_ATTEMPTS} + 1) END
         ORDER BY received_at LIMIT ${limit}`,
     );
     let done = 0;

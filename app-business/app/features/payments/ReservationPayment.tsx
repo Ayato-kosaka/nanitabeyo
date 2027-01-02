@@ -1,4 +1,4 @@
-import type { ReservationPaymentDetail } from "@shared/contracts/payments";
+import type { PaymentRow, ReservationPaymentDetail } from "@shared/contracts/payments";
 import { Copy } from "lucide-react";
 import { storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
@@ -50,30 +50,21 @@ export function ReservationPaymentSection({ reservationId }: { reservationId: st
 function Detail({ detail }: { detail: ReservationPaymentDetail }) {
 	const t = useT(paymentMessages);
 	const { store, canPress } = useStore();
-	const { main, feePayment, agreed, refunds, disputes, actions } = detail;
+	const { main, feePayment, unreturned, agreed, refunds, disputes, actions } = detail;
 	const money = useMoney((main ?? feePayment)?.currency ?? agreed?.currency ?? "JPY");
 	const moment = useMoment(store);
 	const now = nowOf(detail);
-	const rows = [main, feePayment].filter((row) => row !== null);
+	const rows = [main, feePayment, ...unreturned].filter((row) => row !== null);
 	const sum = (pick: (row: (typeof rows)[number]) => number) => rows.reduce((total, row) => total + pick(row), 0);
 	const received = sum((row) => row.capturedMinor);
 	const returned = sum((row) => row.refundedMinor);
 	const waiting = refunds.filter((row) => row.status === "pending").reduce((total, row) => total + row.amountMinor, 0);
-	// 断られたあとに頼み直した分は、もう «返金できなかった額» ではない
-	const failed = refunds
-		.filter(
-			(row) =>
-				row.status === "failed" &&
-				!refunds.some(
-					(next) => next.paymentId === row.paymentId && next.status !== "failed" && next.createdMs > row.createdMs,
-				),
-		)
-		.reduce((total, row) => total + row.amountMinor, 0);
+	const failed = refunds.filter((row) => row.isUnreturned).reduce((total, row) => total + row.amountMinor, 0);
 	const card = main && cardText(main.cardBrand, main.cardLast4);
 	const why = ["fee_pending", "fee_failed", "failed"].includes(detail.paymentStatus)
 		? whyOf((feePayment ?? main)?.failureCode ?? null)
 		: null;
-	const refundable = rows.find((row) => row.status === "succeeded" && row.capturedMinor > row.refundedMinor);
+	const refundable = [main, feePayment].find((row) => row?.status === "succeeded" && heldOf(row) > 0);
 	const facts = [
 		...(card ? [{ label: t("card"), value: card }] : []),
 		...(received > 0 ? [{ label: t("received"), value: money(received) }] : []),
@@ -116,11 +107,15 @@ function Detail({ detail }: { detail: ReservationPaymentDetail }) {
 					<CopyLink url={actions.link.url} />
 				</div>
 			)}
+			{canPress("guest_payment:refund") &&
+				unreturned.map((row) => (
+					<RefundOf key={row.id} row={row} note={t("unreturned", { amount: money(heldOf(row)) })} />
+				))}
 			{actions.refund && refundable && canPress("guest_payment:refund") && (
-				<RefundButton
-					paymentId={refundable.id}
-					maxMinor={refundable.capturedMinor - refundable.refundedMinor}
-					currency={refundable.currency}
+				<RefundOf
+					row={refundable}
+					// 2 つ並ぶときだけ、どの支払いを返すボタンかを書く
+					note={unreturned.length > 0 ? t("refundCurrent", { amount: money(heldOf(refundable)) }) : null}
 				/>
 			)}
 			{agreed && (
@@ -136,6 +131,18 @@ function Detail({ detail }: { detail: ReservationPaymentDetail }) {
 					</div>
 				</details>
 			)}
+		</div>
+	);
+}
+
+/** 受け取ったうち、まだ返していない額 */
+const heldOf = (row: PaymentRow) => row.capturedMinor - row.refundedMinor;
+
+function RefundOf({ row, note }: { row: PaymentRow; note: string | null }) {
+	return (
+		<div className="flex flex-col items-start gap-2">
+			{note && <p className="text-note text-ink-2">{note}</p>}
+			<RefundButton paymentId={row.id} maxMinor={heldOf(row)} currency={row.currency} />
 		</div>
 	);
 }

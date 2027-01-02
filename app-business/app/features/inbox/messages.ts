@@ -232,6 +232,8 @@ export const codeMessages = defineMessages(
 		refund_decision:
 			"キャンセル料を受け取った予約が、店舗の都合でキャンセルになっています。予約の詳細で、返金の要否を判断してください。",
 		disputed: "お客様がカード会社に、お支払いへの異議を申し立てました。期限までに回答してください。",
+		payment_account_disconnected:
+			"決済会社との接続が解除されているため、請求または返金の結果を確認できません。会社の「受取口座と入金」で、接続の状態を確認してください。",
 		table_not_mapped:
 			"レジの伝票の卓が、台帳の卓に対応付けられていません。着席を登録し、設定の「レジ（POS）」で卓を対応付けてください。",
 		reservation_ambiguous:
@@ -331,6 +333,8 @@ export const codeMessages = defineMessages(
 		refund_decision:
 			"The store cancelled a booking whose cancellation fee was already paid. Open the booking and decide whether to refund it.",
 		disputed: "The guest disputed the payment with the card company. Respond before the deadline.",
+		payment_account_disconnected:
+			"The payment company is disconnected, so a charge or refund can't be confirmed. Open “Payouts” and check the connection.",
 		table_not_mapped:
 			"The table on the POS bill is not linked to a table here. Mark the guest as seated, then link the table in Settings > POS.",
 		reservation_ambiguous:

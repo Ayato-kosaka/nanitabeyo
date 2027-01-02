@@ -199,6 +199,35 @@ describe('決済会社へ送る中身', () => {
     });
   });
 
+  it('客に渡す前に、作ってある支払いへ本人認証を指定する。その間に終わっていたら、いまの姿を返す', async () => {
+    const ref = { accountId: 'acct_1', kind: 'payment' as const, id: 'pi_1' };
+    answers = { 'POST /v1/payment_intents/pi_1': { body: payment() } };
+    expect(await gateway.requireAuthentication(ref)).toMatchObject({
+      id: 'pi_1',
+      clientSecret: 'pi_1_secret',
+    });
+    expect(
+      calls[0].body.get('payment_method_options[card][request_three_d_secure]'),
+    ).toBe('any');
+    answers = {
+      'POST /v1/payment_intents/pi_1': {
+        status: 400,
+        body: {
+          error: {
+            type: 'invalid_request_error',
+            code: 'payment_intent_unexpected_state',
+          },
+        },
+      },
+      'GET /v1/payment_intents/pi_1': {
+        body: payment({ status: 'succeeded' }),
+      },
+    };
+    expect(await gateway.requireAuthentication(ref)).toMatchObject({
+      state: 'succeeded',
+    });
+  });
+
   it('押さえた枠の期限・受け取った額・返した額を読む', async () => {
     answers = {
       'GET /v1/payment_intents/pi_1': {
@@ -262,7 +291,6 @@ describe('失敗の分け方', () => {
   });
 
   it.each([
-    [401, 'api_key_expired'],
     [403, 'account_invalid'],
     [403, 'more_permissions_required'],
     [400, 'account_invalid'],
@@ -275,6 +303,32 @@ describe('失敗の分け方', () => {
       expect(error).toBeInstanceOf(GatewayUnavailableError);
       expect(error).not.toBeInstanceOf(GatewayRejectedError);
       expect(error).toMatchObject({ reason: code });
+    },
+  );
+
+  it.each([
+    [424, 'external_dependency_failed'],
+    [400, 'rate_limit'],
+    [429, 'rate_limit'],
+    [401, 'api_key_expired'],
+  ])(
+    '外部の失敗・回数の制限・当社の認証の誤り（%i %s）は、«断られた» でも «口座が見えない» でもなく、あとでもう一度',
+    async (status, code) => {
+      failing(status, code);
+      answers['POST /v1/payment_methods/pm_1/detach'] =
+        answers['GET /v1/payment_intents/pi_1'];
+      const calls = [
+        retrieve(),
+        gateway.detachCard({ accountId: 'acct_1', paymentMethodId: 'pm_1' }),
+      ];
+      for (const call of calls) {
+        const error = await (call as Promise<unknown>).catch(
+          (caught: Error) => caught,
+        );
+        expect(error).toBeInstanceOf(GatewayUnavailableError);
+        expect(error).not.toBeInstanceOf(GatewayAccountHiddenError);
+        expect(error).toMatchObject({ reason: code });
+      }
     },
   );
 

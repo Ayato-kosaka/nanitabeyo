@@ -165,12 +165,16 @@ export type ReservationPaymentDetail = {
 	main: PaymentRow | null;
 	/** キャンセル料の請求 */
 	feePayment: PaymentRow | null;
+	/** 新しい支払いに替わったのに、受け取った額が残っている前の支払い。店が返金する */
+	unreturned: readonly PaymentRow[];
 	refunds: readonly {
 		id: string;
 		paymentId: string;
 		amountMinor: number;
 		status: "pending" | "succeeded" | "failed";
 		reason: string;
+		/** 断られたまま、お客様に戻っていない */
+		isUnreturned: boolean;
 		createdMs: number;
 	}[];
 	disputes: readonly {

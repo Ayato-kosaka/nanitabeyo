@@ -157,6 +157,8 @@ export const API_ERROR_STATUS = {
 	PAYMENT_IN_PROGRESS: 409,
 	/** 受取口座がまだ無い・使えない */
 	PAYMENT_ACCOUNT_NOT_READY: 409,
+	/** 受取口座の接続が切れていて、決済会社に頼めない */
+	PAYMENT_ACCOUNT_DISCONNECTED: 409,
 	// 形は正しいが、規則に合わない
 	/** クーポンの条件が規則に合わない（景品の上限など）。details.problems に全部入る */
 	COUPON_INVALID: 422,

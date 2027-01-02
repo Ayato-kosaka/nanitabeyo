@@ -130,6 +130,11 @@ export interface PaymentGateway {
     input: IntentRef & { paymentMethodId: string; idempotencyKey: string },
   ): Promise<GatewayIntent>;
   retrieve(ref: IntentRef): Promise<GatewayIntent>;
+  /**
+   * 作ってある支払いを客に払ってもらう前に、本人認証を指定する（createCharge で作った支払いには付いていない）。
+   * もう入力を受け付けない支払いなら、いまの姿を返す
+   */
+  requireAuthentication(ref: IntentRef): Promise<GatewayIntent>;
   /** amountMinor が押さえた額より少なければ、残りは放す */
   capture(
     ref: IntentRef & { amountMinor: number; idempotencyKey: string },
@@ -190,7 +195,7 @@ export interface MockControls {
   ): Promise<GatewayIntent>;
 }
 
-/** 相手につながらない・混んでいる。同じ鍵でもう一度呼べばよい */
+/** 相手につながらない・混んでいる・当社の認証の誤り。同じ鍵でもう一度呼べばよい */
 export class GatewayUnavailableError extends Error {
   constructor(readonly reason: string) {
     super(`PAYMENT_GATEWAY_UNAVAILABLE:${reason}`);

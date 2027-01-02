@@ -154,6 +154,47 @@ test("異議申し立てと、支払い待ちのリンク", async ({ page }, inf
 	await inspect(page, info.project.name, "money-dispute");
 });
 
+test("払い直した後に前の支払いの返金が断られたら、前の支払いを選んで返金できる", async ({ page }, info) => {
+	const detail = detailOf();
+	const paid = {
+		...detail.main!,
+		purpose: "reservation_prepay",
+		status: "succeeded",
+		amountMinor: 12_000,
+		capturedMinor: 12_000,
+	} as const;
+	const former = { ...paid, id: "00000000-0000-4000-8000-000000000903" };
+	const { sent } = await openPayments(page, {
+		detail: {
+			...detail,
+			paymentStatus: "captured",
+			fee: null,
+			main: paid,
+			unreturned: [former],
+			refunds: [
+				{
+					id: "00000000-0000-4000-8000-000000000904",
+					paymentId: former.id,
+					amountMinor: 12_000,
+					status: "failed",
+					reason: "store_cancelled",
+					isUnreturned: true,
+					createdMs: paid.createdMs,
+				},
+			],
+			actions: { charge: null, waive: false, refund: { maxMinor: 12_000 }, link: null },
+		},
+	});
+	await page.goto(`${rulesPath}?tab=money`);
+	await press(page, /鳴海 遥斗/);
+	await expect(page.getByText("返金できなかった額")).toBeVisible();
+	await expect(page.getByText(/12,000.*が、お客様に返金されていません/)).toBeVisible();
+	await inspect(page, info.project.name, "money-unreturned");
+	await page.getByRole("button", { name: "返金する", exact: true }).first().click();
+	await page.getByRole("button", { name: /12,000.*を返金する/ }).click();
+	await expect.poll(() => sent.at(-1)?.path).toContain(`/payments/${former.id}/refunds`);
+});
+
 const ACCOUNTS: readonly { status: AccountStatus; see: string }[] = [
 	{ status: "none", see: "未開設" },
 	{ status: "pending", see: "入力中" },

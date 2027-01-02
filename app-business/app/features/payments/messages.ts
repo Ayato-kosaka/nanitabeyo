@@ -82,6 +82,8 @@ export const paymentMessages = defineMessages(
 		waived: "キャンセル料を免除しました",
 
 		refund: "返金する",
+		unreturned: "新しい支払いの手続きの前に受け取った {amount}が、お客様に返金されていません。",
+		refundCurrent: "現在の支払いとして受け取った {amount}を返金する場合は、次から操作してください。",
 		refundTitle: "返金",
 		refundAmount: "返金額",
 		refundHint: "返金できる上限は {max}です",
@@ -192,6 +194,8 @@ export const paymentMessages = defineMessages(
 		waiveBody: "The held card is removed. You can't charge it later.",
 		waived: "Marked as not charged",
 		refund: "Refund",
+		unreturned: "{amount} received before the new payment has not been returned to the guest.",
+		refundCurrent: "To refund the {amount} received as the current payment, use the button below.",
 		refundTitle: "Refund",
 		refundAmount: "Amount to refund",
 		refundHint: "Up to {max}",

@@ -102,8 +102,8 @@ export type ReservationMoney = {
 export type AppliedIntent = {
   /** この更新で «支払い済み» になった */
   isPaid: boolean;
-  /** 受け付けられた返金が、後から断られた */
-  isRefundRefused: boolean;
+  /** この更新で «断られた» に変わった返金の行 */
+  refusedRefundIds: readonly string[];
 };
 
 /** 決済会社が受け付けたかどうかが、まだ分からない返金 */
@@ -118,6 +118,7 @@ type RefundRow = {
   status: string;
   idempotency_key: string;
   created_at: Date;
+  updated_at: Date;
 };
 
 type Row = {
@@ -401,7 +402,7 @@ export class PaymentsStore {
       ...extra,
     });
     if (!isWritten) return null;
-    let isRefundRefused = false;
+    const refusedRefundIds: string[] = [];
     for (const refund of intent.refunds) {
       const known = await tx.refunds.findFirst({
         where: {
@@ -419,10 +420,10 @@ export class PaymentsStore {
           known.status === refund.status &&
           known.provider_refund_id === refund.id;
         if (!isSame) {
-          isRefundRefused ||=
-            known.status === 'pending' &&
-            known.provider_refund_id !== null &&
-            refund.status === 'failed';
+          // 受け付けた返事が届かず、番号を書き留めていない返金も、ここで初めて断られたと分かる
+          if (known.status === 'pending' && refund.status === 'failed') {
+            refusedRefundIds.push(known.id);
+          }
           await tx.refunds.update({
             where: { id: known.id },
             data: {
@@ -449,7 +450,7 @@ export class PaymentsStore {
     }
     return {
       isPaid: record.status !== 'succeeded' && intent.state === 'succeeded',
-      isRefundRefused,
+      refusedRefundIds,
     };
   }
 
@@ -581,22 +582,86 @@ export class PaymentsStore {
     money: ReservationMoney,
     tx: Tx = this.transaction.db,
   ): Promise<boolean> {
-    for (const { id } of money.payments) {
-      const last = await tx.refunds.findFirst({
-        where: { payment_id: id },
-        orderBy: { created_at: 'desc' },
-      });
-      if (!last || last.status === 'succeeded') continue;
-      // 代わりの返金を頼んだが、まだ受け付けられていない
-      const isUnknown = last.status === 'pending' && !last.provider_refund_id;
-      const isStillFailed =
-        last.status === 'failed' && !isPastRefund(last, [last], money);
-      if (isUnknown || isStillFailed) return true;
-    }
-    return false;
+    const rows = await tx.refunds.findMany({
+      where: { payment_id: { in: money.payments.map(({ id }) => id) } },
+    });
+    return rows.some(
+      (row) =>
+        // 代わりの返金を頼んだが、まだ受け付けられていない
+        (row.status === 'pending' && !row.provider_refund_id) ||
+        isUnreturned(row, rows, money),
+    );
+  }
+
+  /** 受け付けられたが、客に戻ったかどうかがまだ決まっていない返金のある支払い */
+  async withPendingRefunds(paymentIds: readonly string[]): Promise<string[]> {
+    const rows = await this.transaction.db.refunds.findMany({
+      where: { payment_id: { in: [...paymentIds] }, status: 'pending' },
+      select: { payment_id: true },
+      distinct: ['payment_id'],
+    });
+    return rows.map((row) => row.payment_id);
+  }
+
+  /** 店がまだ答えていない申し立てがあるか */
+  async hasDisputeToAnswer(reservationId: string, tx: Tx): Promise<boolean> {
+    const count = await tx.disputes.count({
+      where: {
+        status: { in: ['needs_response', 'warning_needs_response'] },
+        payments: { ref_id: reservationId },
+      },
+    });
+    return count > 0;
   }
 
   // ---- 決済会社へ頼むことの控え ----
+
+  /**
+   * お金が動く頼みのうち、実行されたかどうかが分からないもの。古い順。
+   * 受け付けられた返金は、`silentMs` の間 «いまの姿» を取り直せていなければ、結果が分からないとみなす
+   */
+  async unknownOperations(
+    reservationId: string,
+    silentMs: number,
+    tx: Tx,
+  ): Promise<{ id: string; createdMs: number; attempts: number | null }[]> {
+    const accepted = await tx.refunds.findMany({
+      where: {
+        status: 'pending',
+        provider_refund_id: { not: null },
+        payments: {
+          ref_id: reservationId,
+          updated_at: { lte: new Date(Date.now() - silentMs) },
+        },
+      },
+      orderBy: { created_at: 'asc' },
+      select: { id: true, payments: { select: { updated_at: true } } },
+    });
+    const rows = await tx.operations.findMany({
+      where: {
+        status: 'sent',
+        kind: { in: ['charge_fee', 'refund', 'capture'] },
+        payments: {
+          ref_id: reservationId,
+          purpose: { in: [...MAIN_PURPOSES, 'cancellation_fee'] },
+        },
+      },
+      orderBy: { created_at: 'asc' },
+    });
+    return [
+      ...rows.map((row) => ({
+        id: row.id,
+        createdMs: row.created_at.getTime(),
+        // 何回目の請求か。返金と確定は、試し直すたびに新しい控えになる
+        attempts: row.kind === 'charge_fee' ? row.attempts : null,
+      })),
+      ...accepted.map((row) => ({
+        id: row.id,
+        createdMs: row.payments.updated_at.getTime(),
+        attempts: null,
+      })),
+    ];
+  }
 
   /** 呼ぶ前に残し、何回目かを返す。途中で落ちても、見回りが拾ってやり直せる */
   async noteOperation(
@@ -618,6 +683,7 @@ export class PaymentsStore {
         status: 'sent',
         attempts: 1,
         next_attempt_at: new Date(now + RETRY_AFTER_MS),
+        created_at: new Date(now),
       },
       update: {
         status: 'sent',
@@ -644,6 +710,7 @@ export class PaymentsStore {
         idempotency_key: key,
         amount_minor: amountMinor,
         next_attempt_at: new Date(Date.now()),
+        created_at: new Date(Date.now()),
       },
       select: { id: true },
     });
@@ -745,6 +812,22 @@ export const refundKey = (paymentId: string, refundId: string) =>
 export const manualRefundKey = (refundId: string) => `manual:${refundId}`;
 /** 決まりどおりの返金の行の鍵から、頼み直しの番号を除く。ほかの返金では null */
 const dueKeyIn = (key: string) => /^\d+-\d+/.exec(key)?.[0] ?? null;
+/** 受け取ったうち、まだ返していない額 */
+export const heldMinor = (row: PaymentRecord): number =>
+  row.capturedMinor - row.refundedMinor;
+/** 新しい支払いに替わったのに、受け取った額が残っている支払い。全額を返すまで、店に返金してもらう（#2399） */
+export const unreturnedPayments = ({
+  payments,
+  main,
+  fee,
+}: ReservationMoney): PaymentRecord[] =>
+  payments.filter(
+    (row) =>
+      row.id !== main?.id &&
+      row.id !== fee?.id &&
+      row.status === 'succeeded' &&
+      heldMinor(row) > 0,
+  );
 /** この支払いで、いま返すことになっている返金か。店の人が選んだ返金は、いつでもそうなる */
 export const isDueRefund = (
   paymentId: string,
@@ -752,8 +835,9 @@ export const isDueRefund = (
   money: ReservationMoney,
 ): boolean =>
   dueKey === null ||
-  (money.main?.id === paymentId &&
-    refundDue(toFacts(money, Date.now()))?.key === dueKey);
+  (money.main?.id === paymentId
+    ? refundDue(toFacts(money, Date.now()))?.key === dueKey
+    : unreturnedPayments(money).some(({ id }) => id === paymentId));
 /**
  * 断られた・やめた決まりどおりの返金のうち、もう返すことになっていないもの・新しい 1 件で頼み直したもの。
  * 店に «返金できませんでした。再度返金してください» と見せない
@@ -772,6 +856,30 @@ export const isPastRefund = (
         next.payment_id === row.payment_id &&
         dueKeyIn(next.idempotency_key) === dueKey &&
         next.created_at > row.created_at,
+    )
+  );
+};
+
+/**
+ * 断られたまま、客に戻っていない返金。断られた後に別の返金をしたか、全額を返し終えたら、もう違う。
+ * 断られる前に頼んだ別の返金では、断られた分は戻らない（#2399）
+ */
+export const isUnreturned = (
+  row: RefundRow,
+  rows: readonly RefundRow[],
+  money: ReservationMoney,
+): boolean => {
+  const payment = money.payments.find(({ id }) => id === row.payment_id);
+  return (
+    row.status === 'failed' &&
+    !!payment &&
+    heldMinor(payment) > 0 &&
+    !isPastRefund(row, rows, money) &&
+    !rows.some(
+      (next) =>
+        next.payment_id === row.payment_id &&
+        next.status !== 'failed' &&
+        next.created_at >= row.updated_at,
     )
   );
 };

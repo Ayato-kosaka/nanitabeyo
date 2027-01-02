@@ -23,16 +23,20 @@ import {
 import { LedgerRepository } from '../../../core/ledger';
 import { AppLoggerService } from '../../../core/logger/logger.service';
 import { askGateway, isGatewayError } from './gateway/ask-gateway';
+import { GatewayAccountHiddenError } from './gateway/payment-gateway';
 import { PaymentGateways } from './gateway/payment-gateways';
 import { PaymentAccounts } from './payment-accounts';
 import { payUrl } from './payment-notices';
 import {
+  heldMinor,
   isPastRefund,
+  isUnreturned,
   manualRefundKey,
   type PaymentRecord,
   PaymentsStore,
   type ReservationMoney,
   toFacts,
+  unreturnedPayments,
   WAIVED,
 } from './payments.store';
 import { dueFee, FEE_CLAIM_MS, hadMoney, MIN_CHARGE_MINOR } from './settlement';
@@ -184,21 +188,28 @@ export class ReservationPayments {
     const { fee } = money;
     if (fee && !['cancelled', 'failed'].includes(fee.status)) {
       const result = await askGateway(() =>
-        this.settlement.closeFee(
-          fee,
-          (latest) => ({
-            status: 'cancelled',
-            failure_code: WAIVED,
-            terms_snapshot: {
-              ...(latest.terms as Prisma.InputJsonObject),
-              ...waiver,
+        this.settlement
+          .closeFee(
+            fee,
+            (latest) => ({
+              status: 'cancelled',
+              failure_code: WAIVED,
+              terms_snapshot: {
+                ...(latest.terms as Prisma.InputJsonObject),
+                ...waiver,
+              },
+            }),
+            async (tx) => {
+              await note(tx, fee.id);
+              return [];
             },
+          )
+          .catch((error: unknown) => {
+            // 客に送ったリンクを止められない。待っても直らないので、店が次にすることの分かる返事にする
+            throw error instanceof GatewayAccountHiddenError
+              ? conflict('PAYMENT_ACCOUNT_DISCONNECTED')
+              : error;
           }),
-          async (tx) => {
-            await note(tx, fee.id);
-            return [];
-          },
-        ),
       );
       if (result === 'closed') return;
       // 請求の返事を待っている。免除したことにすると、通った請求が記録に残らない
@@ -363,6 +374,7 @@ export class ReservationPayments {
       fee: main && hadMoney(main) ? dueFee(facts) : null,
       main: main && toRow(main),
       feePayment: fee && toRow(fee),
+      unreturned: unreturnedPayments(money).map(toRow),
       refunds: refunds
         .filter((row) => !isPastRefund(row, refunds, money))
         .map((row) => ({
@@ -371,6 +383,7 @@ export class ReservationPayments {
           amountMinor: Number(row.amount_minor),
           status: row.status as 'pending' | 'succeeded' | 'failed',
           reason: row.reason,
+          isUnreturned: isUnreturned(row, refunds, money),
           createdMs: row.created_at.getTime(),
         })),
       disputes: disputes.map((row) => ({
@@ -398,9 +411,9 @@ export function actionsOf(money: ReservationMoney): PaymentActions {
   const isOwed = main?.status === 'card_saved' && !!due && due.feeMinor > 0;
   const isFeeLive = fee !== null && LIVE_FEE.includes(fee.status);
   const canClaim = isOwed && nowMs <= claimEndMs(money);
-  const paid = [main, fee].filter(
+  const paid = [...unreturnedPayments(money), main, fee].filter(
     (row): row is PaymentRecord =>
-      row?.status === 'succeeded' && row.capturedMinor > row.refundedMinor,
+      row?.status === 'succeeded' && heldMinor(row) > 0,
   );
   const linked = [fee, main].find(
     (row) =>
@@ -426,10 +439,7 @@ export function actionsOf(money: ReservationMoney): PaymentActions {
       fee?.status !== 'succeeded' &&
       fee?.status !== 'processing' &&
       money.reservation.paymentStatus !== 'waived',
-    refund:
-      paid.length > 0
-        ? { maxMinor: paid[0].capturedMinor - paid[0].refundedMinor }
-        : null,
+    refund: paid.length > 0 ? { maxMinor: heldMinor(paid[0]) } : null,
     link: linked
       ? { url: payUrl(linked.id), expiresMs: linked.linkExpiresMs! }
       : null,

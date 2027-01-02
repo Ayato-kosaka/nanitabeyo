@@ -186,6 +186,7 @@ export const detailOf = (input: Partial<ReservationPaymentDetail> = {}): Reserva
 			createdMs: NOW - 9 * 24 * HOUR,
 		},
 		feePayment: null,
+		unreturned: [],
 		refunds: [],
 		disputes: [],
 		actions: {
