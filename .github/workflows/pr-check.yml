@@ -782,8 +782,13 @@ jobs:
       - name: sharedパッケージをビルド
         run: pnpm --filter shared build
 
+      # 2 ファイルずつ並行で流す。応答時間を測る booking-load は、並行する試験が CPU と DB を使うと遅く出るため、分ける
       - name: API の結合テスト
-        run: pnpm --filter api test:integration
+        run: pnpm --filter api test:integration --testPathIgnorePatterns booking-load
+
+      # 上限の値は変えず、ほかの試験が動いていない状態で測る
+      - name: 混んだ店舗での速さと、同時に届いた予約の結合テスト
+        run: pnpm --filter api test:integration booking-load
 
       - name: 一般向けの API を、起動した形で呼ぶ
         run: |
