@@ -1,7 +1,9 @@
 /*
 このファイルの責務
-- 店詳細のレビュー一覧（グリッド）から開くフィードを «画面» として提供する。
-- 表示開始位置（`initialIndex`）を URL パラメータで受け取る。
+- 店詳細の一覧（グリッド）から開くフィードを «画面» として提供する。
+- `card` がある URL（#2404 店舗詳細の料理）では、その料理の写真・動画・投稿だけを表示する（DishCardFeed）。
+- `card` が無い URL（共有済みの URL など）では、これまでどおり店舗の投稿を表示し、
+  表示開始位置（`initialIndex`）を URL パラメータで受け取る。
 - ストアにエントリが無い着地（URL 直リンク / リロード）では自分で初回読み込みを行う。
 - 閉じる導線（× / ハードウェアバック / ブラウザバック）で店詳細へ帰す。
 
@@ -29,6 +31,7 @@ import { useLeaveWhenAllBlocked } from "@/features/dishMedia/hooks/useLeaveWhenA
 import { FeedDishMediaViewer } from "@/features/map/components/FeedDishMediaViewer";
 import { mapReviewsKey } from "@/features/map/constants";
 import { useRestaurantDishMediaFetcher } from "@/features/map/hooks/useRestaurantDishMediaFetcher";
+import { DishCardFeed } from "@/features/restaurant/components/DishCardFeed";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
@@ -38,37 +41,15 @@ import { shallow } from "zustand/shallow";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function RestaurantFeedScreen() {
-	const { restaurantId, initialIndex } = useLocalSearchParams<{ restaurantId: string; initialIndex?: string }>();
+	const { restaurantId, initialIndex, card } = useLocalSearchParams<{
+		restaurantId: string;
+		initialIndex?: string;
+		card?: string;
+	}>();
 	const insets = useSafeAreaInsets();
 	const { lightImpact } = useHaptics();
 	const { logFrontendEvent } = useLogger();
 	const { locale } = useLocale();
-
-	const startIndex = initialIndex ? parseInt(String(initialIndex), 10) : 0;
-
-	// #1386 レビュータブと同じ画面用途キー。タブが先に読んでいればそのまま使える
-	const entriesKey = useMemo(() => mapReviewsKey(restaurantId), [restaurantId]);
-	const fetchInitialByKey = useDishMediaEntriesStore((s) => s.fetchInitialByKey);
-	const { ids, isLoading, hasFetchedInitial, error } = useDishMediaEntriesStore(
-		selectIdsByKey(entriesKey, "dish_media"),
-		shallow,
-	);
-	// #2403 1 件も残らないと DishMediaFeed を描かないため、前の画面へ戻る処理をここでも行う
-	useLeaveWhenAllBlocked(useDishMediaEntriesStore(selectIsEmptiedByBlock(entriesKey)));
-	const fetcher = useRestaurantDishMediaFetcher(restaurantId);
-
-	// #1386 【設計】ストアが空のときだけ引く。店詳細から来た通常導線ではレビュータブが
-	// 既に読み込んでおり（キーが同じ）、ここで引き直すと同じページを 2 回叩くことになる。
-	// ⚠️ `clearByKey` はレビュータブの unmount で走る。店詳細はスタックに残るため、
-	// このフィードが開いている間にキーが消えることはない。
-	// ⚠️ `!error` を必ず条件へ入れること。取得が失敗したときストアは
-	// `hasFetchedInitial` を false のまま `isLoading` を false へ戻すので（stores/useDishMediaEntriesStore.ts
-	// の handleAsyncAction）、error を見ないと **失敗するたびに再取得して無限ループする**
-	useEffect(() => {
-		if (restaurantId && !hasFetchedInitial && !isLoading && !error) {
-			fetchInitialByKey(entriesKey, {}, fetcher);
-		}
-	}, [restaurantId, entriesKey, fetchInitialByKey, fetcher, hasFetchedInitial, isLoading, error]);
 
 	const handleClose = useCallback(() => {
 		lightImpact();
@@ -113,23 +94,52 @@ export default function RestaurantFeedScreen() {
 				</TouchableOpacity>
 			</View>
 
-			{ids.length > 0 ? (
-				<FeedDishMediaViewer
-					initialIndex={isNaN(startIndex) ? 0 : startIndex}
-					entriesKey={entriesKey}
-				/>
-			) : isLoading || (!hasFetchedInitial && !error) ? (
-				<View style={styles.centered} testID="restaurant-feed-loading">
-					<LoadingIndicator size="large" />
-				</View>
+			{card ? (
+				<DishCardFeed restaurantId={restaurantId} cardId={card} onLeave={handleClose} />
 			) : (
-				/* 取得できたが 0 件 / 取得に失敗した、のどちらも «見るものが無い» なので同じ表示にする。
-				   ⚠️ ここを loading へ倒さないこと。失敗時は hasFetchedInitial が false のままなので、
-				   error を見ないとスピナーで固着する */
-				<View style={styles.centered} testID="restaurant-feed-empty">
-					<Text style={styles.emptyText}>{i18n.t("Common.errors.notFound")}</Text>
-				</View>
+				<RestaurantPosts restaurantId={restaurantId} initialIndex={initialIndex} />
 			)}
+		</View>
+	);
+}
+
+/** 店舗の投稿のすべて。料理を指定しない URL で表示する */
+function RestaurantPosts({ restaurantId, initialIndex }: { restaurantId: string; initialIndex?: string }) {
+	const startIndex = initialIndex ? parseInt(String(initialIndex), 10) : 0;
+
+	// #1386 画面用途キー
+	const entriesKey = useMemo(() => mapReviewsKey(restaurantId), [restaurantId]);
+	const fetchInitialByKey = useDishMediaEntriesStore((s) => s.fetchInitialByKey);
+	const { ids, isLoading, hasFetchedInitial, error } = useDishMediaEntriesStore(
+		selectIdsByKey(entriesKey, "dish_media"),
+		shallow,
+	);
+	// #2403 1 件も残らないと DishMediaFeed を描かないため、前の画面へ戻る処理をここでも行う
+	useLeaveWhenAllBlocked(useDishMediaEntriesStore(selectIsEmptiedByBlock(entriesKey)));
+	const fetcher = useRestaurantDishMediaFetcher(restaurantId);
+
+	// #1386 【設計】ストアが空のときだけ引く
+	// ⚠️ `!error` を必ず条件へ入れること。取得が失敗したときストアは
+	// `hasFetchedInitial` を false のまま `isLoading` を false へ戻すので（stores/useDishMediaEntriesStore.ts
+	// の handleAsyncAction）、error を見ないと **失敗するたびに再取得して無限ループする**
+	useEffect(() => {
+		if (restaurantId && !hasFetchedInitial && !isLoading && !error) {
+			fetchInitialByKey(entriesKey, {}, fetcher);
+		}
+	}, [restaurantId, entriesKey, fetchInitialByKey, fetcher, hasFetchedInitial, isLoading, error]);
+
+	return ids.length > 0 ? (
+		<FeedDishMediaViewer initialIndex={isNaN(startIndex) ? 0 : startIndex} entriesKey={entriesKey} />
+	) : isLoading || (!hasFetchedInitial && !error) ? (
+		<View style={styles.centered} testID="restaurant-feed-loading">
+			<LoadingIndicator size="large" />
+		</View>
+	) : (
+		/* 取得できたが 0 件 / 取得に失敗した、のどちらも «見るものが無い» なので同じ表示にする。
+		   ⚠️ ここを loading へ倒さないこと。失敗時は hasFetchedInitial が false のままなので、
+		   error を見ないとスピナーで固着する */
+		<View style={styles.centered} testID="restaurant-feed-empty">
+			<Text style={styles.emptyText}>{i18n.t("Common.errors.notFound")}</Text>
 		</View>
 	);
 }

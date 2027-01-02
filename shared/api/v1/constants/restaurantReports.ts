@@ -36,8 +36,10 @@ export const RESTAURANT_REPORT_FIELDS = ["name", "closed", "opening_hours", "men
 
 export type RestaurantReportField = (typeof RESTAURANT_REPORT_FIELDS)[number];
 
-/** 一般向けアプリの報告の画面に出す項目。メニューとコースは、#2381 で画面に加える */
-export const RESTAURANT_REPORT_FIELDS_IN_APP: readonly RestaurantReportField[] = ["name", "closed", "opening_hours"];
+/** #2404 店舗の登録が無い店舗で選べる項目。メニューとコースは、店舗が登録した内容を表示している店舗だけで選べる */
+export const RESTAURANT_REPORT_FIELDS_WITHOUT_STORE: readonly RestaurantReportField[] = RESTAURANT_REPORT_FIELDS.filter(
+	(field) => field !== "menu" && field !== "course",
+);
 
 /**
  * 「正しい値」の入力を伴わない項目。

@@ -20,7 +20,7 @@
  * ⚠️ **二重報告の差を出さない。** API は 2 回目以降を 409 にせず既存の受付番号を返す。
  * 「既に報告済みです」と伝えると、**却下済みであること**まで読めてしまう。
  */
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
 	KeyboardAvoidingView,
 	Modal,
@@ -38,6 +38,7 @@ import { Check, CircleCheck, X } from "lucide-react-native";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 import { useAPICall } from "@/hooks/useAPICall";
 import { useLogger } from "@/hooks/useLogger";
@@ -47,7 +48,8 @@ import { toErrorLogMessage } from "@/lib/errorMessage";
 import type { CreateRestaurantReportDto } from "@shared/api/v1/dto";
 import type { CreateRestaurantReportResponse } from "@shared/api/v1/res";
 import {
-	RESTAURANT_REPORT_FIELDS_IN_APP,
+	RESTAURANT_REPORT_FIELDS,
+	RESTAURANT_REPORT_FIELDS_WITHOUT_STORE,
 	RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE,
 	RESTAURANT_REPORT_PROPOSED_VALUE_MAX_LENGTH,
 	type RestaurantReportField,
@@ -60,6 +62,8 @@ interface ReportRestaurantSheetProps {
 	restaurantId: string;
 	/** どの店の話かを読み上げるための店名 */
 	restaurantName: string;
+	/** 店舗がメニューなどを登録している店か。登録の無い店では «メニュー» «コース» を選択肢に出さない */
+	isManagedByStore: boolean;
 	/** 閉じる（キャンセル・完了のいずれでも呼ばれる） */
 	onClose: () => void;
 }
@@ -86,6 +90,7 @@ export function ReportRestaurantSheet({
 	visible,
 	restaurantId,
 	restaurantName,
+	isManagedByStore,
 	onClose,
 }: ReportRestaurantSheetProps) {
 	const styles = useThemedStyles(createStyles);
@@ -100,10 +105,11 @@ export function ReportRestaurantSheet({
 	const [field, setField] = useState<RestaurantReportField | null>(null);
 	const [proposedValue, setProposedValue] = useState("");
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const listRef = useRef<ScrollView>(null);
 
 	// 表示順は shared の定数がそのまま。画面側で並べ替えると API・DB・UI の 3 箇所で
 	// 順番の解釈が割れる
-	const fields = useMemo(() => RESTAURANT_REPORT_FIELDS_IN_APP, []);
+	const fields = isManagedByStore ? RESTAURANT_REPORT_FIELDS : RESTAURANT_REPORT_FIELDS_WITHOUT_STORE;
 
 	const needsValue = field !== null && requiresValue(field);
 	const trimmedValue = proposedValue.trim();
@@ -177,25 +183,10 @@ export function ReportRestaurantSheet({
 			setErrorMessage(i18n.t("Restaurant.report.errors.submitFailed"));
 			setPhase("form");
 		}
-	}, [
-		callBackend,
-		canSubmit,
-		field,
-		lightImpact,
-		logFrontendEvent,
-		needsValue,
-		phase,
-		restaurantId,
-		trimmedValue,
-	]);
+	}, [callBackend, canSubmit, field, lightImpact, logFrontendEvent, needsValue, phase, restaurantId, trimmedValue]);
 
 	return (
-		<Modal
-			visible={visible}
-			transparent
-			animationType="slide"
-			onRequestClose={handleClose}
-			accessibilityViewIsModal>
+		<Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose} accessibilityViewIsModal>
 			{/* #1629 Modal の中は親のキーボード回避が届かない（別ウィンドウで描かれる）。ここに自前で持つ */}
 			<KeyboardAvoidingView style={styles.backdrop} behavior={Platform.select({ ios: "padding", android: "height" })}>
 				{/* 背景タップで閉じる。送信中だけは閉じさせない */}
@@ -226,7 +217,12 @@ export function ReportRestaurantSheet({
 
 							<Text style={styles.description}>{i18n.t("Restaurant.report.description")}</Text>
 
-							<ScrollView style={styles.fieldList} keyboardShouldPersistTaps="handled">
+							<ScrollView
+								ref={listRef}
+								style={styles.fieldList}
+								keyboardShouldPersistTaps="handled"
+								// #2404 高さの低い画面では入力欄が下に隠れる。項目を選んで入力欄が出たときに、見える位置へ動かす
+								onContentSizeChange={() => needsValue && listRef.current?.scrollToEnd({ animated: true })}>
 								{fields.map((code) => {
 									const selected = code === field;
 									return (
@@ -258,13 +254,15 @@ export function ReportRestaurantSheet({
 									<>
 										<Text style={styles.valueLabel}>{i18n.t(`Restaurant.report.valueLabel.${field}`)}</Text>
 										<TextInput
-											style={styles.valueInput}
+											// 右から左へ書く言語では、例文の語順が崩れないよう、入力欄の向きも変える
+											{...localeTextProps(i18n.locale, styles.valueInput)}
 											value={proposedValue}
 											onChangeText={setProposedValue}
 											// ⚠️ 画面に出ている値を初期値・プレースホルダに入れない（上の設計コメント）
 											placeholder={i18n.t(`Restaurant.report.valuePlaceholder.${field}`)}
 											placeholderTextColor={colors.textTertiary}
-											multiline={field === "opening_hours"}
+											// 店名のほかは、複数の行にわたって書くことがある
+											multiline={field !== "name"}
 											// DB の CHECK（500 文字）と同じ上限。ここで止めておけば
 											// «書ききってから 400 で弾かれる» 体験にならない
 											maxLength={RESTAURANT_REPORT_PROPOSED_VALUE_MAX_LENGTH}

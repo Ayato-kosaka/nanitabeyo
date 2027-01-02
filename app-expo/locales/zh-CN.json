@@ -802,7 +802,21 @@
 					"title": "还没有菜品投稿",
 					"description": "记录您在这家店吃过的菜后，就会显示在这里。"
 				},
-				"failed": "无法加载菜品。"
+				"failed": "无法加载菜品。",
+				"detail": "菜品详情",
+				"taxMark": "（含税）",
+				"noMedia": "没有可显示的照片或视频。",
+				"noExtraCharge": "不另收费",
+				"soldOutToday": {
+					"lunch": "今日午餐已售罄",
+					"dinner": "今日晚餐已售罄"
+				},
+				"takeout": "外带",
+				"delivery": "外送",
+				"serving": "供应时段",
+				"period": "刊登期限",
+				"sizes": "规格",
+				"additions": "加料"
 			},
 			"menu": {
 				"askPrice": "价格请向餐厅确认",
@@ -840,7 +854,8 @@
 					"yam": "山药",
 					"apple": "苹果",
 					"gelatin": "明胶"
-				}
+				},
+				"noAllergens": "不使用所列的29种过敏原（根据餐厅登记的信息）。"
 			},
 			"photos": {
 				"title": "照片",
@@ -859,15 +874,21 @@
 			"fields": {
 				"name": "店名",
 				"closed": "已停业",
-				"opening_hours": "营业时间"
+				"opening_hours": "营业时间",
+				"menu": "菜单",
+				"course": "套餐"
 			},
 			"valueLabel": {
 				"name": "正确的店名",
-				"opening_hours": "正确的营业时间"
+				"opening_hours": "正确的营业时间",
+				"menu": "有误的菜品和正确的内容",
+				"course": "有误的套餐和正确的内容"
 			},
 			"valuePlaceholder": {
 				"name": "例：〇〇总店",
-				"opening_hours": "例：周一至周五 11:00–14:00 / 17:00–22:00，周末休息"
+				"opening_hours": "例：周一至周五 11:00–14:00 / 17:00–22:00，周末休息",
+				"menu": "例：〇〇套餐的午餐价格是900日元",
+				"course": "例：〇〇套餐需4人以上预订"
 			},
 			"submit": "发送",
 			"submitting": "发送中...",
@@ -1413,7 +1434,8 @@
 			"shortlink_expansion_failed": "无法打开该短链接。请改为粘贴帖子页面的网址。",
 			"shortlink_target_unsupported": "该短链接指向的内容无法导入。",
 			"metadata_content_unavailable": "该帖子已被删除或设为私密。",
-			"youtube_not_shorts": "YouTube 仅支持导入 Shorts（竖屏短视频）。"
+			"youtube_not_shorts": "YouTube 仅支持导入 Shorts（竖屏短视频）。",
+			"stopped": "该帖子已被运营方停止显示，无法保存。"
 		},
 		"candidates": {
 			"heading": "从帖子中识别到的候选",

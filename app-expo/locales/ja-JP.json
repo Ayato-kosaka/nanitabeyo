@@ -802,7 +802,21 @@
 					"title": "料理の投稿はまだありません",
 					"description": "この店舗で食べた料理を記録すると、\nここに表示されます。"
 				},
-				"failed": "料理を読み込めませんでした。"
+				"failed": "料理を読み込めませんでした。",
+				"detail": "料理の詳細",
+				"taxMark": "（税込）",
+				"noMedia": "表示できる写真・動画がありません。",
+				"noExtraCharge": "追加料金なし",
+				"soldOutToday": {
+					"lunch": "本日のランチは売り切れました",
+					"dinner": "本日のディナーは売り切れました"
+				},
+				"takeout": "持ち帰り",
+				"delivery": "配達",
+				"serving": "提供の時間帯",
+				"period": "掲載期間",
+				"sizes": "サイズ",
+				"additions": "追加"
 			},
 			"menu": {
 				"askPrice": "価格は店舗にご確認ください",
@@ -840,7 +854,8 @@
 					"yam": "やまいも",
 					"apple": "りんご",
 					"gelatin": "ゼラチン"
-				}
+				},
+				"noAllergens": "アレルギー29品目は使用していません（店舗の登録内容）。"
 			},
 			"photos": {
 				"title": "写真",
@@ -859,15 +874,21 @@
 			"fields": {
 				"name": "店名",
 				"closed": "閉店している",
-				"opening_hours": "営業時間"
+				"opening_hours": "営業時間",
+				"menu": "メニュー",
+				"course": "コース"
 			},
 			"valueLabel": {
 				"name": "正しい店名",
-				"opening_hours": "正しい営業時間"
+				"opening_hours": "正しい営業時間",
+				"menu": "誤りのある料理と、正しい内容",
+				"course": "誤りのあるコースと、正しい内容"
 			},
 			"valuePlaceholder": {
 				"name": "例: 〇〇本店",
-				"opening_hours": "例: 月〜金 11:00〜14:00 / 17:00〜22:00、土日祝 休み"
+				"opening_hours": "例: 月〜金 11:00〜14:00 / 17:00〜22:00、土日祝 休み",
+				"menu": "例: 〇〇定食のランチの価格は900円",
+				"course": "例: 〇〇コースは4名から予約できる"
 			},
 			"submit": "送信する",
 			"submitting": "送信中...",
@@ -1413,7 +1434,8 @@
 			"shortlink_expansion_failed": "短縮 URL を開けませんでした。投稿ページの URL を貼り直してください。",
 			"shortlink_target_unsupported": "この短縮 URL の先は取り込める投稿ではありませんでした。",
 			"metadata_content_unavailable": "この投稿は削除されたか、非公開になっています。",
-			"youtube_not_shorts": "YouTube は Shorts（縦向きの短い動画）だけ取り込めます。"
+			"youtube_not_shorts": "YouTube は Shorts（縦向きの短い動画）だけ取り込めます。",
+			"stopped": "運営が掲載を停止した投稿のため、登録できません。"
 		},
 		"candidates": {
 			"heading": "投稿から読み取った候補",

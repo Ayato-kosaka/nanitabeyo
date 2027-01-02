@@ -802,7 +802,21 @@
 					"title": "No dishes posted yet",
 					"description": "Log a dish you ate here and it will appear on this page."
 				},
-				"failed": "Couldn’t load the dishes."
+				"failed": "Couldn’t load the dishes.",
+				"detail": "Dish details",
+				"taxMark": "(tax incl.)",
+				"noMedia": "There are no photos or videos to show.",
+				"noExtraCharge": "No extra charge",
+				"soldOutToday": {
+					"lunch": "Sold out for lunch today",
+					"dinner": "Sold out for dinner today"
+				},
+				"takeout": "Takeout",
+				"delivery": "Delivery",
+				"serving": "Served",
+				"period": "Listed",
+				"sizes": "Sizes",
+				"additions": "Extras"
 			},
 			"menu": {
 				"askPrice": "Ask the restaurant for the price",
@@ -840,7 +854,8 @@
 					"yam": "Yam",
 					"apple": "Apple",
 					"gelatin": "Gelatin"
-				}
+				},
+				"noAllergens": "None of the 29 listed allergens are used (according to the restaurant)."
 			},
 			"photos": {
 				"title": "Photos",
@@ -859,15 +874,21 @@
 			"fields": {
 				"name": "Restaurant name",
 				"closed": "Permanently closed",
-				"opening_hours": "Opening hours"
+				"opening_hours": "Opening hours",
+				"menu": "Menu",
+				"course": "Set menu"
 			},
 			"valueLabel": {
 				"name": "Correct name",
-				"opening_hours": "Correct opening hours"
+				"opening_hours": "Correct opening hours",
+				"menu": "Which dish is wrong, and the correct details",
+				"course": "Which set menu is wrong, and the correct details"
 			},
 			"valuePlaceholder": {
 				"name": "e.g. 〇〇 Restaurant",
-				"opening_hours": "e.g. Mon–Fri 11:00–14:00 / 17:00–22:00, closed weekends"
+				"opening_hours": "e.g. Mon–Fri 11:00–14:00 / 17:00–22:00, closed weekends",
+				"menu": "e.g. The lunch price of the 〇〇 set is ¥900",
+				"course": "e.g. The 〇〇 set menu is for 4 people or more"
 			},
 			"submit": "Send",
 			"submitting": "Sending...",
@@ -1413,7 +1434,8 @@
 			"shortlink_expansion_failed": "We couldn't open that short link. Please paste the post page URL instead.",
 			"shortlink_target_unsupported": "That short link doesn't point to a post we can import.",
 			"metadata_content_unavailable": "This post has been deleted or is private.",
-			"youtube_not_shorts": "For YouTube we can only import Shorts (short vertical videos)."
+			"youtube_not_shorts": "For YouTube we can only import Shorts (short vertical videos).",
+			"stopped": "Our team has stopped showing this post, so it can’t be saved."
 		},
 		"candidates": {
 			"heading": "Found in the post",

@@ -6,7 +6,8 @@ import { DEFAULT_TIMEOUT, by, tapWhenVisible, waitUntilVisible } from "../fixtur
  *
  * 対応コンポーネント:
  * - `app-expo/app/[locale]/restaurant/[restaurantId]/feed.tsx`（ルート本体）
- * - `app-expo/features/map/components/FeedDishMediaViewer.tsx`（フィードと投稿 CTA の実体）
+ * - `app-expo/features/restaurant/components/DishCardFeed.tsx`（#2404 店舗詳細の料理から開いた場合の中身）
+ * - `app-expo/features/map/components/FeedDishMediaViewer.tsx`（料理を指定しない URL の中身）
  *
  * ## #1386 モーダルからルートへ移した
  * 旧実装は店舗詳細の中の `DishMediaModal`（**既定 zIndex 1100 = 親と同値**）で、
@@ -21,7 +22,10 @@ import { DEFAULT_TIMEOUT, by, tapWhenVisible, waitUntilVisible } from "../fixtur
 export class RestaurantFeedScreen {
 	/** 画面コンテナ */
 	readonly container = by.id("restaurant-feed-screen");
-	/** «見るものが無い» 表示（0 件 / 取得失敗）。スピナーで固着しないことの観測点 */
+	/**
+	 * «見るものが無い» 表示（0 件 / 取得失敗）。スピナーで固着しないことの観測点。
+	 * 店舗詳細の料理から開いた場合は 0 件だけを指し、取得失敗は `restaurant-feed-error` になる（#2404）
+	 */
 	readonly empty = by.id("restaurant-feed-empty");
 	/** 「この料理にレビューを書く」CTA（ログイン済み かつ 表示中のメディアがあるときだけ描かれる） */
 	/*

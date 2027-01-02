@@ -24,6 +24,7 @@ jest.mock("@/hooks/useHaptics", () => ({
 }));
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key, locale: "ja-JP" } }));
 jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: () => null }));
+jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: jest.fn() }) }));
 const mockFetcher = jest.fn();
 jest.mock("@/features/map/hooks/useRestaurantDishMediaFetcher", () => ({
 	useRestaurantDishMediaFetcher: () => mockFetcher,

@@ -802,7 +802,21 @@
 					"title": "아직 요리 게시물이 없습니다",
 					"description": "이 매장에서 먹은 요리를 기록하면 여기에 표시됩니다."
 				},
-				"failed": "요리를 불러오지 못했습니다."
+				"failed": "요리를 불러오지 못했습니다.",
+				"detail": "요리 상세",
+				"taxMark": "(세금 포함)",
+				"noMedia": "표시할 수 있는 사진이나 동영상이 없습니다.",
+				"noExtraCharge": "추가 요금 없음",
+				"soldOutToday": {
+					"lunch": "오늘 점심은 품절되었습니다",
+					"dinner": "오늘 저녁은 품절되었습니다"
+				},
+				"takeout": "포장",
+				"delivery": "배달",
+				"serving": "제공 시간대",
+				"period": "게시 기간",
+				"sizes": "사이즈",
+				"additions": "추가"
 			},
 			"menu": {
 				"askPrice": "가격은 매장에 확인해 주세요",
@@ -840,7 +854,8 @@
 					"yam": "참마",
 					"apple": "사과",
 					"gelatin": "젤라틴"
-				}
+				},
+				"noAllergens": "표시 대상 알레르기 29개 품목을 사용하지 않습니다(매장 등록 내용)."
 			},
 			"photos": {
 				"title": "사진",
@@ -859,15 +874,21 @@
 			"fields": {
 				"name": "가게 이름",
 				"closed": "폐업했어요",
-				"opening_hours": "영업시간"
+				"opening_hours": "영업시간",
+				"menu": "메뉴",
+				"course": "코스"
 			},
 			"valueLabel": {
 				"name": "올바른 가게 이름",
-				"opening_hours": "올바른 영업시간"
+				"opening_hours": "올바른 영업시간",
+				"menu": "잘못된 요리와 올바른 내용",
+				"course": "잘못된 코스와 올바른 내용"
 			},
 			"valuePlaceholder": {
 				"name": "예: 〇〇 본점",
-				"opening_hours": "예: 월~금 11:00~14:00 / 17:00~22:00, 주말 휴무"
+				"opening_hours": "예: 월~금 11:00~14:00 / 17:00~22:00, 주말 휴무",
+				"menu": "예: 〇〇 정식의 점심 가격은 900엔",
+				"course": "예: 〇〇 코스는 4명부터 예약할 수 있음"
 			},
 			"submit": "보내기",
 			"submitting": "전송 중...",
@@ -1413,7 +1434,8 @@
 			"shortlink_expansion_failed": "단축 URL을 열지 못했습니다. 게시물 페이지 URL을 붙여넣어 주세요.",
 			"shortlink_target_unsupported": "이 단축 URL은 가져올 수 있는 게시물이 아닙니다.",
 			"metadata_content_unavailable": "이 게시물은 삭제되었거나 비공개입니다.",
-			"youtube_not_shorts": "YouTube는 Shorts(세로형 짧은 영상)만 가져올 수 있습니다."
+			"youtube_not_shorts": "YouTube는 Shorts(세로형 짧은 영상)만 가져올 수 있습니다.",
+			"stopped": "운영진이 게시를 중지한 게시물이라 저장할 수 없습니다."
 		},
 		"candidates": {
 			"heading": "게시물에서 찾은 후보",

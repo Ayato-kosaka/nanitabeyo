@@ -51,6 +51,9 @@ export class RestaurantDetailPage {
 	readonly dishesRetryButton: Locator;
 	readonly infoButton: Locator;
 	readonly infoSheet: Locator;
+	/** #2404 料理の詳しい内容のシート。価格の一覧の行と、再生画面の «料理の詳細» から開く */
+	readonly dishDetailSheet: Locator;
+	readonly dishDetailCloseButton: Locator;
 	/** #1933 «この情報が違う» と、開いたシートの中身 */
 	readonly reportButton: Locator;
 	readonly reportValueInput: Locator;
@@ -63,8 +66,14 @@ export class RestaurantDetailPage {
 	readonly dishCategoryInput: Locator;
 	/** フィード画面のコンテナ */
 	readonly feed: Locator;
-	/** フィードの «見るものが無い» 表示（0 件 / 取得失敗） */
+	/** フィードの «見るものが無い» 表示。料理を指定した場合は、掲載の終了だけを指す（読み込めない場合は feedRetryButton） */
 	readonly feedEmpty: Locator;
+	/** #2404 料理を指定して開いたフィード。上部の料理名・価格・«料理の詳細» と、表示できないときの操作 */
+	readonly feedDishName: Locator;
+	readonly feedDishPrice: Locator;
+	readonly feedDishDetailButton: Locator;
+	readonly feedRetryButton: Locator;
+	readonly feedToRestaurantButton: Locator;
 	/** フィードの閉じる ×（ヘッダーを持たない画面なので浮かせてある） */
 	readonly feedCloseButton: Locator;
 	/**
@@ -102,6 +111,8 @@ export class RestaurantDetailPage {
 		this.dishesRetryButton = page.getByTestId("restaurant-dishes-error-retry");
 		this.infoButton = page.getByTestId("restaurant-detail-info");
 		this.infoSheet = page.getByTestId("restaurant-detail-info-sheet");
+		this.dishDetailSheet = page.getByTestId("restaurant-dish-detail-sheet");
+		this.dishDetailCloseButton = page.getByTestId("restaurant-dish-detail-sheet-close");
 		this.reportButton = page.getByTestId("restaurant-detail-report-button");
 		this.reportValueInput = page.getByTestId("restaurant-report-value-input");
 		this.reportSubmitButton = page.getByTestId("restaurant-report-submit");
@@ -111,6 +122,11 @@ export class RestaurantDetailPage {
 		this.dishCategoryInput = page.getByTestId("dish-category-search-input");
 		this.feed = page.getByTestId("restaurant-feed-screen");
 		this.feedEmpty = page.getByTestId("restaurant-feed-empty");
+		this.feedDishName = page.getByTestId("restaurant-feed-dish-name");
+		this.feedDishPrice = page.getByTestId("restaurant-feed-dish-price");
+		this.feedDishDetailButton = page.getByTestId("restaurant-feed-dish-detail");
+		this.feedRetryButton = page.getByTestId("restaurant-feed-retry");
+		this.feedToRestaurantButton = page.getByTestId("restaurant-feed-to-restaurant");
 		this.feedCloseButton = page.getByTestId("restaurant-feed-close-button");
 		this.backButton = page.getByTestId("restaurant-detail-screen-back");
 		this.dishCategoryBackButton = page.getByTestId("dish-category-screen-back");

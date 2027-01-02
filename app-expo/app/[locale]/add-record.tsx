@@ -64,7 +64,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { Section } from "@/components/Section";
 import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
-import { useAPICall } from "@/hooks/useAPICall";
+import { type ApiError, useAPICall } from "@/hooks/useAPICall";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
@@ -109,6 +109,11 @@ const shouldOfferCaptionToggle = (title: string): boolean =>
  * これ以上広げても照合対象の上限（200 件）で頭打ちになるだけ精度が上がらない。
  */
 const RESOLVE_RADIUS_M = 5000;
+
+/** #2404 運営が掲載を停止した投稿か。この API は、理由を応答の `message` に入れて返す */
+const isStoppedPost = (error: unknown): boolean =>
+	((error as Partial<ApiError> | null)?.raw as { message?: unknown } | null | undefined)?.message ===
+	"IMPORT_UNAVAILABLE:stopped";
 
 /** 上部タブ。`sns` が既定（＝ ＋ ボタンの基本導線） */
 const TABS = ["sns", "eaten"] as const;
@@ -514,8 +519,8 @@ export default function SnsImportScreen() {
 			showSnackbar(i18n.t("SnsImport.save.done"));
 			// 取り込んだものが並ぶ場所へ送る。戻るで取り込み画面へ戻らないよう replace する
 			router.replace(`/${locale}/my-dishes`);
-		} catch {
-			showSnackbar(i18n.t("SnsImport.save.failed"));
+		} catch (error) {
+			showSnackbar(i18n.t(isStoppedPost(error) ? "SnsImport.reasons.stopped" : "SnsImport.save.failed"));
 		} finally {
 			isSavingRef.current = false;
 			setIsSaving(false);

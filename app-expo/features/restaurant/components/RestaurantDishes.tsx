@@ -1,17 +1,19 @@
 import type { DishCardSummary, RestaurantDishes } from "@shared/contracts/dishes";
-import type { DishFilter, GuestDish, MediaOrigin } from "@shared/domain/dishCards";
+import type { DishFilter, GuestDish } from "@shared/domain/dishCards";
 import { LinearGradient } from "expo-linear-gradient";
 import { Images, Play, Star } from "lucide-react-native";
 import React, { type ReactElement } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BalancedText, ProseText } from "@/components/BalancedText";
+import { ForwardIcon } from "@/components/ForwardIcon";
 import { ImageCard } from "@/components/ImageCardGrid";
 import { RowDivider } from "@/components/Section";
 import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
-import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useBookingFormat } from "@/features/booking/lib/format";
-import { type PriceLine, priceLines, shortNote } from "@/features/restaurant/lib/dishes";
+import { OriginLabel } from "@/features/restaurant/components/OriginLabel";
+import { allergenNames, originText, type PriceLine, priceLines, shortNote } from "@/features/restaurant/lib/dishes";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useHaptics } from "@/hooks/useHaptics";
 import i18n from "@/lib/i18n";
@@ -139,15 +141,7 @@ export function DishTile({ card, onPress }: { card: DishCardSummary; onPress: ()
 				pointerEvents="none">
 				{origin || (isCountAbove && countView) ? (
 					<View style={styles.top}>
-						{origin ? (
-							<View
-								style={[styles.origin, cover.origin === "added" && styles.originAdded]}
-								testID={`restaurant-dish-origin-${cover.origin}`}>
-								<Text style={[styles.originText, cover.origin === "added" && styles.originTextAdded]} numberOfLines={1}>
-									{origin}
-								</Text>
-							</View>
-						) : null}
+						<OriginLabel origin={cover.origin} testID={`restaurant-dish-origin-${cover.origin}`} />
 						{isCountAbove ? countView : null}
 					</View>
 				) : null}
@@ -200,11 +194,14 @@ function factsOf({ price, rating }: DishCardSummary, lines: readonly PriceLine[]
 	return [];
 }
 
-/** 表紙の出所。お客様の投稿には何も付けない */
-const originText = (origin: MediaOrigin): string | null => (origin === "guest" ? null : t(`origin.${origin}`));
-
-/** 写真の無い料理。見出しごとに、料理名・アレルギー・価格を行で示す */
-export function PriceList({ sections }: { sections: RestaurantDishes["priceList"] }) {
+/** 写真の無い料理。見出しごとに、料理名・アレルギー・価格を行で示す。押すと、詳しい内容を開く */
+export function PriceList({
+	sections,
+	onPress,
+}: {
+	sections: RestaurantDishes["priceList"];
+	onPress: (dish: GuestDish) => void;
+}) {
 	const themed = useThemedStyles(createStyles);
 	if (sections.length === 0) return null;
 	return (
@@ -222,7 +219,7 @@ export function PriceList({ sections }: { sections: RestaurantDishes["priceList"
 					{dishes.map((dish, index) => (
 						<React.Fragment key={dish.id}>
 							{index > 0 ? <RowDivider /> : null}
-							<PriceRow dish={dish} />
+							<PriceRow dish={dish} onPress={() => onPress(dish)} />
 						</React.Fragment>
 					))}
 				</View>
@@ -236,22 +233,23 @@ export function PriceList({ sections }: { sections: RestaurantDishes["priceList"
 	);
 }
 
-function PriceRow({ dish: { name, price, isSoldOut, allergens } }: { dish: GuestDish }) {
+function PriceRow({ dish: { name, price, isSoldOut, allergens }, onPress }: { dish: GuestDish; onPress: () => void }) {
 	const themed = useThemedStyles(createStyles);
+	const { colors } = useAppTheme();
 	const format = useBookingFormat();
 	const lines = priceLines(price, format);
 	const contains = allergens.status === "listed" ? allergens.contains : [];
 	return (
-		<View style={styles.row} testID="restaurant-price-row">
+		<Pressable
+			style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+			onPress={onPress}
+			accessibilityRole="button"
+			testID="restaurant-price-row">
 			<View style={styles.rowText}>
 				<Text {...localeTextProps(i18n.locale, [themed.rowName, isSoldOut && themed.faded])}>{name}</Text>
 				{contains.length > 0 ? (
 					<Text {...localeTextProps(i18n.locale, themed.rowNote)}>
-						{i18n.t("Restaurant.detail.menu.contains", {
-							list: contains
-								.map((code) => i18n.t(`Restaurant.detail.menu.allergens.${code}`, { defaultValue: code }))
-								.join(i18n.t("Booking.listSeparator")),
-						})}
+						{i18n.t("Restaurant.detail.menu.contains", { list: allergenNames(contains) })}
 					</Text>
 				) : null}
 			</View>
@@ -268,7 +266,8 @@ function PriceRow({ dish: { name, price, isSoldOut, allergens } }: { dish: Guest
 				) : null}
 				{isSoldOut ? <Text style={[themed.rowSoldOut, styles.end]}>{t("soldOut")}</Text> : null}
 			</View>
-		</View>
+			<ForwardIcon size={16} color={colors.textTertiary} />
+		</Pressable>
 	);
 }
 
@@ -314,16 +313,6 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 8,
 	},
 	top: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 3, marginBottom: 4 },
-	origin: {
-		maxWidth: "100%",
-		height: 18,
-		paddingHorizontal: 5,
-		borderRadius: 4,
-		backgroundColor: FixedColors.storeFill,
-	},
-	originAdded: { backgroundColor: FixedColors.onMedia },
-	originText: { fontSize: 10.5, lineHeight: 18, fontWeight: "700", color: FixedColors.onMedia },
-	originTextAdded: { color: FixedColors.storeAddedText },
 	name: { ...onMedia, fontSize: 12, lineHeight: 16, fontWeight: "600" },
 	// 価格と点数が横に並ばない幅では、点数を次の行へ送る
 	factRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 3 },
@@ -341,11 +330,12 @@ const styles = StyleSheet.create({
 	row: {
 		flexDirection: "row",
 		alignItems: "center",
-		gap: 16,
+		gap: 12,
 		minHeight: 48,
 		paddingHorizontal: 16,
 		paddingVertical: 10,
 	},
+	pressed: { opacity: 0.6 },
 	rowText: { flex: 1, gap: 2 },
 	rowPrice: { flexShrink: 1, maxWidth: "50%", alignItems: "flex-end" },
 	end: { textAlign: "right" },

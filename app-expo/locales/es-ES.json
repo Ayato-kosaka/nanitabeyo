@@ -802,7 +802,21 @@
 					"title": "Aún no hay platos publicados",
 					"description": "Registra un plato que hayas comido aquí y aparecerá en esta página."
 				},
-				"failed": "No se pudieron cargar los platos."
+				"failed": "No se pudieron cargar los platos.",
+				"detail": "Detalles del plato",
+				"taxMark": "(imp. incl.)",
+				"noMedia": "No hay fotos ni vídeos que mostrar.",
+				"noExtraCharge": "Sin coste adicional",
+				"soldOutToday": {
+					"lunch": "Agotado hoy al mediodía",
+					"dinner": "Agotado hoy para la cena"
+				},
+				"takeout": "Para llevar",
+				"delivery": "A domicilio",
+				"serving": "Horario del plato",
+				"period": "Disponible en la carta",
+				"sizes": "Tamaños",
+				"additions": "Extras"
 			},
 			"menu": {
 				"askPrice": "Consulta el precio en el restaurante",
@@ -840,7 +854,8 @@
 					"yam": "Ñame",
 					"apple": "Manzana",
 					"gelatin": "Gelatina"
-				}
+				},
+				"noAllergens": "No contiene ninguno de los 29 alérgenos de la lista (según el restaurante)."
 			},
 			"photos": {
 				"title": "Fotos",
@@ -859,15 +874,21 @@
 			"fields": {
 				"name": "Nombre del local",
 				"closed": "Ha cerrado",
-				"opening_hours": "Horario"
+				"opening_hours": "Horario",
+				"menu": "Carta",
+				"course": "Menú para reservar"
 			},
 			"valueLabel": {
 				"name": "Nombre correcto",
-				"opening_hours": "Horario correcto"
+				"opening_hours": "Horario correcto",
+				"menu": "Qué plato tiene el error y los datos correctos",
+				"course": "Qué menú tiene el error y los datos correctos"
 			},
 			"valuePlaceholder": {
 				"name": "Ej.: Restaurante 〇〇",
-				"opening_hours": "Ej.: lun–vie 11:00–14:00 / 17:00–22:00, cerrado fines de semana"
+				"opening_hours": "Ej.: lun–vie 11:00–14:00 / 17:00–22:00, cerrado fines de semana",
+				"menu": "Ej.: el precio del plato 〇〇 al mediodía es 900 ¥",
+				"course": "Ej.: el menú 〇〇 es para 4 personas o más"
 			},
 			"submit": "Enviar",
 			"submitting": "Enviando...",
@@ -1413,7 +1434,8 @@
 			"shortlink_expansion_failed": "No hemos podido abrir ese enlace corto. Pega la URL de la página de la publicación.",
 			"shortlink_target_unsupported": "Ese enlace corto no lleva a una publicación que podamos importar.",
 			"metadata_content_unavailable": "Esta publicación se ha eliminado o es privada.",
-			"youtube_not_shorts": "De YouTube solo podemos importar Shorts (vídeos verticales cortos)."
+			"youtube_not_shorts": "De YouTube solo podemos importar Shorts (vídeos verticales cortos).",
+			"stopped": "Nuestro equipo ha dejado de mostrar esta publicación, por lo que no se puede guardar."
 		},
 		"candidates": {
 			"heading": "Detectado en la publicación",

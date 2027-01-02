@@ -90,6 +90,7 @@ const RULES = {
 			"features/onboarding/components/OnboardingStepView.tsx": [1, "写真の上の文字"],
 			"features/profile/tabs/LikeTab.tsx": [1, "写真の上の文字"],
 			"features/profile/tabs/save/SaveDishCategoryTab.tsx": [1, "写真の上の文字"],
+			"features/restaurant/components/DishCardFeed.tsx": [1, "写真・動画の上の文字"],
 			"features/restaurant/components/RestaurantDishes.tsx": [1, "写真の上の文字"],
 			"features/tutorial/components/SpotlightTutorial.tsx": [1, "画面の上に重なる案内の吹き出し"],
 		},

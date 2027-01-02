@@ -102,6 +102,13 @@ interface DishMediaFeedProps {
 		order: (liveIds: string[]) => string[];
 		render: (id: string) => React.ReactNode;
 	};
+	/** #2404 上部の料理名と価格帯の代わりに描く内容。memo 化して渡すこと */
+	renderHeader?: (item: NormalizedDishMediaEntry) => React.ReactNode;
+	/**
+	 * #2404 末尾に近づいたときに、続きを読み込む。
+	 * 並びは開いた時点で固定するが、これを渡す画面では、後から届いた投稿を末尾に加える。
+	 */
+	onEndReached?: () => void;
 }
 
 // --- 本体 --------------------------------------------------------------------
@@ -114,6 +121,8 @@ export default function DishMediaFeed({
 	horizontal = false,
 	isScreenActive = true,
 	customPages,
+	renderHeader,
+	onEndReached,
 }: DishMediaFeedProps) {
 	const selector = useCallback(
 		(state: DishMediaEntriesStore) => selectIdsByKey(entriesKey, idType)(state),
@@ -175,6 +184,14 @@ export default function DishMediaFeed({
 		setPinnedIds(liveIds);
 		setIdsSession((session) => session + 1);
 	}, [liveIds, ids]);
+	const hasMorePages = onEndReached !== undefined;
+	useEffect(() => {
+		if (!hasMorePages) return;
+		setPinnedIds((pinned) => {
+			const added = pinned.length > 0 ? liveIds.filter((id) => !pinned.includes(id)) : [];
+			return added.length > 0 ? [...pinned, ...added] : pinned;
+		});
+	}, [hasMorePages, liveIds]);
 
 	// #802 【責務分離】Feed は ids とページング制御だけを担い、背景画像 preload の最小購読は hook に閉じる。
 	// #1629【40】⚠️ ここへ `ids.join(",")` を戻さないこと（上の `idsSession` の設計コメント）
@@ -327,7 +344,6 @@ export default function DishMediaFeed({
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- ids は identity ではなく «並び» で見る
 	}, [isScreenActive, currentIndex, ids, entriesKey, idType, logFrontendEvent]);
 
-
 	// 一意なセッションID（DishMediaContent へ伝搬）
 	const sessionId = useRef(generateUUID());
 
@@ -446,6 +462,7 @@ export default function DishMediaFeed({
 							// 同時に 5 本のデコーダが立つ。±1 は先読み（スワイプ直後の黒画面を出さない）
 							isNearActive={Math.abs(index - currentIndex) <= 1}
 							getTitle={getTitle}
+							renderHeader={renderHeader}
 							sessionId={sessionId.current}
 							entriesKey={entriesKey}
 							idType={idType}
@@ -478,6 +495,7 @@ export default function DishMediaFeed({
 			*/
 			isScreenActive,
 			getTitle,
+			renderHeader,
 			entriesKey,
 			idType,
 			getBackgroundImageState,
@@ -533,6 +551,8 @@ export default function DishMediaFeed({
 						// パフォーマンス調整（既存値を踏襲）
 						windowSize={5}
 						maxToRenderPerBatch={3}
+						// 既定では、残りが 2 ページになったときに呼ばれる
+						onEndReached={onEndReached}
 						// 表示中確定ハンドラ（関数インスタンスは固定）
 						onViewableItemsChanged={onViewableItemsChanged}
 						// 失敗時の再試行（既存挙動を保持）

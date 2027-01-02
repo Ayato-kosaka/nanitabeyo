@@ -8,7 +8,7 @@ import type {
 	GetRestaurantProfileResponse,
 	QueryRestaurantDishMediaResponse,
 } from "@shared/api/v1/res";
-import type { RestaurantDishes } from "@shared/contracts/dishes";
+import type { DishCardMedia, RestaurantDishes } from "@shared/contracts/dishes";
 import { stubDishMediaTracking } from "./dishMediaTracking";
 
 /**
@@ -49,7 +49,10 @@ const DETAIL_URL_PATTERN = /\/v1\/restaurants\/(?!search)[^/?]+(\?.*)?$/;
 /** `GET /v1/restaurants/:id/dishes`（#2404 «この店の料理» の一覧） */
 const DISHES_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/dishes(\?.*)?$/;
 
-/** `GET /v1/restaurants/:id/dish-media`（料理を押して開く再生画面が使う） */
+/** `GET /v1/restaurants/:id/dishes/:cardId/media`（料理を押して開く再生画面が使う） */
+const DISH_CARD_MEDIA_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/dishes\/([^/?]+)\/media(\?.*)?$/;
+
+/** `GET /v1/restaurants/:id/dish-media`（料理を指定しない `/feed` の URL が使う） */
 const DISH_MEDIA_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/dish-media(\?.*)?$/;
 
 /**
@@ -190,11 +193,29 @@ function buildDishes(withItem: boolean): RestaurantDishes {
 }
 
 /**
- * 料理メディア。既定は 0 件（ルーティングの検証には影響しない）。
- *
- * #1629 `withItem` で 1 件返せるようにした。店舗詳細から «アプリ内 push» で出る経路が
- * **料理の一覧 → feed の 1 本だけ**になったため（写真・動画の投稿ボタンを外し、
- * Google マップは外部アプリを開くので push しない）。ブラウザバックの検証に要る。
+ * 1 つの料理の写真・動画・投稿。一覧の料理ごとに、表紙と同じ出所の 1 件を返す。
+ * 店舗が登録した料理は、`registered` に詳しい内容を渡す。
+ */
+function buildDishCardMedia(card: RestaurantDishes["cards"][number], registered: DishCardMedia["dish"]): DishCardMedia {
+	const entry = buildMockDishMediaEntry();
+	const { dishMediaId: id, origin } = card.cover;
+	return {
+		items: [
+			{
+				origin,
+				name: card.name,
+				price: origin === "store" ? card.price : null,
+				entry: { ...entry, dish_media: { ...entry.dish_media, id, isStorePhoto: origin === "store" } },
+			},
+		],
+		nextCursor: null,
+		card,
+		dish: registered,
+	};
+}
+
+/**
+ * 料理を指定しない `/feed` の投稿。既定は 0 件（ルーティングの検証には影響しない）。
  *
  * 中身は `buildMockDishMediaEntry`（検索結果の画面と同じ 1 件）。
  */
@@ -261,6 +282,8 @@ export async function mockRestaurantDetail(
 		withOpeningHours?: boolean;
 		/** 一覧をそのまま差し替える。省略時は `withDishMedia` に従う */
 		dishes?: RestaurantDishes;
+		/** 店舗が登録した料理の詳しい内容（`menuItemId` が一致する料理を開いたときに返す） */
+		registeredDishes?: NonNullable<DishCardMedia["dish"]>[];
 	} = {},
 ): Promise<void> {
 	/*
@@ -290,11 +313,26 @@ export async function mockRestaurantDetail(
 			body: JSON.stringify({ success: true, data: buildRestaurantDetail() }),
 		});
 	});
+	const dishes = options.dishes ?? buildDishes(options.withDishMedia === true);
 	await page.route(DISHES_URL_PATTERN, async (route) => {
 		await route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ success: true, data: options.dishes ?? buildDishes(options.withDishMedia === true) }),
+			body: JSON.stringify({ success: true, data: dishes }),
+		});
+	});
+	await page.route(DISH_CARD_MEDIA_URL_PATTERN, async (route) => {
+		const cardId = DISH_CARD_MEDIA_URL_PATTERN.exec(route.request().url())?.[1];
+		const card = dishes.cards.find(({ id }) => id === cardId);
+		const registered = options.registeredDishes?.find(({ id }) => id === card?.menuItemId) ?? null;
+		await route.fulfill({
+			status: card ? 200 : 404,
+			contentType: "application/json",
+			body: JSON.stringify(
+				card
+					? { success: true, data: buildDishCardMedia(card, registered) }
+					: { success: false, data: null, errorCode: "NOT_FOUND", message: "Dish card not found" },
+			),
 		});
 	});
 	await page.route(DISH_MEDIA_URL_PATTERN, async (route) => {

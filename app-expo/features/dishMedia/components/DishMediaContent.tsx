@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { TicketPercent } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import VideoPlayer from "../../../components/VideoPlayer";
 import { ExternalEmbedPlayer } from "./ExternalEmbedPlayer";
 import { ActionButtons } from "./ActionButtons";
@@ -68,6 +69,8 @@ interface DishMediaContentProps {
 	isNearActive?: boolean;
 	/** #2197 クーポンがある店（店の ID → クーポンの名前） */
 	couponTitles?: CouponTitles;
+	/** #2404 上部の料理名と価格帯の代わりに描く内容。店舗詳細の料理から開く再生画面だけが渡す */
+	renderHeader?: (item: NormalizedDishMediaEntry) => React.ReactNode;
 }
 
 export default function DishMediaContent({
@@ -85,6 +88,7 @@ export default function DishMediaContent({
 	showReviewComments,
 	isNearActive = true,
 	couponTitles,
+	renderHeader,
 }: DishMediaContentProps) {
 	// #940 【修正】entry 未取得時に throw する前に理由を記録する。throw 自体は残す
 	// (このコンポーネントは entry の存在を前提に構築されており、無ければ描画できないため)。
@@ -404,35 +408,51 @@ export default function DishMediaContent({
 				</View>
 			)}
 
+			{/* #2404 価格は 1 文字でも読めないと意味が変わるため、明るい写真の上でも読める地を敷く */}
+			{renderHeader ? (
+				<LinearGradient
+					colors={["rgba(0,0,0,0.5)", "rgba(0,0,0,0.36)", "rgba(0,0,0,0)"]}
+					locations={[0, 0.55, 1]}
+					style={styles.headerShade}
+					pointerEvents="none"
+				/>
+			) : null}
+
 			{/* Top Header */}
 			<View style={styles.topHeader}>
 				<View style={styles.headerLeft}>
 					{/* #2197 お店から報酬や無料の提供を受けた投稿。再生中は常に表示する（法令上の表示） */}
 					<PrButton sponsorship={dishMediaEntry.dish_media.sponsorship} />
-					<Text style={styles.menuName}>{getTitle(dishMediaEntry)}</Text>
-					{/* #956 【仕様】評価表示は「投稿者が付けた星」(DishReviewsSection側)のみとし、
-					    平均評価はレビュー数が少ないフェーズでは目安として機能しないため表示しない */}
-					{/* #1774 価格帯はここに出す。API は前から返していたが、**読む画面が無かった**。
-					    根拠（価格つきレビュー3件以上・通貨が定まる）が無ければ何も描かない。
-					    ⚠️ «3件未満なら» のような条件をここへ書かないこと。判定は
-					    shared/utils/priceBand.ts が唯一の置き場で、ここは値の有無だけを見る */}
-					<View style={styles.priceRatingContainer}>
-						<DishPriceBand
-							priceBand={dishMediaEntry.dish.priceBand}
-							style={styles.priceBandText}
-							testID="dish-media-price-band"
-						/>
-						{couponTitle !== undefined && (
-							<View
-								style={styles.coupon}
-								accessible
-								accessibilityLabel={`${i18n.t("Booking.coupon.available")} ${couponTitle}`}
-								testID="dish-media-coupon">
-								<TicketPercent size={14} color={FixedColors.onMedia} />
-								<Text style={styles.couponText}>{i18n.t("Booking.coupon.available")}</Text>
+					{renderHeader ? (
+						renderHeader(dishMediaEntry)
+					) : (
+						<>
+							<Text style={styles.menuName}>{getTitle(dishMediaEntry)}</Text>
+							{/* #956 【仕様】評価表示は「投稿者が付けた星」(DishReviewsSection側)のみとし、
+							    平均評価はレビュー数が少ないフェーズでは目安として機能しないため表示しない */}
+							{/* #1774 価格帯はここに出す。API は前から返していたが、**読む画面が無かった**。
+							    根拠（価格つきレビュー3件以上・通貨が定まる）が無ければ何も描かない。
+							    ⚠️ «3件未満なら» のような条件をここへ書かないこと。判定は
+							    shared/utils/priceBand.ts が唯一の置き場で、ここは値の有無だけを見る */}
+							<View style={styles.priceRatingContainer}>
+								<DishPriceBand
+									priceBand={dishMediaEntry.dish.priceBand}
+									style={styles.priceBandText}
+									testID="dish-media-price-band"
+								/>
+								{couponTitle !== undefined && (
+									<View
+										style={styles.coupon}
+										accessible
+										accessibilityLabel={`${i18n.t("Booking.coupon.available")} ${couponTitle}`}
+										testID="dish-media-coupon">
+										<TicketPercent size={14} color={FixedColors.onMedia} />
+										<Text style={styles.couponText}>{i18n.t("Booking.coupon.available")}</Text>
+									</View>
+								)}
 							</View>
-						)}
-					</View>
+						</>
+					)}
 				</View>
 				<View style={styles.headerRight}></View>
 			</View>
@@ -485,6 +505,14 @@ const styles = StyleSheet.create({
 		alignItems: "flex-start",
 		// #1629【41】ここは元から帯（zIndex 5）より上だった。下部の操作列だけが潜っていた
 		zIndex: 10,
+	},
+	headerShade: {
+		position: "absolute",
+		top: 0,
+		left: 0,
+		right: 0,
+		height: 240,
+		zIndex: 3,
 	},
 	headerLeft: {
 		flex: 1,

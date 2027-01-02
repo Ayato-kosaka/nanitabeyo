@@ -69,7 +69,8 @@ jest.mock("@/hooks/useScreenTrace", () => ({ useScreenTrace: () => {} }));
 // 実 supabase クライアントを触らせないため、ここで差し替える
 const mockCallBackend = jest.fn();
 jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: mockCallBackend }) }));
-jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+const mockShowSnackbar = jest.fn();
+jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("@/contexts/AuthProvider", () => ({ useAuth: () => ({ user: { is_anonymous: false } }) }));
 // #1375 実機確認の回帰: 現在地が取れる前提で «エリアを付けて resolve を叩く» ことを見る
 jest.mock("@/hooks/useCurrentLocationPosition", () => ({
@@ -672,7 +673,8 @@ describe("#1375 取り込みの直後は my-dishes のキャッシュを捨て�
 		mockCanGoBack = true;
 	});
 
-	it("「食べたいに保存」が成功したら版が上がる（＝一覧が取り直される）", async () => {
+	/** 読み取りに成功した状態から «食べたいに保存» を押す。save は取り込み本体の応答 */
+	const resolveAndSave = async (save: () => Promise<unknown>) => {
 		mockCallBackend.mockImplementation((path: string) => {
 			if (path === "v1/dish-media/imports/resolve") {
 				return Promise.resolve({
@@ -684,8 +686,7 @@ describe("#1375 取り込みの直後は my-dishes のキャッシュを捨て�
 					prefill: { dishCategoryId: "Q1", restaurantId: "r-1" },
 				});
 			}
-			// 取り込み本体
-			return Promise.resolve({ dishMediaId: "dm-1", dishId: "d-1", created: true, saved: true });
+			return save();
 		});
 
 		const tree = await render();
@@ -697,19 +698,45 @@ describe("#1375 取り込みの直後は my-dishes のキャッシュを捨て�
 			await tree.root.find((node) => node.props?.testID === "sns-import-resolve-button").props.onPress();
 		});
 
-		const before = useMyDishesRevisionStore.getState().revision;
-
-		const save = tree.root.find(
+		const button = tree.root.find(
 			(node) => node.props?.testID === "sns-import-save-button" && typeof node.props?.onPress === "function",
 		);
 		await act(async () => {
-			await save.props.onPress();
+			await button.props.onPress();
 		});
+	};
+
+	it("「食べたいに保存」が成功したら版が上がる（＝一覧が取り直される）", async () => {
+		const before = useMyDishesRevisionStore.getState().revision;
+		await resolveAndSave(() => Promise.resolve({ dishMediaId: "dm-1", dishId: "d-1", created: true, saved: true }));
 
 		// 取り込み本体が呼ばれていること（前提の確認。ここが false ならテストの組み方が悪い）
 		expect(mockCallBackend).toHaveBeenCalledWith("v1/dish-media/imports", expect.anything());
 		// 本題: 版が上がっていること
 		expect(useMyDishesRevisionStore.getState().revision).toBe(before + 1);
+	});
+
+	it.each([
+		[
+			"#2404 運営が掲載を停止した投稿は、登録できない理由を示す",
+			"IMPORT_UNAVAILABLE:stopped",
+			"SnsImport.reasons.stopped",
+		],
+		["ほかの理由の表示は変えない", "IMPORT_UNAVAILABLE:metadata_content_unavailable", "SnsImport.save.failed"],
+	])("%s", async (_, message, expected) => {
+		// API（ApiExceptionFilter）の応答の形。useAPICall は、応答の本文を raw に入れて投げる
+		await resolveAndSave(() =>
+			Promise.reject({
+				code: "http_error",
+				status: 400,
+				message: "API call to v1/dish-media/imports failed with status 400",
+				errorCode: "VALIDATION_ERROR",
+				raw: { data: null, success: false, errorCode: "VALIDATION_ERROR", message },
+			}),
+		);
+		expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+		expect(mockShowSnackbar).toHaveBeenCalledWith(expected);
+		expect(mockReplace).not.toHaveBeenCalled();
 	});
 });
 

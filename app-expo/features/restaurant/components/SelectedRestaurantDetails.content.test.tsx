@@ -302,6 +302,65 @@ describe("この店の料理", () => {
 		expect(has("restaurant-reviews-empty")).toBe(false);
 	});
 
+	it("価格の一覧の行を押すと、詳しい内容のシートを開く。アレルギーが未確認の料理では、必ず店舗への確認を案内する", async () => {
+		const edamame = priceOnly("枝豆", {
+			description: "丹波の黒枝豆です。",
+			price: { ...price(350), lunch: { amount: 250, isFrom: false } },
+			takeoutPrice: 360,
+			deliveryPrice: null,
+			serveFromMinute: 1020,
+			serveUntilMinute: 1320,
+			listedUntil: "2027-01-31",
+			soldOutSlots: ["lunch"],
+			options: [{ kind: "addition", name: "大盛り", priceDelta: 120, servingSlot: null }],
+		});
+		await render({ dishes: loaded({ ...NONE, priceList: [{ id: "s", name: null, dishes: [edamame] }] }) });
+		expect(has("restaurant-dish-detail-sheet")).toBe(false);
+		await press("restaurant-price-row");
+
+		const sheet = () => textOf(tree!.root.findAll((node) => node.props?.testID === "restaurant-dish-detail-sheet")[0]);
+		for (const text of [
+			"枝豆",
+			"ランチ ￥250",
+			"ディナー ￥350",
+			"本日のランチは売り切れました",
+			"丹波の黒枝豆です。",
+			"持ち帰り￥360",
+			"17:00 – 22:00",
+			"1月31日",
+			"大盛り\u200E+￥120",
+			"アレルギーは店舗にご確認ください。",
+			"価格はすべて税込です。",
+		])
+			expect(sheet()).toContain(text);
+		// 登録の無い項目は、行も見出しも出さない
+		for (const text of ["配達", "サイズ"]) expect(sheet()).not.toContain(text);
+
+		await press("restaurant-dish-detail-sheet-close");
+		expect(has("restaurant-dish-detail-sheet")).toBe(false);
+	});
+
+	it("確認済みのアレルギーは、含むもの・混入の可能性・使用していないことを区別して書く", async () => {
+		const open = async (allergens: Partial<GuestDish["allergens"]>) => {
+			const dish = priceOnly("冷奴", {
+				allergens: { status: "listed", contains: [], mayContain: [], checkedMs: 1, ...allergens },
+				takeoutPrice: null,
+				deliveryPrice: null,
+				serveFromMinute: null,
+				serveUntilMinute: null,
+				soldOutSlots: [],
+				options: [],
+			});
+			await render({ dishes: loaded({ ...NONE, priceList: [{ id: "s", name: null, dishes: [dish] }] }) });
+			await press("restaurant-price-row");
+			return textOf(tree!.root.findAll((node) => node.props?.testID === "restaurant-dish-detail-allergens")[0]);
+		};
+		expect(await open({ contains: ["soybean"], mayContain: ["shrimp"] })).toBe("アレルギー: 大豆混入の可能性: えび");
+		expect(await open({ status: "none" })).toBe("アレルギー29品目は使用していません（店舗の登録内容）。");
+		// 品目の登録が無い場合は、使用していないとは書かない
+		expect(await open({})).toBe("アレルギーは店舗にご確認ください。");
+	});
+
 	it("0 件なら «食べたを記録» を出す。料理が無い店のサムネイルは店の画像を使う", async () => {
 		await render({
 			dishes: loaded(NONE),

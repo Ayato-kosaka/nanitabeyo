@@ -165,6 +165,35 @@ test.describe("店舗詳細を URL で直接開いて使う（#2194）", () => {
 		await expect(detailPage.infoSheet).toContainText(MOCK_PHONE.display);
 	});
 
+	// ─ 手順 ─
+	//   1. 店舗が登録した料理を開くと、料理名と税込の価格が出る
+	//   2. «料理の詳細» で詳しい内容のシートを開き、閉じると再生画面に残る
+	//   3. 店舗詳細に戻り、写真の無い料理の行を押すと、同じシートが開く
+	test("店舗が登録した料理を開き、詳しい内容を見る（#2404）", async ({ appPage }) => {
+		const detailPage = new RestaurantDetailPage(appPage);
+		await mockRestaurantDetail(appPage, {
+			dishes: MENU,
+			registeredDishes: [registered("a", "唐揚げ", 780, false).row],
+		});
+		await detailPage.goto();
+		await detailPage.firstReviewTile.click();
+		await detailPage.expectFeedOpened();
+		await expect(detailPage.feedDishName).toHaveText("唐揚げ");
+		await expect(detailPage.feedDishPrice).toHaveText("￥780 （税込）");
+
+		await detailPage.feedDishDetailButton.click();
+		await expect(detailPage.dishDetailSheet).toContainText("アレルギーは店舗にご確認ください。");
+		await detailPage.dishDetailCloseButton.click();
+		await expect(detailPage.dishDetailSheet).toHaveCount(0);
+		await expect(detailPage.feedDishName).toBeVisible();
+
+		await detailPage.feedCloseButton.click();
+		await detailPage.expectOpened();
+		await detailPage.priceRows.first().click();
+		await expect(detailPage.dishDetailSheet).toContainText("焼きおにぎり");
+		await expect(detailPage.dishDetailSheet).toContainText("￥300");
+	});
+
 	// ─ 以前に公開した «メニュー» と «お店の動画» の URL は、料理の一覧がある店舗詳細へ移る ─
 	for (const segment of ["menu", "videos"]) {
 		test(`/${segment} の URL は店舗詳細を開く（#2404）`, async ({ appPage }) => {
@@ -226,8 +255,10 @@ test.describe("店舗詳細を URL で直接開いて使う（#2194）", () => {
 });
 
 test.describe("料理を取得できないとき（#2404）", () => {
-	// 取得の失敗を作るので、その通信の失敗がコンソールに出る
-	test.use({ allowedConsoleErrors: [...PRERENDER_MISS_HYDRATION_NOISE, "net::ERR_INTERNET_DISCONNECTED"] });
+	// 取得の失敗と、掲載が終わった料理（404）を作るので、その通信の失敗がコンソールに出る
+	test.use({
+		allowedConsoleErrors: [...PRERENDER_MISS_HYDRATION_NOISE, "net::ERR_INTERNET_DISCONNECTED", "status of 404"],
+	});
 
 	test("「まだありません」とは書かず、再試行で一覧が出る", async ({ appPage }) => {
 		const detailPage = new RestaurantDetailPage(appPage);
@@ -242,6 +273,29 @@ test.describe("料理を取得できないとき（#2404）", () => {
 
 		isDown = false;
 		await detailPage.dishesRetryButton.click();
+		await expect(detailPage.firstReviewTile).toBeVisible();
+	});
+
+	test("料理を開いた画面でも、再試行で表示する。掲載が終わった料理では、店舗の料理の一覧へ戻る", async ({
+		appPage,
+	}) => {
+		const detailPage = new RestaurantDetailPage(appPage);
+		await mockRestaurantDetail(appPage, { withDishMedia: true });
+		let isDown = true;
+		await appPage.route(/\/dishes\/[^/?]+\/media(\?.*)?$/, (route) =>
+			isDown ? route.abort("internetdisconnected") : route.fallback(),
+		);
+		await detailPage.goto();
+		await detailPage.firstReviewTile.click();
+		await expect(detailPage.feedRetryButton).toBeVisible();
+		await expect(detailPage.feedEmpty).toHaveCount(0);
+		isDown = false;
+		await detailPage.feedRetryButton.click();
+		await expect(detailPage.feedDishName).toHaveText("E2E ラーメン");
+
+		await appPage.goto(`${restaurantDetailPath()}/feed?card=ended`);
+		await detailPage.feedToRestaurantButton.click();
+		await detailPage.expectOpened();
 		await expect(detailPage.firstReviewTile).toBeVisible();
 	});
 });

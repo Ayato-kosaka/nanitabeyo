@@ -802,7 +802,21 @@
 					"title": "Aucun plat publié pour l’instant",
 					"description": "Enregistrez un plat mangé ici : il apparaîtra sur cette page."
 				},
-				"failed": "Impossible de charger les plats."
+				"failed": "Impossible de charger les plats.",
+				"detail": "Détails du plat",
+				"taxMark": "(TTC)",
+				"noMedia": "Aucune photo ni vidéo à afficher.",
+				"noExtraCharge": "Sans supplément",
+				"soldOutToday": {
+					"lunch": "Épuisé aujourd’hui au déjeuner",
+					"dinner": "Épuisé aujourd’hui au dîner"
+				},
+				"takeout": "À emporter",
+				"delivery": "Livraison",
+				"serving": "Servi",
+				"period": "À la carte",
+				"sizes": "Tailles",
+				"additions": "Suppléments"
 			},
 			"menu": {
 				"askPrice": "Prix à demander au restaurant",
@@ -840,7 +854,8 @@
 					"yam": "Igname",
 					"apple": "Pomme",
 					"gelatin": "Gélatine"
-				}
+				},
+				"noAllergens": "Aucun des 29 allergènes répertoriés n’est utilisé (selon le restaurant)."
 			},
 			"photos": {
 				"title": "Photos",
@@ -859,15 +874,21 @@
 			"fields": {
 				"name": "Nom de l'établissement",
 				"closed": "Définitivement fermé",
-				"opening_hours": "Horaires"
+				"opening_hours": "Horaires",
+				"menu": "Carte",
+				"course": "Menu (formule)"
 			},
 			"valueLabel": {
 				"name": "Nom correct",
-				"opening_hours": "Horaires corrects"
+				"opening_hours": "Horaires corrects",
+				"menu": "Le plat concerné et les informations correctes",
+				"course": "Le menu concerné et les informations correctes"
 			},
 			"valuePlaceholder": {
 				"name": "Ex. : Restaurant 〇〇",
-				"opening_hours": "Ex. : lun–ven 11h00–14h00 / 17h00–22h00, fermé le week-end"
+				"opening_hours": "Ex. : lun–ven 11h00–14h00 / 17h00–22h00, fermé le week-end",
+				"menu": "Ex. : le plat 〇〇 coûte 900 ¥ au déjeuner",
+				"course": "Ex. : le menu 〇〇 est à partir de 4 personnes"
 			},
 			"submit": "Envoyer",
 			"submitting": "Envoi...",
@@ -1413,7 +1434,8 @@
 			"shortlink_expansion_failed": "Impossible d'ouvrir ce lien raccourci. Colle plutôt l'URL de la page de la publication.",
 			"shortlink_target_unsupported": "Ce lien raccourci ne mène pas à une publication importable.",
 			"metadata_content_unavailable": "Cette publication a été supprimée ou est privée.",
-			"youtube_not_shorts": "Pour YouTube, seuls les Shorts (courtes vidéos verticales) peuvent être importés."
+			"youtube_not_shorts": "Pour YouTube, seuls les Shorts (courtes vidéos verticales) peuvent être importés.",
+			"stopped": "Notre équipe a cessé d’afficher cette publication : elle ne peut pas être enregistrée."
 		},
 		"candidates": {
 			"heading": "Détecté dans la publication",

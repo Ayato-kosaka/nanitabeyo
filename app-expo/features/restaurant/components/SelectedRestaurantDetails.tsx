@@ -28,7 +28,7 @@
 import type { GetRestaurantOpeningHoursResponse, GetRestaurantProfileResponse } from "@shared/api/v1/res";
 import type { StoreAction } from "@shared/contracts/analytics";
 import type { DishCardSummary, RestaurantDishes } from "@shared/contracts/dishes";
-import type { DishFilter } from "@shared/domain/dishCards";
+import type { DishFilter, GuestDish } from "@shared/domain/dishCards";
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
@@ -56,6 +56,7 @@ import { useBookingFormat } from "@/features/booking/lib/format";
 import { loadProblem } from "@/features/booking/lib/problem";
 import { useMapsEmbedModal } from "@/features/maps/hooks/useMapsEmbedModal";
 import { CouponSheet } from "@/features/restaurant/components/CouponSheet";
+import { DishDetailSheet } from "@/features/restaurant/components/DishDetailSheet";
 import { ReportRestaurantSheet } from "@/features/restaurant/components/ReportRestaurantSheet";
 import { RestaurantClosedNotice } from "@/features/restaurant/components/RestaurantClosedNotice";
 import { DishesHeading, DishFilters, DishTile, PriceList } from "@/features/restaurant/components/RestaurantDishes";
@@ -137,6 +138,8 @@ export function SelectedRestaurantDetails({
 	// #1933 誤りの報告もここに含む。報告しても店の表示は変えない（運営が確かめてから直す）
 	const [sheet, setSheet] = useState<Sheet | null>(null);
 	const closeSheet = useCallback(() => setSheet(null), []);
+	/** 「価格の一覧」で選んだ料理。詳しい内容のシートを開く */
+	const [chosenDish, setChosenDish] = useState<GuestDish | null>(null);
 	const openSheet = (next: Sheet) => {
 		lightImpact();
 		setSheet(next);
@@ -265,6 +268,12 @@ export function SelectedRestaurantDetails({
 		},
 		[logFrontendEvent, router, locale, restaurant.id],
 	);
+
+	const handleOpenDishDetail = (dish: GuestDish) => {
+		lightImpact();
+		logAction("dish_detail");
+		setChosenDish(dish);
+	};
 
 	const isClosed = profile?.isClosed === true;
 	const { canReserve, closedReason, coupons, today } = page;
@@ -528,7 +537,7 @@ export function SelectedRestaurantDetails({
 
 	const footer = (
 		<View>
-			{isLoading ? null : <PriceList sections={priceList} />}
+			{isLoading ? null : <PriceList sections={priceList} onPress={handleOpenDishDetail} />}
 			{isClosed || isPending ? null : (
 				<View style={styles.end}>
 					{reportLink}
@@ -580,9 +589,11 @@ export function SelectedRestaurantDetails({
 					visible
 					restaurantId={restaurant.id}
 					restaurantName={restaurant.name}
+					isManagedByStore={profile?.isManagedByStore === true}
 					onClose={closeSheet}
 				/>
 			) : null}
+			{chosenDish ? <DishDetailSheet dish={chosenDish} onClose={() => setChosenDish(null)} /> : null}
 			{sheet === "coupons" ? <CouponSheet coupons={coupons} onClose={closeSheet} /> : null}
 			{sheet === "info" ? (
 				<StoreInfoSheet
