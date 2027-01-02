@@ -5,7 +5,7 @@ import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import { reconcile } from '@shared/domain/ledger/merge';
 import { GUEST_LINK_JOB, type Reservation } from '@shared/domain/ledger/types';
 import { cutText } from '@shared/domain/storableText';
-import type { reservations } from '../../../../../shared/prisma/client';
+import type { guests, reservations } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { uuidFrom } from '../../../core/business/content-hash';
 import {
@@ -152,28 +152,39 @@ export class GuestLinkerService implements OnModuleInit {
   ): Promise<void> {
     const group = await this.guests.findGroup(tx, organizationId, guestId);
     if (!group) throw new Changed();
-    const { root } = group;
     const contact = contactOf(row);
-    const isStale = (column: ContactColumn) =>
-      root[column] !== null &&
-      root[column]?.toLowerCase() !== contact[column]?.toLowerCase();
-    if (!isStale('phone_e164') && !isStale('email')) return;
-    const own = await readContactsOnlyFrom(
-      tx,
-      row.id,
-      root,
-      groupIds(group),
-      true,
-    );
-    const stale = own.filter(isStale);
-    if (stale.length === 0) return;
+    // 統合した顧客の連絡先も、残した顧客の画面に表示する
+    for (const guest of groupRows(group)) {
+      const isStale = (column: ContactColumn) =>
+        guest[column] !== null &&
+        guest[column]?.toLowerCase() !== contact[column]?.toLowerCase();
+      if (!isStale('phone_e164') && !isStale('email')) continue;
+      const own = await readContactsOnlyFrom(
+        tx,
+        row.id,
+        guest,
+        groupIds(group),
+        true,
+      );
+      await this.edit(
+        tx,
+        guest,
+        Object.fromEntries(
+          own.filter(isStale).map((column) => [column, contact[column]]),
+        ),
+      );
+    }
+  }
+
+  private async edit(
+    tx: Tx,
+    { id }: guests,
+    data: Partial<Pick<guests, ContactColumn | 'allergies'>>,
+  ): Promise<void> {
+    if (Object.keys(data).length === 0) return;
     await tx.guests.update({
-      where: { id: root.id },
-      data: {
-        ...Object.fromEntries(stale.map((column) => [column, contact[column]])),
-        updated_at: new Date(),
-        lock_no: { increment: 1 },
-      },
+      where: { id },
+      data: { ...data, updated_at: new Date(), lock_no: { increment: 1 } },
       select: { id: true },
     });
   }
@@ -303,7 +314,6 @@ export class GuestLinkerService implements OnModuleInit {
         });
         return;
       }
-      const heard = await readHeardOnlyIn(tx, row.id, root, ids);
       const hasConsent = await tx.guest_consents.count({
         where: {
           guest_id: { in: ids },
@@ -311,21 +321,20 @@ export class GuestLinkerService implements OnModuleInit {
           kind: 'marketing',
         },
       });
-      const contacts =
-        hasConsent > 0
-          ? []
-          : await readContactsOnlyFrom(tx, row.id, root, ids, false);
-      if (heard.length === 0 && contacts.length === 0) return;
-      await tx.guests.update({
-        where: { id: root.id },
-        data: {
-          allergies: root.allergies.filter((item) => !heard.includes(item)),
+      // 統合した顧客のアレルギーと連絡先も、残した顧客の画面に表示する
+      for (const guest of groupRows(group)) {
+        const heard = await readHeardOnlyIn(tx, row.id, guest, ids);
+        const contacts =
+          hasConsent > 0
+            ? []
+            : await readContactsOnlyFrom(tx, row.id, guest, ids, false);
+        await this.edit(tx, guest, {
+          ...(heard.length > 0
+            ? { allergies: guest.allergies.filter((a) => !heard.includes(a)) }
+            : {}),
           ...Object.fromEntries(contacts.map((column) => [column, null])),
-          updated_at: new Date(),
-          lock_no: { increment: 1 },
-        },
-        select: { id: true },
-      });
+        });
+      }
     });
   }
 

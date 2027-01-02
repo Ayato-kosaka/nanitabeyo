@@ -1,6 +1,7 @@
 import { GUEST_LINK_JOB } from '@shared/domain/ledger/types';
 import { type guests, Prisma } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
+import { type JobSummary, newGuestIdOf } from '../stores/imports/import-rows';
 
 /**
  * #2393 顧客と予約の結び付きと、顧客の内容が、どこから来たかを記録で調べる。
@@ -15,11 +16,36 @@ export const FILLED = 'filled';
 /** 同じ記録に、店舗が入力した連絡先の項目の名前を残す欄。欄の無い記録は、店舗が入力したものとみなす（#2405） */
 export const CONTACTS = 'contacts';
 
-/** 予約の結び付けが、この顧客を自動で登録したか（`g` は booking.guests） */
-const isAutoCreated = (reservationId: string, organizationId: string) => {
+/**
+ * #2405 この予約の取り込みが、予約と一緒に登録した顧客か。顧客の ID は、取り込みの ID と登録の順番から決まるため、
+ * 計算し直して確かめる（店舗が登録した顧客に結び付けた予約と区別する）
+ */
+async function isImportedWith(
+  tx: Tx,
+  reservationId: string,
+  guestId: string,
+): Promise<boolean> {
+  const jobs = await tx.import_jobs.findMany({
+    where: { import_rows: { some: { target_id: reservationId } } },
+    select: { id: true, summary: true },
+  });
+  return jobs.some(({ id, summary }) => {
+    const { newGuests = 0 } = summary as JobSummary;
+    return Array.from({ length: newGuests }).some(
+      (_, index) => newGuestIdOf(id, index) === guestId,
+    );
+  });
+}
+
+/** 予約の結び付け、または予約の取り込みが、この顧客を自動で登録したか（`g` は booking.guests） */
+const isAutoCreated = (
+  reservationId: string,
+  organizationId: string,
+  isImported: boolean,
+) => {
   const isLinkedHere = sql`e.actor_kind = 'system' AND e.actor_name = ${GUEST_LINK_JOB}
     AND e.changes #>> '{guestId,to}' = g.id::text AND e.occurred_at <= g.created_at`;
-  return sql`(EXISTS (SELECT 1 FROM booking.reservation_events e
+  return sql`(${isImported} OR EXISTS (SELECT 1 FROM booking.reservation_events e
       WHERE e.reservation_id = ${reservationId}::uuid AND ${isLinkedHere})
     OR EXISTS (SELECT 1 FROM booking.reservation_events e
       WHERE e.store_id IN (SELECT s.id FROM business.stores s WHERE s.organization_id = ${organizationId}::uuid)
@@ -71,6 +97,7 @@ export async function isLeftover(
   { id, organization_id: organizationId }: guests,
   reservationId: string,
 ): Promise<boolean> {
+  const isImported = await isImportedWith(tx, reservationId, id);
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT g.id FROM booking.guests g
     WHERE g.id = ${id}::uuid
@@ -84,7 +111,7 @@ export async function isLeftover(
         WHERE a.organization_id = ${organizationId}::uuid AND a.created_at >= g.created_at - interval '1 hour'
           AND a.target_type = 'guest' AND a.action NOT IN ('guest.contact_viewed', 'guest.notes_viewed')
           AND (a.target_id = g.id::text OR jsonb_exists(a.detail -> 'otherGuestIds', g.id::text)))
-      AND ${isAutoCreated(reservationId, organizationId)}`;
+      AND ${isAutoCreated(reservationId, organizationId, isImported)}`;
   return rows.length > 0;
 }
 
@@ -131,9 +158,10 @@ export async function readHeardOnlyIn(
         WHERE i.target_id = ANY(${ids}) AND (i.record IS NULL OR jsonb_exists(i.record -> 'allergies', a.item)))
       AND NOT EXISTS (SELECT 1 FROM business.audit_logs l
         WHERE l.organization_id = ${organizationId}::uuid AND l.created_at >= g.created_at - interval '1 hour'
-          AND l.target_type = 'guest' AND l.target_id = g.id::text
-          AND ((l.action = 'guest.updated' AND jsonb_exists(l.detail -> 'fields', 'allergies'))
-            OR (l.action = 'guest.created'
+          AND l.target_type = 'guest'
+          AND ((l.action = 'guest.updated' AND l.target_id = ANY(${[...groupIds]}::text[])
+              AND jsonb_exists(l.detail -> 'fields', 'allergies'))
+            OR (l.action = 'guest.created' AND l.target_id = g.id::text
               AND COALESCE(jsonb_exists(l.detail -> ${FILLED}::text, 'allergies'), true))))`;
   return rows.map((row) => row.item);
 }
@@ -144,21 +172,24 @@ export type ContactColumn = (typeof CONTACT_COLUMNS)[number];
 /**
  * #2405 顧客の連絡先のうち、この予約だけから自動で加えたもの。店舗が登録・編集したもの、取り込んだもの、
  * ほかの予約とキャンセル待ちにあるもの、登録した人を記録で確かめられない顧客のものは返さない
+ * @param guest 調べる行。統合した顧客では、残した顧客と統合された顧客のそれぞれを渡す
+ * @param groupIds まとめた人も含む、この顧客の ID
  * @param isLinked この予約が、いまこの顧客に結び付いているか。false なら、離れるまでの内容で判定する
  */
 export async function readContactsOnlyFrom(
   tx: Tx,
   reservationId: string,
-  root: guests,
+  guest: guests,
   groupIds: readonly string[],
   isLinked: boolean,
 ): Promise<ContactColumn[]> {
   const ids = uuids(groupIds);
-  const { id, organization_id: organizationId } = root;
+  const { id, organization_id: organizationId } = guest;
+  const isImported = await isImportedWith(tx, reservationId, id);
   const rows = await tx.$queryRaw<{ field: ContactColumn }[]>`
     WITH fields AS (
-      SELECT * FROM (VALUES ('phone_e164', 'guestPhoneE164', 'phoneE164', lower(${root.phone_e164}::text)),
-        ('email', 'guestEmail', 'email', lower(${root.email}::text))) AS f(field, key, item, value)
+      SELECT * FROM (VALUES ('phone_e164', 'guestPhoneE164', 'phoneE164', lower(${guest.phone_e164}::text)),
+        ('email', 'guestEmail', 'email', lower(${guest.email}::text))) AS f(field, key, item, value)
       WHERE f.value IS NOT NULL
     ), events AS (
       SELECT e.id, e.changes FROM booking.reservation_events e WHERE e.reservation_id = ${reservationId}::uuid
@@ -198,9 +229,9 @@ export async function readContactsOnlyFrom(
       AND NOT EXISTS (SELECT 1 FROM created c WHERE COALESCE(jsonb_exists(c.contacts, f.item), true))
       AND NOT EXISTS (SELECT 1 FROM business.audit_logs l
         WHERE l.organization_id = ${organizationId}::uuid AND l.created_at >= g.created_at - interval '1 hour'
-          AND l.target_type = 'guest' AND l.target_id = g.id::text
+          AND l.target_type = 'guest' AND l.target_id = ANY(${[...groupIds]}::text[])
           AND l.action = 'guest.updated' AND jsonb_exists(l.detail -> 'fields', f.item))
       AND (EXISTS (SELECT 1 FROM imported) OR EXISTS (SELECT 1 FROM created)
-        OR ${isAutoCreated(reservationId, organizationId)})`;
+        OR ${isAutoCreated(reservationId, organizationId, isImported)})`;
   return rows.map((row) => row.field);
 }

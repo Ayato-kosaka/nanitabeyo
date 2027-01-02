@@ -7,6 +7,7 @@ import {
   dayRange,
   type LedgerStateInput,
 } from '@shared/domain/ledger/patch';
+import { readMerged } from '@shared/domain/ledger/merged';
 import type {
   CourseLine,
   FieldChange,
@@ -325,7 +326,7 @@ export class LedgerRepository {
         const id = Prisma.sql`${op.reservationId}::uuid`;
         const contentOf =
           op.table === 'reservation_courses'
-            ? await this.courseContents(tx, op.reservationId)
+            ? await this.courseContents(tx, op.reservationId, patch)
             : null;
         await tx.$executeRaw`DELETE FROM ${table(op.table)} WHERE reservation_id = ${id}`;
         await this.insert(
@@ -372,16 +373,35 @@ export class LedgerRepository {
   /**
    * 予約した時点のコースの説明文の写し。名前と値段と同じく、前からあるコースは書き換えない
    * （店舗が後でコースの内容を変えても、受けた予約の内容は変わらない）。
+   * #2405 重複した予約の統合で引き継いだコースは、引き継ぎ元の予約の写しを使う。
    */
-  private async courseContents(tx: Tx, reservationId: string) {
+  private async courseContents(
+    tx: Tx,
+    reservationId: string,
+    patch: readonly PatchOp[],
+  ) {
+    const mergedIds = patch.flatMap((op) =>
+      op.table === 'reservations' &&
+      op.op === 'update' &&
+      readMerged(op.set.cancelReason ?? null)?.id === reservationId
+        ? [op.id]
+        : [],
+    );
     const kept = await tx.reservation_courses.findMany({
-      where: { reservation_id: reservationId },
-      select: { course_id: true, name: true, content: true },
+      where: { reservation_id: { in: [reservationId, ...mergedIds] } },
+      select: {
+        reservation_id: true,
+        course_id: true,
+        name: true,
+        content: true,
+      },
     });
     return ({ courseId, name }: CourseLine): Cell => {
-      const line = kept.find(
+      const same = kept.filter(
         (row) => row.course_id === courseId && row.name === name,
       );
+      const line =
+        same.find((row) => row.reservation_id === reservationId) ?? same[0];
       return {
         name: Prisma.raw('content'),
         value: line

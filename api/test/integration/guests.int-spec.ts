@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  GuestContact,
   GuestDetail,
   GuestDuplicates,
   GuestList,
@@ -912,6 +913,78 @@ describe('予約から顧客に加えた連絡先', () => {
       null,
     ]);
     expect(await contactsOf(edited.guestId)).toEqual(['+819000000003', null]);
+  });
+
+  describe('顧客を統合した後', () => {
+    /** 予約から連絡先とアレルギーが加わった顧客を、別の顧客に統合する */
+    const mergeInto = async () => {
+      const { id, guestId } = await chooseBlank({}, { guestEmail: EMAIL });
+      const main = await addGuest({ name: '見本 一朗', phoneE164: null });
+      const merged = await store.manager.call<GuestDetail>(
+        'post',
+        store.path(`/guests/${main.id}/merge`),
+        { otherGuestId: guestId },
+      );
+      expect(await shown(main.id)).toEqual([
+        [CALLER.guestPhoneE164],
+        [EMAIL],
+        ['えび'],
+      ]);
+      return { id, mainId: main.id, lockNo: merged.data.lockNo };
+    };
+    const shown = async (id: string) => {
+      const { data } = await store.manager.call<GuestContact>(
+        'post',
+        store.path(`/guests/${id}/contact`),
+      );
+      const { allergies } = (await detail(id)).data;
+      const rows = [data, ...data.others];
+      const phones = new Set(rows.flatMap((row) => row.phoneE164 ?? []));
+      const emails = new Set(rows.flatMap((row) => row.email ?? []));
+      return [[...phones], [...emails], allergies];
+    };
+
+    it('予約の訂正に合わせて、残した顧客に表示する連絡先を更新する', async () => {
+      const { id, mainId } = await mergeInto();
+      await change(id, { guestEmail: null });
+      expect(await shown(mainId)).toEqual([
+        [CALLER.guestPhoneE164],
+        [],
+        ['えび'],
+      ]);
+      await change(id, { guestPhoneE164: null });
+      expect(await shown(mainId)).toEqual([[], [], ['えび']]);
+    });
+
+    it('予約を別の顧客へ付け替えると、残した顧客から外す', async () => {
+      const { id, mainId } = await mergeInto();
+      const other = await addGuest({ name: '見本 二郎', phoneE164: null });
+      await change(id, { guestId: other.id });
+      expect(await shown(mainId)).toEqual([[], [], []]);
+    });
+
+    it('店舗が残した顧客で保存した連絡先とアレルギーは、変えない', async () => {
+      const { id, mainId, lockNo } = await mergeInto();
+      const saved = await store.manager.call(
+        'patch',
+        store.path(`/guests/${mainId}`),
+        {
+          lockNo,
+          phoneE164: CALLER.guestPhoneE164,
+          email: EMAIL,
+          allergies: ['えび'],
+        },
+      );
+      expect(saved.status).toBe(200);
+      const other = await addGuest({ name: '見本 二郎', phoneE164: null });
+      await change(id, { guestPhoneE164: RIGHT });
+      await change(id, { guestId: other.id });
+      expect(await shown(mainId)).toEqual([
+        [CALLER.guestPhoneE164],
+        [EMAIL],
+        ['えび'],
+      ]);
+    });
   });
 
   it('登録の記録に連絡先の欄が無い顧客の連絡先は、変えない', async () => {

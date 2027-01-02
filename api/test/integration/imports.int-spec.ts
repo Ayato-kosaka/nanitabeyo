@@ -782,6 +782,44 @@ describe('取り込みの実行中に、店舗が予約を変更する', () => {
     });
   });
 
+  it('#2405 取り込みで登録した顧客は、予約の電話番号を訂正した後に、訂正前の番号のまま残らない。店舗が登録した顧客は残る', async () => {
+    const kind = 'future_reservations';
+    const store = await openStore();
+    const known = await api.db.guests.create({
+      data: {
+        organization_id: store.organizationId,
+        name: '石田 進',
+        phone_e164: '+819066660002',
+      },
+    });
+    await importOnce(store, kind, FIRST);
+    const imported = await bookingOf(store, 'E-1');
+    expect(imported.guests?.phone_e164).toBe('+819066660001');
+    expect((await bookingOf(store, 'E-2')).guest_id).toBe(known.id);
+    const phones = { 'E-1': '+819066660011', 'E-2': '+819066660012' };
+    for (const [externalId, guestPhoneE164] of Object.entries(phones)) {
+      const { id } = await bookingOf(store, externalId);
+      await save(store, kind, {
+        type: 'reservation.update',
+        id,
+        changes: { guestPhoneE164 },
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      if ((await api.get(OutboxDispatcher).drain()) === 0) break;
+    }
+    const shown = (await guestsOf(store)).filter(
+      ({ anonymized_at }) => anonymized_at === null,
+    );
+    expect(
+      shown.map(({ name, phone_e164 }) => `${name} ${phone_e164}`).sort(),
+    ).toEqual([
+      '石田 進 +819066660002',
+      '石田 進 +819066660012',
+      '青木 花 +819066660011',
+    ]);
+  });
+
   it('ファイルの卓が使えない行で結び付けなかった新しい顧客を、予約の無いまま一覧に残さない', async () => {
     const kind = 'future_reservations';
     const store = await openStore();

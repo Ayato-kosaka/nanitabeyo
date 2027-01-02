@@ -11,6 +11,7 @@
 import { isOccupying } from "../reservationStatus";
 import type { BatchUndo } from "./commands";
 import { isSame, type Draft } from "./draft";
+import { keptOf } from "./merged";
 import { reject } from "./reasons";
 import { DETAIL_FIELDS, checkPayment } from "./reservation";
 import { conflictsAt, isReleasable, seatsOf, tableIdsOf } from "./select";
@@ -44,10 +45,21 @@ export function undoBatch(draft: Draft, command: BatchUndo): void {
 	if (events.length === 0) reject("batch_not_found", { batchId: command.batchId });
 	const changed: Changed[] = [];
 	const reservationIds = new Set<string>();
+	// 統合そのものの操作は、キャンセルにした予約を含めて戻せる
+	const cancelled = new Set(events.filter(({ changes }) => changes.status?.to === "cancelled").map((e) => e.entityId));
 	// 同じ行を何度か変えた操作は、後ろから 1 つずつ戻す
 	for (const event of [...events].reverse()) {
 		draft.mark(event.entity, event.entityId, "undone");
-		if (event.entity === "reservation") reservationIds.add(event.entityId);
+		// #2405 統合の前の変更を、取り消した側の予約にだけ戻すと、残した予約に反映されないまま «戻した» と見える
+		const r = event.entity === "reservation" ? draft.state.reservations[event.entityId] : undefined;
+		const kept = r && !cancelled.has(r.id) ? keptOf(draft.state, r) : null;
+		if (kept) {
+			const { id, code } = kept;
+			if (!command.partial) reject("merged_away", { reservationIds: id === null ? [] : [id], code });
+			changed.push({ entity: event.entity, id: event.entityId, fields: Object.keys(event.changes) });
+			continue;
+		}
+		if (r) reservationIds.add(r.id);
 		const fields = undoEvent(draft, event, isMadeRoom(event, events));
 		if (fields.length > 0) changed.push({ entity: event.entity, id: event.entityId, fields });
 	}

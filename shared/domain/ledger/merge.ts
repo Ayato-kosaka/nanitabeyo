@@ -27,7 +27,7 @@ import {
 import { decide, decideWith, type Decision, type LedgerContext } from "./decide";
 import { AUTO_ASSIGN_ACTOR, isSame, type Draft } from "./draft";
 import { assignTables } from "./floor";
-import { readMerged } from "./merged";
+import { keptOf } from "./merged";
 import { reject, type LedgerReasonCode } from "./reasons";
 import { DETAIL_FIELDS, actOnReservation, updateReservation } from "./reservation";
 import { tableIdsOf } from "./select";
@@ -147,19 +147,12 @@ function refuseMerged(
 	ctx: LedgerContext,
 ): Reconciled | null {
 	const isPerson = ctx.channel === "staff" && ctx.actor.kind !== "system" && ctx.actor.kind !== AUTO_ASSIGN_ACTOR.kind;
-	let kept = mergedInto(r);
-	if (!kept || !isPerson) return null;
+	const kept = isPerson ? keptOf(state, r) : null;
+	if (!kept) return null;
 	if (command.type === "reservation.action" && OWN_ACTIONS.has(command.action)) return null;
-	// 残した予約も、後で別の予約に統合していることがある
-	for (let next = state.reservations[kept.id ?? ""]; next; next = state.reservations[kept.id ?? ""]) {
-		const further = mergedInto(next);
-		if (!further) break;
-		kept = further;
-	}
 	const { id, code } = kept;
 	return settle(decideWith(state, ctx, () => reject("merged_away", { reservationIds: id === null ? [] : [id], code })));
 }
-const mergedInto = (r: Reservation) => (r.status === "cancelled" ? readMerged(r.cancelReason) : null);
 const OWN_ACTIONS: ReadonlySet<ReservationAction> = new Set(["seat", "pay", "leave", "restore", "delete"]);
 
 /**

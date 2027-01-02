@@ -2916,6 +2916,16 @@ describe('処理が重なったとき・途中で止まったとき', () => {
         await finish();
         await settleAgain();
         expect(await openInbox(id)).toEqual(['fee_after_arrival']);
+        // 案内を確認済みにした後に来店を取り消し、店舗の都合でキャンセルしたら、返金の要否をもう一度尋ねる
+        await resolve(id);
+        await settleAgain();
+        expect(await openInbox(id)).toEqual([]);
+        await act(shop, id, 'undo_seat');
+        await byStore(id);
+        expect(await openInbox(id)).toEqual(['refund_decision']);
+        await resolve(id);
+        await settleAgain();
+        expect(await openInbox(id)).toEqual([]);
       });
 
       it('お客様の都合のキャンセルで受け取った場合は尋ねない', async () => {

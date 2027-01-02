@@ -487,3 +487,23 @@ test("統合でキャンセルした予約への担当者の変更は保存せ�
 		"applied",
 	);
 });
+
+// #2405 統合・復元・逆向きの統合の後に復元を元に戻すと、2 件が互いを残した予約として指す
+test("2 件が互いを残した予約として指しても止まらず、相手の予約を案内する", () => {
+	const into = (id: string, kept: string) =>
+		act(id, "cancel", { cancelledBy: "system", cancelReason: mergedReason({ id: kept, code: kept.toUpperCase() }) });
+	const state = play(
+		store(),
+		...["a", "b", "c"].map((id) => phone(id, "18:00")),
+		into("a", "b"),
+		into("b", "a"),
+		into("c", "a"),
+	);
+	const keptFrom = (id: string) => {
+		const { decision } = merge(state, act(id, "no_show"), online("18:00"));
+		assert.ok(!decision.ok);
+		assert.equal(decision.reason.code, "merged_away");
+		return (decision.reason.details as { code: string }).code;
+	};
+	assert.deepEqual(["a", "b", "c"].map(keptFrom), ["B", "A", "B"]);
+});

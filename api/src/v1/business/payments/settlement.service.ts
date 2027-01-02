@@ -121,8 +121,11 @@ export class Settlement {
   private async askRefund(tx: Tx, id: string): Promise<Announce[]> {
     const money = await this.store.load(id, tx);
     if (!money?.fee || !isRefundUndecided(money)) return [];
-    // 来店を登録したときの案内が、同じ返金の要否を尋ねている
-    if (await this.notices.hasAsked(tx, money, 'fee_after_arrival')) return [];
+    // 来店を登録したときの案内が、同じ返金の要否を尋ねている。その後に店舗都合でキャンセルしたら、答えが変わるので、もう一度尋ねる
+    const { status, cancelledMs } = money.reservation;
+    const sinceMs = status === 'cancelled' ? cancelledMs : null;
+    if (await this.notices.hasAsked(tx, money, 'fee_after_arrival', sinceMs))
+      return [];
     return [
       // 確定のまま «返金しない» と決めた後に店舗都合でキャンセルしたら、もう一度尋ねる
       await this.notices.askStoreOnce(tx, money, 'refund_decision', {

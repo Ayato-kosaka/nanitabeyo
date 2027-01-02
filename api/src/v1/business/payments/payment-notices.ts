@@ -108,11 +108,15 @@ export class PaymentNotices {
     return asked > 0 ? NOTHING : this.askStore(tx, target, code, { ...about });
   }
 
-  /** この予約の «お金のこと» として、`code` を尋ねたことがあるか。店が片付けたものを含む */
+  /**
+   * この予約の «お金のこと» として、`code` を尋ねたことがあるか。店が片付けたものを含む
+   * @param sinceMs 渡すと、まだ片付いていないものと、この時刻より後に片付けたものだけを数える
+   */
   async hasAsked(
     tx: Tx,
     { storeId, reservationId }: Target,
     code: MergeCode,
+    sinceMs: number | null = null,
   ): Promise<boolean> {
     const count = await tx.inbox_items.count({
       where: {
@@ -120,6 +124,14 @@ export class PaymentNotices {
         reservation_id: reservationId,
         kind: 'payment',
         payload: { path: ['code'], equals: code },
+        ...(sinceMs === null
+          ? {}
+          : {
+              OR: [
+                { status: 'open' },
+                { handled_at: { gte: new Date(sinceMs) } },
+              ],
+            }),
       },
     });
     return count > 0;
