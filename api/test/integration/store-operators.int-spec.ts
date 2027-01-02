@@ -26,6 +26,7 @@ import {
 } from '../../src/core/business';
 import { OutboxDispatcher } from '../../src/core/ledger';
 import { OwnershipService } from '../../src/v1/business/stores/ownership.service';
+import { PublishChecks } from '../../src/v1/business/stores/publish-checks';
 import { SnsOembedService } from '../../src/v1/dish-media-imports/sns-oembed.service';
 import {
   lockPosts,
@@ -2333,6 +2334,23 @@ describe('解約した会社の再開と、店舗ページの公開の状態 (#2
     expect(await isPublished(shop)).toBe(true);
     await setPublished(shop, false);
     await setPublished(shop, true);
+    await closeAndRestore(shop);
+    expect(await isPublished(shop)).toBe(true);
+  });
+
+  it('非公開にした後に、開始の設定の «公開する» で公開した店舗ページも、再開の後に公開に戻る', async () => {
+    const shop = await openShop();
+    await setPublished(shop, false);
+    // 開始の設定がすべて済んだ店舗とみなす
+    const ready = jest
+      .spyOn(api.get(PublishChecks), 'assertReady')
+      .mockResolvedValue();
+    const { status } = await shop.store.owner.call(
+      'post',
+      shop.store.path('/setup/publish'),
+    );
+    ready.mockRestore();
+    expect([status, await isPublished(shop)]).toEqual([204, true]);
     await closeAndRestore(shop);
     expect(await isPublished(shop)).toBe(true);
   });

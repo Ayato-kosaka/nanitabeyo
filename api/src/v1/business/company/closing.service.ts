@@ -354,7 +354,13 @@ export class ClosingService {
       where: {
         store_id: { in: [...storeIds] },
         action: {
-          in: ['store.page_published', 'store.page_hidden', 'store.verified'],
+          in: [
+            'store.page_published',
+            'store.page_hidden',
+            'store.verified',
+            // 開始の設定の «公開する»
+            'store.published',
+          ],
         },
       },
       orderBy: { id: 'desc' },
