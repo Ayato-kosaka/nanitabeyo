@@ -190,6 +190,9 @@ describe("Palette（#1509 絶対条件: ライトの色を 1 つも変えない�
 			"rgba(255,255,255,0)",
 		],
 		promoBannerSurface: "#FBEEDD",
+		// #2404 クーポンの券と、選択中の絞り込みの文字。店舗詳細だけで使う（既存の値は変えていない）
+		couponTint: "#FFF4D0",
+		onBrandTintAlt: "#B4400F",
 		inverseSurface: "#1A1A1A",
 		onInverseSurface: "#FFFFFF",
 		// #1629 言語切替の «切り替えています» の幕。light は language.tsx に直書きされていた値の写し

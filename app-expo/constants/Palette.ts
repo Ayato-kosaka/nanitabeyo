@@ -128,6 +128,22 @@ export const FixedColors = {
 	/** 地図上のブランド淡地（フローティングボタンのグラデ）。地図が常にライトなので固定 */
 	brandTintOnMap: "#FDEBE7",
 	/*
+	#2404 料理の写真の上に置く、出所のラベル。写真の上なので、ライト / ダークで振らない。
+	店舗が登録した写真・動画は塗り、店舗が追加した SNS の投稿は白い地で区別する。
+	*/
+	/** 「店舗」の地。文字は `onMedia`（コントラスト比 7.0:1） */
+	storeFill: "#2E4EC4",
+	/** 「店舗が追加」の文字。地は `onMedia`（10.3:1） */
+	storeAddedText: "#374151",
+	/*
+	#2404 クーポンの券。黄色はクーポンだけに使う。
+	*/
+	/** 券の左側の地。文字は `onCoupon`（11.5:1） */
+	couponFill: "#FFC933",
+	/** 券の切り取り線 */
+	couponDash: "#C99700",
+	onCoupon: "#111827",
+	/*
 	#1513 通知の «種別» を表すバッジの地色（いいね = 赤 / 保存 = 紫 / 投票 = 緑）。
 
 	これは面の色ではなく **識別子** である。ライトとダークで色を振ると
@@ -290,6 +306,10 @@ export interface Palette {
 	surfaceFaint: string;
 	/** ブランドの淡い地（`#FDE7E1` 系統。ライトでは brandTint と別値のため分けてある） */
 	brandTintAlt: string;
+	/** `brandTintAlt` の上の文字（選択中の絞り込み） */
+	onBrandTintAlt: string;
+	/** #2404 クーポンの券の右側の地 */
+	couponTint: string;
 	/** ブランドの淡い罫線（アクティブタブの下線部など） */
 	brandBorder: string;
 	/** 弱い罫線（`#E5E5E5` 系統。ライトでは borderMuted と別値のため分けてある） */
@@ -488,6 +508,8 @@ const light: Palette = {
 	dividerMuted: "#EEEEEE", // #1469 my-dishes/index.tsx 等の区切り。元表記は #EEE（描画される色は完全に同一）
 	surfaceFaint: "#F9FAFB", // #1469 ReviewForm.tsx 入力欄の地
 	brandTintAlt: "#FDE7E1", // #1469 my-dishes/filters.tsx / sns-import.tsx のブランド淡地
+	onBrandTintAlt: "#B4400F", // #2404 brand は brandTintAlt の上で 2.9:1 のため、濃くする（4.8:1）
+	couponTint: "#FFF4D0",
 	brandBorder: "#F6DCD5", // #1469 my-dishes/index.tsx アクティブタブ下のborderBottom
 	borderFaint: "#E5E5E5", // #1509 未選択のチップの枠線
 	borderNeutral: "#D1D5DB", // アウトラインのボタン・チェックボックス・引用の縦罫・入力欄の枠線
@@ -600,6 +622,8 @@ const dark: Palette = {
 	dividerMuted: "#2A2A2A", // schemes.dark.surfaceContainerHigh（divider と同値へ収束）
 	surfaceFaint: "#1C1B1B", // schemes.dark.surfaceContainerLow（surfaceMuted と同値へ収束）
 	brandTintAlt: "#3A241F", // brandTint と同じ暗面混色（暗面ではこの階調差が出ない）
+	onBrandTintAlt: "#FF9A80", // #2404 brand は brandTintAlt の上で 4.2:1 のため、淡くする（7.0:1）
+	couponTint: "#3A3118", // couponFill を暗面へ混色
 	brandBorder: "#3A241F", // brandTint の暗面混色を罫線に転用（ブランド色の淡い下線を保つ）
 	borderFaint: "#444748", // schemes.dark.outlineVariant（borderMuted と同値へ収束。暗面ではこれ以上淡い罫線が見えない）
 	borderNeutral: "#444748", // schemes.dark.outlineVariant（暗面では border 系がこの 1 値へ収束する）
