@@ -25,7 +25,7 @@ export class ChannelNotices {
     private readonly writer: LedgerWriter,
   ) {}
 
-  /** `occasion` が同じあいだは、確認済みにされたあとに出し直さない */
+  /** `occasion` が同じあいだは、確認済みにされたあとに出し直さない。始まった時刻を含めて渡す */
   async raise(
     { id: connectionId, store_id: storeId }: Connection,
     code: ChannelNoticeCode,
@@ -36,6 +36,11 @@ export class ChannelNotices {
     const seq = await this.transaction.run(async (tx) => {
       // 店の行を先に取る。照合と見回りが同時に動いても 1 件
       await this.ledger.lockStore(tx, storeId);
+      // 照合の間に解除された接続の知らせは、閉じる機会が無い。解除と同時なら、解除の側を待たせて閉じさせる
+      const [live] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM booking.channel_connections
+        WHERE id = ${connectionId}::uuid AND status <> 'disconnected' FOR SHARE`;
+      if (!live) return null;
       const [open] = await this.findOpen(tx, storeId, connectionId, code);
       if (open) {
         return contentHash(open.payload) === contentHash(payload)

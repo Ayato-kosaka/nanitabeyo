@@ -11,7 +11,10 @@ import type { InboxList } from '@shared/contracts/inbox';
 import { BusinessTransaction } from '../../src/core/business';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import { ChannelInboundService } from '../../src/v1/business/channels/channel-inbound.service';
+import { ChannelLinks } from '../../src/v1/business/channels/channel-links.service';
+import { ChannelNotices } from '../../src/v1/business/channels/channel-notices.service';
 import { ChannelOutboundService } from '../../src/v1/business/channels/channel-outbound.service';
+import { PracticeSiteAdapter } from '../../src/v1/mock/site-controller/practice-site.adapter';
 import { startTestApi, type TestApi } from './support/api';
 import {
   createTestStore,
@@ -79,14 +82,11 @@ const events = async () =>
 const connectionId = async () => (await overview())!.id;
 const reservations = async (date = DATE) =>
   Object.values((await store.readLedger(date)).reservations);
-const submit = async (
-  command: Parameters<TestStore['mutation']>[0],
-  serviceDate = DATE,
-) => {
+const submit = async (...args: Parameters<TestStore['mutation']>) => {
   const reply = await store.manager.call(
     'post',
     store.path('/mutations'),
-    store.mutation(command, { serviceDate }),
+    store.mutation(...args),
   );
   expect(reply.data.results[0].reason).toBeNull();
 };
@@ -260,7 +260,7 @@ describe('サイトから届いた予約', () => {
     for (let i = 0; i < 2; i++)
       await submit(
         store.newReservation({ startMs, partySize: 4 }),
-        nextDay(DATE),
+        { serviceDate: nextDay(DATE) },
       );
     const visit_at = new Date(startMs).toISOString();
     await inbound.receive(id, wire({ version: 3, adults: 4, visit_at }));
@@ -583,6 +583,759 @@ describe('サイトから届いた予約', () => {
   });
 });
 
+// #2366 処理が途中で止まる・店の操作と通知がほぼ同時に重なる
+describe('店の修正とサイトの変更が重なる', () => {
+  let id: string;
+  let inbound: ChannelInboundService;
+  beforeEach(async () => {
+    id = await connectionId();
+    inbound = api.get(ChannelInboundService);
+  });
+  afterEach(() => jest.restoreAllMocks());
+  type Write = LedgerWriter['write'];
+  /** 次の 1 回の書き込みだけを差し替える */
+  const onNextWrite = (replace: (write: Write) => Write) => {
+    const writer = api.get(LedgerWriter);
+    const write = writer.write.bind(writer) as Write;
+    jest.spyOn(writer, 'write').mockImplementationOnce(replace(write));
+  };
+  const receive = (extra: Parameters<typeof wire>[0]) =>
+    inbound.receive(id, wire(extra));
+  /** 控えた所で処理が止まる。続きは settle が流す */
+  const receiveAndStop = async (extra: Parameters<typeof wire>[0]) => {
+    jest.spyOn(inbound, 'process').mockRejectedValueOnce(new Error('crash'));
+    await expect(receive(extra)).rejects.toThrow('crash');
+  };
+  const find = async (externalId = 'S-1') =>
+    api.db.reservations.findFirstOrThrow({
+      where: { store_id: store.storeId, external_id: externalId },
+    });
+  const correct = async (
+    changes: Extract<
+      Parameters<TestStore['mutation']>[0],
+      { type: 'reservation.update' }
+    >['changes'],
+    extra: Parameters<TestStore['mutation']>[1] = {},
+  ) =>
+    submit(
+      {
+        type: 'reservation.update',
+        id: (await find()).id,
+        changes,
+        override: '電話で聞いた',
+      },
+      extra,
+    );
+  const press = async (
+    action: 'cancel' | 'restore' | 'no_show' | 'undo_no_show',
+  ) => submit({ type: 'reservation.action', id: (await find()).id, action });
+  const moveBack = () => correct({ startMs: store.at(18) });
+  const results = async () =>
+    [...(await events())]
+      .sort((a, b) => a.revision - b.revision)
+      .map(({ result, reason }) => reason ?? result);
+  const inboxOf = async (code: string) =>
+    api.db.inbox_items.findMany({
+      where: {
+        store_id: store.storeId,
+        payload: { path: ['code'], equals: code },
+      },
+    });
+  const reconnect = async () => {
+    await store.owner.call(
+      'put',
+      store.path('/channels/site-controller/status'),
+      { status: 'disconnected' },
+    );
+    await store.owner.call('post', store.path('/channels/site-controller'), {
+      adapter: 'practice',
+    });
+    id = await connectionId();
+  };
+
+  it('1. 止まっていた 2 通を、店が直した後に処理し直しても、店の人数が残る', async () => {
+    await receive({ version: 1, adults: 2 });
+    await receiveAndStop({ version: 2, adults: 3 });
+    await receiveAndStop({ version: 3, adults: 2 });
+    await correct({ partySize: 4 });
+    await settle();
+    expect(await find()).toMatchObject({ party_size: 4 });
+    expect(await results()).toEqual([
+      'processed',
+      'older_revision',
+      'processed',
+    ]);
+  });
+
+  it('2. 初めて見るコースの通知が止まっていても、店が直した要望は消えない', async () => {
+    await api.db.courses.create({
+      data: { store_id: store.storeId, name: '季節の御膳' },
+    });
+    const plans = [{ code: 'plan-new', name: '季節の御膳コース', count: 2 }];
+    await receive({ version: 1 });
+    await correct({ guestRequest: '窓側の席を希望' });
+    await receiveAndStop({ version: 2, plans });
+    await receive({ version: 3, plans: [] });
+    await settle();
+    expect(await find()).toMatchObject({ guest_request: '窓側の席を希望' });
+  });
+
+  it('3. 店が先に直した後、最後の通知が先に届いても、サイトの最後の人数になる', async () => {
+    await receive({ version: 1, adults: 2 });
+    await correct({ partySize: 1 });
+    await receive({ version: 3, adults: 2 });
+    await receive({ version: 2, adults: 1 });
+    expect(await find()).toMatchObject({ party_size: 2 });
+    expect(await results()).toEqual([
+      'processed',
+      'older_revision',
+      'processed',
+    ]);
+  });
+
+  it('3. 取り消しの間に前の通知が遅れて届いても、店が取り消しを戻すと、サイトの最後の人数になる', async () => {
+    await receive({ version: 1, adults: 2 });
+    await correct({ partySize: 1 });
+    await receive({ version: 3, adults: 2 });
+    await press('cancel');
+    await receive({ version: 2, adults: 1 });
+    expect(await results()).toEqual([
+      'processed',
+      'already_cancelled',
+      'processed',
+    ]);
+    await press('restore');
+    await settle();
+    expect(await find()).toMatchObject({ status: 'confirmed', party_size: 2 });
+    expect(await results()).toEqual([
+      'processed',
+      'older_revision',
+      'processed',
+    ]);
+  });
+
+  it('4. 反映の途中に店が別の日へ動かして元に戻しても、反映される', async () => {
+    await receive({ version: 1, adults: 2 });
+    onNextWrite((write) => async (input) => {
+      await moveToNextDay((await find()).id);
+      onNextWrite((again) => async (next) => {
+        await moveBack();
+        return again(next);
+      });
+      return write(input);
+    });
+    await receive({ version: 2, adults: 3 });
+    expect(await reservations()).toMatchObject([{ partySize: 3 }]);
+    expect(await results()).toEqual(['processed', 'processed']);
+    expect(await inboxOf('channel_rejected')).toEqual([]);
+  });
+
+  /** 変更を書く直前に、店が取り消す */
+  const receiveWhileCancelling = async () => {
+    await receive({ version: 1, adults: 2 });
+    onNextWrite((write) => async (input) => {
+      await press('cancel');
+      return write(input);
+    });
+    await receive({ version: 2, adults: 3 });
+  };
+
+  it('5. 書く直前に店が取り消したら、«取り込み済み» にしない', async () => {
+    await receiveWhileCancelling();
+    expect(await find()).toMatchObject({ status: 'cancelled', party_size: 2 });
+    expect(await results()).toEqual(['processed', 'already_cancelled']);
+  });
+
+  it('5. 店が取り消しを戻した後、同じ人数の次の通知で反映される', async () => {
+    await receiveWhileCancelling();
+    await press('restore');
+    await receive({ version: 3, adults: 3, memo: '窓側で' });
+    expect(await find()).toMatchObject({
+      status: 'confirmed',
+      party_size: 3,
+      guest_request: '窓側で',
+    });
+  });
+
+  it('5. 店が取り消しを戻すと、取り消しの間に届いた人数が、次の通知を待たずに入る', async () => {
+    await receive({ version: 1, adults: 2 });
+    await press('cancel');
+    await receive({ version: 2, adults: 3 });
+    await press('restore');
+    await settle();
+    expect(await find()).toMatchObject({ status: 'confirmed', party_size: 3 });
+    expect(await results()).toEqual(['processed', 'processed']);
+  });
+
+  it('店が取り消しを戻しても、前につないでいた別のサイトの、同じ番号の通知は入れ直さない', async () => {
+    await receive({ version: 1, adults: 2 });
+    const other = await api.db.channel_connections.create({
+      data: {
+        store_id: store.storeId,
+        kind: 'site_controller',
+        adapter: 'other',
+        mode: 'mock',
+        status: 'disconnected',
+        created_at: new Date(Date.now() - 60_000),
+      },
+    });
+    await api.db.$executeRaw`
+      INSERT INTO booking.inbound_events (connection_id, event_id, topic, payload, status, error)
+      SELECT ${other.id}::uuid, 'other', topic, payload, 'ignored', 'already_cancelled'
+      FROM booking.inbound_events WHERE connection_id = ${id}::uuid`;
+    await press('cancel');
+    await receive({ version: 2, adults: 3 });
+    await press('restore');
+    expect(
+      await api.db.inbound_events.findMany({
+        where: { connection_id: other.id },
+        select: { status: true },
+      }),
+    ).toEqual([{ status: 'ignored' }]);
+    await settle();
+    expect(await find()).toMatchObject({ status: 'confirmed', party_size: 3 });
+  });
+
+  it('6. 接続し直しても、店が直した人数は、サイトの別の変更で消えない', async () => {
+    await receive({ version: 1, adults: 2 });
+    await correct({ partySize: 4 });
+    await reconnect();
+    await receive({ version: 2, adults: 2, memo: '窓側で' });
+    expect(await find()).toMatchObject({
+      party_size: 4,
+      guest_request: '窓側で',
+    });
+    await receive({ version: 3, adults: 3, memo: '窓側で' });
+    expect(await find()).toMatchObject({ party_size: 3 });
+  });
+
+  it('6. つなぎ直す前に止まった古い通知は、つなぎ直した後の新しい通知を上書きしない', async () => {
+    await receive({ version: 1, adults: 2 });
+    await receiveAndStop({ version: 2, adults: 3 });
+    await reconnect();
+    await receive({ version: 3, adults: 4 });
+    await settle();
+    expect(await find()).toMatchObject({ party_size: 4 });
+  });
+
+  it('6. つなぎ直す前に届いた店の人数が次の通知に載っても、店が後で直した人数は消えない', async () => {
+    await receive({ version: 1, adults: 2 });
+    await correct({ partySize: 4 });
+    await settle();
+    await reconnect();
+    await correct({ partySize: 3 });
+    await receive({ version: 2, adults: 4, memo: '窓側で' });
+    expect(await find()).toMatchObject({
+      party_size: 3,
+      guest_request: '窓側で',
+    });
+  });
+
+  it('店が元に戻した修正は、サイトの変更を妨げない', async () => {
+    await receive({ version: 1, adults: 2 });
+    await receiveAndStop({ version: 2, adults: 3 });
+    const command = {
+      type: 'reservation.update',
+      id: (await find()).id,
+      changes: { partySize: 4 },
+      override: '電話で聞いた',
+    } as const;
+    const batchId = randomUUID();
+    await store.manager.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(command, { mutationId: batchId }),
+    );
+    expect(await find()).toMatchObject({ party_size: 4 });
+    await submit({ type: 'batch.undo', batchId });
+    expect(await find()).toMatchObject({ party_size: 2 });
+    await settle();
+    expect(await find()).toMatchObject({ party_size: 3 });
+  });
+
+  describe('止まっていた客の変更より後に店が人数を直し、その修正を元に戻す', () => {
+    let batchId: string;
+    beforeEach(async () => {
+      await receive({ version: 1, adults: 2 });
+      await receiveAndStop({ version: 2, adults: 3 });
+      batchId = randomUUID();
+      await correct({ partySize: 4 }, { mutationId: batchId });
+    });
+
+    it('元に戻す前に通知を処理していても、客の人数が入り、サイトにも送る', async () => {
+      const push = jest.spyOn(api.get(PracticeSiteAdapter), 'pushStatus');
+      const { id: eventId } = await api.db.inbound_events.findFirstOrThrow({
+        where: { connection_id: id, status: 'received' },
+      });
+      await inbound.process(eventId);
+      expect(await find()).toMatchObject({ party_size: 4 });
+      await submit({ type: 'batch.undo', batchId });
+      await settle();
+      expect(await find()).toMatchObject({ party_size: 3 });
+      expect(push.mock.calls.map(([, update]) => update.partySize)).toEqual([
+        3,
+      ]);
+      expect(await results()).toEqual(['processed', 'processed']);
+    });
+
+    it.each(['通知の前', '通知の後'])(
+      'サイトへ届いていた店の人数が次の通知に載って戻っても、客が最後に変えた人数になる（元に戻すのは%s）',
+      async (when) => {
+        const push = jest.spyOn(api.get(PracticeSiteAdapter), 'pushStatus');
+        await settle();
+        const undo = () => submit({ type: 'batch.undo', batchId });
+        if (when === '通知の前') await undo();
+        await receive({ version: 3, adults: 4, memo: '窓側で' });
+        if (when === '通知の後') {
+          // 店が元に戻すまでは、店の人数が残る
+          expect(await find()).toMatchObject({
+            party_size: 4,
+            guest_request: '窓側で',
+          });
+          await undo();
+        }
+        await settle();
+        expect(await find()).toMatchObject({
+          party_size: 3,
+          guest_request: '窓側で',
+        });
+        expect(push.mock.calls.at(-1)?.[1]).toMatchObject({ partySize: 3 });
+      },
+    );
+  });
+
+  it('切れていた端末の修正が後から届いても、押した時刻より後のサイトの変更を残す', async () => {
+    await receive({ version: 1, adults: 2 });
+    const occurredMs = Date.now();
+    await sleep(20);
+    await receiveAndStop({ version: 2, adults: 3 });
+    // 人数とは別の操作が先に入っていても、比べる時刻は変わらない
+    await correct({ guestName: '見本 三郎' });
+    await correct({ partySize: 4 }, { occurredMs });
+    await settle();
+    expect(await find()).toMatchObject({
+      party_size: 3,
+      guest_name: '見本 三郎',
+    });
+    expect(await inboxOf('changed')).toHaveLength(1);
+  });
+
+  it('断られた直後に店が人数を直して受け付けられるようになったら、決め直して反映する', async () => {
+    await receive({ version: 1, adults: 2 });
+    await correct({ partySize: 1 });
+    onNextWrite((write) => async (input) => {
+      const refused = await write(input);
+      expect(refused.outcome).toBe('rejected');
+      await correct({ partySize: 3 });
+      return refused;
+    });
+    await receive({ version: 2, adults: 0, children: 2, memo: '窓側で' });
+    expect(await find()).toMatchObject({
+      party_size: 3,
+      child_count: 2,
+      guest_request: '窓側で',
+    });
+    expect(await results()).toEqual(['processed', 'processed']);
+    expect(await inboxOf('channel_rejected')).toEqual([]);
+  });
+
+  describe('取り込み待ちの通知がある間に、店の変更をサイトへ送る', () => {
+    const send = async () => {
+      await api.db
+        .$executeRaw`UPDATE booking.outbox SET next_attempt_at = now() WHERE status = 'pending' AND topic = 'channel.status' AND store_id = ${store.storeId}::uuid`;
+      await api.get(OutboxDispatcher).drain();
+    };
+    const spyOnSent = () => {
+      const push = jest.spyOn(api.get(PracticeSiteAdapter), 'pushStatus');
+      return () =>
+        push.mock.calls.map(([, { status, startMs, partySize }]) => ({
+          status,
+          startMs,
+          partySize,
+        }));
+    };
+    beforeEach(async () => {
+      await receive({ version: 1, adults: 2 });
+      await receiveAndStop({ version: 2, adults: 4 });
+    });
+
+    it('先に通知を台帳に入れ、変更前の人数を送らない', async () => {
+      const sent = spyOnSent();
+      await correct({ startMs: store.at(19) });
+      await send();
+      expect(sent()).toEqual([
+        { status: 'confirmed', startMs: store.at(19), partySize: 4 },
+      ]);
+    });
+
+    it('台帳に入らない間は送らず、入った後に送る', async () => {
+      const sent = spyOnSent();
+      await correct({ startMs: store.at(19) });
+      jest.spyOn(inbound, 'process').mockRejectedValueOnce(new Error('crash'));
+      await send();
+      expect(sent()).toEqual([]);
+      // サイトとは通信していない。«つながっていません» にしない
+      expect(await overview()).toMatchObject({ status: 'active' });
+      await settle();
+      expect(sent()).toEqual([
+        { status: 'confirmed', startMs: store.at(19), partySize: 4 },
+      ]);
+    });
+
+    it('つなぎ直しても、前の接続で止まった通知を先に台帳に入れる', async () => {
+      const sent = spyOnSent();
+      await reconnect();
+      await correct({ startMs: store.at(19) });
+      await send();
+      expect(sent()).toEqual([
+        { status: 'confirmed', startMs: store.at(19), partySize: 4 },
+      ]);
+    });
+
+    it('店の取り消しは、通知が台帳に入らなくても伝える', async () => {
+      const sent = spyOnSent();
+      await press('cancel');
+      jest.spyOn(inbound, 'process').mockRejectedValue(new Error('crash'));
+      await send();
+      expect(sent()).toMatchObject([{ status: 'cancelled' }]);
+    });
+  });
+
+  it('来店なしの予約に届いた変更は «取り込み済み» にせず、受信箱に 1 回だけ出す', async () => {
+    await receive({ version: 1, adults: 2 });
+    await api.db
+      .$executeRaw`UPDATE booking.reservations SET status = 'no_show' WHERE store_id = ${store.storeId}::uuid`;
+    await receive({ version: 2, adults: 3 });
+    await receive({ version: 3, adults: 3, memo: '窓側で' });
+    expect(await results()).toEqual([
+      'processed',
+      'rejected_by_ledger',
+      'processed',
+    ]);
+    expect(await inboxOf('changed_after_end')).toHaveLength(1);
+    await press('undo_no_show');
+    await receive({ version: 4, adults: 3, memo: '静かな席で' });
+    expect(await find()).toMatchObject({
+      status: 'confirmed',
+      party_size: 3,
+      guest_request: '静かな席で',
+    });
+  });
+
+  it('初めて見るコースを逆の順に含む 2 通が同時に届いても、互いに待ち合わない', async () => {
+    const plans = ['new-a', 'new-m', 'new-z'].map((code) => ({
+      code,
+      name: code,
+      count: 1,
+    }));
+    let isDone = false;
+    let both: Promise<unknown> | undefined;
+    await api.db.$transaction(async (tx) => {
+      // どちらの通知も、真ん中のコースより先へ進めなくする
+      await tx.channel_mappings.create({
+        data: { connection_id: id, kind: 'course', external_id: 'new-m' },
+      });
+      both = Promise.all([
+        receive({ no: 'S-1', plans }),
+        receive({ no: 'S-2', plans: [...plans].reverse() }),
+      ]).finally(() => (isDone = true));
+      const giveUpMs = Date.now() + 3_000;
+      while ((await countLockWaits()) < 2) {
+        if (Date.now() > giveUpMs) throw new Error('2 通が順番待ちにならない');
+        await sleep(10);
+      }
+    });
+    let wasDeadlocked = false;
+    while (!isDone) wasDeadlocked = (await isDeadlocked()) || wasDeadlocked;
+    await both;
+    expect(wasDeadlocked).toBe(false);
+    expect(await reservations()).toHaveLength(2);
+  });
+
+  // 読んでから書くまでの間に、店の操作が入る
+  it('対応表を自動で結び付ける間に、店の人が選んだ対応は消えない', async () => {
+    const links = api.get(ChannelLinks);
+    const where = { connection_id: id, external_id: 'plan-new' };
+    const plans = [{ code: 'plan-new', name: '季節の御膳コース', count: 2 }];
+    const chosen = await api.db.courses.create({
+      data: { store_id: store.storeId, name: '店の人が選ぶコース' },
+    });
+    await receive({ version: 1, plans });
+    await api.db.courses.create({
+      data: { store_id: store.storeId, name: '季節の御膳' },
+    });
+    const mappings = links.mappings.bind(links) as typeof links.mappings;
+    jest.spyOn(links, 'mappings').mockImplementationOnce(async (...args) => {
+      const read = await mappings(...args);
+      const { id: mappingId } = await api.db.channel_mappings.findFirstOrThrow({
+        where,
+      });
+      const path = `/channels/site-controller/mappings/${mappingId}`;
+      await store.owner.call('put', store.path(path), {
+        internalId: chosen.id,
+      });
+      return read;
+    });
+    await links.saveCatalog(
+      { connectionId: id, storeId: store.storeId },
+      {
+        seatTypes: [],
+        courses: [{ code: 'plan-new', name: '季節の御膳コース' }],
+      },
+    );
+    expect(
+      await api.db.channel_mappings.findFirstOrThrow({ where }),
+    ).toMatchObject({ internal_id: chosen.id, mapped_by: 'manual' });
+  });
+
+  it('解除と同時に押した «再開» で、解除した接続は戻らない', async () => {
+    const links = api.get(ChannelLinks);
+    const get = links.get.bind(links) as typeof links.get;
+    const path = store.path('/channels/site-controller/status');
+    jest.spyOn(links, 'get').mockImplementationOnce(async (storeId) => {
+      const read = await get(storeId);
+      await store.owner.call('put', path, { status: 'disconnected' });
+      return read;
+    });
+    const resumed = await store.owner.call('put', path, { status: 'active' });
+    expect(resumed.code).toBe('CHANNEL_NOT_CONNECTED');
+    expect(await overview()).toBeNull();
+  });
+
+  it('解除と照合が重なっても、解除した接続の知らせは受信箱に残らない', async () => {
+    const row = await api.db.channel_connections.findUniqueOrThrow({
+      where: { id },
+    });
+    await store.owner.call(
+      'put',
+      store.path('/channels/site-controller/status'),
+      { status: 'disconnected' },
+    );
+    await api.get(ChannelNotices).raise(row, 'channel_mismatch', 1, {});
+    expect(await inboxOf('channel_mismatch')).toEqual([]);
+  });
+
+  it('読めない電文が同時に 2 通届いても、受信箱には 1 件', async () => {
+    await Promise.allSettled([
+      inbound.receive(id, { nonsense: 1 }),
+      inbound.receive(id, { nonsense: 2 }),
+    ]);
+    expect(await inboxOf('channel_unreadable')).toHaveLength(1);
+  });
+});
+
+/**
+ * #2366 店の変更がサイトへ届くと、サイトの次の通知はその内容を載せて戻る。
+ * 届いた内容と違う項目だけが、客がサイトで変えた項目である
+ */
+describe('店の変更がサイトへ届いた後の通知', () => {
+  let booking: PracticeSite['bookings'][number];
+  beforeEach(async () => {
+    booking = await book();
+  });
+  afterEach(() => jest.restoreAllMocks());
+  type Changes = { partySize?: number; startMs?: number; staffNote?: string };
+  /** 店の人が直す。送信は 1 分後なので、settle を呼ぶまでサイトには届かない */
+  const correct = async (changes: Changes) => {
+    const mutationId = randomUUID();
+    const reply = await store.manager.call<{
+      results: { reason: unknown }[];
+    }>(
+      'post',
+      store.path('/mutations'),
+      store.mutation(
+        {
+          type: 'reservation.update',
+          id: booking.reservationId!,
+          changes,
+          override: '電話で聞いた',
+        },
+        { mutationId },
+      ),
+    );
+    expect(reply.data.results[0].reason).toBeNull();
+    return mutationId;
+  };
+  /** 客がサイトで変える。サイトがいま持っている内容の、指定した項目だけが変わる */
+  const change = (changes: { partySize?: number; startMs?: number }) =>
+    act({ type: 'change', externalId: booking.externalId, ...changes });
+  const onSite = async () => {
+    const [{ startMs, partySize }] = (await site()).bookings;
+    return { startMs, partySize };
+  };
+  /** 台帳とサイトの両方が、この内容になっている。毎時の照合も、食い違いを見つけない */
+  const expectBoth = async (startMs: number, partySize: number) => {
+    expect(await reservations()).toMatchObject([{ startMs, partySize }]);
+    await settle();
+    expect(await reservations()).toMatchObject([{ startMs, partySize }]);
+    expect(await onSite()).toEqual({ startMs, partySize });
+    await api.db
+      .$executeRaw`UPDATE booking.reservations SET updated_at = updated_at - interval '5 minutes' WHERE store_id = ${store.storeId}::uuid`;
+    const { data } = await store.staff.call<ChannelOverview>(
+      'post',
+      store.path('/channels/site-controller/check'),
+    );
+    expect(data.siteController!.lastCheck).toMatchObject({
+      resent: 0,
+      mismatchCount: 0,
+    });
+  };
+
+  describe('店が送信の後にもう一度直し、その変更はまだ届いていない', () => {
+    it('客がサイトで時刻だけを変えても、店の最後の人数が残る', async () => {
+      await correct({ partySize: 4 });
+      await settle();
+      expect(await onSite()).toMatchObject({ partySize: 4 });
+      await correct({ partySize: 3 });
+      await change({ startMs: store.at(19) });
+      await expectBoth(store.at(19), 3);
+    });
+
+    it('客がサイトで人数だけを変えても、店の最後の時刻が残る', async () => {
+      await correct({ startMs: store.at(19) });
+      await settle();
+      await correct({ startMs: store.at(20) });
+      await change({ partySize: 3 });
+      await expectBoth(store.at(20), 3);
+    });
+
+    it('通信できない間でも、店の最後の人数が残る', async () => {
+      await correct({ partySize: 4 });
+      await settle();
+      await act({ type: 'outage', isDown: true });
+      await correct({ partySize: 3 });
+      await settle();
+      await change({ startMs: store.at(19) });
+      expect(await reservations()).toMatchObject([
+        { startMs: store.at(19), partySize: 3 },
+      ]);
+      await act({ type: 'outage', isDown: false });
+      await expectBoth(store.at(19), 3);
+    });
+
+    it('送信済みの修正を «元に戻す» で取り消しても、戻した人数が残る', async () => {
+      const batchId = await correct({ partySize: 4 });
+      await settle();
+      await submit({ type: 'batch.undo', batchId });
+      await change({ startMs: store.at(19) });
+      await expectBoth(store.at(19), 2);
+    });
+
+    it('客がサイトで人数を変えたら、サイトの人数になる', async () => {
+      await correct({ partySize: 4 });
+      await settle();
+      await correct({ partySize: 3 });
+      await change({ partySize: 1 });
+      await expectBoth(store.at(18), 1);
+    });
+  });
+
+  describe('客がサイトで、店が直す前の値に戻す', () => {
+    it('店の人数が届いていれば、客が戻した人数になり、受信箱に出る', async () => {
+      await correct({ partySize: 4 });
+      await settle();
+      await change({ partySize: 2 });
+      const inbox = Object.values((await store.readLedger()).inbox);
+      expect(inbox.map(({ kind }) => kind)).toContain('changed');
+      await expectBoth(store.at(18), 2);
+    });
+
+    it('店の時刻が届いていれば、客が戻した時刻になる', async () => {
+      await correct({ startMs: store.at(19) });
+      await settle();
+      await change({ startMs: store.at(18) });
+      await expectBoth(store.at(18), 2);
+    });
+
+    it('店の人数が届いていなければ、店の人数が残る', async () => {
+      await correct({ partySize: 4 });
+      await change({ partySize: 2, startMs: store.at(19) });
+      await expectBoth(store.at(19), 4);
+    });
+  });
+
+  it('店の変更が届いた後に、客が店の前の人数へ変えたら、その人数になる', async () => {
+    await correct({ partySize: 4 });
+    await settle();
+    await correct({ partySize: 3 });
+    await settle();
+    await change({ partySize: 4 });
+    await expectBoth(store.at(18), 4);
+  });
+
+  describe('送信の結果が分からない', () => {
+    const push = () => jest.spyOn(api.get(PracticeSiteAdapter), 'pushStatus');
+    // 送信が失敗した後は、続く在庫の送信が成功した時点で、待っている店の変更もすぐに送り直す。
+    // 客の変更と同時に進むと結果が決まらないので、settle を呼ぶまで送らない
+    beforeEach(() => {
+      jest.spyOn(api.get(OutboxDispatcher), 'kick').mockReturnValue();
+    });
+
+    it('届いた後に返事が失われても、次の通知を客の変更と取り違えない', async () => {
+      const adapter = api.get(PracticeSiteAdapter);
+      const pushStatus = adapter.pushStatus.bind(
+        adapter,
+      ) as typeof adapter.pushStatus;
+      push().mockImplementationOnce(async (...args) => {
+        await pushStatus(...args);
+        throw new Error('no reply');
+      });
+      await correct({ partySize: 4 });
+      await sendOnce();
+      expect(await onSite()).toMatchObject({ partySize: 4 });
+      await correct({ partySize: 3 });
+      await change({ startMs: store.at(19) });
+      await expectBoth(store.at(19), 3);
+    });
+
+    it('届く前に返事が失われても、次の通知を客の変更と取り違えない', async () => {
+      push().mockRejectedValueOnce(new Error('no reply'));
+      await correct({ partySize: 4 });
+      await sendOnce();
+      expect(await onSite()).toMatchObject({ partySize: 2 });
+      await correct({ partySize: 3 });
+      await change({ startMs: store.at(19) });
+      await expectBoth(store.at(19), 3);
+    });
+
+    it('届かなかったと分かっていれば、客が同じ人数へ変えたことを見落とさない', async () => {
+      await act({ type: 'outage', isDown: true });
+      await correct({ partySize: 4 });
+      await sendOnce();
+      await correct({ partySize: 3 });
+      await change({ partySize: 4 });
+      expect(await reservations()).toMatchObject([{ partySize: 4 }]);
+      await act({ type: 'outage', isDown: false });
+      await expectBoth(store.at(18), 4);
+    });
+
+    it('返事を待つ間に次の通知が届いても、客の変更と取り違えない', async () => {
+      const adapter = api.get(PracticeSiteAdapter);
+      const pushStatus = adapter.pushStatus.bind(
+        adapter,
+      ) as typeof adapter.pushStatus;
+      push().mockImplementationOnce(async (...args) => {
+        await pushStatus(...args);
+        await correct({ partySize: 3 });
+        await change({ startMs: store.at(19) });
+      });
+      await correct({ partySize: 4 });
+      await sendOnce();
+      expect(await reservations()).toMatchObject([
+        { startMs: store.at(19), partySize: 3 },
+      ]);
+      await expectBoth(store.at(19), 3);
+    });
+
+    /** 店の変更の送信を、いま 1 回だけ試す */
+    const sendOnce = async () => {
+      await api.db
+        .$executeRaw`UPDATE booking.outbox SET next_attempt_at = now() WHERE status = 'pending' AND topic = 'channel.status' AND store_id = ${store.storeId}::uuid`;
+      await api.get(OutboxDispatcher).drain();
+    };
+  });
+});
+
 describe('サイトへ送る', () => {
   it('つなぐと売る日の全部が届き、予約が入った分だけ減る', async () => {
     const before = (await stockAt(18))!;
@@ -796,13 +1549,30 @@ const isLockAwaited = async (): Promise<boolean> => {
       WHERE d.datname = current_database() AND l.locktype = 'advisory' AND NOT l.granted) AS found`;
   return row.found;
 };
+/** 行・順番の空きを待っている処理の数 */
+const countLockWaits = async (): Promise<number> => {
+  const [row] = await api.db.$queryRaw<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+  return row.count;
+};
+/** 互いに待ち合っている処理があるか。DB は 1 秒待ってから片方を巻き戻すので、それまでは見える */
+const isDeadlocked = async (): Promise<boolean> => {
+  const [row] = await api.db.$queryRaw<{ found: boolean }[]>`
+    SELECT EXISTS (SELECT 1 FROM pg_stat_activity a JOIN pg_stat_activity b ON b.pid = ANY (pg_blocking_pids(a.pid))
+      WHERE a.datname = current_database() AND a.pid = ANY (pg_blocking_pids(b.pid))) AS found`;
+  return row.found;
+};
 const nextDay = (date: string) =>
   new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
 const wire = (extra: {
+  no?: string;
   version?: number;
   state?: string;
   adults?: number;
+  children?: number;
   visit_at?: string;
+  memo?: string;
+  plans?: { code: string; name: string; count: number }[];
 }) => ({
   message_id: randomUUID(),
   reservation: {
