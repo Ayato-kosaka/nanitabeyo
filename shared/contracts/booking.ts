@@ -18,6 +18,7 @@ import {
 } from "../domain/ledger/types";
 import { RESERVATION_STATUSES } from "../domain/reservationStatus";
 import { addDays } from "../domain/serviceDate";
+import type { MessageSummary } from "./messaging";
 import { dateSchema, idSchema, pageInput, queryBoolean, queryInt, queryList, textSchema, type Page } from "./common";
 
 export const isWithin = (from: string, to: string, days: number) => from <= to && to <= addDays(from, days);
@@ -36,6 +37,11 @@ export const reservationListInput = pageInput
 		q: textSchema(100).optional(),
 		guestId: idSchema.optional(),
 		unassigned: queryBoolean.optional(),
+		/**
+		 * 来店前の確認へのお客様の回答。confirmed: 回答あり / unanswered: 確認を送信したが、回答が無い確定済みの予約
+		 * （送信できなかった場合と未達の場合を含む。電話で連絡する対象）
+		 */
+		guestConfirmation: z.enum(["confirmed", "unanswered"]).optional(),
 		order: z.enum(["start_asc", "start_desc", "created_desc"]).default("start_asc"),
 	})
 	.refine((input) => isWithin(input.from, input.to, 366), rangeProblem);
@@ -63,10 +69,16 @@ export type ReservationListItem = Pick<
 	| "isUnassigned"
 	| "paymentStatus"
 	| "createdMs"
+	/** 来店前の確認に、お客様が回答した日時。回答が無ければ null */
+	| "guestConfirmedMs"
 > & {
 	/** その日の台帳を開いていなくても読めるように、名前まで付ける */
 	tables: readonly { id: string; name: string }[];
 	courseNames: readonly string[];
+	/** 最後にお客様へ送った通知。1 通も無ければ null */
+	lastMessage: MessageSummary | null;
+	/** 最後に送った「来店前の確認」。まだ送っていなければ null */
+	reminder: MessageSummary | null;
 };
 export type ReservationList = Page<ReservationListItem>;
 
@@ -79,6 +91,8 @@ export type ReservationDetail = {
 	/** 顧客とつながっていて、見る権限があるときだけ */
 	guest: ReservationGuest | null;
 	takenByName: string | null;
+	/** お客様への通知の種類・日時・結果。新しい順（50 件まで） */
+	messages: readonly MessageSummary[];
 	/** この詳細を読んだ時点の `change_log` の番号。これより古い変更の知らせは捨ててよい */
 	seq: number;
 };
@@ -220,14 +234,56 @@ export type HandoverNotes = { items: readonly HandoverNote[] };
 
 // ==== 断った数 ====
 
-/** `POST .../declined-requests`。電話や店頭で、店の人が断ったとき。客が誰かは受け取らない */
+/**
+ * `POST .../declined-requests`。電話や店頭で、店の人が断ったとき。客が誰かは受け取らない。
+ * 取り消しは `DELETE .../declined-requests/:id`（無い ID でも成功）。
+ *
+ * #2303 【設計】1 組のお客様への対応を 1 件に数える条件は、id が同じこと。
+ * - id には、予約の登録画面が新しい予約に付ける ID（`reservation.create` の id）を渡す。登録画面を 1 回開いて
+ *   閉じるまでを 1 組への対応とみなし、時刻や人数を変えて記録し直しても、最後の内容の 1 件だけが残る
+ * - 記録した後に、同じ登録画面で別の時刻に予約できたら、«その後に予約できた組»（recovered）に数える
+ * - 客が誰かは持たないので、電話を切ってかけ直した場合と、ネット予約と電話の両方の場合は、別の組に数える
+ */
 export const recordDeclinedInput = z.object({
+	id: idSchema,
 	date: dateSchema,
 	minute: z.number().int().min(0).max(2880),
 	partySize: z.number().int().min(1).max(1000),
 	source: z.enum(["phone", "walk_in", "staff"]),
 });
 export type RecordDeclinedInput = z.output<typeof recordDeclinedInput>;
+export type DeclinedRecord = {
+	id: string;
+	/** 記録した時点の台帳から決めた理由 */
+	reason: LedgerReasonCode;
+	/** 日報と分析の «満席によるお断り» に数えるか。営業時間の外などの理由では数えない */
+	isFull: boolean;
+};
+/**
+ * `GET .../declined-requests/records?date=`。日報から開く、その日のお断りの記録（#2303）。
+ * 店舗で記録したもの（requestId がある）が先、そのあとネット予約などの自動の記録。それぞれ新しい順
+ */
+export const declinedEntriesInput = z.object({ date: dateSchema });
+export type DeclinedEntry = {
+	id: string;
+	/** 店舗で記録したものだけにある。取り消し（`DELETE .../declined-requests/:id`）に使う */
+	requestId: string | null;
+	/** その日の 0 時からの分。時刻を聞く前に断ったものは null */
+	minute: number | null;
+	partySize: number;
+	source: Reservation["source"];
+	reason: LedgerReasonCode;
+	/** 日報と分析の «満席によるお断り» に数えているか */
+	isFull: boolean;
+	/** そのあと、別の時刻・別の店で予約できた */
+	isRecovered: boolean;
+	recordedMs: number;
+};
+export type DeclinedEntries = {
+	items: readonly DeclinedEntry[];
+	/** 自動の記録が多く、古いものを省いた */
+	hasMore: boolean;
+};
 export const declinedInput = z
 	.object({ from: dateSchema, to: dateSchema })
 	.refine((input) => isWithin(input.from, input.to, 366), rangeProblem);

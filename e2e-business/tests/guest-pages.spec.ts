@@ -102,7 +102,7 @@ test("予約する: 時刻を選ぶと席を確保し、同意と質問の抜け
 	await button(page, "カードの登録へ進む").click();
 	for (const problem of [
 		"お名前を入力してください",
-		/電話番号かメールアドレスを入力/,
+		"メールアドレスを入力してください",
 		"回答を入力してください",
 		/同意にチェック/,
 	]) {
@@ -114,16 +114,98 @@ test("予約する: 時刻を選ぶと席を確保し、同意と質問の抜け
 	).toBe(false);
 	await inspect(page, info.project.name, "flow-contact-problem");
 	await page.getByLabel(/^お名前/).fill("見本 花子");
+	// #2267 電話番号だけでは、予約の確定も変更もお知らせできない
 	await page.getByLabel(/^電話番号/).fill("090-1234-5678");
+	await shown(page, "メールアドレスを入力してください");
+	await page.getByLabel(/^メールアドレス/).fill("hanako@example.com");
 	await page.getByText("いいえ", { exact: true }).click();
 	await page.getByText("キャンセルポリシーに同意します").click();
+	// お知らせの受信は任意で、はじめは選択していない。選択しなくても予約できる
+	await expect(page.getByRole("checkbox", { name: /お知らせをメールで受け取る（任意）/ })).not.toBeChecked();
 	await button(page, "カードの登録へ進む").click();
 	await expect(page).toHaveURL(new RegExp(`/m/${TOKEN}`));
 	await shown(page, "予約が確定しました");
+	// 通知を受信できない場合も、この URL から予約を確認できる
+	await expect(page.getByLabel("予約の確認ページ")).toHaveValue(new RegExp(`/m/${TOKEN}$`));
 	expect(sent.at(-1)).toMatchObject({
-		body: { name: "見本 花子", phoneE164: "+819012345678", agreedPolicyId: POLICY_ID, language: "ja" },
+		body: {
+			name: "見本 花子",
+			phoneE164: "+819012345678",
+			email: "hanako@example.com",
+			agreedPolicyId: POLICY_ID,
+			language: "ja",
+			marketingOptIn: false,
+		},
 	});
 	await inspect(page, info.project.name, "flow-done");
+});
+
+test("お知らせの受信: 選択したときだけ、同意を予約と一緒に送信する", async ({ page }) => {
+	const { sent } = await openGuestPages(page, {});
+	await page.goto(bookPath);
+	await button(page, /^19:00/).click();
+	await button(page, "次へ").click();
+	await page.getByLabel(/^お名前/).fill("見本 花子");
+	await page.getByLabel(/^メールアドレス/).fill("hanako@example.com");
+	await page.getByText("いいえ", { exact: true }).click();
+	await page.getByText(/お知らせをメールで受け取る（任意）/).click();
+	await page.locator("main button").last().click();
+	await expect(page).toHaveURL(new RegExp(`/m/${TOKEN}`));
+	expect(sent.at(-1)).toMatchObject({ body: { email: "hanako@example.com", marketingOptIn: true } });
+});
+
+test("予約の完了: 確認ページの URL をコピーし、カレンダーに追加できる", async ({ page, context }, info) => {
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	await openGuestPages(page, {});
+	await page.goto(managePath);
+	await shown(page, /通知を受信できない場合も、この URL から/);
+	const url = new URL(managePath, page.url()).href;
+	await expect(page.getByLabel("予約の確認ページ")).toHaveValue(url);
+	await button(page, "コピーする").click();
+	await shown(page, "コピーしました");
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+
+	const openMenu = () => button(page, "カレンダーに追加").click();
+	await openMenu();
+	await inspect(page, info.project.name, "calendar");
+	const download = page.waitForEvent("download");
+	await page.getByRole("menuitem").first().click();
+	expect((await download).suggestedFilename()).toMatch(/\.ics$/);
+	// 外部のサイトは開かず、開こうとした URL だけを確かめる
+	await page.evaluate(() => {
+		window.open = (target) => {
+			document.documentElement.dataset.opened = String(target);
+			return null;
+		};
+	});
+	for (const [name, host] of [
+		["Google カレンダー", "calendar.google.com"],
+		["Outlook カレンダー", "outlook.live.com"],
+	] as const) {
+		await openMenu();
+		await page.getByRole("menuitem", { name }).click();
+		const opened = new URL((await page.locator("html").getAttribute("data-opened"))!);
+		expect(opened.host).toBe(host);
+		expect(opened.href, "カレンダーから確認ページを開ける").toContain(encodeURIComponent(url));
+	}
+});
+
+test("確認ページの URL: コピーが許可されない環境では、選択した状態にして知らせる", async ({ page }) => {
+	await openGuestPages(page, {});
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, "clipboard", {
+			value: { writeText: () => Promise.reject(new Error("NotAllowed")) },
+		});
+	});
+	await page.goto(managePath);
+	await button(page, "コピーする").click();
+	await shown(page, /コピーできませんでした/);
+	const field = page.getByLabel("予約の確認ページ");
+	await expect(field).toBeFocused();
+	expect(
+		await field.evaluate((input: HTMLInputElement) => input.selectionEnd! - input.selectionStart!),
+		"全体を選択している",
+	).toBe((await field.inputValue()).length);
 });
 
 test("クーポン: 来店日に使えるものだけを選べる。断られても席は確保したまま、選び直して確定できる", async ({
@@ -137,6 +219,7 @@ test("クーポン: 来店日に使えるものだけを選べる。断られて
 	await button(page, "次へ").click();
 	await page.getByLabel(/^お名前/).fill("見本 花子");
 	await page.getByLabel(/^電話番号/).fill("090-1234-5678");
+	await page.getByLabel(/^メールアドレス/).fill("hanako@example.com");
 	await page.getByText("いいえ", { exact: true }).click();
 	await expect(page.getByText(LATER)).toHaveCount(0);
 	await page.getByText(FIRST_VISIT).click();

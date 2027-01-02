@@ -18,6 +18,7 @@ export function WaitStep({
 	onRange,
 	contact,
 	errors,
+	needsEmail,
 	onChange,
 	focus,
 }: {
@@ -27,6 +28,7 @@ export function WaitStep({
 	onRange: (next: { from: number; to: number }) => void;
 	contact: Contact;
 	errors: ContactErrors;
+	needsEmail: boolean;
 	onChange: (patch: Partial<Contact>) => void;
 	focus: Focus;
 }) {
@@ -57,7 +59,7 @@ export function WaitStep({
 					onRange({ from, to: next }),
 				)}
 			</Block>
-			<PersonFields person={contact} errors={errors} onChange={onChange} focus={focus} />
+			<PersonFields {...{ person: contact, errors, onChange, focus, needsEmail }} emailHint="emailHintWait" />
 		</>
 	);
 }

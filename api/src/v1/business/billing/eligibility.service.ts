@@ -9,6 +9,7 @@ import { addDays, dayOfWeek } from '@shared/domain/serviceDate';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { AppLoggerService } from '../../../core/logger/logger.service';
+import { countPublishedMenuPhotos } from '../../dish-media/store-media';
 import { StorePublisher } from '../stores/store-publisher';
 import { fromDateColumn, toDateColumn } from '../stores/store-values';
 import { billingToday, dateIn, daysSince } from './billing-dates';
@@ -126,22 +127,14 @@ export class Eligibility {
         where: { id: storeId },
         select: { info_confirmed_at: true },
       });
-    const items = {
-      deleted_at: null,
-      is_hidden: false,
-      restaurant_menus: {
-        owner_store_id: storeId,
-        is_published: true,
-        deleted_at: null,
-      },
-    };
+    // 削除した料理は必ず非公開（表の CHECK 制約）
+    const items = { owner_store_id: storeId, is_published: true };
     const menuItems = await tx.restaurant_menu_items.count({ where: items });
     const pricedMenuItems = await tx.restaurant_menu_items.count({
       where: { ...items, price_amount: { not: null } },
     });
-    const photos = await tx.restaurant_photos.count({
-      where: { owner_store_id: storeId, is_published: true },
-    });
+    // 店舗の外観・内観の写真は任意なので、条件に数えない
+    const photos = await countPublishedMenuPhotos(tx, storeId);
     const pos = await tx.channel_connections.findFirst({
       where: {
         store_id: storeId,

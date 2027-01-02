@@ -1,7 +1,6 @@
 import { defaultText } from "./defaults";
 import {
 	PLACEHOLDERS,
-	type MessageChannel,
 	type MessageKind,
 	type MessageLanguage,
 	type MessageText,
@@ -50,19 +49,16 @@ export type TextProblem =
 
 export const MAX_SUBJECT = 200;
 export const MAX_BODY = 4000;
-/** SMS を長くすると、分かれて届いて順番が入れ替わる（費用も通数ぶん掛かる） */
-export const MAX_SMS = 400;
 
 /** 店が直した文を保存してよいか。画面と API の両方がこれで見る */
-export function checkText(kind: MessageKind, channel: MessageChannel, text: MessageText): TextProblem[] {
+export function checkText(kind: MessageKind, text: MessageText): TextProblem[] {
 	const problems: TextProblem[] = [];
 	const subject = text.subject?.trim() ?? "";
 	const body = text.body.trim();
-	if (channel === "email" && subject === "") problems.push({ code: "empty", field: "subject" });
+	if (subject === "") problems.push({ code: "empty", field: "subject" });
 	if (body === "") problems.push({ code: "empty", field: "body" });
 	if (subject.length > MAX_SUBJECT) problems.push({ code: "too_long", field: "subject", max: MAX_SUBJECT });
-	const max = channel === "sms" ? MAX_SMS : MAX_BODY;
-	if (body.length > max) problems.push({ code: "too_long", field: "body", max });
+	if (body.length > MAX_BODY) problems.push({ code: "too_long", field: "body", max: MAX_BODY });
 	const used = new Set<Placeholder>();
 	const allowed = placeholdersFor(kind);
 	for (const [, name] of `${subject}\n${body}`.matchAll(TOKEN)) {
@@ -97,27 +93,15 @@ function fill(template: string, vars: MessageVars): string {
 
 /** @param custom 店が直した文。無ければ既定の文 */
 export function renderMessage(
-	input: { kind: MessageKind; channel: MessageChannel; language: MessageLanguage },
+	input: { kind: MessageKind; language: MessageLanguage },
 	vars: MessageVars,
 	custom?: Partial<MessageText> | null,
 ): MessageText {
-	const base = defaultText(input.kind, input.channel, input.language);
+	const base = defaultText(input.kind, input.language);
 	const subject = custom?.subject?.trim() || base.subject;
 	return {
 		// 件名に改行が入ると、メールの見出しが壊れる
-		subject: input.channel === "email" && subject ? fill(subject, vars).replace(/\s+/g, " ") : null,
+		subject: subject ? fill(subject, vars).replace(/\s+/g, " ") : null,
 		body: fill(custom?.body?.trim() || base.body, vars),
 	};
-}
-
-/** SMS の基本の字（1 通 160 字）。1 字でも外れると、全部が 1 通 70 字の数え方になる */
-const GSM = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/;
-const GSM_DOUBLE = /[\^{}\\[~\]|€]/g;
-
-/** SMS が何通に分かれるか（費用は通数ぶん） */
-export function smsSize(text: string): { length: number; segments: number } {
-	const isGsm = GSM.test(text);
-	const length = isGsm ? text.length + (text.match(GSM_DOUBLE)?.length ?? 0) : text.length;
-	const [single, multi] = isGsm ? [160, 153] : [70, 67];
-	return { length, segments: length === 0 ? 0 : length <= single ? 1 : Math.ceil(length / multi) };
 }

@@ -41,7 +41,7 @@ export class PhotosController {
     private readonly intake: ImageIntake,
   ) {}
 
-  /** 品・コース・お知らせに付ける画像を置く。まだどこにも付いていない */
+  /** コース・お知らせに登録する画像を保存する。保存した時点では、どこにも表示しない。料理の写真は `media/menu-photos` */
   @Post('media/images')
   @RequireBusinessPermission('menu:write')
   async uploadImage(

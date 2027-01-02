@@ -72,7 +72,7 @@ const combine = (heads: string, tails: string) =>
 const KANA_HEADS = `${combine(NAME_BASES, "カナ,かな,フリガナ,ふりがな,ヨミ,よみ,ヨミガナ,よみがな,読み")},カナ,かな,フリガナ,ふりがな,ヨミガナ,よみがな,読み`;
 
 const NOTE_WORDS =
-	"メモ,備考,備考欄,備考1,特記事項,店舗メモ,店内メモ,社内メモ,スタッフメモ,管理メモ,内部メモ,コメント,注意事項,その他,note,notes,memo,remarks,comment,comments";
+	"メモ,備考,備考欄,備考1,特記事項,特記,店舗メモ,店内メモ,社内メモ,スタッフメモ,管理メモ,内部メモ,コメント,注意事項,その他,note,notes,memo,remarks,comment,comments";
 
 const person: readonly FieldDefinition[] = [
 	{
@@ -448,15 +448,16 @@ const menus: readonly FieldDefinition[] = [
 			"品の番号,商品id,商品番号,商品コード,商品no,メニューid,メニュー番号,メニューコード,品番,no,id,番号,itemid,sku,code",
 	},
 	{
-		id: "menu",
-		label: "メニュー",
-		words: "メニュー,メニュー表,メニューの種類,メニュー種別,メニューブック,グランドメニュー,menu,menuname",
+		id: "serving_slots",
+		label: "提供の時間帯",
+		words:
+			"提供の時間帯,提供時間帯,提供時間,時間帯,メニュー,メニュー表,メニューの種類,メニュー種別,メニューブック,グランドメニュー,menu,menuname,servingtime",
 		avoid: /番号|価格|料金|説明/,
-		example: "ディナー",
+		example: "終日",
 	},
 	{
 		id: "section",
-		label: "カテゴリ",
+		label: "見出し",
 		words:
 			"区分,カテゴリ,カテゴリー,カテゴリ名,カテゴリー名,メニューカテゴリ,商品カテゴリ,分類,大分類,部門,部門名,ジャンル,グループ,セクション,見出し,category,section,group,department",
 		pattern: /カテゴリ|分類/,
@@ -464,7 +465,7 @@ const menus: readonly FieldDefinition[] = [
 	},
 	{
 		id: "name",
-		label: "品名",
+		label: "料理名",
 		words:
 			"品名,商品名,メニュー名,料理名,品目,名称,名前,商品,料理,アイテム名,メニュー名称,item,itemname,name,dish,product,productname",
 		pattern: /品名|商品名|料理名|メニュー名/,
@@ -473,7 +474,7 @@ const menus: readonly FieldDefinition[] = [
 	},
 	{
 		id: "name_en",
-		label: "品名（英語）",
+		label: "料理名（英語）",
 		words: "品名英語,英語名,英語品名,英語表記,商品名英語,メニュー名英語,料理名英語,英名,nameen,englishname",
 	},
 	{
@@ -499,6 +500,15 @@ const menus: readonly FieldDefinition[] = [
 		shape: "price",
 		isGuessableByContent: true,
 		example: "880",
+	},
+	{
+		id: "lunch_price",
+		label: "ランチの価格",
+		words:
+			"昼の値段,昼の価格,昼価格,昼の料金,昼,ランチ価格,ランチの価格,ランチ料金,ランチ金額,ランチ単価,ランチ,lunchprice,lunch",
+		pattern: /(?:ランチ|昼|lunch).*(?:価格|値段|金額|料金|単価)|(?:価格|値段|金額|料金|単価).*(?:ランチ|昼|lunch)/,
+		avoid: /持ち?帰|テイクアウト|配達|デリバリー|takeout|delivery|takeaway/,
+		shape: "price",
 	},
 	{
 		id: "takeout_price",
@@ -566,11 +576,11 @@ const menus: readonly FieldDefinition[] = [
 		words: "おすすめ,オススメ,お勧め,看板,看板メニュー,名物,人気,一押し,イチオシ,signature,recommended,featured",
 		shape: "flag",
 	},
-	{ id: "is_hidden", label: "非公開", words: "出さない,非表示,非公開,hidden,ishidden", shape: "flag" },
+	{ id: "is_hidden", label: "非公開", words: "非公開,出さない,非表示,hidden,ishidden", shape: "flag" },
 	{
 		id: "is_visible",
 		label: "公開",
-		words: "出す,表示,公開,表示有無,公開状態,販売中,販売状態,visible,published,active",
+		words: "公開,出す,表示,表示有無,公開状態,販売中,販売状態,visible,published,active",
 		shape: "flag",
 	},
 ];

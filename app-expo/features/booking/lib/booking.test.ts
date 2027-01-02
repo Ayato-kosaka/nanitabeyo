@@ -53,9 +53,11 @@ describe("予約の状態", () => {
 	it("決まった予約には添え字を付けず、誰が取り消したかを言い分ける", () => {
 		expect(noteKeyOf(at("confirmed"))).toBeNull();
 		expect(noteKeyOf(at("requested"))).toBe("requestedShort");
-		expect(headingOf({ status: "cancelled", cancelledBy: "guest" }, false).title).toBe("cancelledByGuest");
-		expect(headingOf({ status: "cancelled", cancelledBy: "store" }, false).title).toBe("cancelledByStore");
-		expect(headingOf({ status: "confirmed", cancelledBy: null }, true).title).toBe("confirmedNew");
+		const titleOf = (status: MyBooking["status"], cancelledBy: "guest" | "store" | null, isNew: boolean) =>
+			headingOf({ status, cancelledBy, hasEmail: true }, isNew, false).title;
+		expect(titleOf("cancelled", "guest", false)).toBe("cancelledByGuest");
+		expect(titleOf("cancelled", "store", false)).toBe("cancelledByStore");
+		expect(titleOf("confirmed", null, true)).toBe("confirmedNew");
 	});
 });
 

@@ -21,6 +21,7 @@ export function demoGuest(days: readonly LedgerState[], row: Reservation): Guest
 		name: row.guestName ?? "",
 		phoneE164: row.guestPhoneE164,
 		phoneLast4: row.guestPhoneE164?.slice(-4) ?? null,
+		email: row.guestEmail,
 		visitCount: past.length + (isRegular ? REGULAR_VISITS : 0),
 		noShowCount: own.filter((other) => other.status === "no_show").length,
 		cancelCount: own.filter((other) => other.status === "cancelled").length,

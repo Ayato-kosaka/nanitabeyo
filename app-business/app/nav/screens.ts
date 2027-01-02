@@ -10,19 +10,6 @@
 import type { BusinessPermission } from "@shared/domain/permissions";
 import { ADS_FEATURE } from "@shared/domain/ads/feature";
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
-import {
-	BarChart3,
-	Building2,
-	CalendarRange,
-	Home,
-	Inbox,
-	Megaphone,
-	Settings,
-	Store,
-	Users,
-	UtensilsCrossed,
-	type LucideIcon,
-} from "lucide-react";
 import { navMessages } from "./messages";
 
 type NavKey = keyof (typeof navMessages)["ja"];
@@ -39,13 +26,15 @@ export type SectionKey =
 	| "settings"
 	| "org";
 
-/** 左の移動の 1 つ */
+/** 左の移動の区分。見出しの文字は navMessages の `group_*` */
+export type SectionGroup = "daily" | "shop" | "numbers" | "setup";
+
+/** 左の移動の 1 つ。アイコンは NavIcon.tsx */
 export type Section = {
 	key: SectionKey;
 	label: NavKey;
-	icon: LucideIcon;
-	/** 左の移動の区切り。同じ group が続く間はひとまとまり */
-	group: "daily" | "shop" | "numbers" | "setup";
+	/** 左の移動の区分。同じ group が続く間はひとまとまり */
+	group: SectionGroup;
 	/** スマホの下の移動に出す（最大 4 つ。残りは «その他»） */
 	isOnPhoneBar?: boolean;
 };
@@ -64,6 +53,8 @@ export type Screen = {
 	worksOffline?: boolean;
 	/** 店の共用端末（番号で切り替える）でも出す。お金・会社・書き出しは出さない */
 	isOnSharedDevice?: boolean;
+	/** デモ（共用端末と同じ範囲の画面だけを出す）でも、URL から開ける。左の移動とタブには出さない */
+	isOpenInDemo?: boolean;
 	/** section の画面の上のタブに出さない（詳細・作成など、ほかの画面から開くもの） */
 	isHiddenFromTabs?: boolean;
 	/** 画面の外枠（section のタブ）を自分で描く */
@@ -71,16 +62,16 @@ export type Screen = {
 };
 
 export const SECTIONS: readonly Section[] = [
-	{ key: "home", label: "home", icon: Home, group: "daily", isOnPhoneBar: true },
-	{ key: "ledger", label: "ledger", icon: CalendarRange, group: "daily", isOnPhoneBar: true },
-	{ key: "inbox", label: "inbox", icon: Inbox, group: "daily", isOnPhoneBar: true },
-	{ key: "guests", label: "guests", icon: Users, group: "daily" },
-	{ key: "shop", label: "shop", icon: Store, group: "shop" },
-	{ key: "menus", label: "menus", icon: UtensilsCrossed, group: "shop" },
-	{ key: "insights", label: "insights", icon: BarChart3, group: "numbers" },
-	{ key: "promotion", label: "promotion", icon: Megaphone, group: "numbers" },
-	{ key: "settings", label: "settings", icon: Settings, group: "setup" },
-	{ key: "org", label: "org", icon: Building2, group: "setup" },
+	{ key: "home", label: "home", group: "daily", isOnPhoneBar: true },
+	{ key: "ledger", label: "ledger", group: "daily", isOnPhoneBar: true },
+	{ key: "inbox", label: "inbox", group: "daily", isOnPhoneBar: true },
+	{ key: "guests", label: "guests", group: "daily" },
+	{ key: "shop", label: "shop", group: "shop" },
+	{ key: "menus", label: "menus", group: "shop" },
+	{ key: "promotion", label: "promotion", group: "shop" },
+	{ key: "insights", label: "insights", group: "numbers" },
+	{ key: "settings", label: "settings", group: "setup" },
+	{ key: "org", label: "org", group: "setup" },
 ];
 
 const daily = { scope: "store", worksOffline: true, isOnSharedDevice: true } as const;
@@ -185,30 +176,36 @@ export const SCREENS: readonly Screen[] = [
 	{ ...store, path: "voices", section: "shop", label: "voices", permission: "store_profile:write" },
 	{ ...store, path: "links", section: "shop", label: "links", permission: "booking_settings:write" },
 	{ ...store, path: "verify", section: "shop", label: "verify", permission: "store:verify", isHiddenFromTabs: true },
-	// 売り切れは、ホールと厨房の共用端末から押す。直すのは自分のログインだけ（features/menus/api.ts）
+	// 売り切れの切り替えは、ホールと厨房の共用端末でも行う。編集は本人のログインに限る（features/menus/api.ts）
 	{
 		...store,
 		path: "menus",
 		section: "menus",
-		label: "menus",
+		label: "dishes",
 		permission: "menu:sold_out",
 		isOnSharedDevice: true,
 	},
 	{ ...store, path: "courses", section: "menus", label: "courses", permission: "menu:write" },
-	{ ...store, path: "menus/import", section: "menus", label: "menuImport", permission: "menu:write" },
 	{
 		...store,
-		path: "menus/:menuId",
+		path: "menus/import",
 		section: "menus",
-		label: "menu",
-		permission: "menu:sold_out",
-		isOnSharedDevice: true,
+		label: "dishImport",
+		permission: "menu:write",
+		isHiddenFromTabs: true,
+	},
+	{ ...store, path: "menus/new", section: "menus", label: "newDish", permission: "menu:write", isHiddenFromTabs: true },
+	{
+		...store,
+		path: "menus/:itemId",
+		section: "menus",
+		label: "dish",
+		permission: "menu:write",
 		isHiddenFromTabs: true,
 	},
 
 	// 数字
 	{ ...store, path: "analytics", section: "insights", label: "analytics", permission: "analytics:read" },
-	{ ...store, path: "analytics/discovery", section: "insights", label: "discovery", permission: "analytics:read" },
 	{
 		...store,
 		path: "analytics/reservations",
@@ -216,8 +213,17 @@ export const SCREENS: readonly Screen[] = [
 		label: "reservationStats",
 		permission: "analytics:read",
 	},
+	{ ...store, path: "analytics/discovery", section: "insights", label: "discovery", permission: "analytics:read" },
 	{ ...store, path: "reports/day", section: "insights", label: "dayReport", permission: "analytics:read" },
-	{ ...store, path: "exports", section: "insights", label: "exports", permission: "analytics:read" },
+	// 予約の分析・掲載実績の «ダウンロードする» から開く
+	{
+		...store,
+		path: "exports",
+		section: "insights",
+		label: "exports",
+		permission: "analytics:read",
+		isHiddenFromTabs: true,
+	},
 	{ ...store, path: "ads", section: "promotion", label: "ads", permission: "ads:write", feature: ADS_FEATURE },
 	{ ...store, path: "coupons", section: "promotion", label: "coupons", permission: "coupon:write" },
 	{
@@ -249,7 +255,14 @@ export const SCREENS: readonly Screen[] = [
 		permission: "booking_settings:write",
 	},
 	{ ...store, path: "settings/floor", section: "settings", label: "floorEdit", permission: "floor:write" },
-	{ ...store, path: "settings/messages", section: "settings", label: "messages", permission: "message_template:write" },
+	{
+		...store,
+		path: "settings/messages",
+		section: "settings",
+		label: "messages",
+		permission: "message_template:write",
+		isOpenInDemo: true,
+	},
 	{
 		...store,
 		path: "settings/notifications",
@@ -274,6 +287,8 @@ export const SCREENS: readonly Screen[] = [
 		permission: "booking_settings:write",
 	},
 	{ ...store, path: "settings/pos", section: "settings", label: "pos", permission: "integration:write" },
+	// 接続の追加には ai_connection:create が必要。役割が下がった後も、自分の接続を確認して解除できるようにする
+	{ ...store, path: "settings/ai", section: "settings", label: "aiAccess", permission: "reservation:read" },
 	{ ...voice, path: "settings/voice", section: "settings", label: "voiceSettings", permission: "voice:settings" },
 	{ ...store, path: "settings/import", section: "settings", label: "dataImport", permission: "data:import" },
 
@@ -298,9 +313,12 @@ const PATTERNS = SCREENS.map((screen) => ({
 }));
 
 /** `/app/<店>/guests/123` や `/app/org/members` から画面を引く。決まった道を、ID の入る道より先に当てる */
+/** 店舗にも会社にも属さない画面（個人設定・通知・ヘルプ・利用開始）。店舗の id と取り違えない */
+const PERSONAL = new Set(["me", "help", "notifications", "start"]);
+
 export function findScreen(pathname: string): Screen | null {
 	const [, app, head, ...rest] = pathname.replace(/\/+$/, "").split("/");
-	if (app !== "app" || !head) return null;
+	if (app !== "app" || !head || PERSONAL.has(head)) return null;
 	const scope = head === "org" ? "org" : "store";
 	const path = rest.join("/");
 	const matches = PATTERNS.filter(({ screen, pattern }) => screen.scope === scope && pattern.test(path));
@@ -322,6 +340,10 @@ export type Access = {
 /** 許可していない機能の画面か。直リンクで開いても «ページが見つかりません» にする */
 export const isClosedFeature = (screen: Screen, { features }: Pick<Access, "features">) =>
 	screen.feature !== undefined && !features?.includes(screen.feature);
+
+/** この端末では開けない画面か。直リンクで開いたときの判定に使う */
+export const isClosedOnDevice = (screen: Screen, { isSharedDevice, isDemo }: Access) =>
+	isSharedDevice && !screen.isOnSharedDevice && !(isDemo && screen.isOpenInDemo);
 
 export function isVisible(screen: Screen, access: Access): boolean {
 	if (access.isSharedDevice && !screen.isOnSharedDevice) return false;

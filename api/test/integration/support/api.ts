@@ -19,6 +19,8 @@ export type Reply<T = any> = {
   data: T;
   /** 失敗のときの code */
   code: string | null;
+  /** 転送（302 など）の先 */
+  location: string | null;
   body: any;
 };
 /** 1 人（または 1 台）ぶんの «API を呼ぶ人»。画面と同じ見出しを付ける */
@@ -33,6 +35,8 @@ export type TestApi = {
   get: INestApplicationContext['get'];
   db: PrismaClient;
   caller: (headers?: Record<string, string>) => Caller;
+  /** 待ち受けている URL の前半。SDK のクライアントのように、自分で通信するものへ渡す */
+  origin: string;
   close: () => Promise<void>;
 };
 
@@ -65,6 +69,7 @@ export async function startTestApi(
   return {
     get: app.get.bind(app),
     db: app.get(PrismaService).prisma,
+    origin: (await app.getUrl()).replace('[::1]', '127.0.0.1'),
     caller:
       (headers = {}) =>
       async (method, path, body) => {
@@ -77,6 +82,7 @@ export async function startTestApi(
           status: response.status,
           data: json?.success ? json.data : json,
           code: json?.errorCode ?? json?.code ?? null,
+          location: response.headers.location ?? null,
           body: json,
         };
       },

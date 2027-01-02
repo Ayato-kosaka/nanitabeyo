@@ -1,18 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import type { MessageList, MessageSettings } from '@shared/contracts/messaging';
+import type { LedgerState } from '@shared/domain/ledger/types';
 import { defaultText } from '@shared/domain/messaging';
-import { addDays } from '@shared/domain/serviceDate';
+import { addDays, toServiceTime } from '@shared/domain/serviceDate';
 import { BusinessTransaction, type Tx } from '../../src/core/business';
 import {
+  guestLinkCode,
   guestLinkToken,
   hashSecret,
-  payLinkToken,
 } from '../../src/core/business/secrets';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import {
+  MessageRefused,
   MessageSender,
   type PracticeSender,
 } from '../../src/v1/business/messaging/message-sender';
+import { GuestCallRequests } from '../../src/v1/business/messaging/guest-call-requests';
 import { RemindersService } from '../../src/v1/business/messaging/reminders.service';
 import {
   type Announce,
@@ -27,6 +30,7 @@ import {
   type TestStore,
 } from './support/store';
 
+const SLOT_MS = 15 * 60_000;
 let api: TestApi;
 let store: TestStore;
 let box: PracticeSender;
@@ -78,17 +82,24 @@ const history = async (query = '', call = store.manager.call) =>
 const kinds = async () => (await history()).map(({ kind }) => kind).reverse();
 
 describe('予約の動きを客に知らせる', () => {
-  it('確定・変更・取消が 1 通ずつ届き、リンクは DB の鍵で開ける', async () => {
+  it('確定・変更・取消が 1 通ずつ届き、URL から予約を開ける', async () => {
     const { id, code } = await book();
     await settle();
     const [mail] = mails();
     expect(mail).toMatchObject({ channel: 'email', to: guest.guestEmail });
     expect(mail.subject).toContain('テスト食堂');
     expect(mail.body).toContain(code);
-    const token = guestLinkToken('m', id);
+    const token = guestLinkCode('m', id);
+    expect(token).toMatch(/^m[0-9A-Za-z]{11}$/);
     expect(mail.body).toContain(`/m/${token}`);
+    // 短い URL と、以前に送信した長い URL の、どちらからも同じ予約が開く
+    const opened = async (key: string) =>
+      (await api.caller()('get', `/v1/booking/${key}`)).data;
+    expect(await opened(token)).toMatchObject({ code });
+    const long = guestLinkToken('m', id);
+    expect(await opened(long)).toEqual(await opened(token));
     const row = await api.db.reservations.findUniqueOrThrow({ where: { id } });
-    expect(row.manage_token_hash).toBe(hashSecret(token));
+    expect(row.manage_token_hash).toBe(hashSecret(long));
 
     await submit({
       type: 'reservation.update',
@@ -151,23 +162,37 @@ describe('予約の動きを客に知らせる', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('客の言語で届き、店が直した文を使う。メールが無ければ携帯へ', async () => {
-    const saved = await store.manager.call<MessageSettings>(
+  it('客の言語で届き、店が直した文を使う。過去に登録された、ほかの経路の文は使わない', async () => {
+    const text = { body: 'Text {日時}! {確認ページ}' };
+    const old = { kind: 'confirmed', channel: 'sms', language: 'en' };
+    await api.db.message_templates.create({
+      data: { store_id: store.storeId, ...old, ...text },
+    });
+    const refused = await store.manager.call(
       'put',
       store.path('/messages/templates/confirmed/sms/en'),
-      { body: 'See you {日時}! {確認ページ}' },
+      text,
     );
-    expect(saved.data.templates).toMatchObject([{ kind: 'confirmed' }]);
+    expect(refused.status).toBe(400);
+    const saved = await store.manager.call<MessageSettings>(
+      'put',
+      store.path('/messages/templates/confirmed/email/en'),
+      { subject: 'See you soon', body: 'See you {日時}! {確認ページ}' },
+    );
+    expect(saved.data.templates).toMatchObject([
+      { kind: 'confirmed', channel: 'email', language: 'en' },
+    ]);
     await book({
       details: {
         guestName: 'Sam',
+        guestEmail: 'sam@example.com',
         guestPhoneE164: '+819011112222',
         guestLanguage: 'en-US',
       },
     });
     await settle();
     expect(mails()).toMatchObject([
-      { channel: 'sms', to: '+819011112222', subject: null },
+      { channel: 'email', to: 'sam@example.com', subject: 'See you soon' },
     ]);
     expect(mails()[0].body).toMatch(
       /^See you \w{3}, \w{3} \d+, 18:00! https?:/,
@@ -206,12 +231,65 @@ describe('予約の動きを客に知らせる', () => {
     );
   });
 
-  it('空いた席を知らせる。固定電話だけの客は受信箱へ', async () => {
-    const [mobile, landline] = [randomUUID(), randomUUID()];
-    for (const [id, guestPhoneE164] of [
-      [mobile, '+819011113333'],
-      [landline, '+81300000000'],
-    ]) {
+  it('来店の前の通知の未達は、来店を登録すると要対応から外れ、来店の後は追加しない', async () => {
+    const notices = async (id: string) =>
+      Object.values((await store.readLedger()).inbox).filter(
+        (item) => item.kind === 'delivery_failed' && item.reservationId === id,
+      );
+    // 来店を登録できるのは当日の予約だけ。通知を送信するのは、来店の時刻より前の予約だけ。
+    // 試験を行う時刻が営業時間の外でも登録できるように、理由を添える
+    const override = '試験を行う時刻の来店';
+    const startMs = Math.ceil(Date.now() / SLOT_MS + 0.1) * SLOT_MS;
+    const today = toServiceTime(
+      new Date(startMs),
+      'Asia/Tokyo',
+      29,
+    ).serviceDate;
+    const seat = (id: string) =>
+      submit({ type: 'reservation.action', id, action: 'seat' }, today);
+    const change = (id: string) =>
+      submit(
+        {
+          type: 'reservation.update',
+          id,
+          changes: { partySize: 3 },
+          override,
+        },
+        today,
+      );
+    const send = jest.spyOn(box, 'send');
+
+    const { id } = await book({ startMs, override }, today);
+    await settle();
+    send.mockRejectedValueOnce(new MessageRefused('address_unknown'));
+    await change(id);
+    await settle();
+    expect(await notices(id)).toMatchObject([{ status: 'open' }]);
+    await seat(id);
+    expect(await notices(id)).toMatchObject([{ status: 'done' }]);
+
+    // 送信の結果を待つ間に、お客様が来店した
+    const arrived = await book({ startMs, override }, today);
+    await settle();
+    send.mockImplementationOnce(async () => {
+      await seat(arrived.id);
+      throw new MessageRefused('address_unknown');
+    });
+    await change(arrived.id);
+    await settle();
+    expect((await history())[0]).toMatchObject({
+      kind: 'changed',
+      status: 'failed',
+    });
+    expect(await notices(arrived.id)).toEqual([]);
+  });
+
+  it('空いた席を知らせる。メールアドレスの登録が無い客は受信箱へ', async () => {
+    const [withEmail, byPhone] = [randomUUID(), randomUUID()];
+    for (const [id, guestEmail] of [
+      [withEmail, 'waiting@example.com'],
+      [byPhone, undefined],
+    ] as const) {
       await submit({
         type: 'waitlist.add',
         entry: {
@@ -219,7 +297,8 @@ describe('予約の動きを客に知らせる', () => {
           kind: 'cancellation',
           partySize: 2,
           guestName: '待つ人',
-          guestPhoneE164,
+          guestPhoneE164: '+819011113333',
+          guestEmail,
           desiredFromMs: store.at(18),
           desiredToMs: store.at(20),
         },
@@ -228,14 +307,25 @@ describe('予約の動きを客に知らせる', () => {
     }
     await settle();
     expect(mails()).toHaveLength(1);
-    expect(mails()[0].body).toContain(`/m/${guestLinkToken('w', mobile)}`);
-    const inbox = Object.values((await store.readLedger()).inbox);
+    expect(mails()[0].body).toContain(`/m/${guestLinkCode('w', withEmail)}`);
+    // 連絡先を閲覧する権限が無い担当者には、アドレスの代わりに登録の有無を返す
+    const seen = await store.viewer.call<{ state: LedgerState }>(
+      'get',
+      store.path(`/snapshot?date=${DATE}`),
+    );
+    expect(seen.data.state.waitlist).toMatchObject({
+      [withEmail]: { guestEmail: null, hasEmail: true },
+      [byPhone]: { guestEmail: null, hasEmail: false },
+    });
+    const ledger = await store.readLedger();
+    expect(ledger.waitlist[withEmail]).not.toHaveProperty('hasEmail');
+    const inbox = Object.values(ledger.inbox);
     expect(inbox).toContainEqual(
       expect.objectContaining({
         kind: 'delivery_failed',
         payload: expect.objectContaining({
           reason: 'no_contact',
-          waitlistIds: [landline],
+          waitlistIds: [byPhone],
         }),
       }),
     );
@@ -290,7 +380,7 @@ describe('支払いのお願いとキャンセル料', () => {
     await ask();
     await settle();
     expect(mails()).toHaveLength(2);
-    const token = payLinkToken(paymentId);
+    const token = guestLinkCode('p', paymentId);
     const asked = mails().find(({ body }) => body.includes(`/pay/${token}`));
     expect(asked?.subject).toContain('お支払いのお手続き');
     expect(await kinds()).toEqual(['confirmed', 'payment_request']);
@@ -315,12 +405,18 @@ describe('支払いのお願いとキャンセル料', () => {
     expect(mails()).toHaveLength(2);
   });
 
-  it('連絡先が無ければ、店の人に電話を頼む', async () => {
+  it('連絡先が無ければ、店の人に電話を頼む。案件の登録に失敗した場合も、やり直して登録する', async () => {
     const { id } = await book({ details: { guestName: '名前だけ' } });
     const paymentId = await pay(id, 'requires_action');
+    await settle();
+    jest
+      .spyOn(api.get(GuestCallRequests), 'add')
+      .mockRejectedValueOnce(new Error('接続が切れた'));
     await announce((tx, notices) =>
       notices.askForCard(tx, target(id), paymentId),
     );
+    // 失敗だけの回では処理が止まる（送った件数が 0）ため、もう一度進める
+    await settle();
     await settle();
     const items = await api.db.inbox_items.findMany({
       where: { store_id: store.storeId, kind: 'delivery_failed' },
@@ -433,7 +529,7 @@ describe('文の編集と、送った記録', () => {
         { code: 'missing', placeholder: 'url' },
       ],
     });
-    const standard = defaultText('confirmed', 'email', 'ja');
+    const standard = defaultText('confirmed', 'ja');
     const changed = await put('confirmed/email/ja', {
       ...standard,
       subject: 'お待ちしています',
@@ -445,7 +541,7 @@ describe('文の編集と、送った記録', () => {
   });
 
   it('文を直せるのは店長から。自分のメールへ見本を送れる', async () => {
-    const standard = defaultText('reminder', 'email', 'ja');
+    const standard = defaultText('reminder', 'ja');
     const refused = await put('reminder/email/ja', standard, store.staff.call);
     expect(refused.status).toBe(403);
     const test = await store.manager.call(
@@ -457,7 +553,7 @@ describe('文の編集と、送った記録', () => {
         ...standard,
       },
     );
-    expect(test.data).toEqual({ to: store.manager.email });
+    expect(test.data).toEqual({ to: store.manager.email, isPractice: true });
     expect(mails()).toMatchObject([{ to: store.manager.email }]);
     expect(await history()).toEqual([]);
   });

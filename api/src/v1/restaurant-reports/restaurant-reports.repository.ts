@@ -53,8 +53,7 @@ export class RestaurantReportsRepository {
   /**
    * 報告を 1 件作る。
    *
-   * 同一ユーザー × 同一店 × 同一項目の 2 件目は `uq_restaurant_reports_reporter_target`
-   * により Prisma が P2002 を投げる。握りつぶさずそのまま投げ、Service 側で
+   * 同一ユーザー × 同一店 × 同一項目の、未処理の 2 件目は、一意制約により Prisma が P2002 を投げる。握りつぶさずそのまま投げ、Service 側で
    * 「既存の報告を返す」へ倒す（呼び出し側から見て冪等にするのは Service の責務）。
    */
   async create(
@@ -74,21 +73,25 @@ export class RestaurantReportsRepository {
     });
   }
 
-  /** 同じユーザーが同じ店の同じ項目を既に報告しているか（重複時に受付番号を返し直すために引く） */
-  async findByReporterAndTarget(
+  /**
+   * 同じユーザーが同じ店の同じ項目について送った、最も新しい報告。
+   *
+   * 【設計】一意制約の名前や列に頼らない。未処理の報告だけの一意制約と、以前からある全期間の一意制約の、
+   * どちらで重複と判定された場合も、同じ問い合わせで見つかるようにするため（#2377）。
+   */
+  async findLatest(
     reporterUserId: string,
     restaurantId: string,
     field: RestaurantReportField,
-  ): Promise<RestaurantReportRecord | null> {
-    return this.prisma.restaurant_reports.findUnique({
+  ): Promise<(RestaurantReportRecord & { resolved_at: Date | null }) | null> {
+    return this.prisma.restaurant_reports.findFirst({
       where: {
-        reporter_user_id_restaurant_id_field: {
-          reporter_user_id: reporterUserId,
-          restaurant_id: restaurantId,
-          field,
-        },
+        reporter_user_id: reporterUserId,
+        restaurant_id: restaurantId,
+        field,
       },
-      select: RESTAURANT_REPORT_SELECT,
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      select: { ...RESTAURANT_REPORT_SELECT, resolved_at: true },
     });
   }
 

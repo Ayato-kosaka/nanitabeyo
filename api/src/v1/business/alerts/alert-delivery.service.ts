@@ -1,6 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { isAlertEvent } from '@shared/domain/alerts';
 import { BusinessTransaction } from '../../../core/business';
+import type { DeliveryReport } from '../messaging/delivery/delivery-report';
+import { DeliveryResultsService } from '../messaging/delivery/delivery-results.service';
 import { MessageRefused, MessageSender } from '../messaging/message-sender';
 import { AlertComposer, type AlertPayload } from './alert-composer';
 
@@ -24,14 +26,19 @@ type Row = {
 
 /** #2194 積んである通知のメールを送る。同じ 1 通を 2 台が同時に送らない */
 @Injectable()
-export class AlertDeliveryService {
+export class AlertDeliveryService implements OnModuleInit {
   private readonly logger = new Logger(AlertDeliveryService.name);
 
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly composer: AlertComposer,
     private readonly sender: MessageSender,
+    private readonly results: DeliveryResultsService,
   ) {}
+
+  onModuleInit(): void {
+    this.results.listen((report) => this.noteResult(report));
+  }
 
   async drain(now = new Date()): Promise<{ sent: number; failed: number }> {
     const total = { sent: 0, failed: 0 };
@@ -87,6 +94,7 @@ export class AlertDeliveryService {
         fromName: 'なに食べよ',
         replyTo: null,
         ...mail,
+        isDemo: await this.isDemo(row.store_id),
       });
       await this.finish(row.id, 'sent', null);
       return 'sent';
@@ -104,6 +112,39 @@ export class AlertDeliveryService {
       await this.finish(row.id, 'failed', 'provider_down');
       return 'failed';
     }
+  }
+
+  private async isDemo(storeId: string | null): Promise<boolean> {
+    if (!storeId) return false;
+    const store = await this.transaction.db.stores.findUnique({
+      where: { id: storeId },
+      select: { is_demo: true },
+    });
+    return store?.is_demo ?? false;
+  }
+
+  /** #2267 送信サービスから届いた結果。不達のときは記録を «送信できなかった» に改め、宛先を停止する */
+  private async noteResult(report: DeliveryReport): Promise<boolean> {
+    const { db } = this.transaction;
+    const row = await db.alert_deliveries.findFirst({
+      where: { id: report.messageId, channel: report.channel },
+      select: {
+        id: true,
+        organization_id: true,
+        store_id: true,
+        recipient_id: true,
+      },
+    });
+    if (!row) return false;
+    const isSame = (row.store_id ?? row.organization_id) === report.storeId;
+    if (!isSame || !['bounced', 'failed'].includes(report.status)) return true;
+    const reason = report.reason ?? 'provider_down';
+    const { count } = await db.alert_deliveries.updateMany({
+      where: { id: row.id, status: { in: ['queued', 'sent'] } },
+      data: { status: 'failed', error_code: reason },
+    });
+    if (count === 1) await this.stopRecipient(row.recipient_id, reason);
+    return true;
   }
 
   /** 送る直前に見る。積んだ後に、宛先を外した・会社から外れた人へ送らない */

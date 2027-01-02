@@ -9,9 +9,15 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../shared/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
-import type { NotificationBooking } from '@shared/v1/res';
+import type {
+  NotificationBooking,
+  NotificationReviewComment,
+} from '@shared/v1/res';
+import { COMMENT_NOTICE } from '@shared/domain/reviewComment';
 import { toInstant } from '@shared/domain/serviceDate';
 import { PrismaNotifications } from '../../../../shared/converters/convert_notifications';
+import { STORE_NAME, storeNameOf } from '../business/stores/store-name';
+import { findNotifiedComments } from '../review-comments/comment-recipients';
 
 @Injectable()
 export class NotificationsRepository {
@@ -236,6 +242,43 @@ export class NotificationsRepository {
     ]);
   }
 
+  /** #2377 コメントと返信の通知に添える中身。鍵はコメントの ID。読む人に表示していないコメントは含まない */
+  async findCommentTargets(
+    recipientId: string,
+    commentIds: string[],
+  ): Promise<
+    Map<
+      string,
+      { mediaId: string | null; reviewComment: NotificationReviewComment }
+    >
+  > {
+    const db = this.prisma.prisma;
+    const comments = await findNotifiedComments(db, recipientId, commentIds);
+    const storeIds = comments.flatMap(({ ownerStoreId }) => ownerStoreId ?? []);
+    const stores =
+      storeIds.length === 0
+        ? []
+        : await db.stores.findMany({
+            where: { id: { in: storeIds } },
+            select: { id: true, ...STORE_NAME },
+          });
+    const names = new Map(
+      stores.map((store) => [store.id, storeNameOf(store)] as const),
+    );
+    return new Map(
+      comments.map(({ id, reviewId, mediaId, ownerStoreId }) => [
+        id,
+        {
+          mediaId,
+          reviewComment: {
+            dishReviewId: reviewId,
+            storeName: names.get(ownerStoreId ?? '') ?? null,
+          },
+        },
+      ]),
+    );
+  }
+
   /**
    * #2194 出来事 1 件につき 1 行の通知を作る。相手（actor）はいない。同じ鍵の 2 回目は、前の行の ID を返す。
    */
@@ -360,97 +403,56 @@ export class NotificationsRepository {
     recipientIds: string[],
     actorId: string,
   ): Promise<{ notificationId: string; isNew: boolean }> {
-    const { idempotency_key } = notification;
+    const { idempotency_key, target_table } = notification;
 
-    // #通知機能 【設計】既存通知を検索
-    const existing = await tx.notifications.findUnique({
-      where: { idempotency_key },
-      select: { id: true, actor_ids: true },
-    });
-
-    async function updateExistingNotification(
-      id: string,
-      currentActorIds: string[],
-      actorId: string,
-    ) {
-      // #通知機能 【設計】既存通知の場合、actor_ids を更新
-      // 1. actorId が既に存在する場合は先頭に移動
-      // 2. 存在しない場合は先頭に追加
-      // 3. 配列の長さを3に制限
-      const newActorIds = [
-        actorId,
-        ...currentActorIds.filter((id) => id !== actorId),
-      ].slice(0, 3);
-
-      // #通知機能 【設計】updated_at と thread_updated_at を更新
-      const now = new Date();
-      await tx.notifications.update({
-        where: { id },
-        data: {
-          actor_ids: newActorIds,
-          updated_at: now,
-        },
-      });
-
-      // notification_recipients の thread_updated_at を更新
-      await tx.notification_recipients.updateMany({
-        where: { notification_id: id },
-        data: {
-          thread_updated_at: now,
-        },
-      });
-    }
-
-    if (existing) {
-      await updateExistingNotification(
-        existing.id,
-        existing.actor_ids,
-        actorId,
-      );
-      return { notificationId: existing.id, isNew: false };
-    }
-
-    // #通知機能 【設計】新規通知を作成
-    let createdNotification: PrismaNotifications;
-    try {
-      createdNotification = await tx.notifications.create({
-        data: {
-          ...notification,
-          actor_ids: [actorId],
-        },
-      });
-    } catch (e: any) {
-      // #通知機能 【設計】稀にレースコンディションで重複が発生した場合は再試行せず終了
-      if (e.code === 'P2002') {
-        this.logger.warn('NotificationRaceCondition', 'upsertNotification', {
-          idempotency_key,
-          actorId,
-        });
-        // 既存通知を取得して更新
-        const retry = await tx.notifications.findUnique({
-          where: { idempotency_key },
-          select: { id: true, actor_ids: true },
-        });
-        if (retry) {
-          await updateExistingNotification(retry.id, retry.actor_ids, actorId);
-          return { notificationId: retry.id, isNew: false };
-        }
-        throw e;
-      }
-      throw e;
-    }
-
-    // recipient レコードを追加（on conflict do nothing）
-    await tx.notification_recipients.createMany({
-      data: recipientIds.map((recipientId) => ({
-        notification_id: createdNotification.id,
-        recipient_id: recipientId,
-        thread_updated_at: createdNotification.updated_at,
-      })),
+    // 同時に作られた場合は、先の処理の確定を待って 0 件になる。一意制約の違反にすると、
+    // 以後の文がすべて失敗し、集約もできない（PostgreSQL はトランザクション全体を中断する）
+    const { count } = await tx.notifications.createMany({
+      data: { ...notification, actor_ids: [actorId] },
       skipDuplicates: true,
     });
+    // 同じ通知への集約を 1 件ずつ順に行う。鍵を取らないと、同時に反応した人が actor_ids から失われる
+    const [{ id, actor_ids }] = await tx.$queryRaw<
+      { id: string; actor_ids: string[] }[]
+    >`
+      SELECT id, actor_ids FROM notifications WHERE idempotency_key = ${idempotency_key} FOR UPDATE`;
+    const now = new Date();
+    if (count > 0) {
+      await tx.notification_recipients.createMany({
+        data: recipientIds.map((recipientId) => ({
+          notification_id: id,
+          recipient_id: recipientId,
+          thread_updated_at: now,
+        })),
+        skipDuplicates: true,
+      });
+      return { notificationId: id, isNew: true };
+    }
+    // #2377 コメントの通知は、コメント 1 件につき 1 件で、集約する相手がいない。既にある通知への 2 回目は、必ず
+    // 送信し直しか再配送である。日時を更新すると、既読の通知が未読に戻る。
+    // いいねなどの通知は、再配送と、取り消した後の新しい反応を区別できないため、日時を更新する
+    if (target_table === COMMENT_NOTICE)
+      return { notificationId: id, isNew: false };
 
-    return { notificationId: createdNotification.id, isNew: true };
+    // #通知機能 【設計】既存通知の場合、actor_ids を更新
+    // 1. actorId が既に存在する場合は先頭に移動
+    // 2. 存在しない場合は先頭に追加
+    // 3. 配列の長さを3に制限
+    await tx.notifications.update({
+      where: { id },
+      data: {
+        actor_ids: [
+          actorId,
+          ...actor_ids.filter((known) => known !== actorId),
+        ].slice(0, 3),
+        updated_at: now,
+      },
+    });
+    await tx.notification_recipients.updateMany({
+      where: { notification_id: id },
+      data: { thread_updated_at: now },
+    });
+    return { notificationId: id, isNew: false };
   }
 
   /**

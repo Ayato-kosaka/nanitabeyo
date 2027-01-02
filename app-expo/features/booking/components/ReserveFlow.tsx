@@ -3,6 +3,7 @@ import {
 	bookingSteps,
 	clampParty,
 	couponsOn,
+	GUEST_EMAIL_REQUIRED,
 	USUAL_MINUTE,
 	type BookingStep,
 	type readBookingLink,
@@ -39,6 +40,7 @@ import { useNow } from "@/features/booking/hooks/useNow";
 import { deviceRegion, languageOf } from "@/features/booking/lib/contact";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem, errorCodeOf, isNotFound } from "@/features/booking/lib/problem";
+import { useNeedsEmail } from "@/features/booking/lib/useNeedsEmail";
 import { waitRange } from "@/features/booking/lib/waitRange";
 import { loadLastContact, saveLastContact } from "@/features/booking/stores/lastContact";
 import { useBookingsStore } from "@/features/booking/stores/useBookingsStore";
@@ -85,6 +87,9 @@ export function ReserveFlow({
 	const format = useBookingFormat();
 	const { locale } = useLocale();
 	const { user } = useAuth();
+	// API がメールアドレスを求めた（ログインの前に席を確保した場合など）ときは、ログインしていても必須とする
+	const [isEmailAsked, setIsEmailAsked] = useState(false);
+	const needsEmail = useNeedsEmail() || isEmailAsked;
 	const { logFrontendEvent } = useLogger();
 	const { successNotification, errorNotification } = useHaptics();
 	const { upsert, upsertWait } = useBookingsStore.getState();
@@ -159,6 +164,10 @@ export function ReserveFlow({
 		setProblem(error);
 		// 席は押さえたまま。もう一度押せば、クーポンを付けずに予約が決まる
 		if (errorCodeOf(error) === COUPON_REFUSED) setChosenCouponId(null);
+		if (errorCodeOf(error) === GUEST_EMAIL_REQUIRED) {
+			setIsEmailAsked(true);
+			focusRef.current?.onFocusFactory("email")();
+		}
 		logFrontendEvent({
 			event_name: "booking_refused",
 			error_level: "log",
@@ -236,7 +245,9 @@ export function ReserveFlow({
 
 	const agreed = hold !== null && needsAgreement(hold);
 	const errorsNow = (): ContactErrors =>
-		step === "wait" ? checkPerson(contact) : checkContact(contact, page.questions, agreed);
+		step === "wait"
+			? checkPerson(contact, needsEmail)
+			: checkContact(contact, page.questions, { needsAgreement: agreed, needsEmail });
 	// 1 度押すまでは直す所を出さない。押したあとは、打つたびに消えていく
 	const errors = isChecked ? errorsNow() : {};
 	const isReady = () => {
@@ -458,6 +469,7 @@ export function ReserveFlow({
 								hold={hold}
 								contact={contact}
 								errors={errors}
+								needsEmail={needsEmail}
 								onChange={(patch) => setContact((before) => ({ ...before, ...patch }))}
 								coupons={coupons}
 								couponId={couponId}
@@ -473,6 +485,7 @@ export function ReserveFlow({
 								onRange={setChosenRange}
 								contact={contact}
 								errors={errors}
+								needsEmail={needsEmail}
 								onChange={(patch) => setContact((before) => ({ ...before, ...patch }))}
 								focus={focus}
 							/>

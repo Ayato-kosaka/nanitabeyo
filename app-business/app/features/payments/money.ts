@@ -2,7 +2,7 @@ import { formatMoney } from "@shared/domain/paymentPolicy";
 import { formatMinute, toServiceTime } from "@shared/domain/serviceDate";
 import { useCallback, useMemo } from "react";
 import { useLocale } from "../../lib/i18n";
-import { formatDate } from "../../lib/time";
+import { formatDate, joinDateTime } from "../../lib/time";
 
 /** 10,000円 / ¥10,000。金額は最小単位の整数で持つ */
 export function useMoney(currency: string) {
@@ -17,7 +17,7 @@ export function useMoment({ timeZone, dayEndHour }: { timeZone: string; dayEndHo
 		const split = (ms: number, endHour: number) => toServiceTime(new Date(ms), timeZone, endHour);
 		const say = (ms: number, endHour: number) => {
 			const { serviceDate, minute } = split(ms, endHour);
-			return `${formatDate(serviceDate, locale)} ${formatMinute(minute)}`;
+			return joinDateTime(formatDate(serviceDate, locale), formatMinute(minute));
 		};
 		return {
 			visit: (ms: number) => say(ms, dayEndHour),

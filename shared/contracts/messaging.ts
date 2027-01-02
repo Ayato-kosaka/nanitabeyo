@@ -12,7 +12,11 @@ import {
 	type MessageLanguage,
 	type TextProblem,
 } from "../domain/messaging";
-import { idSchema, optionalTextSchema, pageInput, queryList, textSchema, type Page } from "./common";
+import { ledgerCommandSchema } from "./ledger";
+import { guestEmailSchema, idSchema, optionalTextSchema, pageInput, queryList, textSchema, type Page } from "./common";
+
+/** 電話番号の書式は、予約の登録と同じ定義を使う */
+const reservationDetails = ledgerCommandSchema.options[1].shape.changes.shape;
 
 export const templateKeyInput = z.object({
 	kind: z.enum(MESSAGE_KINDS),
@@ -35,8 +39,10 @@ export type MessageSettings = {
 	replyToEmail: string | null;
 	/** 文に入る店の名前・電話・住所。見本を本物に近づけるため */
 	store: { name: string; phone: string | null; address: string | null };
-	/** 本物を送っていない（お試しの箱に入る）。画面に «お試し» と出す */
+	/** 送信サービスの設定が無く、実際には送信しない。画面に「お試し中」と表示する */
 	isPractice: boolean;
+	/** 実際の通知と同じ形の、確認ページの見本の URL */
+	sampleUrl: string | null;
 };
 
 /** `PUT .../messages/templates/:kind/:channel/:language`。DELETE で既定の文へ戻す */
@@ -61,13 +67,26 @@ export const messageSettingsInput = z
 	.partial();
 export type MessageSettingsInput = z.output<typeof messageSettingsInput>;
 
-/** `POST .../messages/test`。自分のログインのメールへ、見本の予約で 1 通送る */
+const emailSchema = z.string().trim().toLowerCase().pipe(guestEmailSchema);
+
+/** `POST .../messages/test`。見本の予約の内容で 1 通送る。to を省くと、操作した人のログイン用のアドレスへ送る */
 export const testMessageInput = templateKeyInput.pick({ kind: true, language: true }).extend({
+	to: emailSchema.optional(),
 	subject: optionalTextSchema(200),
 	body: z.string().trim().min(1).max(4000),
 });
+export type TestMessageInput = z.output<typeof testMessageInput>;
+export type TestMessageResult = {
+	to: string;
+	/** 実際には送信していない（経路の契約が無い・開発環境で許可していない宛先） */
+	isPractice: boolean;
+};
 
-export const MESSAGE_STATUSES = ["queued", "sent", "delivered", "bounced", "failed", "skipped"] as const;
+/**
+ * queued: 送信待ち / sent: 送信済み（到達は未確認） / delivered: 到達 / bounced: 不達 /
+ * complained: 到達後、迷惑メールとして報告された / failed: 送信できなかった / skipped: 送信しなかった
+ */
+export const MESSAGE_STATUSES = ["queued", "sent", "delivered", "bounced", "complained", "failed", "skipped"] as const;
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
 /** 送れなかった・送らなかった理由 */
 export const MESSAGE_ERRORS = [
@@ -75,8 +94,12 @@ export const MESSAGE_ERRORS = [
 	"address_invalid",
 	"address_unknown",
 	"blocked_by_guest",
+	/** 圏外・電源が入っていないなど、一定の時間内に受信されなかった */
+	"unreachable",
 	"provider_down",
 	"provider_refused",
+	/** 送信サービスの応答が無く、送信されたかどうかを確認できない（二重の送信を避けるため、再度の送信をしていない） */
+	"result_unknown",
 	/** 送る前に、予約の時刻が過ぎた・取り消された */
 	"too_late",
 ] as const;
@@ -85,9 +108,10 @@ export type MessageError = (typeof MESSAGE_ERRORS)[number];
 export type MessageRecord = {
 	id: string;
 	kind: MessageKind;
-	channel: MessageChannel;
+	/** 送信はメールだけ。"sms" は、過去の送信の記録を表示するときにだけ届く */
+	channel: MessageChannel | "sms";
 	language: MessageLanguage;
-	/** «…1234» «h***@example.com» */
+	/** «h***@example.com»。過去の電話番号宛ての記録では «…1234» */
 	recipient: string | null;
 	status: MessageStatus;
 	error: MessageError | null;
@@ -96,23 +120,54 @@ export type MessageRecord = {
 	body: string | null;
 	createdMs: number;
 	sentMs: number | null;
+	/** 到達・不達・苦情の日時。送信サービスから結果が届くまでは null */
+	resultMs: number | null;
+	/** 実際には送信していない（練習用の送信） */
+	isPractice: boolean;
+	/** アプリにログインしているお客様へ、アプリ内通知でも知らせた */
+	isToldInApp: boolean;
 	reservation: { id: string; code: string; guestName: string | null; startMs: number; serviceDate: string } | null;
 };
+/** 予約の詳細と一覧に出す、通知 1 通の種類・日時・結果。送信した文は `GET .../messages` で読む */
+export type MessageSummary = Pick<
+	MessageRecord,
+	| "id"
+	| "kind"
+	| "channel"
+	| "recipient"
+	| "status"
+	| "error"
+	| "createdMs"
+	| "sentMs"
+	| "resultMs"
+	| "isPractice"
+	| "isToldInApp"
+>;
 /** `GET .../messages`。reservationId を付けると、その予約の分だけ */
 export const messageListInput = pageInput.extend({
 	reservationId: idSchema.optional(),
+	/** «未送信»（skipped）には、アプリ内通知で知らせた通知を含まない。店舗の対応が要らないため */
 	status: queryList(MESSAGE_STATUSES).optional(),
 });
 export type MessageListInput = z.output<typeof messageListInput>;
-export type MessageList = Page<MessageRecord>;
+export type MessageList = Page<MessageRecord> & {
+	/** アプリ内通知で知らせる予約か。reservationId を付けたときだけ返す。省いた値は «分からない» として扱う */
+	isAppGuest?: boolean;
+};
 
 /**
- * `POST .../messages/send`。いまの予約の内容で、もう一度送る（宛先を直したあとの送り直しもこれ）。
- * 何を送るかは予約の状態で決まる（確定・受付・取消・お断り）。kind は «前日の確認をいま送る» ときだけ付ける
+ * `POST .../messages/send`。現在の予約の内容で、もう一度送信する。
+ * 何を送るかは予約の状態で決まる（確定・受付・取消・お断り）。kind は、来店前の確認を送るときだけ付ける。
+ * contact を付けると、予約と顧客の情報の連絡先を更新してから送る（不達の宛先を修正して再送信する場合）。
  */
 export const sendMessageInput = z.object({
 	reservationId: idSchema,
 	kind: z.literal("reminder").optional(),
+	/** 修正する項目だけを送る。null は «連絡先なし» への変更 */
+	contact: z
+		.object({ email: emailSchema.nullable(), phoneE164: reservationDetails.guestPhoneE164 })
+		.partial()
+		.optional(),
 	/** 画面が作る。二度押しで 2 通送らない */
 	requestId: idSchema,
 });

@@ -2,6 +2,7 @@ import type { CouponView } from "@shared/contracts/coupons";
 import { COUPON_AUDIENCES, COUPON_BENEFITS, type CouponProblem } from "@shared/domain/coupon";
 import { formatMoney } from "@shared/domain/paymentPolicy";
 import { useRef, useState } from "react";
+import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { useLocale, useT } from "../../lib/i18n";
 import {
 	Button,
@@ -18,6 +19,7 @@ import {
 	Stepper,
 } from "../../ui";
 import { AmountInput } from "../menus/AmountInput";
+import { hasInvalidAmount, stopAtInvalidAmount } from "../menus/wholeNumber";
 import { CouponCard } from "./CouponCard";
 import { premiumOf, problemsOf, REUSE_CHOICES, toFields, type CouponDraft } from "./draft";
 import { couponMessages } from "./messages";
@@ -61,15 +63,10 @@ export function CouponSheet({
 	const isOverLimit = problems.includes("over_premium_limit");
 
 	const save = async () => {
+		if (stopAtInvalidAmount()) return;
 		setHasTried(true);
 		if (problems.length > 0) {
-			requestAnimationFrame(() => {
-				const first = document.querySelector<HTMLElement>(
-					"[role=dialog] [aria-invalid=true], [role=dialog] [data-invalid=true]",
-				);
-				first?.focus();
-				first?.scrollIntoView({ block: "center" });
-			});
+			focusFirstInvalid("[role=dialog]");
 			return;
 		}
 		if (coupon && !isDirty) return onClose();
@@ -96,7 +93,7 @@ export function CouponSheet({
 		<>
 			<Sheet
 				isOpen
-				onClose={() => (isDirty ? setIsLeaving(true) : onClose())}
+				onClose={() => (isDirty || hasInvalidAmount() ? setIsLeaving(true) : onClose())}
 				title={t(coupon ? "editTitle" : "createTitle")}
 				footer={
 					<Button variant="primary" isBusy={write.isBusy} onClick={() => void save()}>
@@ -153,6 +150,7 @@ export function CouponSheet({
 							{draft.benefitKind === "amount_off" && (
 								<Field label={t("amountOff")} isRequired error={errorOf("benefit_required")}>
 									<AmountInput
+										kind="amount"
 										unit={t("yen")}
 										className="w-44"
 										value={draft.benefitMinor}
@@ -163,6 +161,7 @@ export function CouponSheet({
 							{draft.benefitKind === "percent_off" && (
 								<Field label={t("percentOff")} isRequired error={errorOf("percent_out_of_range")}>
 									<AmountInput
+										kind="rate"
 										unit={t("percentUnit")}
 										className="w-44"
 										max={100}
@@ -185,6 +184,7 @@ export function CouponSheet({
 								{draft.minSpendMinor !== 0 && (
 									<Field label={<span className="sr-only">{t("minSpend")}</span>} error={errorOf("min_spend_invalid")}>
 										<AmountInput
+											kind="amount"
 											unit={t("yen")}
 											className="w-44"
 											value={draft.minSpendMinor}

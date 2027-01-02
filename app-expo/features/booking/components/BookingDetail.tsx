@@ -22,6 +22,7 @@ import { addToCalendar } from "@/features/booking/lib/calendar";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { openPayment } from "@/features/booking/lib/openPayment";
 import { canConfirmVisit, canSayLate, headingOf, isUpcoming, isVisited } from "@/features/booking/lib/status";
+import { useNeedsEmail } from "@/features/booking/lib/useNeedsEmail";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useLogger } from "@/hooks/useLogger";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
@@ -95,6 +96,7 @@ export function BookingDetail({
 	const format = useBookingFormat();
 	const { showSnackbar } = useSnackbar();
 	const { logFrontendEvent } = useLogger();
+	const isToldInApp = !useNeedsEmail();
 	const attached = useLoad(token, (signal) => api.coupon(token, signal));
 	const [mode, setMode] = useState<"view" | "change" | "cancel">(
 		reply === "cancel" && booking.canCancel ? "cancel" : "view",
@@ -154,7 +156,7 @@ export function BookingDetail({
 		);
 
 	const nowMs = Date.now();
-	const heading = headingOf(booking, isNew);
+	const heading = headingOf(booking, isNew, isToldInApp);
 	const isComing = isUpcoming(booking, nowMs) && booking.status !== "hold";
 	const isEnded = !isComing && booking.status !== "hold";
 	const { payment, restaurantId, storeKey, storePhone } = booking;

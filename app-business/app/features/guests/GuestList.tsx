@@ -4,14 +4,17 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
+import { useIsPhone } from "../../lib/useMediaQuery";
 import {
 	Button,
 	ChipGroup,
 	EmptyState,
 	ErrorState,
+	FilterBar,
 	IconButton,
 	Menu,
 	Page,
+	Panel,
 	SearchField,
 	Select,
 	SkeletonRows,
@@ -33,6 +36,8 @@ const COUNT_LIMIT = 1000;
 export function GuestListView() {
 	const t = useT(guestMessages);
 	const filterName = useT(filterMessages);
+	const filters = (["all", ...GUEST_FILTERS] as const).map((value) => ({ value, label: filterName(value) }));
+	const isPhone = useIsPhone();
 	const sortName = useT(sortMessages);
 	const { store, can, isDemo } = useStore();
 	const navigate = useNavigate();
@@ -72,6 +77,11 @@ export function GuestListView() {
 	const first = list.data?.pages[0];
 	const isFiltered = q !== "" || filter !== null || tag !== null;
 	const total = first?.total ?? 0;
+	const moreButton = (
+		<Button className="mx-auto" isBusy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
+			{t("more")}
+		</Button>
+	);
 	return (
 		<Page
 			title={t("title")}
@@ -107,45 +117,60 @@ export function GuestListView() {
 					)}
 				</>
 			}>
-			<div className="flex flex-col gap-4">
-				<SearchField label={t("search")} value={text} onChange={setText} className="max-w-[560px]" />
-				<div className="-mx-gutter overflow-x-auto px-gutter">
+			<div className="flex flex-col gap-3">
+				<FilterBar className="px-3 py-2">
+					<SearchField label={t("search")} value={text} onChange={setText} className="min-w-[min(100%,20rem)] flex-1" />
+					{/* 9 件の選択肢を並べると、スマートフォンでは 4 段になり、顧客の一覧が画面の外へ下がる */}
+					{isPhone && (
+						<Select
+							className="w-full"
+							look="filter"
+							aria-label={t("filter")}
+							value={filter ?? "all"}
+							onChange={(next) => change({ filter: next === "all" ? null : next })}
+							options={filters.map(({ value, label }) => ({
+								value,
+								label: value === "all" ? t("filterAll", { label }) : label,
+							}))}
+						/>
+					)}
+					{!isComparing && (
+						<div className="flex gap-2 max-md:w-full max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1">
+							{first && first.tags.length > 0 && (
+								<Select
+									look="filter"
+									aria-label={t("tag")}
+									value={tag ?? ""}
+									onChange={(next) => change({ tag: next || null })}
+									options={[
+										{ value: "", label: t("allTags") },
+										...first.tags.map((value) => ({ value, label: value })),
+									]}
+								/>
+							)}
+							<Select
+								look="filter"
+								aria-label={t("sort")}
+								value={sort}
+								onChange={(next) => change({ sort: next === "last_visit" ? null : next })}
+								options={GUEST_SORTS.map((value) => ({ value, label: sortName(value) }))}
+							/>
+						</div>
+					)}
+				</FilterBar>
+				{!isPhone && (
 					<ChipGroup<GuestFilter | "all">
 						label={t("filter")}
-						className="max-md:flex-nowrap!"
+						look="filter"
 						value={filter ?? "all"}
 						onChange={(next) => change({ filter: next === "all" ? null : next })}
-						options={(["all", ...GUEST_FILTERS] as const).map((value) => ({ value, label: filterName(value) }))}
+						options={filters}
 					/>
-				</div>
+				)}
 				{isComparing ? (
 					<DuplicateGroups />
 				) : (
 					<>
-						<div className="flex flex-wrap items-center justify-between gap-3">
-							<p aria-live="polite" className="text-body text-ink-3">
-								{first && t(total >= COUNT_LIMIT ? "totalOver" : "total", { n: total.toLocaleString() })}
-							</p>
-							<div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
-								{first && first.tags.length > 0 && (
-									<Select
-										aria-label={t("tag")}
-										value={tag ?? ""}
-										onChange={(next) => change({ tag: next || null })}
-										options={[
-											{ value: "", label: t("allTags") },
-											...first.tags.map((value) => ({ value, label: value })),
-										]}
-									/>
-								)}
-								<Select
-									aria-label={t("sort")}
-									value={sort}
-									onChange={(next) => change({ sort: next === "last_visit" ? null : next })}
-									options={GUEST_SORTS.map((value) => ({ value, label: sortName(value) }))}
-								/>
-							</div>
-						</div>
 						{list.isPending ? (
 							<SkeletonRows />
 						) : !list.data ? (
@@ -169,7 +194,15 @@ export function GuestListView() {
 								<EmptyState title={t("empty")} body={t("emptyBody")} />
 							)
 						) : (
-							<div className={list.isPlaceholderData ? "opacity-60" : undefined}>
+							<Panel
+								title={filter ? filterName(filter) : t("title")}
+								description={
+									<span aria-live="polite">
+										{t(total >= COUNT_LIMIT ? "totalOver" : "total", { n: total.toLocaleString() })}
+									</span>
+								}
+								className={list.isPlaceholderData ? "opacity-60" : undefined}
+								footer={list.hasNextPage && moreButton}>
 								<Table<GuestCard>
 									caption={t("title")}
 									rows={guests}
@@ -184,11 +217,17 @@ export function GuestListView() {
 									}
 									onRowClick={(guest) => void navigate(`/app/${store.id}/guests/${guest.id}`)}
 									columns={[
-										{ key: "name", header: t("name"), isTitle: true, cell: (guest) => <NameCell guest={guest} /> },
+										{
+											key: "name",
+											header: t("name"),
+											isTitle: true,
+											width: "31%",
+											cell: (guest) => <NameCell guest={guest} />,
+										},
 										{
 											key: "phone",
 											header: t("phone"),
-											width: "96px",
+											width: "15%",
 											cell: (guest) =>
 												guest.phoneLast4 ? (
 													t("phoneLast4", { digits: guest.phoneLast4 })
@@ -200,13 +239,13 @@ export function GuestListView() {
 											key: "visits",
 											header: t("visits"),
 											align: "right",
-											width: "88px",
+											width: "11%",
 											cell: (guest) => t("visitCount", { n: guest.visitCount }),
 										},
 										{
 											key: "last",
 											header: t("lastVisit"),
-											width: "168px",
+											width: "19%",
 											cell: (guest) =>
 												guest.lastVisitMs === null ? <Muted>{t("never")}</Muted> : ofMs(guest.lastVisitMs, true),
 										},
@@ -219,14 +258,7 @@ export function GuestListView() {
 										},
 									]}
 								/>
-								{list.hasNextPage && (
-									<div className="flex justify-center pt-4">
-										<Button isBusy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-											{t("more")}
-										</Button>
-									</div>
-								)}
-							</div>
+							</Panel>
 						)}
 					</>
 				)}

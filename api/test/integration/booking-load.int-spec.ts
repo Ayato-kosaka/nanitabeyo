@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { cpus, loadavg } from 'node:os';
 import type { GuestSlots } from '@shared/contracts/guestBooking';
 import type { MutationsResult, Snapshot } from '@shared/contracts/ledger';
-import type { ReservationList } from '@shared/contracts/booking';
+import type {
+  ReservationList,
+  StoreAvailability,
+} from '@shared/contracts/booking';
 import { addDays } from '@shared/domain/serviceDate';
 import { LedgerRepository } from '../../src/core/ledger';
 import { startTestApi, type Caller, type TestApi } from './support/api';
@@ -34,6 +37,7 @@ const book = (store: TestStore, extra: object = {}, caller = newGuest()) =>
     partySize: 2,
     name: '佐藤 一郎',
     phoneE164: `+8170${String(++phone).padStart(8, '0')}`,
+    email: `guest${phone}@example.com`,
     ...extra,
   });
 /** 同じ卓の時間が重なっている組の数。DB の制約を外した目で数え直す */
@@ -305,5 +309,27 @@ describe('1 日 300 件・100 卓の店', () => {
       ),
     );
     expect(slow).toEqual([]);
+  });
+
+  it('店舗の画面の空席は、配席の確定の前も後も、95% が 300 ミリ秒以内（#2298・#2302）', async () => {
+    const slotsFor = async (partySize: number) => {
+      const { status, data } = await store.staff.call<StoreAvailability>(
+        'get',
+        store.path(`/availability?date=${DATE}&partySize=${partySize}`),
+      );
+      expect(status).toBe(200);
+      return data.slots;
+    };
+    const work = (index: number) => slotsFor([2, 3, 4, 6][index % 4]);
+    const before = await measure('店の空き（確定前）', 20, work);
+    const frozen = await store.manager.call<MutationsResult>(
+      'post',
+      store.path('/mutations'),
+      store.mutation({ type: 'day.freeze' }),
+    );
+    expect(frozen.data.results[0].code).toBe('ok');
+    // 確定の後は、満席の時刻ごとに、席の移動の案も探す
+    const after = await measure('店の空き（確定後）', 20, work);
+    expect(Math.max(before, after)).toBeLessThan(roomFor(300));
   });
 });

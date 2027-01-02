@@ -15,13 +15,19 @@
 | 列 | Issue へ | 理由 |
 | --- | --- | --- |
 | `id` | ✅ | オーナーが DB を引くための鍵。これが無いと処理できない |
-| `field` | ✅ | 選択式（`name` / `closed` / `opening_hours`）で、自由入力ではない |
-| `restaurant_id` | ✅ | 自社 DB の UUID。店の画面を開くリンクに使う |
+| `field` | ✅ | 選択式（`FIELD_LABELS`）で、自由入力ではない |
+| `restaurant_id` | ✅ 契約していない店だけ | 自社 DB の UUID。店の画面を開くリンクに使う |
 | `created_at` | ✅ | いつの報告か |
 | **`proposed_value`** | ❌ | **ユーザーの自由入力。第三者の個人情報を含みうる** |
 | **`reporter_user_id`** | ❌ | **報告者の識別子。誰が報告したかを public に出さない** |
 
 値はオーナーが DB で見る（migration のコメントと同じ規則）。
+
+## 契約している店舗への報告（#2377）
+
+先に店舗へ知らせるため、**運営の対応が必要になるまで起票しない**（条件は `PENDING_SQL`）。
+契約している店舗への指摘は公開の場所に出さないため、起票するときも、どの店舗かが分かる情報を書かない。
+運営は、店舗管理画面の運営用の画面（掲載内容 → 店舗情報の報告）で内容を確認して決める。
 
 ⚠️ **この workflow のログも public である。** DB のエラーは «Failing row contains (…)» の形で
 行の中身を丸ごと含みうるので、そのまま出さない（`describe_db_error`）。
@@ -89,17 +95,48 @@ def marker(report_id: str) -> str:
 # ⚠️ **`proposed_value` と `reporter_user_id` を SELECT しない。**
 # 取ってこなければ、うっかり本文へ差し込むことが構造的にできない
 # （«書かない» を気をつけで守らない）。
-# #2197 【設計】本人確認の済んだ店舗へ渡した報告（`store_id` あり）は、公開の Issue にしない。
-# 契約している店舗への指摘を公開の場所に出さない、というオーナーの決定（2026-12-24）による。
-# 列を足す前の DB でも動くよう、列名ではなく行の JSON から読む。
+#
+# #2377 運営の対応が必要になった報告だけを選ぶ。担当の店舗が無い / 店舗が認めた店名・閉店の承認 / 店舗が
+# «誤りではない» と回答してから 90 日以内の、同じ項目の報告 / 解約した店舗 / 7 日間回答が無い。
+# 契約の前に届き、店舗がまだ受け取っていない報告も、担当の店舗が無い。その場合も `is_contracted` は真にする
+# （店舗を特定できる情報を載せないため）。
+# 運営の画面の一覧（api の operator-reports.ts）と同じ条件にする。2 つの結果が同じであることは、api の結合試験
+# （store-reports.int-spec.ts）が、この SQL をそのまま流して確かめる。
 PENDING_SQL = """
-  SELECT id::text, restaurant_id::text, field, created_at
+  SELECT report.id::text, report.restaurant_id::text, report.field, report.created_at,
+    report.store_id IS NOT NULL OR EXISTS (
+      SELECT 1 FROM business.stores operator WHERE operator.restaurant_id = report.restaurant_id
+        AND operator.verification_status = 'verified' AND operator.status <> 'closed') AS is_contracted
+  FROM restaurant_reports report
+  WHERE report.status = 'pending'
+    AND report.github_issue_number IS NULL
+    AND (
+      report.store_id IS NULL
+      OR report.store_answer = 'accepted'
+      OR EXISTS (SELECT 1 FROM restaurant_reports before
+        WHERE before.restaurant_id = report.restaurant_id AND before.field = report.field AND before.id <> report.id
+          AND before.store_answer = 'disputed' AND before.store_answered_at <= report.created_at
+          AND before.store_answered_at > report.created_at - interval '90 days')
+      OR EXISTS (SELECT 1 FROM business.stores asked WHERE asked.id = report.store_id AND asked.status = 'closed')
+      OR report.created_at < now() - interval '7 days')
+  ORDER BY report.created_at, report.id
+  LIMIT %(limit)s
+"""
+
+# 店舗向けの表が無い DB。契約している店舗が無いため、未処理の報告をすべて起票する
+PENDING_WITHOUT_STORES_SQL = """
+  SELECT id::text, restaurant_id::text, field, created_at, false AS is_contracted
   FROM restaurant_reports
   WHERE status = 'pending'
     AND github_issue_number IS NULL
-    AND to_jsonb(restaurant_reports) ->> 'store_id' IS NULL
   ORDER BY created_at, id
   LIMIT %(limit)s
+"""
+
+HAS_STORES_SQL = """
+  SELECT to_regclass('business.stores') IS NOT NULL
+    AND EXISTS (SELECT 1 FROM pg_attribute
+      WHERE attrelid = 'restaurant_reports'::regclass AND attname = 'store_id' AND NOT attisdropped)
 """
 
 UPDATE_ISSUE_NUMBER_SQL = """
@@ -113,6 +150,8 @@ FIELD_LABELS = {
     "name": "店名",
     "closed": "閉店した",
     "opening_hours": "営業時間",
+    "menu": "メニュー",
+    "course": "コース",
 }
 
 
@@ -125,7 +164,8 @@ def describe_db_error(error: Exception) -> str:
 
 def issue_title(report: dict, *, prefix: str = "") -> str:
     label = FIELD_LABELS.get(report["field"], report["field"])
-    return f"{prefix}[店舗情報の報告] {label} — {report['restaurant_id']}"
+    where = "契約店舗" if report["is_contracted"] else report["restaurant_id"]
+    return f"{prefix}[店舗情報の報告] {label} — {where}"
 
 
 def issue_body(report: dict, *, web_base_url: str, schema: str) -> str:
@@ -135,6 +175,8 @@ def issue_body(report: dict, *, web_base_url: str, schema: str) -> str:
     （`PENDING_SQL` が取ってこない）ので、ここへ書こうとすると KeyError で落ちる。
     """
     label = FIELD_LABELS.get(report["field"], report["field"])
+    if report["is_contracted"]:
+        return contracted_issue_body(report, label)
     store_url = urllib.parse.urljoin(web_base_url, f"/ja-JP/restaurant/{report['restaurant_id']}")
     return "\n".join(
         [
@@ -160,6 +202,26 @@ def issue_body(report: dict, *, web_base_url: str, schema: str) -> str:
             "",
             "この Issue に «反映» か «却下» をコメントしてください（1 Issue = 1 報告なので番号の指定は要りません）。",
             "報告しただけでは店の情報は変わりません。",
+            "",
+            marker(report["id"]),
+        ]
+    )
+
+
+def contracted_issue_body(report: dict, label: str) -> str:
+    """契約している店舗への報告の本文。⚠️ どの店舗かが分かる情報（`restaurant_id`・リンク）を書かない。"""
+    return "\n".join(
+        [
+            f"@Ayato-kosaka 契約店舗への店舗情報の報告に、運営の対応が必要です（**{label}**）。",
+            "",
+            "| | |",
+            "| --- | --- |",
+            f"| 報告 ID | `{report['id']}` |",
+            f"| 項目 | {label}（`{report['field']}`） |",
+            f"| 受付 | {report['created_at']} |",
+            "",
+            "運営用の画面の「掲載内容」→「店舗情報の報告」で、店舗の回答を確認して決めてください。",
+            "このリポジトリは public のため、店舗と、報告の内容は、ここに載せていません。",
             "",
             marker(report["id"]),
         ]
@@ -293,11 +355,19 @@ def file_reports(args: argparse.Namespace, connection, token: str) -> int:
                 # `default_transaction_read_only` は «次の» トランザクションからしか効かないので使わない
                 cur.execute("SET TRANSACTION READ ONLY")
             cur.execute(f'SET search_path TO "{args.schema}", extensions')
-            cur.execute(PENDING_SQL, {"limit": args.limit})
+            cur.execute(HAS_STORES_SQL)
+            has_stores = cur.fetchone()[0]
+            cur.execute(PENDING_SQL if has_stores else PENDING_WITHOUT_STORES_SQL, {"limit": args.limit})
             rows = cur.fetchall()
 
             reports = [
-                {"id": r[0], "restaurant_id": r[1], "field": r[2], "created_at": r[3].isoformat()}
+                {
+                    "id": r[0],
+                    "restaurant_id": r[1],
+                    "field": r[2],
+                    "created_at": r[3].isoformat(),
+                    "is_contracted": r[4],
+                }
                 for r in rows
             ]
             LOGGER.info("未起票の報告: %s 件（%s / schema=%s / limit=%s）", len(reports), args.target, args.schema, args.limit)

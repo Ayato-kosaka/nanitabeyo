@@ -6,7 +6,7 @@ import {
 	type StoreCopyPreview,
 } from "@shared/contracts/company";
 import { useT } from "../../lib/i18n";
-import { Badge, Button, Checkbox, Field, FormStack, Notice, Select, Sheet, showToast } from "../../ui";
+import { Badge, Button, Checkbox, Field, FormStack, List, Notice, Select, Sheet, showToast } from "../../ui";
 import { orgPath, useSend } from "./api";
 import { companyMessages, copyPartMessages } from "./companyMessages";
 
@@ -151,13 +151,14 @@ function Preview({
 			{(isAdding("courses") || isAdding("menus")) && (
 				<Notice>
 					<p>{t("copyCoursesNote")}</p>
+					{isAdding("courses") && <p>{t("copyCourseLimitsNote")}</p>}
 					{isAdding("menus") && <p>{t("copyAllergyNote")}</p>}
 				</Notice>
 			)}
 			{parts.map((part) => (
 				<section key={part} className="flex flex-col gap-1">
 					<h3 className="text-body font-bold">{partName(part)}</h3>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{changes
 							.filter((row) => row.part === part && row.kind !== "same")
 							.map((row, index) => (
@@ -182,7 +183,7 @@ function Preview({
 									)}
 								</li>
 							))}
-					</ul>
+					</List>
 				</section>
 			))}
 		</div>

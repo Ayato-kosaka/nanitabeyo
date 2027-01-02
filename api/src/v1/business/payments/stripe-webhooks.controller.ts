@@ -13,6 +13,7 @@ import {
   BusinessContextService,
   notFound,
 } from '../../../core/business';
+import { AcceptsUnstorableText } from '../../../core/interceptors/storable-text.interceptor';
 import {
   type WebhookEndpoint,
   WebhookSignatureError,
@@ -28,6 +29,9 @@ const ENDPOINTS: readonly string[] = [
 
 /** #2197 決済会社の通知。鍵の代わりに、届いたままの本文の署名で相手を確かめる */
 @Controller('v1/webhooks/stripe')
+@AcceptsUnstorableText(
+  '署名で差出人を確かめた知らせ。断ると、相手が同じ知らせを送り続ける',
+)
 export class StripeWebhooksController {
   constructor(
     private readonly events: ProviderEvents,

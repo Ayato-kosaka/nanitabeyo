@@ -127,6 +127,8 @@ export type AvailabilityDay = {
 	privateHires?: readonly Range[];
 	/** そのコースがその日にもう出ている数。dailyLimit の判定に要る */
 	courseSoldCount?: number;
+	/** 空席が無いときに、スタッフの確認を条件とする席の移動の案を探す（#2302）。省くと案を出さない */
+	proposeMoves?: (request: SeatingRequest) => MoveProposal | null;
 };
 
 export type RejectReason =
@@ -156,6 +158,22 @@ export type ShortStay = {
 	moves: readonly SeatingMove[];
 };
 
+/** 配席の確定後に、スタッフが確認すれば移せる予約（#2302） */
+export type ProposedMove = {
+	reservationId: string;
+	/** 移す予約の時刻と人数。画面の表示と、確認した後に予約が変わっていないかの照合に使う */
+	startMs: number;
+	partySize: number;
+	from: readonly string[];
+	to: readonly string[];
+};
+/** この移動を確認すれば受けられる、という案。判定の時点では、どの予約も移していない */
+export type MoveProposal = {
+	/** 受ける予約の卓 */
+	tableIds: readonly string[];
+	moves: readonly ProposedMove[];
+};
+
 export type StartJudgement = {
 	minute: number;
 	startMs: number;
@@ -170,6 +188,8 @@ export type StartJudgement = {
 	tableIds: readonly string[];
 	moves: readonly SeatingMove[];
 	shortStay: ShortStay | null;
+	/** 満席（reason が full）でも、席の移動を確認すれば受けられるとき。画面は「席の移動が必要」と表示する */
+	moveProposal: MoveProposal | null;
 	/** 誰も動かさずに使える卓の数。«残りわずか» の表示用 */
 	remainingTables: number;
 };
@@ -275,37 +295,71 @@ const holidayOf = (rules: AvailabilityRules, day: AvailabilityDay) => ({
 	rule: rules.holidayRule,
 });
 
-const courseCoversPeriod = (course: AvailabilityCourse | null, periodId: string | null) =>
+export const courseCoversPeriod = (course: AvailabilityCourse | null, periodId: string | null) =>
 	!course || course.servicePeriodIds.length === 0 || (periodId !== null && course.servicePeriodIds.includes(periodId));
 
-/** その日のコースを受けられない理由。受けられるなら null */
-export function rejectCourse(
-	rules: AvailabilityRules,
-	query: AvailabilityQuery,
-	day: AvailabilityDay,
-): RejectReason | null {
-	const course = query.course;
+/** コースを選べない理由。お客様に、どの条件に合わないかを示す */
+export type CourseProblem =
+	| { kind: "min_party"; minParty: number }
+	| { kind: "max_party"; maxParty: number }
+	| { kind: "weekday"; daysOfWeek: readonly number[] }
+	/** 提供の期間（日付）の前・後 */
+	| { kind: "not_started"; from: string }
+	| { kind: "ended"; until: string }
+	/** 選んだ席の種類では提供しない */
+	| { kind: "seat_type" }
+	/** 選んだ時刻では提供しない（ランチだけのコースなど） */
+	| { kind: "service_period" }
+	/** 受付の締切を過ぎた */
+	| { kind: "cutoff"; untilMs: number }
+	/** 1 日の上限に達した */
+	| { kind: "sold_out" };
+
+/** コースの判定に使う条件。空席は見ない */
+export type CourseQuery = Pick<
+	AvailabilityQuery,
+	"serviceDate" | "partySize" | "seatTypeId" | "nowMs" | "course" | "courseQuantity"
+>;
+export type CourseDay = Pick<AvailabilityDay, "isHoliday" | "courseSoldCount">;
+
+/** その日にコースを選べない理由。選べるなら null。予約の可否の判定（rejectCourse）と、一覧に示す理由は、必ずここで決める */
+export function courseProblemOn(
+	rules: Pick<AvailabilityRules, "timeZone" | "holidayRule">,
+	query: CourseQuery,
+	day: CourseDay,
+): CourseProblem | null {
+	const { course, partySize, serviceDate, seatTypeId } = query;
 	if (!course) return null;
-	const weekday = effectiveWeekday(query.serviceDate, day.isHoliday, rules.holidayRule);
-	if (
-		(course.availableFrom !== null && query.serviceDate < course.availableFrom) ||
-		(course.availableUntil !== null && query.serviceDate > course.availableUntil) ||
-		query.partySize < course.minParty ||
-		query.partySize > course.maxParty ||
-		(course.daysOfWeek && course.daysOfWeek.length > 0 && !course.daysOfWeek.includes(weekday)) ||
-		(course.seatTypeIds.length > 0 && query.seatTypeId !== null && !course.seatTypeIds.includes(query.seatTypeId))
-	) {
-		return "course_unavailable";
-	}
+	const { minParty, maxParty, daysOfWeek = [], availableFrom: from, availableUntil: until, seatTypeIds } = course;
+	if (partySize < minParty) return { kind: "min_party", minParty };
+	if (partySize > maxParty) return { kind: "max_party", maxParty };
+	const weekday = effectiveWeekday(serviceDate, day.isHoliday, rules.holidayRule);
+	if (daysOfWeek.length > 0 && !daysOfWeek.includes(weekday)) return { kind: "weekday", daysOfWeek };
+	if (from !== null && serviceDate < from) return { kind: "not_started", from };
+	if (until !== null && serviceDate > until) return { kind: "ended", until };
+	if (seatTypeIds.length > 0 && seatTypeId !== null && !seatTypeIds.includes(seatTypeId)) return { kind: "seat_type" };
 	if (course.cutoffDays !== null && course.cutoffDays !== undefined) {
-		const day0 = addDays(query.serviceDate, -course.cutoffDays);
-		if (query.nowMs > toInstant(day0, course.cutoffMinute ?? 1440, rules.timeZone).getTime()) return "course_cutoff";
+		const day0 = addDays(serviceDate, -course.cutoffDays);
+		const untilMs = toInstant(day0, course.cutoffMinute ?? 1440, rules.timeZone).getTime();
+		if (query.nowMs > untilMs) return { kind: "cutoff", untilMs };
 	}
 	if (course.dailyLimit !== null && course.dailyLimit !== undefined) {
 		if (day.courseSoldCount === undefined) throw new Error("COURSE_SOLD_COUNT_REQUIRED");
-		if (day.courseSoldCount + (query.courseQuantity ?? query.partySize) > course.dailyLimit) return "course_sold_out";
+		if (day.courseSoldCount + (query.courseQuantity ?? partySize) > course.dailyLimit) return { kind: "sold_out" };
 	}
 	return null;
+}
+
+/** その日のコースを受けられない理由。受けられるなら null */
+export function rejectCourse(
+	rules: Pick<AvailabilityRules, "timeZone" | "holidayRule">,
+	query: CourseQuery,
+	day: CourseDay,
+): RejectReason | null {
+	const problem = courseProblemOn(rules, query, day);
+	if (!problem) return null;
+	if (problem.kind === "cutoff") return "course_cutoff";
+	return problem.kind === "sold_out" ? "course_sold_out" : "course_unavailable";
 }
 
 /** 時刻に関係なく、その日・その人数・そのコースを受けられない理由（店の人には営業日かどうかだけ） */
@@ -389,7 +443,7 @@ function judge(ctx: JudgeContext, minute: number, servicePeriodId: string | null
 	const duration = query.durationMinutes ?? resolveDurationMinutes(rules, query.partySize, servicePeriodId, course);
 	const startMs = toInstant(query.serviceDate, minute, rules.timeZone).getTime();
 	const endMs = startMs + duration * 60_000;
-	const base = { minute, startMs, endMs, servicePeriodId, shortStay: null, remainingTables: 0 };
+	const base = { minute, startMs, endMs, servicePeriodId, shortStay: null, moveProposal: null, remainingTables: 0 };
 	const reject = (reason: RejectReason, canOverride = false, extra: Partial<StartJudgement> = {}): StartJudgement => ({
 		...base,
 		isAvailable: false,
@@ -448,7 +502,10 @@ function judge(ctx: JudgeContext, minute: number, servicePeriodId: string | null
 		}
 		if (placement.reason === "no_table_for_party") return reject("no_table_for_party");
 		// 調べ切れなかったときは «満席» として扱う（入ると言って断るより安全な側）
-		return reject("full", false, { shortStay: findShortStay() });
+		return reject("full", false, {
+			shortStay: findShortStay(),
+			moveProposal: (request && day.proposeMoves?.(request)) ?? null,
+		});
 	}
 	const placed = {
 		tableIds: placement.tableIds,
@@ -549,7 +606,7 @@ export function judgeStart(
 		isAvailable: false,
 		reason,
 		canOverride: isStaff,
-		...(isStaff ? {} : { tableIds: [], moves: [], shortStay: null, remainingTables: 0 }),
+		...(isStaff ? {} : { tableIds: [], moves: [], shortStay: null, moveProposal: null, remainingTables: 0 }),
 	});
 
 	const isClosedNow = day.overrides.some((o) => o.kind === "closed" && inWindow(o, minute));

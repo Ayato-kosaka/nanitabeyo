@@ -7,7 +7,7 @@
  * - 客ともう約束している予約（提携サイト・切れている間の電話）は断らない。入らなければ «未配置» で残し、
  *   受信箱で人に渡す。黙って消えるのがいちばん困るため。
  */
-import type { BookingChannel, RejectReason } from "../availability";
+import type { BookingChannel, MoveProposal, ProposedMove, RejectReason } from "../availability";
 import { DEFAULT_SEATING_LIMITS, type SeatingMove } from "../seating";
 import type { CourseOrder, OnConflict } from "./commands";
 import { AUTO_ASSIGN_ACTOR, type Draft } from "./draft";
@@ -19,12 +19,13 @@ import {
 	isReleasable,
 	judgePlacement,
 	occupiedRange,
+	proposedMovesOf,
 	seatNeedOf,
 	tablesForCourses,
 	tableIdsOf,
 	type LedgerJudgement,
 } from "./select";
-import type { LedgerState } from "./types";
+import type { LedgerActor, LedgerState } from "./types";
 
 const MINUTE = 60_000;
 
@@ -42,6 +43,11 @@ export type PlaceRequest = {
 	keepsStart?: boolean;
 	ignoresLead?: boolean;
 	acceptsShortStay?: boolean;
+	/** 配席の確定後に、席の移動の確認を求めてよい操作か（予約の登録だけ。#2302） */
+	asksToMove?: boolean;
+	confirmedMoves?: MoveProposal | null;
+	/** この操作で着席中になる、または着席中の組 */
+	isSeated?: boolean;
 	/** この卓のままで足りるなら、席を動かさない（時刻や人数の変更） */
 	preferTableIds?: readonly string[];
 };
@@ -59,7 +65,12 @@ export type Placement = {
 /** 提携サイトの予約は、受けたあとは店の人が入れたのと同じ（店のネット受付の規則で断らない） */
 const ruleChannel = (draft: Draft): BookingChannel => (draft.isBinding ? "staff" : draft.ctx.channel);
 
-function judge(draft: Draft, request: PlaceRequest, isTableChosen: boolean): LedgerJudgement {
+function judge(
+	draft: Draft,
+	request: PlaceRequest,
+	isTableChosen: boolean,
+	confirmedMoves?: MoveProposal,
+): LedgerJudgement {
 	return judgePlacement(draft.state, request.startMs, {
 		nowMs: draft.ctx.nowMs,
 		channel: ruleChannel(draft),
@@ -73,6 +84,8 @@ function judge(draft: Draft, request: PlaceRequest, isTableChosen: boolean): Led
 		ignoresLead: request.ignoresLead,
 		keepsStart: request.keepsStart,
 		isTableChosen,
+		proposesMoves: request.asksToMove && !draft.isBinding && !draft.ctx.isOffline,
+		confirmedMoves,
 	});
 }
 
@@ -99,10 +112,14 @@ export function placeAuto(draft: Draft, request: PlaceRequest): Placement {
 	if (request.acceptsShortStay && judged.shortStay) {
 		judged = judge(draft, { ...request, durationMinutes: judged.shortStay.durationMinutes }, false);
 	}
+	// 後から届いた操作では、確認があっても席を移さない。受けた予約は «未配置» で残し、受信箱で知らせる
+	const confirmed = draft.isBinding ? null : request.confirmedMoves;
+	if (confirmed) judged = judgeConfirmed(draft, request, judged, confirmed);
 	const base = { endMs: judged.endMs, servicePeriodId: judged.servicePeriodId, allowOverlap: false };
 	if (judged.reason) {
 		const details = detailsOf(request, judged);
 		const passes = canPass(draft, request);
+		if (judged.moveProposal) reject("moves_unconfirmed", { ...details, moveProposal: judged.moveProposal });
 		if (!judged.canOverride || !passes) {
 			if (draft.isBinding) {
 				return { ...base, tableIds: [], unplaced: judged.reason, shortStay: details.shortStay };
@@ -114,8 +131,49 @@ export function placeAuto(draft: Draft, request: PlaceRequest): Placement {
 			return { ...base, tableIds: judged.tableIds, allowOverlap: true, unplaced: null };
 		}
 	}
-	applyMoves(draft, judged.moves, judged.virtualIds);
+	applyMoves(draft, judged.moves, judged.virtualIds, confirmed ? draft.ctx.actor : AUTO_ASSIGN_ACTOR);
 	return { ...base, tableIds: judged.tableIds, unplaced: null };
+}
+
+/**
+ * #2302 スタッフが確認した席の移動で受けられるかを、いまの台帳で確かめる。
+ *
+ * 【設計】案を作り直して見比べるのではなく、«確認した移動だけ» を許した配席で同じ結果になるかを見る。
+ * 作り直した案と比べると、関係のない卓の予約が変わっただけでも案が変わり、確認のやり直しを何度も求める。
+ * 移さずに受けられるようになっていた場合も、確認した内容とは違うので登録しない
+ */
+function judgeConfirmed(
+	draft: Draft,
+	request: PlaceRequest,
+	judged: LedgerJudgement,
+	confirmed: MoveProposal,
+): LedgerJudgement {
+	const isOpen = judged.reason === null || judged.tableIds.length > 0;
+	// 貸切・休業など、席を移しても変わらない理由
+	if (!isOpen && judged.reason !== "full") return judged;
+	const details = detailsOf(request, judged);
+	if (!isOpen && (draft.ctx.isOffline || draft.ctx.isStoreOffline)) reject("moves_offline", details);
+	if (!isOpen && confirmed.moves.every((move) => isUnchanged(draft.state, move))) {
+		const moved = judge(draft, request, false, confirmed);
+		const moves = proposedMovesOf(draft.state, moved.moves, moved.virtualIds);
+		if (isSameTables(moved.tableIds, confirmed.tableIds) && isSameMoves(moves, confirmed.moves)) return moved;
+	}
+	return reject("moves_changed", { ...details, moveProposal: judged.moveProposal, isOpen });
+}
+
+const isSameTables = (a: readonly string[], b: readonly string[]) =>
+	a.length === b.length && a.every((id) => b.includes(id));
+const isSameMoves = (a: readonly ProposedMove[], b: readonly ProposedMove[]) =>
+	a.length === b.length &&
+	a.every((move) => b.some((other) => other.reservationId === move.reservationId && isSameTables(other.to, move.to)));
+/** 確認した予約が、同じ時刻・人数・卓のままか */
+function isUnchanged(state: LedgerState, move: ProposedMove): boolean {
+	const r = state.reservations[move.reservationId];
+	return (
+		r?.startMs === move.startMs &&
+		r.partySize === move.partySize &&
+		isSameTables(tableIdsOf(state, move.reservationId), move.from)
+	);
 }
 
 /** いまの卓のままで規則も空きも足りるなら、席を動かさない */
@@ -147,11 +205,17 @@ function keepTables(draft: Draft, request: PlaceRequest, tableIds: readonly stri
 	};
 }
 
-export function applyMoves(draft: Draft, moves: readonly SeatingMove[], virtualIds?: ReadonlySet<string>): void {
+/** actor: だれが移したことにするか。スタッフが確認した移動は、自動の配席と区別して本人の名前で残す（#2302） */
+export function applyMoves(
+	draft: Draft,
+	moves: readonly SeatingMove[],
+	virtualIds?: ReadonlySet<string>,
+	actor: LedgerActor = AUTO_ASSIGN_ACTOR,
+): void {
 	for (const move of moves) {
 		// まだ卓の無い予約のために取っておいた席が動いただけなら、書くものは無い
 		if (virtualIds?.has(move.bookingId)) continue;
-		draft.mark("reservation", move.bookingId, "table_moved", AUTO_ASSIGN_ACTOR);
+		draft.mark("reservation", move.bookingId, "table_moved", actor);
 		draft.setSeats(move.bookingId, move.to);
 	}
 }
@@ -236,7 +300,7 @@ export function placeOn(draft: Draft, request: PlaceRequest, chosen: ChosenTable
 /** ぶつかった相手をどうするか。重ねて置くことになったら true */
 export function settleConflicts(
 	draft: Draft,
-	request: Pick<PlaceRequest, "id" | "partySize">,
+	request: Pick<PlaceRequest, "id" | "partySize" | "isSeated">,
 	tableIds: readonly string[],
 	range: { startMs: number; endMs: number },
 	conflictIds: readonly string[],
@@ -256,12 +320,51 @@ export function settleConflicts(
 	}
 	if (onConflict === "force") {
 		draft.warn("table_occupied", { ...overlapDetails, suggestion: null });
-		draft.notify("overlap", request.id, { code: "overlapped", ...overlapDetails });
+		reportOverlap(draft, request, range.startMs, overlapDetails);
 		return true;
 	}
 	const fixed = conflictIds.filter((id) => !isReleasable(draft.state, draft.state.reservations[id]));
 	if (fixed.length > 0) reject("not_movable", { reservationIds: fixed });
 	return reject("table_occupied", { ...overlapDetails, suggestion: null });
+}
+
+/**
+ * 席の重複を、卓を変更する側の予約に付けて知らせる。相手の予約は payload.reservationIds に入れる。
+ *
+ * 【設計】先に着席している組は動かせないので、着席していない側を対象にする。どちらも着席中か、どちらも来店前なら、
+ * 開始が遅い側を対象にする。延長のたびに呼ばれるため、同じ予約の未対応の項目があれば相手だけを足す。
+ */
+function reportOverlap(
+	draft: Draft,
+	request: Pick<PlaceRequest, "id" | "isSeated">,
+	startMs: number,
+	{ tableIds, reservationIds }: { tableIds: readonly string[]; reservationIds: readonly string[] },
+): void {
+	const { state } = draft;
+	const isSeated = (id: string) => ["seated", "paid"].includes(state.reservations[id]?.status ?? "");
+	const mine = { isSeated: request.isSeated ?? isSeated(request.id), startMs };
+	const pairs = new Map<string, string[]>();
+	for (const id of reservationIds) {
+		const other = { isSeated: isSeated(id), startMs: occupiedRange(state, state.reservations[id]).startMs };
+		const isOtherMoved = mine.isSeated === other.isSeated ? other.startMs > mine.startMs : mine.isSeated;
+		const [moved, kept] = isOtherMoved ? [id, request.id] : [request.id, id];
+		pairs.set(moved, [...(pairs.get(moved) ?? []), kept]);
+	}
+	for (const [moved, kept] of pairs) {
+		const open = Object.values(draft.state.inbox).find(
+			(item) => item.status === "open" && item.reservationId === moved && item.payload.code === "overlapped",
+		);
+		if (!open) {
+			draft.notify("overlap", moved, { code: "overlapped", tableIds, reservationIds: kept });
+			continue;
+		}
+		const known = Array.isArray(open.payload.reservationIds) ? (open.payload.reservationIds as string[]) : [];
+		const added = kept.filter((id) => !known.includes(id));
+		if (added.length === 0) continue;
+		draft.update("inbox_items", open.id, {
+			payload: { ...open.payload, tableIds, reservationIds: [...known, ...added] },
+		});
+	}
 }
 
 /** ぶつかった相手の行き先。1 組でも行き先が無ければ null */

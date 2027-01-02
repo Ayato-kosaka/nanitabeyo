@@ -80,11 +80,7 @@ function Unconnected() {
 			<EmptyState
 				title={t("none")}
 				body={t("noneBody")}
-				action={
-					<Button variant="primary" onClick={() => setName("")}>
-						{t("connect")}
-					</Button>
-				}
+				action={<Button onClick={() => setName("")}>{t("connect")}</Button>}
 			/>
 			<Dialog
 				isOpen={name !== null}

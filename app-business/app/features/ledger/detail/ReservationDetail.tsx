@@ -23,6 +23,8 @@ import {
 	SkeletonRows,
 } from "../../../ui";
 import { ReservationCoupon } from "../../coupons/ReservationCoupon";
+import { EditNotice } from "../../messaging/BookingNotice";
+import { ReservationMessages } from "../../messaging/ReservationMessages";
 import { ReservationPaymentSection } from "../../payments/ReservationPayment";
 import { GuestFields, useGuestFacts } from "../booking/GuestFields";
 import { bookingMessages } from "../booking/messages";
@@ -39,7 +41,7 @@ import { TablePicker } from "../TablePicker";
 import { tableNames } from "../tableSet";
 import { useGuestLabel } from "../useGuestLabel";
 import { useLedgerActions } from "../useLedgerActions";
-import { useIsPhone } from "../useMediaQuery";
+import { useIsPhone } from "../../../lib/useMediaQuery";
 import { useStatusText } from "../useStatusText";
 import { HistoryList } from "./HistoryList";
 import { detailMessages, lockMessages } from "./messages";
@@ -93,8 +95,8 @@ export function ReservationDetail({
 			backTo={{ to: `/app/${store.id}/ledger?date=${row.serviceDate}&r=${row.id}`, label: t("back") }}
 			actions={!isPhone && actions}
 			toolbar={isPhone && actions && <div className="pb-3">{actions}</div>}>
-			<div className="grid grid-cols-1 gap-x-10 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-				<div>
+			<div className="grid grid-cols-1 gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+				<div className="flex min-w-0 flex-col gap-5">
 					{row.allergies.length > 0 && (
 						<p className="mb-6 rounded-m border-[1.5px] border-allergy bg-allergy-bg px-3 py-2 text-allergy">
 							<span className="text-sub font-semibold">{shared("allergy")}</span>
@@ -105,9 +107,10 @@ export function ReservationDetail({
 					<ScheduleSection state={state} row={row} edit={edit} canWrite={canWrite} nowMs={nowMs} />
 					<ContentSection state={state} row={row} edit={edit} canWrite={canWrite} />
 				</div>
-				<div>
+				<div className="flex min-w-0 flex-col gap-5">
 					<SeatSection state={state} row={row} />
 					<GuestSection state={state} row={row} />
+					<ReservationMessages row={row} nowMs={nowMs} isAddingEmail={edit.isAddingEmail} />
 					{row.paymentStatus !== "none" && <ReservationPaymentSection reservationId={row.id} />}
 					<ReservationCoupon row={row} />
 					<HistoryList state={state} reservationId={row.id} lockNo={row.lockNo} />
@@ -117,7 +120,8 @@ export function ReservationDetail({
 				<SaveBar
 					isDirty={edit.isDirty}
 					isSaving={edit.isBusy}
-					errorCount={edit.phoneError ? 1 : 0}
+					errorCount={Object.values(edit.errors).filter(Boolean).length}
+					note={<EditNotice row={row} edit={edit} nowMs={nowMs} />}
 					onSave={() => void edit.save()}
 					onDiscard={edit.discard}
 					saveLabel={t("save")}
@@ -294,6 +298,7 @@ function ContentSection({
 	const shared = useT(ledgerMessages);
 	const booking = useT(bookingMessages);
 	const { can } = useStore();
+	const canSeeNotes = can("guest:read_sensitive");
 	const { draft, change } = edit;
 	if (!canWrite) {
 		const courses = (state.courseLines[row.id] ?? []).map((line) => `${line.name} × ${line.quantity}`).join("、");
@@ -324,23 +329,26 @@ function ContentSection({
 							change({
 								guestId: guest.id,
 								name: guest.name,
-								allergies: [...new Set([...draft.allergies, ...guest.allergies])],
+								...(draft.email.trim() === "" && guest.email && { email: guest.email }),
+								...(canSeeNotes && { allergies: [...new Set([...draft.allergies, ...guest.allergies])] }),
 							})
 						}
-						errors={{ phone: edit.phoneError }}
+						errors={edit.errors}
 						isPassive
 					/>
 				)}
-				<Field label={booking("allergy")} hint={booking("allergyNone")}>
-					<WordPicker
-						label={booking("allergy")}
-						common={COMMON_ALLERGENS}
-						value={draft.allergies}
-						onChange={(allergies) => change({ allergies })}
-						otherLabel={booking("otherAllergy")}
-					/>
-				</Field>
-				<DetailFields state={state} draft={draft} onChange={change} />
+				{canSeeNotes && (
+					<Field label={booking("allergy")} hint={booking("allergyNone")}>
+						<WordPicker
+							label={booking("allergy")}
+							common={COMMON_ALLERGENS}
+							value={draft.allergies}
+							onChange={(allergies) => change({ allergies })}
+							otherLabel={booking("otherAllergy")}
+						/>
+					</Field>
+				)}
+				<DetailFields state={state} draft={draft} onChange={change} isNotesHidden={!canSeeNotes} />
 			</div>
 		</Section>
 	);

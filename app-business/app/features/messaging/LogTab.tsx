@@ -1,50 +1,33 @@
-import type { MessageList, MessageRecord, MessageStatus } from "@shared/contracts/messaging";
+import type { MessageList, MessageRecord } from "@shared/contracts/messaging";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatTime } from "../../lib/time";
+import { useNow } from "../../offline";
 import {
-	Badge,
 	Button,
 	ChipGroup,
+	DemoBadge,
 	EmptyState,
 	ErrorState,
 	Facts,
 	LinkButton,
 	Sheet,
-	showToast,
 	SkeletonRows,
 	Table,
-	type BadgeTone,
 } from "../../ui";
 import { useGuestLabel } from "../ledger";
 import { isResendable } from "./resendable";
+import { ResendDialog } from "./ResendDialog";
 import { useDateText } from "../guests/format";
-import { useReadPages, useSend } from "../guests/request";
-import {
-	languageMessages,
-	messageErrorMessages,
-	messageKindMessages,
-	messageStatusMessages,
-	messagingMessages,
-} from "./messages";
-
-const TONE: Record<MessageStatus, BadgeTone> = {
-	queued: "neutral",
-	sent: "ok",
-	delivered: "ok",
-	bounced: "danger",
-	failed: "danger",
-	skipped: "warn",
-};
-const NOT_DELIVERED: readonly MessageStatus[] = ["bounced", "failed", "skipped"];
+import { useReadPages } from "../guests/request";
+import { languageMessages, messageKindMessages, messagingMessages } from "./messages";
+import { channelKeyOf, isAppOnly, MessageResult, NOT_DELIVERED } from "./MessageStatus";
 
 /** 送った知らせの記録。届いていないものだけに絞れて、1 件ずつ送り直せる */
 export function LogTab() {
 	const t = useT(messagingMessages);
 	const kind = useT(messageKindMessages);
-	const status = useT(messageStatusMessages);
-	const error = useT(messageErrorMessages);
 	const guestLabel = useGuestLabel();
 	const { store } = useStore();
 	const { ofMs } = useDateText();
@@ -95,7 +78,9 @@ export function LogTab() {
 									<span className="flex flex-col">
 										{row.reservation && <span>{guestLabel(row.reservation)}</span>}
 										<span className="text-note text-ink-3 [overflow-wrap:anywhere]">
-											{[t(row.channel), row.recipient ?? t("noRecipient")].join(" / ")}
+											{isAppOnly(row)
+												? t("inApp")
+												: [t(channelKeyOf(row)), row.recipient ?? t("noRecipient")].join(" / ")}
 										</span>
 									</span>
 								),
@@ -106,8 +91,8 @@ export function LogTab() {
 								header: t("status"),
 								cell: (row) => (
 									<span className="flex flex-wrap items-center gap-2">
-										<Badge tone={TONE[row.status]}>{status(row.status)}</Badge>
-										{row.error && <span className="text-note text-ink-3">{error(row.error)}</span>}
+										<MessageResult message={row} />
+										{row.isPractice && <DemoBadge />}
 									</span>
 								),
 							},
@@ -120,36 +105,38 @@ export function LogTab() {
 					)}
 				</>
 			)}
-			{open && <RecordSheet row={open} when={at(open.sentMs ?? open.createdMs)} onClose={() => setOpenId(null)} />}
+			{open && <RecordSheet row={open} at={at} onClose={() => setOpenId(null)} />}
 		</div>
 	);
 }
 
-function RecordSheet({ row, when, onClose }: { row: MessageRecord; when: string; onClose: () => void }) {
+function RecordSheet({ row, at, onClose }: { row: MessageRecord; at: (ms: number) => string; onClose: () => void }) {
 	const t = useT(messagingMessages);
 	const kind = useT(messageKindMessages);
-	const status = useT(messageStatusMessages);
-	const error = useT(messageErrorMessages);
 	const language = useT(languageMessages);
 	const guestLabel = useGuestLabel();
+	const nowMs = useNow();
 	const { store, can } = useStore();
-	const { send, isBusy } = useSend("messages");
-	const [requestId] = useState(() => crypto.randomUUID());
+	const [isSending, setIsSending] = useState(false);
 	const { reservation } = row;
-	const canResend = reservation !== null && can("reservation:write") && isResendable(row.kind);
-	const resend = async () => {
-		const sent = await send("POST", "/messages/send", { reservationId: reservation!.id, requestId });
-		if (sent.ok) {
-			showToast({ message: t("resent") });
-			onClose();
-		}
-	};
+	const canResend =
+		reservation !== null && can("reservation:write") && isResendable(row.kind) && reservation.startMs > nowMs;
+	if (reservation && isSending) {
+		return (
+			<ResendDialog
+				reservationId={reservation.id}
+				serviceDate={reservation.serviceDate}
+				previous={row}
+				onClose={onClose}
+			/>
+		);
+	}
 	return (
 		<Sheet
 			isOpen
 			onClose={onClose}
 			title={kind(row.kind)}
-			description={when}
+			description={at(row.sentMs ?? row.createdMs)}
 			footer={
 				reservation && (
 					<>
@@ -157,7 +144,7 @@ function RecordSheet({ row, when, onClose }: { row: MessageRecord; when: string;
 							{t("openReservation")}
 						</LinkButton>
 						{canResend && (
-							<Button variant="primary" isBusy={isBusy} onClick={() => void resend()}>
+							<Button variant="primary" onClick={() => setIsSending(true)}>
 								{t("resend")}
 							</Button>
 						)}
@@ -168,20 +155,18 @@ function RecordSheet({ row, when, onClose }: { row: MessageRecord; when: string;
 				<Facts
 					items={[
 						...(reservation ? [{ label: t("to"), value: guestLabel(reservation) }] : []),
-						{ label: t(row.channel), value: row.recipient ?? t("noRecipient") },
+						...(isAppOnly(row) ? [] : [{ label: t(channelKeyOf(row)), value: row.recipient ?? t("noRecipient") }]),
 						{ label: t("language"), value: language(row.language) },
 						{
 							label: t("status"),
-							value: (
-								<span className="flex flex-wrap items-center gap-2">
-									<Badge tone={TONE[row.status]}>{status(row.status)}</Badge>
-									{row.error && error(row.error)}
-								</span>
-							),
+							value: <MessageResult message={row} />,
 						},
+						...(row.resultMs === null ? [] : [{ label: t("resultAt"), value: at(row.resultMs) }]),
+						...(row.isPractice ? [{ label: t("sending"), value: t("practiceRecord") }] : []),
 					]}
 				/>
-				{row.body === null ? (
+				{/* 送信しなかった通知には、送信した文が無い */}
+				{row.status === "skipped" ? null : row.body === null ? (
 					<p className="text-body text-ink-3">{t("hiddenBody")}</p>
 				) : (
 					<div

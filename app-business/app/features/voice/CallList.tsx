@@ -28,11 +28,7 @@ export function CallList() {
 	const [filter, setFilter] = useState<Filter>("all");
 	const calls = useVoiceCalls(store.id, FILTERS[filter], filter === "check");
 	const rows = calls.data?.pages.flatMap((page) => page.items) ?? [];
-	const tryButton = (
-		<LinkButton to={`/app/${store.id}/calls/try`} variant="primary">
-			{t("tryCall")}
-		</LinkButton>
-	);
+	const tryButton = <LinkButton to={`/app/${store.id}/calls/try`}>{t("tryCall")}</LinkButton>;
 	const isNew = filter === "all" && calls.isSuccess && rows.length === 0;
 	const body = (call: VoiceCallSummary) =>
 		call.isPurged ? t("purged") : (call.summary ?? <span className="text-ink-3">{t("noSummary")}</span>);

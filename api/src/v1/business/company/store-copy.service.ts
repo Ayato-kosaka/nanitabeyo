@@ -8,6 +8,8 @@ import type {
   storeCopyPreviewInput,
 } from '@shared/contracts/company';
 import type { StoreHours, StoreReception } from '@shared/contracts/stores';
+import type { MessageChannel } from '@shared/domain/messaging';
+import { cutText } from '@shared/domain/storableText';
 import type { z } from 'zod';
 import {
   type ActorContext,
@@ -20,8 +22,12 @@ import {
   type Tx,
 } from '../../../core/business';
 import { LedgerWriter } from '../../../core/ledger';
+import { findOrCreateDishes } from '../../dishes/find-or-create-dishes';
+import { lockMenu } from '../menus/menu-lock';
+import { MENU_ORDER, unsectionedFirst } from '../menus/menu-reader';
 import { HoursService } from '../stores/hours.service';
 import { ReceptionService } from '../stores/reception.service';
+import { lockActiveStore } from '../stores/store-lock';
 import { revisionOf } from '../stores/store-values';
 import {
   hoursChanges,
@@ -41,13 +47,16 @@ type Snapshot = {
 };
 const MAX_NAME = 100;
 
+/** 送信に使う文だけを写す。過去に登録された、ほかの経路の文は、写さず、消さない */
+const MESSAGE_CHANNEL: MessageChannel = 'email';
+
 /**
- * #2194 同じ会社の別の店舗へ、設定・コース・メニューをコピーする。
+ * #2194 同じ会社の別の店舗へ、設定・コース・料理をコピーする。
  *
  * 【設計】
  * - 書き込む前に、何が変わるかを 1 行ずつ見せる。見た後にどちらかの店舗が変わっていたら、書かずに断る。
  * - 受付方法と営業時間は、画面から保存するのと同じ道（検査・台帳・連携先への通知）を通す。
- * - コースとメニューは、公開しない状態で足す。同じ名前のものには触らない（コピー先で直した内容を消さない）。
+ * - コースと料理は、非公開で追加する。同じ名前のものは変更しない（コピー先で編集した内容を消さない）。
  * - ネット予約の開始・本人確認・卓・写真はコピーしない。写真は、その店舗で撮ったものだから。
  */
 @Injectable()
@@ -187,7 +196,7 @@ export class StoreCopyService {
     await this.transaction.run(async (tx) => {
       const { templates, settings } = await readMessages(tx, from.storeId);
       await tx.message_templates.deleteMany({
-        where: { store_id: to.storeId },
+        where: { store_id: to.storeId, channel: MESSAGE_CHANNEL },
       });
       await tx.message_templates.createMany({
         data: templates.map((row) => ({ ...row, store_id: to.storeId })),
@@ -235,7 +244,6 @@ export class StoreCopyService {
           ...row,
           id: randomUUID(),
           store_id: to.storeId,
-          menu_item_id: null,
           image_paths: [],
           translations: row.translations ?? {},
           service_period_ids: mapped(row.service_period_ids, periodIds),
@@ -259,15 +267,16 @@ export class StoreCopyService {
     from: string,
     to: string,
   ): Promise<Map<string, string>> {
-    const read = (storeId: string): Promise<{ id: string; name: string }[]> => {
-      const query = {
-        where: { store_id: storeId, is_active: true },
-        select: { id: true, name: true },
-      };
-      return table === 'seat_types'
-        ? tx.seat_types.findMany(query)
-        : tx.service_periods.findMany(query);
-    };
+    const select = { id: true, name: true } as const;
+    // 席の種類は、使わなくなると行を削除するため、有効かどうかの列が無い。
+    // 条件を変数で共有すると、無い列を型の検査で見つけられないため、表ごとに書く
+    const read = (storeId: string): Promise<{ id: string; name: string }[]> =>
+      table === 'seat_types'
+        ? tx.seat_types.findMany({ where: { store_id: storeId }, select })
+        : tx.service_periods.findMany({
+            where: { store_id: storeId, is_active: true },
+            select,
+          });
     const target = new Map((await read(to)).map((row) => [row.name, row.id]));
     return new Map(
       (await read(from)).flatMap((row) => {
@@ -277,96 +286,112 @@ export class StoreCopyService {
     );
   }
 
+  /** 見出しと料理の種類は、コピー先の同じものへ入れ、無ければ作る。写真・動画と投稿の関連付けは写さない */
   private async copyMenus(from: StoreContext, to: StoreContext): Promise<void> {
     const { restaurantId } = to;
     if (!restaurantId) return;
     await this.transaction.run(
       async (tx) => {
-        const [menus, existing] = await Promise.all([
-          tx.restaurant_menus.findMany({
-            where: { owner_store_id: from.storeId, deleted_at: null },
-            orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
-            include: {
-              restaurant_menu_sections: true,
-              restaurant_menu_items: {
-                where: { deleted_at: null },
-                include: { restaurant_menu_item_options: true },
+        await lockActiveStore(tx, to.storeId);
+        await lockMenu(tx, to.storeId);
+        const [found, sections, existing, sectionsOfTarget] = await Promise.all(
+          [
+            tx.restaurant_menu_items.findMany({
+              where: { owner_store_id: from.storeId, deleted_at: null },
+              orderBy: MENU_ORDER,
+              include: {
+                restaurant_menu_item_options: true,
+                dishes: { select: { category_id: true } },
               },
-            },
-          }),
-          tx.restaurant_menus.findMany({
-            where: { owner_store_id: to.storeId, deleted_at: null },
-            select: { name: true, sort_order: true },
-          }),
-        ]);
+            }),
+            tx.restaurant_menu_sections.findMany({
+              where: { owner_store_id: from.storeId },
+              orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
+            }),
+            tx.restaurant_menu_items.findMany({
+              where: { owner_store_id: to.storeId, deleted_at: null },
+              select: { name: true, sort_order: true },
+            }),
+            tx.restaurant_menu_sections.findMany({
+              where: { owner_store_id: to.storeId },
+              select: { id: true, name: true, sort_order: true },
+            }),
+          ],
+        );
         const names = new Set(existing.map((row) => row.name));
-        let sortOrder = Math.max(-1, ...existing.map((row) => row.sort_order));
+        const items = found.filter((row) => !names.has(row.name));
         const now = new Date();
-        const fresh = { created_at: now, updated_at: now, lock_no: 0 };
-        for (const menu of menus.filter((row) => !names.has(row.name))) {
-          const {
-            restaurant_menu_sections: sections,
-            restaurant_menu_items: items,
-            ...row
-          } = menu;
-          const menuId = randomUUID();
-          const ids = new Map(
-            [...sections, ...items].map(({ id }) => [id, randomUUID()]),
-          );
-          const idOf = (id: string) => ids.get(id) as string;
-          await tx.restaurant_menus.createMany({
-            data: {
+        const fresh = { created_at: now, updated_at: now };
+
+        const idOfName = new Map(
+          sectionsOfTarget.map((row) => [row.name, row.id]),
+        );
+        const used = new Set(items.map((row) => row.section_id));
+        const added = sections.filter(
+          (row) => used.has(row.id) && !idOfName.has(row.name),
+        );
+        const firstSection = nextOrder(sectionsOfTarget);
+        for (const row of added) idOfName.set(row.name, randomUUID());
+        await tx.restaurant_menu_sections.createMany({
+          data: added.map((row, index) => ({
+            ...row,
+            ...fresh,
+            id: idOfName.get(row.name),
+            restaurant_id: restaurantId,
+            owner_store_id: to.storeId,
+            translations: row.translations ?? {},
+            sort_order: firstSection + index,
+          })),
+        });
+        const sectionOf = new Map(
+          sections.map((row) => [row.id, idOfName.get(row.name) ?? null]),
+        );
+
+        const ids = new Map(items.map((row) => [row.id, randomUUID()]));
+        const firstItem = nextOrder(existing);
+        const dishIds = await findOrCreateDishes(
+          tx,
+          restaurantId,
+          items.flatMap((row) => row.dishes?.category_id ?? []),
+        );
+        await tx.restaurant_menu_items.createMany({
+          data: items.map(
+            (
+              { restaurant_menu_item_options: _options, dishes: dish, ...row },
+              index,
+            ) => ({
               ...row,
               ...fresh,
-              id: menuId,
+              lock_no: 0,
+              id: ids.get(row.id),
               restaurant_id: restaurantId,
               owner_store_id: to.storeId,
+              section_id: row.section_id && sectionOf.get(row.section_id),
+              dish_id: dish && dishIds.get(dish.category_id),
               translations: row.translations ?? {},
               is_published: false,
-              publish_at: null,
-              sort_order: ++sortOrder,
-            },
-          });
-          await tx.restaurant_menu_sections.createMany({
-            data: sections.map((section) => ({
-              ...section,
-              id: idOf(section.id),
-              menu_id: menuId,
-              translations: section.translations ?? {},
-              created_at: now,
+              is_available: true,
+              lunch_sold_out_on: null,
+              dinner_sold_out_on: null,
+              sort_order: firstItem + index,
+              // 同じ料理でも、厨房が違えば混入の有無が変わる。店舗ごとに確認し直してもらう
+              allergen_status: 'unchecked',
+              allergens: [],
+              may_contain: [],
+              allergen_checked_at: null,
+            }),
+          ),
+        });
+        await tx.restaurant_menu_item_options.createMany({
+          data: items.flatMap((item) =>
+            item.restaurant_menu_item_options.map((option) => ({
+              ...option,
+              id: randomUUID(),
+              menu_item_id: ids.get(item.id) as string,
+              translations: option.translations ?? {},
             })),
-          });
-          await tx.restaurant_menu_items.createMany({
-            data: items.map(
-              ({ restaurant_menu_item_options: _options, ...item }) => ({
-                ...item,
-                ...fresh,
-                id: idOf(item.id),
-                menu_id: menuId,
-                restaurant_id: restaurantId,
-                section_id: item.section_id && idOf(item.section_id),
-                translations: item.translations ?? {},
-                image_path: null,
-                sold_out_on: null,
-                // 同じ料理でも、厨房が違えば混入の有無が変わる。店舗ごとに確認し直してもらう
-                allergen_status: 'unchecked',
-                allergens: [],
-                may_contain: [],
-                allergen_checked_at: null,
-              }),
-            ),
-          });
-          await tx.restaurant_menu_item_options.createMany({
-            data: items.flatMap((item) =>
-              item.restaurant_menu_item_options.map((option) => ({
-                ...option,
-                id: randomUUID(),
-                menu_item_id: idOf(item.id),
-                translations: option.translations ?? {},
-              })),
-            ),
-          });
-        }
+          ),
+        });
       },
       { timeoutMs: 20_000 },
     );
@@ -412,13 +437,19 @@ export class StoreCopyService {
         orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
         select: { id: true, name: true, updated_at: true },
       }),
-      db.restaurant_menus.findMany({
+      db.restaurant_menu_items.findMany({
         where: { owner_store_id: store.storeId, deleted_at: null },
-        orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
-        select: { id: true, name: true, updated_at: true },
+        orderBy: MENU_ORDER,
+        select: { id: true, name: true, updated_at: true, section_id: true },
       }),
     ]);
-    return { reception, hours, messages, courses, menus };
+    return {
+      reception,
+      hours,
+      messages,
+      courses,
+      menus: unsectionedFirst(menus),
+    };
   }
 }
 
@@ -440,7 +471,7 @@ function changesOf(
       const names = new Set(target[part].map((row) => row.name));
       return source[part].map(({ name }) => ({
         part,
-        label: name.slice(0, MAX_NAME),
+        label: cutText(name, MAX_NAME),
         kind:
           names.has(name) || (part === 'menus' && !to.restaurantId)
             ? ('skip' as const)
@@ -452,14 +483,16 @@ function changesOf(
   }
 }
 
+const nextOrder = (rows: readonly { sort_order: number }[]) =>
+  rows.reduce((max, row) => Math.max(max, row.sort_order), -1) + 1;
 const mapped = (ids: readonly string[], names: Map<string, string>) =>
   ids.flatMap((id) => names.get(id) ?? []);
 
 async function readMessages(tx: Tx, storeId: string) {
   const [templates, settings] = await Promise.all([
     tx.message_templates.findMany({
-      where: { store_id: storeId },
-      orderBy: [{ kind: 'asc' }, { channel: 'asc' }, { language: 'asc' }],
+      where: { store_id: storeId, channel: MESSAGE_CHANNEL },
+      orderBy: [{ kind: 'asc' }, { language: 'asc' }],
       select: {
         kind: true,
         channel: true,

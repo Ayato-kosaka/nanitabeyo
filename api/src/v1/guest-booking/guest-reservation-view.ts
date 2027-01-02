@@ -7,7 +7,8 @@ import type {
 import type { ReservationStatus } from '@shared/domain/reservationStatus';
 import type { Prisma } from '../../../../shared/prisma/client';
 import { type Tx, notFound } from '../../core/business';
-import { guestLinkToken, hashSecret } from '../../core/business/secrets';
+import { whereOfGuestLink } from '../../core/business/guest-links';
+import { guestLinkToken } from '../../core/business/secrets';
 import type { GuestStore } from './guest-stores';
 
 const MINUTE = 60_000;
@@ -48,6 +49,7 @@ export const GUEST_RESERVATION_SELECT = {
       quantity: true,
       unit_amount: true,
       currency: true,
+      content: true,
     },
   },
 } satisfies Prisma.reservationsSelect;
@@ -60,7 +62,7 @@ export async function openByToken(
   token: string,
 ): Promise<GuestReservationRow> {
   const row = await tx.reservations.findFirst({
-    where: { manage_token_hash: hashSecret(token) },
+    where: await whereOfGuestLink(tx, token, 'manage_token_hash'),
     select: GUEST_RESERVATION_SELECT,
   });
   if (!row || row.status === 'deleted') throw notFound('RESERVATION_NOT_FOUND');
@@ -122,8 +124,10 @@ export function toGuestReservation(
       quantity: line.quantity,
       unitAmount: line.unit_amount === null ? null : Number(line.unit_amount),
       currency: line.currency,
+      content: line.content,
     })),
     guestName: row.guest_name,
+    hasEmail: row.guest_email !== null,
     request: row.guest_request,
     allergies: row.allergies,
     occasion: row.occasion,

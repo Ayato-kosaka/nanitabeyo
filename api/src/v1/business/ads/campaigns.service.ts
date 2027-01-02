@@ -17,15 +17,17 @@ import {
 } from '@shared/domain/ads/campaign';
 import {
   chargeOf,
-  type JudgedOutcome,
+  type CountedOutcome,
   poolOf,
   type RewardKind,
 } from '@shared/domain/ads/rewards';
 import { MIN_VIEWERS } from '@shared/domain/analytics';
 import type {
   campaigns,
+  Prisma,
   rule_versions,
 } from '../../../../../shared/prisma/client';
+import { MENU_ORDER, unsectionedFirst } from '../menus/menu-reader';
 import {
   type ActorContext,
   AuditService,
@@ -54,6 +56,7 @@ import {
   toRewardRule,
   toSummary,
 } from './campaign-rows';
+import { readSettledAmounts } from './settlements.service';
 
 const DAY_MS = 86_400_000;
 /** 相場を出すために必要な店舗数。少ないと、どの店舗の予算か分かる */
@@ -93,25 +96,16 @@ export class CampaignsService {
       this.market(db, store),
       db.restaurant_menu_items.findMany({
         where: {
-          deleted_at: null,
-          restaurant_menus: {
-            is: {
-              owner_store_id: store.storeId,
-              is_published: true,
-              deleted_at: null,
-            },
-          },
+          owner_store_id: store.storeId,
+          is_published: true,
         },
-        orderBy: [
-          { restaurant_menus: { sort_order: 'asc' } },
-          { sort_order: 'asc' },
-          { id: 'asc' },
-        ],
+        orderBy: MENU_ORDER,
         take: MAX_MENU_ITEMS,
         select: {
           id: true,
           name: true,
-          restaurant_menus: { select: { name: true } },
+          section_id: true,
+          restaurant_menu_sections: { select: { name: true } },
         },
       }),
     ]);
@@ -121,10 +115,10 @@ export class CampaignsService {
       money: this.money.mode,
       isVerified: store.isVerified && store.restaurantId !== null,
       market,
-      menuItems: menuItems.map(({ id, name, restaurant_menus: menu }) => ({
-        id,
-        name,
-        menuName: menu.name,
+      menuItems: unsectionedFirst(menuItems).map((item) => ({
+        id: item.id,
+        name: item.name,
+        sectionName: item.restaurant_menu_sections?.name ?? null,
       })),
       today: dateOf(new Date(), store.timezone),
       currency: CURRENCY,
@@ -185,7 +179,13 @@ export class CampaignsService {
     return this.read(store, id);
   }
 
-  async submit(store: StoreContext, id: string, lockNo: number) {
+  /** 審査へ出す。広告の表示と依頼の条件への同意を、提出のたびに記録する */
+  async submit(
+    store: StoreContext,
+    id: string,
+    { lockNo, termsVersion }: { lockNo: number; termsVersion: string },
+    actor: ActorContext,
+  ) {
     return this.step(store, id, {
       action: 'submit',
       lockNo,
@@ -205,6 +205,13 @@ export class CampaignsService {
         if (demands.length > 0) {
           throw unprocessable('CAMPAIGN_HAS_DEMANDS', undefined, { demands });
         }
+      },
+      // 差し戻しの後の再提出で、列の値は上書きされる。以前の同意は履歴に残す
+      detail: { termsVersion },
+      data: {
+        terms_version: termsVersion,
+        terms_agreed_by: personOf(actor),
+        terms_agreed_at: new Date(),
       },
     });
   }
@@ -343,6 +350,7 @@ export class CampaignsService {
         : null,
     ]);
     const { settlements: settled } = row;
+    const amounts = settled && (await readSettledAmounts(db, id));
     return {
       ...toSummary(row, store.timezone),
       message: row.message,
@@ -354,13 +362,15 @@ export class CampaignsService {
       demands: demandsIn(`${row.title}\n${row.message ?? ''}`),
       figures,
       postList,
-      settlement: settled?.confirmed_at
-        ? {
-            distributedMinor: Number(settled.distributed_minor),
-            refundMinor: Number(settled.refund_minor),
-            confirmedMs: settled.confirmed_at.getTime(),
-          }
-        : null,
+      settlement:
+        amounts && settled.confirmed_at
+          ? {
+              distributedMinor: amounts.distributedMinor,
+              refundMinor: amounts.refundMinor,
+              confirmedMs: settled.confirmed_at.getTime(),
+              adjustedMs: amounts.adjustedMs,
+            }
+          : null,
       settlesOn: dateOf(settlesAt(row, rule), store.timezone),
       today: dateOf(new Date(), store.timezone),
     };
@@ -371,7 +381,16 @@ export class CampaignsService {
   private async step(
     store: StoreContext,
     id: string,
-    { check, ...step }: Step & { check?: (row: Campaign) => void },
+    {
+      check,
+      data,
+      detail,
+      ...step
+    }: Step & {
+      check?: (row: Campaign) => void;
+      detail?: Record<string, string>;
+      data?: Prisma.campaignsUncheckedUpdateInput;
+    },
   ): Promise<CampaignDetail> {
     await this.transaction.run(async (tx) => {
       const row = await this.lock(tx, store.storeId, id);
@@ -380,13 +399,14 @@ export class CampaignsService {
       await tx.campaigns.update({
         where: { id },
         data: {
+          ...data,
           status: step.to,
           updated_at: new Date(),
           lock_no: { increment: 1 },
         },
         select: { id: true },
       });
-      await this.record(tx, store, step.audit, id);
+      await this.record(tx, store, step.audit, id, detail);
     });
     return this.read(store, id);
   }
@@ -438,9 +458,7 @@ export class CampaignsService {
         where: {
           id: { in: focusMenuItemIds },
           deleted_at: null,
-          restaurant_menus: {
-            is: { owner_store_id: store.storeId, deleted_at: null },
-          },
+          owner_store_id: store.storeId,
         },
       });
       if (count !== focusMenuItemIds.length) throw notFound('NOT_FOUND');
@@ -480,7 +498,7 @@ export class CampaignsService {
   private async posts(
     db: Tx,
     campaignId: string,
-    outcomes: readonly JudgedOutcome[],
+    outcomes: readonly CountedOutcome[],
   ): Promise<CampaignPost[]> {
     const rows = await db.campaign_posts.findMany({
       where: {
@@ -515,7 +533,7 @@ export class CampaignsService {
     db: Tx,
     { id, starts_at, ends_at }: campaigns,
     posts: number,
-    outcomes: readonly JudgedOutcome[],
+    outcomes: readonly CountedOutcome[],
   ): Promise<CampaignFigures> {
     const [row] = await db.$queryRaw<
       { impressions: number; viewers: number; saves: number }[]
@@ -545,13 +563,20 @@ export class CampaignsService {
     };
   }
 
-  private record(tx: Tx, store: StoreContext, action: string, id: string) {
+  private record(
+    tx: Tx,
+    store: StoreContext,
+    action: string,
+    id: string,
+    detail?: Record<string, string>,
+  ) {
     return this.audit.record(tx, {
       organizationId: store.organizationId,
       storeId: store.storeId,
       action,
       targetType: 'campaign',
       targetId: id,
+      ...(detail && { detail }),
     });
   }
 }
@@ -568,7 +593,7 @@ const HAS_RESULT = new Set<string>([
 ]);
 
 export function countKinds(
-  outcomes: readonly JudgedOutcome[],
+  outcomes: readonly CountedOutcome[],
 ): Record<RewardKind, number> {
   const counts = { map_open: 0, reservation: 0, visit: 0 };
   for (const { kind, reason } of outcomes) if (!reason) counts[kind] += 1;

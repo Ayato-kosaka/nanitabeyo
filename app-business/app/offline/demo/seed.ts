@@ -2,7 +2,7 @@ import { createDemoLedger, type DemoOptions } from "@shared/domain/ledger/demo";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
 import { decide } from "@shared/domain/ledger/decide";
 import { reservationsOfDay, tableIdsOf } from "@shared/domain/ledger/select";
-import type { LedgerActor, LedgerState } from "@shared/domain/ledger/types";
+import type { InboxItem, LedgerActor, LedgerState } from "@shared/domain/ledger/types";
 import { toInstant, toServiceTime } from "@shared/domain/serviceDate";
 
 /**
@@ -33,7 +33,7 @@ function withChangesAfterReview(state: LedgerState): LedgerState {
 		});
 		return result.ok ? result.state : null;
 	};
-	const reviewed = apply(state, { type: "day.freeze", override: "お試し" }, REVIEWED_MINUTE);
+	const reviewed = apply(state, { type: "day.freeze", override: "デモ" }, REVIEWED_MINUTE);
 	let current = reviewed && apply(reviewed, { type: "day.unfreeze" }, REVIEWED_MINUTE);
 	if (!current) return state;
 	const rows = reservationsOfDay(state).filter(
@@ -71,6 +71,45 @@ function withChangesAfterReview(state: LedgerState): LedgerState {
 	return current;
 }
 
+const HOUR = 60 * 60_000;
+/** 来店前の確認への回答と、未達になった通知 1 件。通知の結果の表示を、見本の台帳でも確認できるようにする */
+function withReplies(state: LedgerState): LedgerState {
+	const start = toInstant(state.serviceDate, DEMO_START_MINUTE, state.timeZone).getTime();
+	const reminded = reservationsOfDay(state).filter(
+		(row) =>
+			row.status === "confirmed" &&
+			row.startMs > start &&
+			row.createdMs < row.startMs - 24 * HOUR &&
+			!["site_controller", "walk_in", "import"].includes(row.source) &&
+			// 来店前の確認は、メールアドレスの登録がある予約にだけ送信する
+			row.guestEmail !== null,
+	);
+	const reservations = { ...state.reservations };
+	for (const [index, row] of reminded.entries()) {
+		if (index % 3 === 1) continue;
+		const repliedMs = row.startMs - 24 * HOUR + (index + 1) * 11 * 60_000;
+		if (repliedMs < start) reservations[row.id] = { ...row, guestConfirmedMs: repliedMs };
+	}
+	const failed = reminded[1];
+	if (!failed) return { ...state, reservations };
+	const item: InboxItem = {
+		id: `demo-message:${failed.id}`,
+		kind: "delivery_failed",
+		reservationId: failed.id,
+		payload: {
+			code: "call_guest",
+			messageKind: "reminder",
+			reason: "address_unknown",
+		},
+		status: "open",
+		handledBy: null,
+		handledName: null,
+		handledMs: null,
+		createdMs: failed.startMs - 20 * HOUR,
+	};
+	return { ...state, reservations, inbox: { ...state.inbox, [item.id]: item } };
+}
+
 export type DemoSize = "standard" | "large";
 /** 112 卓・300 予約ほど。指に付いてくるか・一覧が重くないかを確かめるための店 */
 const COPIES = 8;
@@ -80,7 +119,7 @@ export function demoLedger(size: DemoSize, options: DemoOptions): LedgerState {
 	const isToday =
 		options.nowMs !== undefined &&
 		toServiceTime(new Date(options.nowMs), DEMO_TIME_ZONE, DEMO_DAY_END_HOUR).serviceDate === options.serviceDate;
-	const day = isToday ? withChangesAfterReview(created) : created;
+	const day = isToday ? withReplies(withChangesAfterReview(created)) : created;
 	if (size === "standard") return day;
 	const other = createDemoLedger({ ...options, seed: 2 });
 	const halls = Array.from({ length: COPIES }, (_, index) => copyOf(index % 2 === 0 ? day : other, index));

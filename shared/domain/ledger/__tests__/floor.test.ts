@@ -5,7 +5,7 @@ import { dueCommands } from "../clock";
 import type { LedgerCommand } from "../commands";
 import { decide } from "../decide";
 import { diffSinceReview, summarizeDay } from "../select";
-import type { LedgerEvent, LedgerState } from "../types";
+import type { InboxItem, LedgerEvent, LedgerState } from "../types";
 import { act, guest, hm, openInbox, phone, play, refuse, run, staff, store, table, tablesOf, web } from "./fixture";
 
 const assign = (reservationId: string, tableIds: string[], extra: object = {}): LedgerCommand =>
@@ -113,6 +113,25 @@ test("卓を使えなくする: 予約があれば知らせ、動かすか、分
 	refuse(removed, { type: "block.remove", ids: ["x"] }, "not_found");
 });
 
+test("お通しする: 目の前にいるお客様には、使用不可の時間帯は警告だけで通し、前のお客様が滞在中の卓は断る", () => {
+	const base = play(store(), phone("a", "19:00", 2, { tableIds: ["T1"] }));
+	const seat = act("a", "seat");
+	const blocks = [{ id: "x", tableId: "T1", startMs: hm("18:00"), endMs: hm("20:00") }];
+	const blocked = play(base, { type: "block.add", blocks, onConflict: "force" });
+	const { state, warnings } = run(blocked, seat, staff({ nowMs: hm("19:00") }));
+	assert.deepEqual(
+		[state.reservations.a.status, tablesOf(state, "a"), warnings.map((warning) => warning.code)],
+		["seated", ["T1"], ["table_blocked"]],
+	);
+	const walkIn: LedgerCommand = { type: "walk_in.seat", id: "w", code: "W", partySize: 2, tableIds: ["T1"] };
+	const occupied = run(base, { ...walkIn, durationMinutes: 60 }, staff({ nowMs: hm("17:30") })).state;
+	assert.deepEqual(refuse(occupied, seat, "table_occupied", staff({ nowMs: hm("18:20") })).details, {
+		tableIds: ["T1"],
+		reservationIds: ["w"],
+		suggestion: null,
+	});
+});
+
 test("担当の卓: 1 つの卓は同じ時間帯で 1 人だけ", () => {
 	const set = (
 		id: string,
@@ -142,7 +161,8 @@ test("締め: 未配置が残っていれば聞く。締めたあとは今ある
 	assert.equal(refuse(loose, { type: "day.freeze" }, "unassigned_remaining").canOverride, true);
 	const frozen = run(base, { type: "day.freeze" }).state;
 	assert.equal(frozen.day?.state, "frozen");
-	refuse(frozen, phone("b", "19:00", 4), "full");
+	// 席を移せば入るが、確認なしには移さない（#2302）
+	refuse(frozen, phone("b", "19:00", 4), "moves_unconfirmed");
 	assert.deepEqual(tablesOf(run(frozen, phone("b", "19:00", 2)).state, "b"), ["T2"]);
 	assert.deepEqual(tablesOf(run(base, phone("b", "19:00", 4)).state, "b"), ["T4"]);
 	// 店の人が «動かす» と決めれば、締めたあとでも動く
@@ -408,6 +428,31 @@ test("戻す前に別の人が変えていたら、その項目を返す。parti
 		"table_occupied",
 		staff({ batchEvents: cancelled.events }),
 	);
+});
+
+test("着席で片付いた知らせは、担当者の氏名が API の行と違っていても、着席と一緒に戻る", () => {
+	const booked = play(store(), phone("a", "19:00", 2, { tableIds: ["T1"] }));
+	const overlap: InboxItem = {
+		id: "i",
+		kind: "overlap",
+		reservationId: "a",
+		payload: { code: "table_blocked" },
+		status: "open",
+		handledBy: null,
+		handledName: null,
+		handledMs: null,
+		createdMs: hm("17:00"),
+	};
+	const base = { ...booked, inbox: { i: overlap } };
+	const ctx = staff({ nowMs: hm("19:00") });
+	const seated = run(base, act("a", "seat"), ctx);
+	assert.equal(seated.state.inbox.i.status, "done");
+	const undo: LedgerCommand = { type: "batch.undo", batchId: ctx.batchId };
+	const back = (inbox: LedgerState["inbox"]) =>
+		run({ ...seated.state, inbox }, undo, staff({ nowMs: hm("19:01"), batchEvents: seated.events })).state;
+	const renamed = back({ i: { ...seated.state.inbox.i, handledBy: "member-1", handledName: "別の表記" } });
+	assert.deepEqual([renamed.reservations.a.status, renamed.inbox.i], ["confirmed", overlap]);
+	assert.equal(back({}).reservations.a.status, "confirmed");
 });
 
 test("AI がまとめて変えた 5 件も、1 回で全部戻る", () => {

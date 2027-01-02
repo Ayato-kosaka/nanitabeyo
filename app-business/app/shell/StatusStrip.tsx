@@ -18,7 +18,7 @@ function Strip({ children, action, testId }: { children: ReactNode; action?: Rea
 		<div
 			role="status"
 			data-testid={testId}
-			className="no-print flex min-h-10 items-center gap-x-3 border-b border-line-strong bg-surface-3 px-4 text-note text-ink">
+			className="no-print flex min-h-10 items-center gap-x-3 border-b border-line-strong bg-surface-3 px-gutter text-note text-ink">
 			<p className="flex min-w-0 flex-1 flex-wrap gap-x-3 py-1.5">{children}</p>
 			{action}
 		</div>
@@ -58,7 +58,7 @@ export function StatusStrip() {
 				{status.syncedMs !== null && (
 					<span>{t("asOf", { time: formatTime(status.syncedMs, store.timeZone, store.dayEndHour) })}</span>
 				)}
-				<span className="max-lg:hidden">{t("keepWorking")}</span>
+				<span>{t("keepWorking")}</span>
 			</Strip>
 		);
 	}
@@ -127,19 +127,20 @@ export function DemoStrip() {
 	}, [nav]);
 	return (
 		<div className="no-print flex min-h-10 flex-wrap items-center gap-x-1 border-b border-warn-line bg-warn-tint px-4 text-note text-warn">
-			<p className="min-w-0 flex-1 py-1.5 font-semibold">{nav("demoBar")}</p>
+			{/* #2238 紹介サイトで案内する「通信が切れた場合の動作」を、スマートフォンでも確認できるように、文を 1 行目、操作を 2 行目に置く */}
+			<p className="min-w-0 flex-1 py-1.5 font-semibold max-md:basis-full max-md:pb-0">{nav("demoBar")}</p>
 			<button
 				type="button"
 				data-testid="demo-cut"
 				aria-pressed={isCut}
-				className={cx(stripButton, "max-md:hidden")}
+				className={cx(stripButton, "max-md:-ml-2.5")}
 				onClick={() => setDemoCut(!isCut)}>
 				{isCut ? t("demoConnect") : t("demoCut")}
 			</button>
 			<button type="button" className={cx(stripButton, "max-md:hidden")} onClick={() => void reset()}>
 				{nav("demoReset")}
 			</button>
-			<Link to="/login?mode=signup" className={stripButton}>
+			<Link to="/login?mode=signup" className={cx(stripButton, "max-md:ml-auto")}>
 				{nav("demoLeave")}
 			</Link>
 		</div>

@@ -1,6 +1,5 @@
 import type { Type } from '@nestjs/common';
 import { VoiceSweepController } from '../../v1/business/voice/voice-sweep.controller';
-import { InternalMenusController } from '../../v1/business/menus/internal-menus.controller';
 import { InternalAdsController } from '../ads/internal-ads.controller';
 import { InternalAlertsController } from '../alerts/internal-alerts.controller';
 import { InternalAnalyticsController } from '../analytics/internal-analytics.controller';
@@ -50,11 +49,6 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
     everyMinutes: 1,
     run: async (find) =>
       (await find(InternalBookingController)).sweepChannels(),
-  },
-  {
-    path: 'menus/publish-due',
-    everyMinutes: 1,
-    run: async (find) => (await find(InternalMenusController)).publishDue(),
   },
   {
     path: 'alerts/run',

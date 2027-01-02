@@ -10,17 +10,21 @@ import {
 } from '@nestjs/common';
 import {
   answerReportInput,
+  commentReplyInput,
+  FLAG_KINDS,
   flagInput,
+  type FlagKind,
   replyInput,
   type StoreReply,
   type StoreReport,
   type StoreReportList,
-  VOICE_KINDS,
-  type VoiceKind,
+  type VoiceComment,
+  type VoiceCommentPage,
   type VoicePage,
   voicesInput,
   type VoiceSummary,
 } from '@shared/contracts/voices';
+import { pageInput } from '@shared/contracts/common';
 import type { z } from 'zod';
 import {
   type ActorContext,
@@ -35,8 +39,8 @@ import {
 import { StoreReportsService } from './store-reports.service';
 import { VoicesService } from './voices.service';
 
-const KIND = new ParseEnumPipe(
-  Object.fromEntries(VOICE_KINDS.map((kind) => [kind, kind])),
+const FLAG_KIND = new ParseEnumPipe(
+  Object.fromEntries(FLAG_KINDS.map((kind) => [kind, kind])),
 );
 
 @Controller('v1/business/stores/:storeId/voices')
@@ -74,32 +78,61 @@ export class VoicesController {
     @CurrentStore() store: StoreContext,
     @CurrentActor() actor: ActorContext,
     @IdParam('reportId') reportId: string,
-    @ZodBody(answerReportInput) { answer }: z.output<typeof answerReportInput>,
+    @ZodBody(answerReportInput) input: z.output<typeof answerReportInput>,
   ): Promise<StoreReport> {
-    return this.reports.answer(store, actor, reportId, answer);
+    return this.reports.answer(store, actor, reportId, input);
   }
 
-  @Put(':kind/:voiceId/reply')
+  @Put('review/:reviewId/reply')
   @RequireBusinessPermission('post:reply', { verifiedStoreOnly: true })
   reply(
     @CurrentStore() store: StoreContext,
     @CurrentActor() actor: ActorContext,
-    @Param('kind', KIND) kind: VoiceKind,
-    @IdParam('voiceId') voiceId: string,
+    @IdParam('reviewId') reviewId: string,
     @ZodBody(replyInput) input: z.output<typeof replyInput>,
   ): Promise<StoreReply> {
-    return this.voices.reply(store, actor, { kind, id: voiceId }, input);
+    return this.voices.reply(store, actor, reviewId, input);
   }
 
-  @Delete(':kind/:voiceId/reply')
+  @Delete('review/:reviewId/reply')
   @HttpCode(204)
   @RequireBusinessPermission('post:reply')
   removeReply(
     @CurrentStore() store: StoreContext,
-    @Param('kind', KIND) kind: VoiceKind,
-    @IdParam('voiceId') voiceId: string,
+    @IdParam('reviewId') reviewId: string,
   ): Promise<void> {
-    return this.voices.removeReply(store, { kind, id: voiceId });
+    return this.voices.removeReply(store, reviewId);
+  }
+
+  @Get('review/:reviewId/comments')
+  @RequireBusinessPermission('store_profile:write')
+  comments(
+    @CurrentStore() store: StoreContext,
+    @IdParam('reviewId') reviewId: string,
+    @ZodQuery(pageInput) input: z.output<typeof pageInput>,
+  ): Promise<VoiceCommentPage> {
+    return this.voices.comments(store, reviewId, input);
+  }
+
+  @Post('comment/:commentId/replies')
+  @RequireBusinessPermission('post:reply', { verifiedStoreOnly: true })
+  replyToComment(
+    @CurrentStore() store: StoreContext,
+    @CurrentActor() actor: ActorContext,
+    @IdParam('commentId') commentId: string,
+    @ZodBody(commentReplyInput) input: z.output<typeof commentReplyInput>,
+  ): Promise<VoiceComment> {
+    return this.voices.replyToComment(store, actor, commentId, input);
+  }
+
+  @Delete('comment/:commentId')
+  @HttpCode(204)
+  @RequireBusinessPermission('post:reply')
+  removeComment(
+    @CurrentStore() store: StoreContext,
+    @IdParam('commentId') commentId: string,
+  ): Promise<void> {
+    return this.voices.removeComment(store, commentId);
   }
 
   /** 通報はログインした本人の名前で受け付ける。共用端末からは送れない */
@@ -109,7 +142,7 @@ export class VoicesController {
   flag(
     @CurrentStore() store: StoreContext,
     @CurrentActor() actor: ActorContext,
-    @Param('kind', KIND) kind: VoiceKind,
+    @Param('kind', FLAG_KIND) kind: FlagKind,
     @IdParam('voiceId') voiceId: string,
     @ZodBody(flagInput) input: z.output<typeof flagInput>,
   ): Promise<void> {

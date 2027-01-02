@@ -11,12 +11,16 @@ export default function NotFoundStatic() {
 			<p>URL が変更されたか、入力に誤りがある可能性があります。</p>
 			<ul className="flex flex-col gap-1">
 				<li>
-					<a href="/" className="inline-flex min-h-tap items-center font-bold underline underline-offset-4">
+					<a
+						href="/"
+						className="inline-flex min-h-tap items-center font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 						店舗向けサービスのご案内
 					</a>
 				</li>
 				<li>
-					<a href="/login" className="inline-flex min-h-tap items-center font-bold underline underline-offset-4">
+					<a
+						href="/login"
+						className="inline-flex min-h-tap items-center font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 						ログイン
 					</a>
 				</li>

@@ -1,4 +1,4 @@
-import type { VerificationReview } from "@shared/contracts/stores";
+import { VERIFICATION_METHODS, type VerificationReview } from "@shared/contracts/stores";
 import { useT } from "../../../lib/i18n";
 import { Badge, Facts, Notice } from "../../../ui";
 import { methodMessages } from "../messages";
@@ -10,6 +10,8 @@ export function VerificationCard({ item }: { item: VerificationReview }) {
 	const method = useT(methodMessages);
 	const reject = useT(rejectNames);
 	const isPending = item.status === "pending";
+	// 過去の申請には、現在は提供していない方法の値が残っている
+	const known = VERIFICATION_METHODS.find((key) => key === item.method);
 	return (
 		<>
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -25,7 +27,7 @@ export function VerificationCard({ item }: { item: VerificationReview }) {
 			<StoreFacts store={item.store}>
 				<Facts
 					items={[
-						{ label: t("method"), value: method(item.method as "document") },
+						{ label: t("method"), value: known ? method(known) : t("methodPast") },
 						...(item.websiteUrl
 							? [{ label: t("website"), value: <span className="break-all">{item.websiteUrl}</span> }]
 							: []),

@@ -1,28 +1,27 @@
-import type { DeletedItem, ItemsResult } from "@shared/contracts/menus";
+import type { DeletedItem } from "@shared/contracts/menus";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Button, EmptyState, ErrorState, Sheet, showToast, SkeletonRows } from "../../ui";
-import { useMenuActions } from "./api";
-import { menuMessages } from "./messages";
+import { Button, EmptyState, ErrorState, List, Sheet, showToast, SkeletonRows } from "../../ui";
+import { menuKeys, type MenuEditor } from "./api";
+import { listMessages } from "./listMessages";
 import { useWhen } from "./text";
 
-/** 消した品を戻す。«元に戻す» を押しそびれても、30 日のあいだはここから戻る */
-export function DeletedItemsSheet({ menuId, onClose }: { menuId: string; onClose: () => void }) {
-	const t = useT(menuMessages);
+/** 削除した料理の復元。«元に戻す» の通知が消えた後も、30 日以内であれば復元できる */
+export function DeletedItemsSheet({ editor, onClose }: { editor: MenuEditor; onClose: () => void }) {
+	const t = useT(listMessages);
 	const when = useWhen();
 	const { store } = useStore();
-	const { send, isBusy } = useMenuActions();
 	const deleted = useQuery({
-		queryKey: ["menus", store.id, "deleted", menuId],
+		queryKey: menuKeys.deleted(store.id),
 		staleTime: 0,
-		queryFn: ({ signal }) => apiFetch<DeletedItem[]>(storePath(store.id, `/menus/${menuId}/deleted-items`), { signal }),
+		queryFn: ({ signal }) => apiFetch<DeletedItem[]>(storePath(store.id, "/menu-items/deleted"), { signal }),
 	});
 	const restore = async (item: DeletedItem) => {
-		const items = [{ id: item.id, set: { isDeleted: false } }];
-		const result = await send<ItemsResult>("PATCH", "/menu-items", { items });
-		if (result.ok) showToast({ message: t("deletedRestored", { name: item.name }) });
+		if (!(await editor.restoreItem(item.id))) return;
+		showToast({ message: t("deletedRestored", { name: item.name }) });
+		await deleted.refetch();
 	};
 	return (
 		<Sheet isOpen onClose={onClose} title={t("deletedTitle")} description={t("deletedBody")}>
@@ -33,19 +32,19 @@ export function DeletedItemsSheet({ menuId, onClose }: { menuId: string; onClose
 			) : deleted.data.length === 0 ? (
 				<EmptyState title={t("deletedEmpty")} />
 			) : (
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{deleted.data.map((item) => (
 						<li key={item.id} className="flex min-h-14 items-center gap-3 py-2">
 							<div className="flex min-w-0 flex-1 flex-col">
 								<span className="text-body font-semibold">{item.name}</span>
 								<span className="text-note text-ink-3">{t("deletedAt", { when: when(item.deletedMs) })}</span>
 							</div>
-							<Button isBusy={isBusy} onClick={() => void restore(item)}>
+							<Button isBusy={editor.isBusy} onClick={() => void restore(item)}>
 								{t("deletedRestore")}
 							</Button>
 						</li>
 					))}
-				</ul>
+				</List>
 			)}
 		</Sheet>
 	);

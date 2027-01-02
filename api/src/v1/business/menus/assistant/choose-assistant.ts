@@ -5,7 +5,7 @@ import { ClaudeMenuAssistant } from './claude-menu-assistant';
 import { MenuAssistant } from './menu-assistant';
 import { SampleMenuAssistant } from './sample-menu-assistant';
 
-/** 鍵の無い本番。見本の品目を、店舗が自分のメニューだと思って公開してしまわないようにする */
+/** 鍵の無い本番。見本の料理を、店舗が自店の料理と誤認して公開することを防ぐ */
 class NoMenuAssistant extends MenuAssistant {
   readonly isSample = false;
   readMenu(): Promise<never> {

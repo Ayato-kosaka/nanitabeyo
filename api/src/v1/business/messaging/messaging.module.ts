@@ -2,6 +2,11 @@ import { Module } from '@nestjs/common';
 import { LedgerCoreModule } from '../../../core/ledger';
 import { GuestsModule } from '../guests/guests.module';
 import { BroadcastsService } from './broadcasts.service';
+import { DeliveryConfig } from './delivery/delivery-config';
+import { DeliveryResultsService } from './delivery/delivery-results.service';
+import { DeliveryWebhooksController } from './delivery/delivery-webhooks.controller';
+import { chooseSender } from './delivery/routed-sender';
+import { GuestCallRequests } from './guest-call-requests';
 import { MessageComposer } from './message-composer';
 import { MessageDeliveryService } from './message-delivery.service';
 import { MessageSender, PracticeSender } from './message-sender';
@@ -20,6 +25,7 @@ import { RemindersService } from './reminders.service';
     BroadcastsController,
     MessagesController,
     PracticeMessagesController,
+    DeliveryWebhooksController,
   ],
   providers: [
     BroadcastsService,
@@ -27,9 +33,22 @@ import { RemindersService } from './reminders.service';
     MessageDeliveryService,
     MessagesService,
     RemindersService,
-    // 送信の会社が決まったら、ここだけを替える
-    { provide: MessageSender, useClass: PracticeSender },
+    GuestCallRequests,
+    DeliveryConfig,
+    DeliveryResultsService,
+    PracticeSender,
+    // 鍵の登録が済んだ経路だけを、実際の送信に切り替える
+    {
+      provide: MessageSender,
+      useFactory: chooseSender,
+      inject: [DeliveryConfig, PracticeSender],
+    },
   ],
-  exports: [MessageDeliveryService, RemindersService, MessageSender],
+  exports: [
+    MessageDeliveryService,
+    RemindersService,
+    MessageSender,
+    DeliveryResultsService,
+  ],
 })
 export class MessagingModule {}

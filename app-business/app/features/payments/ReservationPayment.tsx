@@ -125,7 +125,7 @@ function Detail({ detail }: { detail: ReservationPaymentDetail }) {
 			)}
 			{agreed && (
 				<details className="group text-note">
-					<summary className="flex min-h-tap cursor-pointer items-center font-semibold text-ink-2 underline underline-offset-4">
+					<summary className="flex min-h-tap cursor-pointer items-center font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 						{t("agreedText")}
 					</summary>
 					<div className="flex flex-col gap-1 rounded-m bg-surface-2 p-3">

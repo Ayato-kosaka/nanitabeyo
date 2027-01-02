@@ -2,9 +2,9 @@ import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import type { InvitationSent, InvitationSummary, RoleAssignment } from "@shared/contracts/identity";
 import { useT } from "../../lib/i18n";
-import { Badge, Button, IconButton, List, ListRow, Menu, Section, Sheet, showToast } from "../../ui";
+import { Badge, IconButton, List, ListRow, Menu, Section, Sheet, showToast } from "../../ui";
 import { useSend } from "./api";
-import { InvitationLink } from "./InvitationLink";
+import { InvitationLink, InvitationLinkFooter } from "./InvitationLink";
 import { orgMessages } from "./messages";
 import { useWhen } from "./when";
 
@@ -95,11 +95,7 @@ export function InvitationList({
 				onClose={() => setResent(null)}
 				title={t("linkResent")}
 				description={resent?.to.name}
-				footer={
-					<Button variant="primary" onClick={() => setResent(null)}>
-						{t("linkDone")}
-					</Button>
-				}>
+				footer={resent && <InvitationLinkFooter sent={resent.sent} onClose={() => setResent(null)} />}>
 				{resent && <InvitationLink sent={resent.sent} email={resent.to.email} timeZone={timeZone} />}
 			</Sheet>
 		</Section>

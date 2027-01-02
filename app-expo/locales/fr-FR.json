@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "a aimé votre avis"
 			},
+			"dish_review_comments": {
+				"comment": "a commenté votre avis",
+				"store_reply": "a répondu à votre avis",
+				"reply": "a répondu à votre commentaire"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "a voté dans votre groupe"
 			}
@@ -984,6 +989,10 @@
 				"title": "J'aime",
 				"description": "Quand quelqu'un aime votre publication ou votre avis"
 			},
+			"comments": {
+				"title": "Commentaires et réponses",
+				"description": "Quand quelqu'un commente votre avis ou vous répond"
+			},
 			"saves": {
 				"title": "Enregistrements",
 				"description": "Quand quelqu'un enregistre votre publication"
@@ -1047,6 +1056,12 @@
 		"account": {
 			"navigationLabel": "Compte",
 			"title": "Compte"
+		},
+		"sponsoredPosts": {
+			"title": "Inclure les publications sponsorisées",
+			"description": "Si cette option est désactivée, les publications marquées « Sponsorisé » n’apparaissent ni dans les résultats de recherche ni dans les publications d’un restaurant. L’ordre ne change pas.",
+			"emptyTitle": "Aucune publication à afficher",
+			"emptyDescription": "Les publications sponsorisées sont masquées selon vos paramètres. Vous pouvez modifier ce choix dans « Paramètres de l'appareil » de votre profil."
 		}
 	},
 	"Dialog": {
@@ -1412,6 +1427,7 @@
 		"action": "Signaler",
 		"title": "Signaler cette publication",
 		"reviewTitle": "Signaler cet avis",
+		"commentTitle": "Signaler ce commentaire",
 		"description": "Choisissez un motif de signalement. Notre équipe l'examinera et l'auteur n'en sera pas informé.",
 		"reasons": {
 			"spam": "Spam ou publicité",
@@ -1444,7 +1460,8 @@
 			"reason": "Motif : {{reason}}",
 			"reasonSelected": "Motif : {{reason}} (sélectionné)",
 			"submit": "Envoyer le signalement de la publication de {{name}}",
-			"submitReview": "Envoyer le signalement de l'avis de {{name}}"
+			"submitReview": "Envoyer le signalement de l'avis de {{name}}",
+			"submitComment": "Envoyer le signalement du commentaire de {{name}}"
 		},
 		"history": {
 			"navigationLabel": "Vos signalements",
@@ -1455,7 +1472,8 @@
 			"error": "Impossible de charger vos signalements",
 			"target": {
 				"dish_media": "Publication",
-				"dish_reviews": "Avis"
+				"dish_reviews": "Avis",
+				"dish_review_comments": "Commentaire"
 			}
 		}
 	},
@@ -1499,7 +1517,8 @@
 		"slotFew": "Presque plein",
 		"slotShort": "{{n}} min max",
 		"timeHint": "Nous gardons la table pendant que vous remplissez vos coordonnées.",
-		"requestNote": "Le restaurant confirme chaque réservation. Vous serez prévenu par téléphone ou e-mail.",
+		"requestNote": "Le restaurant confirme chaque réservation. Vous serez prévenu par e-mail.",
+		"requestNoteApp": "Le restaurant confirme chaque réservation. Vous recevrez une notification dans l’application.",
 		"dayFullTitle": "Complet le {{date}}",
 		"dayClosedTitle": "Le restaurant est fermé le {{date}}",
 		"dayNoneTitle": "Aucun horaire disponible pour le moment le {{date}}",
@@ -1531,7 +1550,10 @@
 		"phone": "Téléphone",
 		"dialCode": "Indicatif du pays",
 		"email": "E-mail",
-		"contactEither": "Indiquez un téléphone ou un e-mail. Il sert à confirmer la réservation et à vous transmettre les messages du restaurant.",
+		"contactEither": "Indiquez un téléphone ou un e-mail. Avec un e-mail, vous serez aussi prévenu par e-mail, en plus de l’application.",
+		"emailHint": "Nous vous écrirons par e-mail en cas de confirmation, de modification ou d’annulation de votre réservation.",
+		"emailHintWait": "Nous vous écrirons par e-mail dès qu’une table se libère, puis en cas de confirmation, de modification ou d’annulation de votre réservation.",
+		"phoneHint": "Le restaurant l’utilise s’il doit vous joindre rapidement.",
 		"allergies": "Allergies",
 		"allergyOther": "Autres aliments à éviter",
 		"allergyNote": "Le restaurant vérifiera et vous dira ce qu’il peut proposer.",
@@ -1553,6 +1575,7 @@
 		"submitPay": "Continuer vers le paiement",
 		"nameMissing": "Indiquez votre nom",
 		"contactMissing": "Indiquez un téléphone ou un e-mail",
+		"emailMissing": "Indiquez votre adresse e-mail",
 		"phoneWrong": "Vérifiez le nombre de chiffres",
 		"emailWrong": "Vérifiez l’adresse e-mail",
 		"answerMissing": "Le restaurant a besoin de cette réponse",
@@ -1574,11 +1597,14 @@
 		"reasonOther": "Demande non acceptée. Réessayez ou appelez le restaurant.",
 		"reasonConsent": "Ce changement demande d’accepter d’autres conditions d’annulation. Appelez le restaurant.",
 		"reasonLimit": "Vous avez atteint la limite de réservations en ligne ici. Pour en ajouter, appelez le restaurant.",
+		"reasonEmail": "Indiquez votre adresse e-mail",
 		"reasonCoupon": "Ce coupon n’est pas utilisable pour cette réservation. Choisissez-en un autre ou réservez sans coupon.",
 		"confirmedNew": "Réservation confirmée",
 		"confirmed": "Votre réservation",
 		"requested": "En attente du restaurant",
-		"requestedBody": "Le restaurant vérifie et vous prévient par téléphone ou e-mail. Vous le verrez aussi ici.",
+		"requestedBody": "Le restaurant vérifie et vous serez prévenu par e-mail. Vous le verrez aussi ici.",
+		"requestedBodyApp": "Le restaurant vérifie et vous recevrez une notification dans l’application. Vous le verrez aussi ici.",
+		"requestedBodyNoEmail": "Le restaurant vérifie votre demande. Le résultat s’affichera sur cette page.",
 		"hold": "Il reste une étape",
 		"holdBody": "Terminez avant {{time}} pour confirmer la réservation.",
 		"holdPay": "Continuer",
@@ -1700,21 +1726,40 @@
 	"Rewards": {
 		"prLabel": "Sponsorisé",
 		"prHint": "Explique cette mention",
-		"prBody": "L’auteur peut être rémunéré sur le budget publicitaire de {{store}}, ou avoir reçu des produits gratuits ou une remise. Cela n’influence ni les résultats de recherche ni leur ordre.",
-		"prBodyUnknown": "L’auteur peut être rémunéré par le restaurant, ou avoir reçu des produits gratuits ou une remise. Cela n’influence ni les résultats de recherche ni leur ordre.",
+		"prReason": {
+			"campaign": "Cette publication fait partie d’une campagne payée par {{store}}.",
+			"payment": "L’auteur a été payé par {{store}}.",
+			"gift": "L’auteur a reçu des produits gratuits ou une remise, offerts par {{store}}.",
+			"invitation": "L’auteur a été invité par {{store}}.",
+			"instruction": "Cette publication a été demandée par {{store}}.",
+			"operator": "L’auteur a reçu une contrepartie ou une demande, par {{store}}."
+		},
+		"prStore": "ce restaurant",
+		"prRanking": "Cela n’influence ni les résultats de recherche ni leur ordre.",
+		"prSetting": "Vous pouvez masquer les publications sponsorisées dans « Paramètres de l'appareil » de votre profil.",
 		"title": "Campagnes et récompenses",
 		"failed": "Chargement impossible. Veuillez réessayer plus tard.",
 		"guest": "Connectez-vous pour voir les campagnes et vos récompenses",
 		"demo": "Ceci est un environnement d’essai. Les récompenses ne sont pas réellement versées.",
-		"moneyOff": "Nous préparons l’ouverture des versements. Nous vous indiquerons alors comment enregistrer votre compte.",
+		"moneyOff": "Bientôt disponible. Nous vous informerons de l’inscription et des versements dès leur ouverture.",
 		"suspended": "Vos récompenses sont suspendues. Contactez-nous depuis la rubrique Commentaires de votre profil.",
 		"unpaid": "Récompenses non versées",
+		"confirmed": "Récompenses confirmées",
+		"fee": "Frais de virement estimés",
+		"net": "Montant prévu sur votre compte",
+		"about": "Env. {{amount}}",
 		"next": "Prochain versement",
+		"payable": "Montant minimum de versement",
+		"payableFrom": "À partir de {{amount}}",
+		"carry": "Vos récompenses sont inférieures à {{amount}} : aucun virement n’est effectué ce mois-ci. Elles sont reportées au mois suivant.",
 		"nextOn": "Date de versement",
-		"schedule": "Clôture à la fin du mois, versement à la fin du mois suivant.",
-		"minimum": "Versement les mois où les récompenses non versées atteignent {{amount}}.",
+		"inProgress": "En cours",
+		"schedule": "Clôture à la fin du mois, versement le {{day}} du mois suivant. Le versement est possible à partir de {{amount}}.",
+		"feeNote": "Les frais de virement sont déduits de vos récompenses.",
 		"registerTitle": "Inscription aux récompenses",
 		"registerBody": "Recevez des récompenses selon les résultats des photos et vidéos publiées pour les restaurants ayant une campagne en cours. Les publications antérieures à l’inscription ne sont pas prises en compte.",
+		"agreeAgain": "Les conditions des récompenses ont changé. Veuillez les relire et les accepter à nouveau. D’ici là, les récompenses sont reportées au mois suivant.",
+		"termsChanged": "Les conditions des récompenses ont changé. Veuillez relire les conditions actuelles et les accepter à nouveau.",
 		"isAdult": "J’ai 18 ans ou plus",
 		"isResident": "J’habite au Japon",
 		"isAgreed": "J’accepte les conditions de récompense ci-dessous",
@@ -1726,6 +1771,7 @@
 		"state_confirmed": "Récompense confirmée : {{amount}}",
 		"state_paid": "Versé : {{amount}}",
 		"state_none": "Aucune récompense",
+		"state_reversed": "Annulé après confirmation {{amount}}",
 		"counts": "Carte {{map}}, réservations {{reservation}}, visites {{visit}}",
 		"history": "Historique des versements",
 		"breakdown": "Récompenses {{gross}}, frais {{fee}}, retenue à la source {{tax}}",
@@ -1733,20 +1779,36 @@
 		"payout_paid": "Versé",
 		"payout_failed": "Échec du versement",
 		"open": "Restaurants avec une campagne en cours",
-		"until": "Jusqu’au {{date}}",
 		"rules": "Conditions de récompense",
-		"rulePr": "Les publications en campagne affichent toujours « Sponsorisé », même après la fin de la campagne.",
+		"rulePr": "Les publications avec photo ou vidéo sur un restaurant pendant sa campagne affichent « Sponsorisé », que vous receviez ou non une récompense, même après la fin de la campagne. Les avis sans nouvelle photo ni vidéo et les publications importées des réseaux sociaux ne font pas partie des campagnes.",
 		"ruleAmount": "La récompense dépend des ouvertures de la carte, des réservations et des visites issues de votre publication. Elle est confirmée après la fin de la campagne. Sans résultat, il n’y a pas de récompense.",
+		"rulePoints": "Les récompenses sont réparties au prorata des points. Chaque visite vaut {{visit}} points, chaque réservation {{reservation}} et chaque ouverture de la carte {{map}}.",
+		"ruleShare": "Le total des récompenses de chaque campagne représente au maximum {{rate}} du budget publicitaire. Le reste couvre l’exploitation, le contrôle, la lutte contre la fraude et la gestion des versements.",
+		"ruleCap": "Une personne peut recevoir au maximum {{cap}} du total des récompenses d’une campagne. L’excédent est réparti entre les autres auteurs éligibles.",
+		"ruleRest": "Le montant qui ne peut pas être distribué est remboursé au restaurant ; le total peut donc ne pas être entièrement versé.",
 		"ruleFree": "Partagez librement votre avis et votre note. Une note basse ne change pas la récompense.",
-		"ruleInvalid": "Les résultats issus de vos propres actions, les publications du personnel du restaurant et les résultats frauduleux ne comptent pas. Si une fraude est constatée ensuite, la récompense est annulée.",
+		"ruleInvalid": "Les résultats issus de vos propres actions, les publications du personnel du restaurant, les réservations non honorées et les résultats frauduleux ne comptent pas. Si une fraude est constatée ensuite, la récompense est annulée.",
 		"ruleDelete": "Les publications supprimées avant la confirmation ne sont pas prises en compte.",
+		"ruleCarry": "Les récompenses inférieures à {{amount}} ne sont pas versées et sont reportées au mois suivant.",
+		"ruleFee": "Les frais de virement sont à la charge de l’auteur et déduits des récompenses. L’estimation actuelle par virement est de {{fixed}} plus {{rate}} du montant versé (taxes comprises).",
 		"joinTitle": "Ce restaurant a une campagne en cours",
+		"budget": "Budget publicitaire : {{amount}} (jusqu’au {{date}})",
+		"budgetNote": "Le budget est le montant total que le restaurant consacre à cette campagne, et non la récompense d’une publication. La récompense dépend des résultats ; sans résultat, il n’y en a pas.",
 		"joinFocus": "Plats à mettre en avant : {{items}}",
 		"joinBody": "Cette publication peut être récompensée et affichera « Sponsorisé ». Partagez librement votre avis et votre note.",
-		"joinUnregistered": "Pour recevoir des récompenses, inscrivez-vous dans « Campagnes et récompenses » sur votre profil.",
+		"joinUnregistered": "Cette publication affichera « Sponsorisé ». Pour recevoir des récompenses, inscrivez-vous dans « Campagnes et récompenses » sur votre profil.",
+		"joinMember": "Cette publication affichera « Sponsorisé ». Les publications de l’équipe du restaurant ne sont pas récompensées.",
+		"joinPausedTitle": "Les publications sur ce restaurant affichent « Sponsorisé »",
+		"joinPaused": "Le restaurant paie une campagne pendant cette période ; cette publication affichera donc « Sponsorisé ». Les publications ne donnent pas droit à une récompense pour le moment.",
 		"joinToggle": "Recevoir une récompense",
-		"joinOff": "Aucune récompense, et « Sponsorisé » ne sera pas affiché",
-		"declare": "J’ai reçu des produits gratuits ou une remise du restaurant",
-		"declareNote": "Activez cette option si c’est le cas. La publication affichera « Sponsorisé »."
+		"joinOff": "Aucune récompense. « Sponsorisé » reste affiché.",
+		"declare": "Avez-vous reçu quelque chose du restaurant ?",
+		"declareNote": "Sélectionnez tout ce qui s’applique. Au moindre choix, la publication affichera « Sponsorisé ».",
+		"sponsorKind": {
+			"payment": "Paiement",
+			"gift": "Produits gratuits ou remise",
+			"invitation": "Invitation",
+			"instruction": "Demande ou consignes de publication"
+		}
 	}
 }

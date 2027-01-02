@@ -34,13 +34,15 @@ export class Ledger {
 
 	async create(guest: { name: string; phone?: string; party?: number }): Promise<void> {
 		// スマホでは下の移動の真ん中、ほかは台帳の右上
-		const add = this.page.getByRole(this.isPhone ? "link" : "button", { name: "予約を登録する" });
+		const add = this.isPhone
+			? this.page.getByRole("link", { name: "予約登録" })
+			: this.page.getByRole("button", { name: "予約を登録する" });
 		await add.first().click();
-		const form = this.page.getByRole("dialog", { name: "予約を登録する" });
+		const form = this.page.getByRole("dialog", { name: "予約の登録" });
 		await form.getByLabel("お名前").fill(guest.name);
-		if (guest.phone) await form.getByLabel("電話番号").fill(guest.phone);
+		if (guest.phone) await form.getByLabel(/^電話番号/).fill(guest.phone);
 		if (guest.party) await form.getByRole("button", { name: `${guest.party}名`, exact: true }).click();
-		await form.getByRole("button", { name: /^(予約を登録する|仮受付で登録する|折り返しで受け付ける)$/ }).click();
+		await form.getByRole("button", { name: /^(予約を登録する|仮予約で登録する|折り返し連絡として登録する)$/ }).click();
 		await expect(form).toBeHidden();
 		await expect(this.card(guest.name)).toBeVisible();
 	}
@@ -63,15 +65,23 @@ export class Ledger {
 		const lane = this.timeline.locator("[data-lane]").filter({ has: card }).first();
 		return (await lane.locator("[data-lane-label] > :first-child").textContent())!;
 	}
-	/** これからの予約も、いまの客も無い卓。入れる・動かす・早く来た、のどれでもぶつからない */
-	async emptyTable(): Promise<string> {
+	/**
+	 * これからの予約も、いまの客も無い卓のうち、その予約にいちばん近いもの。入れる・動かす・早く来た、のどれでも
+	 * ぶつからない。遠い卓は、札と行き先が同じ画面に入らず、動かして置けない
+	 */
+	async emptyTable(near: string): Promise<string> {
 		const live = this.page.locator("[data-card]:not([data-status=left])");
-		const lane = this.timeline.locator("[data-lane]").filter({ hasNot: live }).first();
-		return (await lane.locator("[data-lane-label] > :first-child").textContent())!;
+		const lanes = this.timeline.locator("[data-lane]").filter({ hasNot: live });
+		const { y } = (await this.card(near).boundingBox())!;
+		const far = await lanes.evaluateAll(
+			(items, at) => items.map((item) => Math.abs(item.getBoundingClientRect().top - at)),
+			y,
+		);
+		const nearest = lanes.nth(far.indexOf(Math.min(...far)));
+		return (await nearest.locator("[data-lane-label] > :first-child").textContent())!;
 	}
 	/** 満席に近い店で、これからの 1 組だけが使っている卓を空ける。店の人が取り消したときと同じ押し方で */
 	async makeRoom(tables: number): Promise<void> {
-		const live = this.page.locator("[data-card]:not([data-status=left])");
 		for (let count = 0; count < tables; count++) {
 			const ids = await this.timeline.locator("[data-lane]").evaluateAll((lanes) =>
 				lanes.flatMap((lane) => {
@@ -81,21 +91,22 @@ export class Ledger {
 				}),
 			);
 			const card = this.timeline.locator(`[data-card="${ids[0]}"]`);
-			const before = await live.count();
 			await card.click();
 			await this.panel.getByRole("button", { name: "その他" }).click();
-			await this.page.getByRole("menuitem", { name: "取り消す" }).click();
+			await this.page.getByRole("menuitem", { name: "予約をキャンセルする" }).click();
 			await this.page
-				.getByRole("dialog", { name: /取り消/ })
-				.getByRole("button", { name: "取り消す" })
+				.getByRole("dialog", { name: /キャンセルしますか/ })
+				.getByRole("button", { name: "予約をキャンセルする" })
 				.click();
-			await expect(live).toHaveCount(before - 1);
+			// 画面の外の卓の札は描かれないので、札の数では確かめられない
+			await expect(this.page.getByTestId("panel-status")).toHaveText("キャンセル");
 			await this.closePanel();
+			await expect(card).toHaveCount(0);
 		}
 	}
 	async changeTable(name: string, table: string): Promise<void> {
 		await this.press(name, "卓を変更する");
-		const picker = this.page.getByRole("dialog", { name: /卓を選択/ });
+		const picker = this.page.getByRole("dialog", { name: /卓の選択/ });
 		await picker.getByRole("button", { name: new RegExp(`^${table}\\s`) }).click();
 		await expect(picker).toBeHidden();
 	}
@@ -103,7 +114,14 @@ export class Ledger {
 	/** 札を指（またはマウス）で、別の卓へ動かす。時刻は変えない */
 	async dragTo(name: string, table: string, by: "touch" | "mouse"): Promise<void> {
 		const card = this.card(name);
+		// 画面の端で持つと台帳が送られて行き先が動き、下の端では通知が札に重なる。札と行き先を中ほどへ寄せてから持つ
 		await card.scrollIntoViewIfNeeded();
+		const middleOf = async (item: Locator) => {
+			const box = (await item.boundingBox())!;
+			return box.y + box.height / 2;
+		};
+		const between = ((await middleOf(card)) + (await middleOf(this.lane(table)))) / 2;
+		await this.timeline.evaluate((el, y) => el.scrollBy(0, y), between - (await middleOf(this.timeline)));
 		const hand = by === "touch" ? await touchHand(this.page) : mouseHand(this.page);
 		const box = (await card.boundingBox())!;
 		const x = box.x + Math.min(40, box.width / 2);

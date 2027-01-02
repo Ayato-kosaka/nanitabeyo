@@ -5,7 +5,8 @@
  * - 整数だけで計算し、率は 1/10000。同じ入力なら必ず同じ結果になる（端数は最大剰余法、同点は投稿 ID の順）。
  * - 成果にするのは «地図を開いた・予約した・来店した»。表示や «いいね» は、操作で増やせるので使わない。
  * - 除外した成果は消さずに理由を付けて返す。投稿者に «なぜ数に入らないか» を説明できるようにする。
- * - 上限で余った額は、ほかの投稿者へ回さずに店舗へ返す。回すと、上限の意味が無くなる。
+ * - 投稿者 1 人の上限を超えた分は、上限に達していないほかの投稿者へ、成果に応じて配分し直す。
+ *   対象が残らないときの残額だけを店舗へ返す。運営が受け取る額には加えない（#2280 の決定）。
  */
 import { applyRate, mulDiv } from "../money";
 
@@ -67,14 +68,13 @@ export type Outcome = {
 	invalidReason: string | null;
 };
 export type JudgedOutcome = Outcome & { reason: InvalidReason | null };
+/** 判定の済んだ成果のうち、分配と画面に使う項目。確定した後は、確定時に保存した内容から作る */
+export type CountedOutcome = Pick<JudgedOutcome, "id" | "kind" | "postId" | "creatorUserId" | "atMs" | "reason">;
 
 /** 登録していない新しい利用者の «地図» が、1 つの投稿に 1 日でこれを超えたら、その日の分をすべて除く */
 export const MAX_NEW_ACCOUNTS_PER_DAY = 3;
 /** 1 つの投稿の «地図» が、10 分の間にこれを超えた分は除く */
 export const BURST = { minutes: 10, count: 10 } as const;
-
-const fromRecord = (reason: string): InvalidReason =>
-	reason === "own_store" || reason === "operator" ? reason : "cancelled";
 
 /** 数えてよい成果かどうかを、時刻の順に決める */
 export function judgeOutcomes(outcomes: readonly Outcome[]): JudgedOutcome[] {
@@ -88,7 +88,9 @@ export function judgeOutcomes(outcomes: readonly Outcome[]): JudgedOutcome[] {
 	const seen = new Set<string>();
 	const recent = new Map<string, number[]>();
 	const reasonOf = (outcome: Outcome): InvalidReason | null => {
-		if (outcome.invalidReason !== null) return fromRecord(outcome.invalidReason);
+		if (outcome.invalidReason !== null && outcome.invalidReason !== "operator") {
+			return outcome.invalidReason === "own_store" ? "own_store" : "cancelled";
+		}
 		if (outcome.actorKey !== null && outcome.actorKey === outcome.creatorUserId) return "self";
 		if (outcome.isStoreMember) return "own_store";
 		if (outcome.actorKey !== null) {
@@ -103,7 +105,11 @@ export function judgeOutcomes(outcomes: readonly Outcome[]): JudgedOutcome[] {
 		recent.set(outcome.postId, [...times, outcome.atMs]);
 		return null;
 	};
-	return sorted.map((outcome) => ({ ...outcome, reason: reasonOf(outcome) }));
+	// 運営が除いた成果も、ほかの成果の判定には数える。数えないと、除いた人の同じ日の 2 回目や、集中した分が有効になる
+	return sorted.map((outcome) => {
+		const reason = reasonOf(outcome);
+		return { ...outcome, reason: outcome.invalidReason === "operator" ? "operator" : reason };
+	});
 }
 
 /** `total` を重みで分ける。端数は余りの大きい順（同じなら ID の順）に 1 ずつ足し、合計を必ず `total` にする */
@@ -136,16 +142,38 @@ export type PostReward = {
 export type Settlement = {
 	poolMinor: number;
 	distributedMinor: number;
-	/** 店舗へ返す額。成果が 0 件なら支払った全額、上限で余ったらその差 */
+	/** 店舗へ返す額。分配する相手がいなければ支払った全額、配分し直しても残った分があればその額 */
 	refundMinor: number;
 	posts: PostReward[];
 };
+
+type Part = { id: string; weight: number; limit: number };
+/** `total` を重みで分ける。上限を超えた分は、上限に達していない相手へ配分し直す。相手が残らなければ、その分は余る */
+function splitWithin(total: number, parts: readonly Part[]): Map<string, number> {
+	const result = new Map(parts.map(({ id }) => [id, 0]));
+	let [left, open] = [total, parts];
+	for (;;) {
+		const shares = splitByWeight(left, open);
+		const isOver = ({ id, limit }: Part) => (shares.get(id) ?? 0) > limit;
+		const over = open.filter(isOver);
+		if (over.length === 0) {
+			for (const [id, amount] of shares) result.set(id, amount);
+			return result;
+		}
+		for (const { id, limit } of over) {
+			result.set(id, limit);
+			left -= limit;
+		}
+		open = open.filter((part) => !isOver(part));
+	}
+}
+const sumOf = (values: readonly number[]) => values.reduce((all, value) => all + value, 0);
 
 export function settle(input: {
 	budgetMinor: number;
 	chargeMinor: number;
 	rule: RewardRule;
-	outcomes: readonly JudgedOutcome[];
+	outcomes: readonly Pick<CountedOutcome, "kind" | "postId" | "creatorUserId" | "reason">[];
 }): Settlement {
 	const { budgetMinor, chargeMinor, rule, outcomes } = input;
 	const poolMinor = poolOf(budgetMinor, rule);
@@ -164,28 +192,27 @@ export function settle(input: {
 		posts.set(postId, post);
 	}
 	const rows = [...posts.values()].sort((a, b) => (a.postId < b.postId ? -1 : 1));
-	const shares = splitByWeight(
-		poolMinor,
-		rows.map(({ postId, points }) => ({ id: postId, weight: points })),
-	);
-	for (const row of rows) {
-		const count = REWARD_KINDS.reduce((all, kind) => all + row.counts[kind], 0);
-		const share = shares.get(row.postId) ?? 0;
-		row.amountMinor = rule.capPerOutcomeMinor === null ? share : Math.min(share, rule.capPerOutcomeMinor * count);
-	}
-	if (rule.capPerCreatorBp !== null) {
-		const cap = applyRate(poolMinor, rule.capPerCreatorBp);
-		for (const creator of new Set(rows.map(({ creatorUserId }) => creatorUserId))) {
-			const own = rows.filter(({ creatorUserId }) => creatorUserId === creator);
-			if (own.reduce((all, { amountMinor }) => all + amountMinor, 0) <= cap) continue;
-			const limited = splitByWeight(
-				cap,
-				own.map(({ postId, amountMinor }) => ({ id: postId, weight: amountMinor })),
-			);
-			for (const row of own) row.amountMinor = limited.get(row.postId) ?? 0;
-		}
-	}
-	const distributedMinor = rows.reduce((all, { amountMinor }) => all + amountMinor, 0);
+	// 投稿者ごとに分けてから、その人の投稿ごとに分ける。上限は «1 人» に掛かる
+	const capMinor = rule.capPerCreatorBp === null ? poolMinor : applyRate(poolMinor, rule.capPerCreatorBp);
+	const creators = [...new Set(rows.map(({ creatorUserId }) => creatorUserId))].map((id) => {
+		const own = rows
+			.filter(({ creatorUserId }) => creatorUserId === id)
+			.map(({ postId, points, counts }) => ({
+				id: postId,
+				weight: points,
+				limit: rule.capPerOutcomeMinor === null ? poolMinor : rule.capPerOutcomeMinor * sumOf(Object.values(counts)),
+			}));
+		return {
+			id,
+			own,
+			weight: sumOf(own.map(({ weight }) => weight)),
+			limit: Math.min(capMinor, sumOf(own.map(({ limit }) => limit))),
+		};
+	});
+	const shares = splitWithin(poolMinor, creators);
+	const amounts = new Map(creators.flatMap(({ id, own }) => [...splitWithin(shares.get(id) ?? 0, own)]));
+	for (const row of rows) row.amountMinor = amounts.get(row.postId) ?? 0;
+	const distributedMinor = sumOf(rows.map(({ amountMinor }) => amountMinor));
 	return {
 		poolMinor,
 		distributedMinor,

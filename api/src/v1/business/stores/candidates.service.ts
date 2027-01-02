@@ -15,7 +15,9 @@ import {
   type StoreContext,
 } from '../../../core/business';
 import { isSubstringIndexable } from '../../restaurants/restaurant-name-match-mode';
+import { mergeDraftLinks } from './draft-links';
 import { profileUserId } from './store-actor';
+import { lockActiveStore } from './store-lock';
 import { StorePublisher } from './store-publisher';
 import { toE164 } from './store-values';
 
@@ -79,6 +81,7 @@ export class CandidatesService {
       });
     }
     await this.transaction.run(async (tx) => {
+      await lockActiveStore(tx, store.storeId);
       const row = await this.publisher.readStore(tx, store.storeId);
       if (row.restaurantId || row.isDemo) throw conflict('ALREADY_EXISTS');
       const { note, website, ...after } = input;
@@ -104,11 +107,14 @@ export class CandidatesService {
         where: { id: store.storeId },
         data: {
           display_name: input.name,
-          draft_links: { ...row.draftLinks, phone, website: website ?? null },
           verification_status: 'pending',
           updated_at: new Date(),
         },
         select: { id: true },
+      });
+      await mergeDraftLinks(tx, store.storeId, {
+        phone,
+        website: website ?? null,
       });
       await this.audit.record(tx, {
         organizationId: store.organizationId,

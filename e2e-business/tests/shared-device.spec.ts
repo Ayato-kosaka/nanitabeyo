@@ -5,11 +5,11 @@ import type { Locator } from "@playwright/test";
 
 /** 店に置く共用の端末。押す人は番号で切り替わり、店長の操作は «この 1 回だけ» 許してもらう */
 const [manager, hall] = ROSTER;
-/** すぐにお通しできる予約（卓が決まっていて、その卓にいまだれもいない） */
+/** すぐに着席にできる予約（卓が決まっていて、その卓にいまのお客様も、到着が遅れているお客様もいない） */
 const expected = (ledger: Ledger) =>
 	ledger.timeline
 		.locator("[data-lane]")
-		.filter({ hasNot: ledger.page.locator("[data-status=seated], [data-status=paid]") })
+		.filter({ hasNot: ledger.page.locator("[data-status=seated], [data-status=paid], [data-status=late]") })
 		.locator("[data-card][data-status=confirmed]")
 		.first();
 const typePin = async (dialog: Locator, pin: string) => {
@@ -24,8 +24,8 @@ test("見るだけなら聞かず、押したときに «だれ？» を聞い�
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 
 	await expected(ledger).click();
-	await ledger.panel.getByRole("button", { name: "お通しする", exact: true }).click();
-	const who = page.getByRole("dialog", { name: "操作する方を選択してください" });
+	await ledger.panel.getByRole("button", { name: "着席する", exact: true }).click();
+	const who = page.getByRole("dialog", { name: "操作する担当者を選択してください" });
 	await who.getByRole("button", { name: hall!.name }).click();
 	const pad = page.getByRole("dialog", { name: `${hall!.name}さんの暗証番号` });
 	await typePin(pad, "0000");
@@ -57,7 +57,7 @@ test("店長の操作は、店長の番号で 1 回だけ通る。押してい�
 	// 店長は途中から来る。何を許すのかが、窓だけで分かること
 	await expect(approval).toContainText("誤登録として削除する");
 	await typePin(approval, "000000");
-	await expect(approval.getByRole("alert")).toContainText("あと 2 回");
+	await expect(approval.getByRole("alert")).toContainText("あと 2回");
 	await typePin(approval, pinOf(manager!));
 	await expect(approval).toBeHidden();
 
@@ -74,12 +74,12 @@ test("6 桁を求められたら窓を出し、通ったら同じ操作をその
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
 	await expected(ledger).click();
-	await ledger.panel.getByRole("button", { name: "お通しする", exact: true }).click();
+	await ledger.panel.getByRole("button", { name: "着席する", exact: true }).click();
 	const factor = page.getByRole("dialog", { name: "二段階認証" });
-	const code = factor.getByLabel("6 桁のコード");
+	const code = factor.getByLabel("6桁のコード");
 	await code.fill("000000");
 	await factor.getByRole("button", { name: "確認する" }).click();
-	await expect(factor).toContainText("コードが違います");
+	await expect(factor).toContainText("コードが正しくありません");
 	await code.fill(SECOND_FACTOR_CODE);
 	await factor.getByRole("button", { name: "確認する" }).click();
 	await expect(factor).toBeHidden();

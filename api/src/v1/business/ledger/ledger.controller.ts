@@ -17,6 +17,7 @@ import {
   ZodBody,
   ZodQuery,
 } from '../../../core/business';
+import { AcceptsUnstorableText } from '../../../core/interceptors/storable-text.interceptor';
 import { LedgerReader } from '../../../core/ledger';
 import { CalendarService } from './calendar.service';
 import { LedgerService } from './ledger.service';
@@ -59,6 +60,9 @@ export class LedgerController {
   /** いろいろな操作が 1 つの口に来る。権限は LedgerService が操作ごとに見る */
   @Post('mutations')
   @HttpCode(200)
+  @AcceptsUnstorableText(
+    'その 1 件だけを断る（mutationsInput）。束ごと断ると、後ろの操作が送られない',
+  )
   @RequireBusinessPermission('reservation:read')
   mutations(
     @CurrentStore() store: StoreContext,

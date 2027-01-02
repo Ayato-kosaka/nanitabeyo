@@ -11,7 +11,7 @@ test("声で話す: 話し終えてから聞き、マイクが使えなくなっ
 	const { heard } = await answerCalls(page, [["3名様ですね。", "お名前をお願いします。"]]);
 	const speech = await fakeSpeech(page, ["明日の19時に3人で", { error: "not-allowed" }]);
 	await page.goto(`${store.root}/calls/try`);
-	await page.getByRole("button", { name: "電話をかける" }).click();
+	await page.getByRole("button", { name: "発信する" }).click();
 	await expect(page.getByText("お名前をお願いします。")).toBeVisible();
 	await expect(page.getByText(/マイクの使用が許可されていません/)).toBeVisible();
 	await expect(page.getByRole("status").filter({ hasText: "文字を入力してください" })).toBeVisible();
@@ -26,8 +26,8 @@ test("文字で話す: 届かなければ同じ発話を送り直せて、切る
 	const { heard, state } = await answerCalls(page, [["お名前をお願いします。"]]);
 	await page.goto(`${store.root}/calls/try`);
 	await page.getByRole("radio", { name: "文字で入力する" }).click();
-	await page.getByRole("button", { name: "電話をかける" }).click();
-	const words = page.getByLabel("お客様の言葉");
+	await page.getByRole("button", { name: "発信する" }).click();
+	const words = page.getByLabel("お客様の発言");
 	await words.fill("明日の19時に3人で");
 	state.isDown = true;
 	await words.press("Enter");
@@ -39,19 +39,19 @@ test("文字で話す: 届かなければ同じ発話を送り直せて、切る
 	await expect(page.getByText("お名前をお願いします。")).toBeVisible();
 	expect(heard).toHaveLength(1);
 
-	await page.getByRole("button", { name: "電話を切る" }).click();
+	await page.getByRole("button", { name: "通話を終了する" }).click();
 	await expect(page.getByText("通話が終わりました")).toBeVisible();
 	await expect(page.getByText("アレルギーの確認")).toBeVisible();
-	await expect(page.getByRole("radio", { name: "良かった" })).toBeVisible();
-	await expect(page.getByRole("link", { name: "通話の記録を表示" })).toBeVisible();
+	await expect(page.getByRole("radio", { name: "良好" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "通話の記録を表示する" })).toBeVisible();
 });
 
 test("音声 AI と話す: 声を流し終えてから返し、マイクの声を送り、切れたら結果を出す", async ({ page }) => {
 	const store = await openStore(page, { features });
 	const line = await answerLive(page, "お名前をお願いします。");
 	await page.goto(`${store.root}/calls/try`);
-	await expect(page.getByText("お試しの音声 AI に接続します")).toBeVisible();
-	await page.getByRole("button", { name: "電話をかける" }).click();
+	await expect(page.getByText("テスト用の音声 AI に接続します")).toBeVisible();
+	await page.getByRole("button", { name: "発信する" }).click();
 	// 声を流し終えた合図が届いてから、次の言葉が進む
 	await expect(page.getByText("お名前をお願いします。")).toBeVisible();
 	await expect(page.getByRole("status").filter({ hasText: "お話しください" })).toBeVisible();
@@ -108,6 +108,6 @@ test("許可していない店には、入口もページも出さない", async
 	await page.goto(`${store.root}/calls`);
 	await expect(page.getByText("ページが見つかりません")).toBeVisible();
 	await page.goto(`${store.root}/settings`);
-	await expect(page.getByRole("link", { name: /ネット予約の条件/ }).first()).toBeVisible();
+	await expect(page.getByRole("link", { name: /ネット予約の受付設定/ }).first()).toBeVisible();
 	await expect(page.getByText("電話 AI")).toHaveCount(0);
 });

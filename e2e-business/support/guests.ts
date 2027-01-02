@@ -9,20 +9,15 @@ import type {
 	GuestVisits,
 } from "@shared/contracts/guests";
 import type { InboxEntry, InboxList, InboxReservation } from "@shared/contracts/inbox";
-import type {
-	BroadcastCount,
-	BroadcastList,
-	MessageList,
-	MessageRecord,
-	MessageSettings,
-} from "@shared/contracts/messaging";
+import type { BroadcastCount, BroadcastList, MessageRecord, MessageSettings } from "@shared/contracts/messaging";
 import type { InboxKind, LedgerState, Reservation } from "@shared/domain/ledger/types";
-import { broadcastFooter, maskRecipient, messageVars, renderMessage, type MessageKind } from "@shared/domain/messaging";
+import { broadcastFooter } from "@shared/domain/messaging";
 import type { BusinessPermission } from "@shared/domain/permissions";
+import { record, SENDER, SETTINGS } from "./messages";
 import { ledgerOf, openStore, STORE_ID, type FakeStore, type LedgerKind } from "./store";
 import { TODAY } from "./test";
 
-/** 顧客・受付箱・文面・連携の画面の相手。`openStore` に口を重ねる。名前と文は、わざと長いものを混ぜておく */
+/** 顧客・受付管理・文面・連携の画面の相手。`openStore` に口を重ねる。名前と文は、わざと長いものを混ぜておく */
 export type GuestKind = Extract<LedgerKind, "empty" | "one" | "many">;
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -82,7 +77,7 @@ const CARDS: readonly GuestCard[] = [
 const detailOf = (kind: GuestKind): GuestDetail => ({
 	...(kind === "many" ? REGULAR : card(1, { name: "鈴木 花", autoTags: ["first"] })),
 	lockNo: 1,
-	contact: { phoneLast4: "4001", emailMasked: kind === "many" ? "y***@example.com" : null, isTextable: true },
+	contact: { phoneLast4: "4001", emailMasked: kind === "many" ? "y***@example.com" : null },
 	birthday: kind === "many" ? "1984-01-08" : null,
 	preferences: kind === "many" ? "窓側の席。日本酒は辛口。最初のお茶は冷たいもの" : null,
 	note: kind === "many" ? "お会計は席で。領収書はいつも必要。\nお子さま用の椅子を 1 つ用意する" : null,
@@ -167,8 +162,11 @@ const VISITS: readonly GuestVisit[] = [
 	visitOf(5),
 ];
 
-const rows = Object.values(ledgerOf("many").reservations).filter((row) => row.startMs > NOW && row.guestName);
-const toInbox = (row: Reservation): InboxReservation => ({
+// 店の時計（19:10）より後の予約。来店の時刻を過ぎた予約には、通知を再送信できない
+const rows = Object.values(ledgerOf("many").reservations).filter(
+	(row) => row.startMs > Date.parse(`${TODAY}T19:15:00+09:00`) && row.guestName,
+);
+export const toInbox = (row: Reservation): InboxReservation => ({
 	...row,
 	tables: ["A1"],
 	courses: ["季節のおまかせコース"],
@@ -199,7 +197,7 @@ const ENTRIES: readonly InboxEntry[] = [
 	{
 		...entry(1, "request", NEXT, { code: "needs_reply" }),
 		reservationId: id(499),
-		// 明日の予約。端末の台帳には無いので、受付箱の答えだけで出る
+		// 明日の予約。端末の台帳には無いので、受付管理の答えだけで出る
 		reservation: {
 			...toInbox(NEXT),
 			id: id(499),
@@ -210,9 +208,10 @@ const ENTRIES: readonly InboxEntry[] = [
 		},
 	},
 	entry(2, "delivery_failed", LONG, { code: "call_guest", messageKind: "changed", reason: "address_unknown" }),
+	entry(8, "delivery_failed", rows[2]!, { code: "call_guest", messageKind: "cancelled", reason: "no_contact" }),
 	{ ...entry(3, "duplicate", NEXT, { code: "same_phone", reservationIds: [LONG.id] }), others: [toInbox(LONG)] },
 	entry(4, "payment", LONG, { code: "fee_decision" }),
-	entry(5, "correction", null, { code: "channel_rejected", media: "お試しサイト A", reason: "past_start" }),
+	entry(5, "correction", null, { code: "channel_rejected", media: "テスト用サイト A", reason: "past_start" }),
 	entry(6, "correction", null, { code: "channel_mismatch", mismatchCount: 2 }),
 	entry(7, "correction", null, {
 		code: "guest_erase_requested",
@@ -232,9 +231,9 @@ const ENTRIES: readonly InboxEntry[] = [
 ];
 const entriesOf = (kind: GuestKind) =>
 	kind === "empty" ? [] : kind === "one" ? [entry(10, "new", NEXT, { code: "booked" })] : ENTRIES;
-/** 受付箱の操作は端末の台帳で判定してから送る。同じものを台帳にも置く */
-const ledgerWithInbox = (kind: GuestKind): LedgerState => ({
-	...ledgerOf(kind),
+/** 受付管理の操作は端末の台帳で判定してから送る。同じものを台帳にも置く */
+export const ledgerWithInbox = (kind: GuestKind, ledger: LedgerState = ledgerOf(kind)): LedgerState => ({
+	...ledger,
 	inbox: Object.fromEntries(entriesOf(kind).map((item) => [item.id, item])),
 });
 const inboxOf = (kind: GuestKind, params: URLSearchParams): InboxList => {
@@ -248,12 +247,8 @@ const inboxOf = (kind: GuestKind, params: URLSearchParams): InboxList => {
 	return { items, nextCursor: null, openCounts };
 };
 
-const STORE = {
-	name: "炭火焼鳥と土鍋ごはん 灯り 三軒茶屋駅前本店",
-	phone: "03-0000-0000",
-	address: "東京都見本区見本町 1-2-3",
-};
 const settingsOf = (kind: GuestKind): MessageSettings => ({
+	...SETTINGS,
 	templates:
 		kind === "many"
 			? [
@@ -267,11 +262,7 @@ const settingsOf = (kind: GuestKind): MessageSettings => ({
 					},
 				]
 			: [],
-	remindEnabled: true,
-	remindHoursBefore: 24,
 	replyToEmail: kind === "many" ? "info@example.com" : null,
-	store: STORE,
-	isPractice: true,
 });
 const broadcastsOf = (kind: GuestKind): BroadcastList => ({
 	items:
@@ -297,7 +288,7 @@ const broadcastsOf = (kind: GuestKind): BroadcastList => ({
 			: [],
 	tags: kind === "many" ? ["記念日", "窓側", "法人"] : [],
 	footer: broadcastFooter(
-		{ name: STORE.name, address: STORE.address, contact: STORE.phone },
+		{ name: SENDER.name, address: SENDER.address, contact: SENDER.phone },
 		"https://example.com/m/…",
 	),
 	missing: kind === "many" ? [] : ["address"],
@@ -313,43 +304,6 @@ const COUNT: BroadcastCount = {
 	noEmail: 28,
 	blocked: 2,
 };
-const record = (n: number, row: Reservation, input: Partial<MessageRecord> & { kind: MessageKind }): MessageRecord => {
-	const { kind } = input;
-	const vars = messageVars(
-		{
-			guestName: row.guestName,
-			storeName: STORE.name,
-			storePhone: STORE.phone,
-			storeAddress: STORE.address,
-			timeZone: "Asia/Tokyo",
-			startMs: row.startMs,
-			partySize: row.partySize,
-			courseNames: [],
-			code: row.code,
-			url: "https://example.com/m/…",
-		},
-		"ja",
-	);
-	return {
-		id: id(700 + n),
-		channel: "email",
-		language: "ja",
-		recipient: maskRecipient("email", "hanako@example.com"),
-		status: "sent",
-		error: null,
-		...renderMessage({ kind, channel: "email", language: "ja" }, vars),
-		createdMs: NOW - n * 3_600_000,
-		sentMs: NOW - n * 3_600_000,
-		reservation: {
-			id: row.id,
-			code: row.code,
-			guestName: row.guestName,
-			startMs: row.startMs,
-			serviceDate: row.serviceDate,
-		},
-		...input,
-	};
-};
 const LOG: readonly MessageRecord[] = [
 	record(1, NEXT, { kind: "confirmed" }),
 	record(2, LONG, { kind: "changed", status: "failed", error: "address_unknown", sentMs: null }),
@@ -364,7 +318,7 @@ const overviewOf = (kind: GuestKind): ChannelOverview => ({
 			: {
 					id: id(800),
 					adapter: "practice",
-					adapterName: "お試しのグルメサイト",
+					adapterName: "テスト用のグルメサイト",
 					mode: "mock",
 					status: kind === "many" ? "error" : "active",
 					createdMs: NOW - 10 * DAY,
@@ -405,7 +359,7 @@ const overviewOf = (kind: GuestKind): ChannelOverview => ({
 					waitingOutbound: kind === "many" ? 3 : 0,
 					unmapped: kind === "many" ? 1 : 0,
 				},
-	adapters: [{ code: "practice", name: "お試しのグルメサイト", mode: "mock" }],
+	adapters: [{ code: "practice", name: "テスト用のグルメサイト", mode: "mock" }],
 });
 const mappingsOf = (kind: GuestKind): ChannelMappings => ({
 	items: [
@@ -454,7 +408,7 @@ const siteOf = (kind: GuestKind): PracticeSite => ({
 					externalId: `P-${index}`,
 					revision: 1,
 					status: "booked",
-					media: "お試しサイト A",
+					media: "テスト用サイト A",
 					startMs: row.startMs,
 					partySize: row.partySize,
 					childCount: 0,
@@ -510,7 +464,7 @@ const eventsOf = (kind: GuestKind): ChannelEvents => ({
 					revision: 1,
 					status: "booked",
 					isChange: n === 1,
-					media: "お試しサイト A",
+					media: "テスト用サイト A",
 					startMs: NEXT.startMs,
 					partySize: 2,
 					reservationId: result === "failed" ? null : NEXT.id,
@@ -525,6 +479,8 @@ export async function openGuests(
 	page: Page,
 	options: {
 		kind: GuestKind;
+		/** 省くと、受信した項目の入った見本の台帳 */
+		ledger?: LedgerState;
 		permissions?: readonly BusinessPermission[];
 		isBroken?: boolean;
 		theme?: "light" | "dark";
@@ -534,11 +490,13 @@ export async function openGuests(
 ): Promise<{ store: FakeStore; sent: Sent[] }> {
 	const { kind, isBroken, answer } = options;
 	const store = await openStore(page, {
-		ledger: ledgerWithInbox(kind),
+		ledger: options.ledger ?? ledgerWithInbox(kind),
 		permissions: options.permissions,
 		theme: options.theme,
 		isBroken,
 	});
+	store.messages.settings = settingsOf(kind);
+	store.messages.records = kind === "empty" ? [] : kind === "one" ? LOG.slice(0, 1) : [...LOG];
 	const sent: Sent[] = [];
 	const base = `/v1/business/stores/${STORE_ID}`;
 	await page.route(new RegExp(`${base}/(guests|inbox|messages|channels)`), async (route) => {
@@ -574,18 +532,9 @@ export async function openGuests(
 		if (path.endsWith("/contact")) return ok({ phoneE164: "+819000004001", email: "yumi@example.com", others: [] });
 		if (path.startsWith("/guests/")) return kind === "empty" ? fail(404, "GUEST_NOT_FOUND") : ok(detailOf(kind));
 		if (path === "/inbox") return ok(inboxOf(kind, url.searchParams));
-		if (path === "/messages/templates" || path === "/messages/settings") return ok(settingsOf(kind));
 		if (path === "/messages/broadcasts") return ok(broadcastsOf(kind));
 		if (path === "/messages/broadcasts/audience") return ok(COUNT);
-		if (path === "/messages/test") return ok({ to: "owner@example.com" });
-		if (path === "/messages") {
-			const status = url.searchParams.get("status")?.split(",");
-			const all = kind === "empty" ? [] : kind === "one" ? LOG.slice(0, 1) : LOG;
-			return ok({
-				items: all.filter((row) => !status || status.includes(row.status)),
-				nextCursor: null,
-			} satisfies MessageList);
-		}
+		if (path.startsWith("/messages")) return ok(store.messages.answer(method, path, url.searchParams, press.body));
 		if (path === "/channels" || /^\/channels\/site-controller\/(status|check)/.test(path)) return ok(overviewOf(kind));
 		if (path.startsWith("/channels/site-controller/mappings")) return ok(mappingsOf(kind));
 		if (path === "/channels/practice-site") return ok(siteOf(kind));

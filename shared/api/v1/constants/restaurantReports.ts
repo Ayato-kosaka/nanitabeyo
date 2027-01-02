@@ -24,6 +24,7 @@
  * - `name` … 店名。画面の一番上に出ている
  * - `closed` … 閉店した。画面に表示は無いが、**行けば分かる**種類の誤り
  * - `opening_hours` … 営業時間。#1666 で入った。出所と取得日つきで出ている
+ * - `menu` / `course` … メニューとコース。#2375 で加えた（店舗が登録した内容を表示しているため）
  *
  * 住所・位置は **画面に 1 文字も出ていない**ので入れない（「Google マップで開く」で
  * 外部アプリへ出るだけ）。見えないものは «違う» と気づきようがなく、報告口だけ作っても
@@ -31,9 +32,12 @@
  *
  * ⚠️ 並び順はそのまま選択肢の表示順になる。
  */
-export const RESTAURANT_REPORT_FIELDS = ["name", "closed", "opening_hours"] as const;
+export const RESTAURANT_REPORT_FIELDS = ["name", "closed", "opening_hours", "menu", "course"] as const;
 
 export type RestaurantReportField = (typeof RESTAURANT_REPORT_FIELDS)[number];
+
+/** 一般向けアプリの報告の画面に出す項目。メニューとコースは、#2381 で画面に加える */
+export const RESTAURANT_REPORT_FIELDS_IN_APP: readonly RestaurantReportField[] = ["name", "closed", "opening_hours"];
 
 /**
  * 「正しい値」の入力を伴わない項目。
@@ -41,9 +45,17 @@ export type RestaurantReportField = (typeof RESTAURANT_REPORT_FIELDS)[number];
  * `closed`（閉店した）は事実の申告であって値を持たないので、`proposed_value` は NULL になる。
  * DB 側も `proposed_value` を NULL 可にしてある。
  */
-export const RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE: readonly RestaurantReportField[] = [
-	"closed",
-];
+export const RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE: readonly RestaurantReportField[] = ["closed"];
+
+/**
+ * 「正しい値」が無くても受け付ける項目。
+ *
+ * #2377 店名の入力は任意とする。正しい店名が書かれていない報告を店舗が認める場合は、店舗が店名を入力する。
+ */
+export const RESTAURANT_REPORT_FIELDS_WITH_OPTIONAL_VALUE: readonly RestaurantReportField[] = ["name"];
+
+/** 「誤りではない」とされた報告を、同じ人が同じ店舗の同じ項目について、再び送信できるようになるまでの日数 */
+export const RESTAURANT_REPORT_REPEAT_DAYS = 30;
 
 /**
  * オーナーの処理ステータス。

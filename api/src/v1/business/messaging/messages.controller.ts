@@ -29,9 +29,12 @@ import {
   sendMessageInput,
   type TemplateKey,
   templateKeyInput,
+  type TestMessageInput,
   testMessageInput,
+  type TestMessageResult,
 } from '@shared/contracts/messaging';
 import { z } from 'zod';
+import { env } from '../../../core/config/env';
 import {
   type BusinessRequest,
   CurrentLogin,
@@ -104,7 +107,7 @@ export class MessagesController {
     return this.messages.settings(store);
   }
 
-  /** 送り先は選ばせない。店の名前で、だれにでも送れる口になってしまう */
+  /** 宛先を省くと、操作した人のログイン用のメールアドレスへ送る */
   @Post('test')
   @HttpCode(200)
   @ThrottleAuth()
@@ -112,11 +115,11 @@ export class MessagesController {
   async sendTest(
     @CurrentStore() store: StoreContext,
     @CurrentLogin() { email }: Login,
-    @ZodBody(testMessageInput) input: z.output<typeof testMessageInput>,
-  ): Promise<{ to: string }> {
-    if (!email) throw unprocessable('MESSAGE_NO_CONTACT');
-    await this.messages.sendTest(store, email, input);
-    return { to: email };
+    @ZodBody(testMessageInput) input: TestMessageInput,
+  ): Promise<TestMessageResult> {
+    const to = input.to ?? email;
+    if (!to) throw unprocessable('MESSAGE_NO_CONTACT');
+    return this.messages.sendTest(store, to, input);
   }
 
   @Post('send')
@@ -174,17 +177,23 @@ export class BroadcastsController {
   }
 }
 
-/** «送ったつもり» の箱。客の宛先と予約の鍵が丸ごと入るので、店の人にも見せない */
+/** 練習用の送信の内容。お客様の宛先と予約の URL が含まれるため、店舗の担当者にも公開しない */
 @Controller('v1/business/practice')
 export class PracticeMessagesController {
-  constructor(private readonly sender: MessageSender) {}
+  constructor(
+    private readonly sender: MessageSender,
+    private readonly practice: PracticeSender,
+  ) {}
 
   @Get('messages')
   @RequireOperator()
   read(
     @ZodQuery(practiceQuery) { storeId }: z.output<typeof practiceQuery>,
   ): readonly PracticeMessage[] {
-    if (!(this.sender instanceof PracticeSender)) throw notFound('NOT_FOUND');
-    return this.sender.read(storeId ?? null);
+    // 実際に送信する本番の環境では、参照するものが無い
+    const isUsed =
+      this.sender.isPracticeFor(true) || env.API_NODE_ENV !== 'production';
+    if (!isUsed) throw notFound('NOT_FOUND');
+    return this.practice.read(storeId ?? null);
   }
 }

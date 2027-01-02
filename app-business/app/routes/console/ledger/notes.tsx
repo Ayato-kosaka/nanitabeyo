@@ -23,7 +23,6 @@ export default function NotesScreen() {
 	const { state } = useLedgerDay(date);
 	const [isAdding, setIsAdding] = useState(params.has("add"));
 	const canWrite = can("reservation:write");
-	const shop = { timeZone: store.timeZone, dayEndHour: state?.settings.dayEndHour ?? 29 };
 	const periods = state?.periods ?? [];
 	const close = () => {
 		setIsAdding(false);
@@ -40,10 +39,7 @@ export default function NotesScreen() {
 			backTo={{ to: `/app/${store.id}/ledger?date=${date}`, label: nav("ledger") }}
 			actions={
 				canWrite && (
-					<Button
-						variant="primary"
-						onClick={() => setIsAdding(true)}
-						icon={<Plus aria-hidden className="size-4" strokeWidth={2.5} />}>
+					<Button onClick={() => setIsAdding(true)} icon={<Plus aria-hidden className="size-4" strokeWidth={2.5} />}>
 						{t("add")}
 					</Button>
 				)
@@ -65,7 +61,7 @@ export default function NotesScreen() {
 			) : items.length === 0 ? (
 				<EmptyState title={t("none")} body={t("noneBody")} />
 			) : (
-				<NoteList items={items} date={date} shop={shop} periods={periods} />
+				<NoteList items={items} date={date} timeZone={store.timeZone} periods={periods} />
 			)}
 			{isAdding && <NoteForm date={date} periods={periods} onClose={close} />}
 		</Page>

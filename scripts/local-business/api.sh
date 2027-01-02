@@ -8,6 +8,7 @@
 #
 # 起動すると、画面に貼る鍵（オーナー・店長・スタッフ・閲覧・共用端末）と PIN を出す。鍵は立て直しても使える。
 # 入っているもの: 練習用の店 1 つと、店舗認証の済んだ店 1 つ。どちらも昨日から 7 日先までの予約つき。
+# 分析や日報を記録の入った状態で見るときは、起動した後に samples.sh を実行する（見本の 3 店舗・半年分）。
 #
 # 本物の外部サービス（Supabase・Google・LLM）には 1 つもつながらない。.env も読まない。
 # DB の接続先は scripts/local-business/db.sh の先頭。
@@ -16,6 +17,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 API="$(cd "$HERE/../../api" && pwd)"
 export NB_LOCAL_DB="${NB_LOCAL_DB:-nb_local}"
+export PORT="${PORT:-3310}"
 
 template="$("$HERE/db.sh" template)"
 made_from="$("$HERE/db.sh" origin "$NB_LOCAL_DB")"

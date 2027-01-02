@@ -74,7 +74,8 @@ CREATE TABLE IF NOT EXISTS business.stores (
   -- 認証前に入れた営業時間と、電話・公式サイト {"phone": "", "website": ""}。認証できたら restaurant_opening_hours と
   -- restaurant_links（どちらも source = 'owner'）へ写して NULL に戻す。
   -- 認証前の値を直接マスターへ書くと、他人が本物の店の営業時間や電話番号を変えられる。
-  -- 練習用の店と、マスターに無い店では、ここにある値がそのまま正になる
+  -- 練習用の店と、マスターに無い店では、ここにある値がそのまま正になる。
+  -- draft_links には、運営者でない間に登録した SNS（social）と SNS の投稿（posts）も置く
   draft_opening_hours jsonb NULL,
   draft_links         jsonb NULL,
   timezone            text NOT NULL DEFAULT 'Asia/Tokyo',
@@ -879,6 +880,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_business_feature_flags_target
 COMMENT ON SCHEMA business IS '店舗向け: 事業者・店舗・所属・権限・ログイン・共用端末・鍵・通知・監査。店舗マスターは restaurants が正';
 COMMENT ON TABLE business.stores IS '業務で使う店の単位。店名・住所・位置は restaurants を正とし、ここへ複製しない';
 COMMENT ON COLUMN business.stores.verification_status IS '店舗認証。verified の行は 1 店につき 1 つだけ（部分一意索引）';
+COMMENT ON COLUMN business.stores.draft_links IS '現在の運営者（認証済みで営業中の店舗）でない間の、店舗の入力の下書き。phone・website・profile のほかに、social（SNS のアカウント。{kind, url, hidden}）と posts（SNS の投稿。{provider, id, url, item または category}）を置く。認証の完了と再開のときに反映し、登録できない投稿だけを残す';
 COMMENT ON COLUMN business.stores.status IS '店の契約単位の状態。一般向けの «閉店» は restaurants.closed_at が正で、運営が認めたときに一緒に立てる';
 COMMENT ON TABLE business.member_roles IS 'オーナーが 0 人になる変更は確定のときに断る（制約名 business_last_owner）';
 COMMENT ON TABLE business.leads IS '⚠️ 個人情報。中身をログ・Issue・チャットへ出さない。通知には ID だけを入れる';

@@ -120,3 +120,23 @@ describe('SearchDishMediaDto.timeSlot', () => {
     },
   );
 });
+
+describe('SearchDishMediaDto.excludesSponsored', () => {
+  it.each([
+    ['true', true],
+    ['false', false],
+  ])('クエリ文字列の %s を %s として受け取る', async (text, expected) => {
+    const dto = plainToInstance(
+      SearchDishMediaDto,
+      {
+        location: '35.68944,139.69167',
+        radius: 1000,
+        categoryId: 'category-1',
+        excludesSponsored: text,
+      },
+      { enableImplicitConversion: true },
+    );
+    expect(dto.excludesSponsored).toBe(expected);
+    expect(await validate(dto)).toHaveLength(0);
+  });
+});

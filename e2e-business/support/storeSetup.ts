@@ -17,6 +17,7 @@ import {
 	type VerificationReview,
 	type VerificationState,
 } from "@shared/contracts/stores";
+import { SERVING_SLOTS, type ServingSlot } from "@shared/domain/menu";
 import { BUSINESS_PERMISSIONS, type BusinessPermission } from "@shared/domain/permissions";
 import { addDays } from "@shared/domain/serviceDate";
 import { PUBLISH_CHECKS, SETUP_STEPS } from "@shared/domain/storeSetup";
@@ -27,6 +28,7 @@ import { TODAY } from "./test";
  * 店舗の登録と設定・運営の審査の API の代わり。`openStore` のあとに重ねる。
  * full = すべて登録済みで名前の長い店舗、bare = 作成した直後で何も登録していない店舗。
  * 書き込みは受け取るだけで中身は変えない（中身の正しさは api の結合テストが本物の DB で見ている）。
+ * メニュー全体の提供の停止だけは、停止した後の表示を確認するため、状態を保持する。
  */
 export type SetupKind = "full" | "bare";
 type Options = {
@@ -114,6 +116,7 @@ const pageOf = (kind: SetupKind): StorePage => {
 		],
 		isPublic: isFull,
 		isPublished: isFull,
+		pausedSlots: [],
 		isVerified: isFull,
 		isDemo: false,
 		disputeRespondBy: null,
@@ -156,7 +159,7 @@ const hoursOf = (kind: SetupKind): StoreHours => {
 		timeZone: "Asia/Tokyo",
 	};
 };
-const calendarOf = (kind: SetupKind, from: string, to: string): StoreCalendar => {
+export const calendarOf = (kind: SetupKind, from: string, to: string): StoreCalendar => {
 	const isFull = kind === "full";
 	const newYear = [7, 8, 9, 10].map((days) => addDays(TODAY, days));
 	const days: StoreCalendar["days"][number][] = [];
@@ -213,6 +216,7 @@ const receptionOf = (kind: SetupKind): StoreReception => ({
 	arrivalMaxCovers: null,
 	concurrentMaxCovers: null,
 	waitlistEnabled: true,
+	freezeMinutesBeforeOpen: 120,
 	cancelPolicyText: kind === "full" ? "人数の変更は、前日の 21 時までにお電話ください。" : null,
 	guestNotePrompt: null,
 	webPausedUntilMs: null,
@@ -274,8 +278,7 @@ const verificationOf = (kind: SetupKind): VerificationState => ({
 	status: kind === "full" ? "verified" : "unverified",
 	verifiedAt: kind === "full" ? ago(10) : null,
 	methods: [
-		{ method: "phone_call", isAvailable: true, reason: null, phoneTail: "0021", websiteUrl: null, isMock: true },
-		{ method: "sms", isAvailable: false, reason: "not_mobile", phoneTail: "0021", websiteUrl: null, isMock: true },
+		// 電話による本人確認は、発信の設定が無い環境では API が返さない
 		{ method: "website", isAvailable: true, reason: null, phoneTail: null, websiteUrl: URL_LONG, isMock: false },
 		{ method: "document", isAvailable: true, reason: null, phoneTail: null, websiteUrl: null, isMock: false },
 	],
@@ -416,16 +419,18 @@ export async function openSetup(page: Page, options: Options = {}): Promise<{ se
 	const me: Me = { ...store.me(), isOperator: options.isOperator ?? false };
 	const status = options.isClosed ? "closed" : kind === "full" ? "active" : "unverified";
 	me.stores = me.stores.map((item) => ({ ...item, name: NAME, status }));
+	let pausedSlots: StorePage["pausedSlots"] = [];
 	const read: Record<string, (query: URLSearchParams) => unknown> = {
 		[`${base}/setup`]: () => setupOf(kind),
 		[`${base}/setup/agreement`]: () => [],
-		[`${base}/page`]: () => pageOf(kind),
+		[`${base}/page`]: () => ({ ...pageOf(kind), pausedSlots }),
 		[`${base}/hours`]: () => hoursOf(kind),
 		[`${base}/special-days`]: (query) => calendarOf(kind, query.get("from")!, query.get("to")!),
 		[`${base}/reception`]: () => receptionOf(kind),
 		[`${base}/floor`]: () => floorOf(kind),
 		[`${base}/verification`]: () => verificationOf(kind),
 		[`${base}/booking-links`]: () => linksOf(kind),
+		[`${base}/support-grant`]: () => ({ grant: null }),
 		"/v1/admin/verifications": () => verificationsOf(kind),
 		"/v1/admin/change-requests": () => requestsOf(kind),
 		"/v1/admin/disputes": () => disputesOf(kind),
@@ -458,9 +463,18 @@ export async function openSetup(page: Page, options: Options = {}): Promise<{ se
 		if (isBroken) return fail(500, "INTERNAL");
 		if (method === "GET") return ok(options.answers?.[key] ?? read[pathname]?.(searchParams) ?? null);
 		const isJson = request.headers()["content-type"]?.includes("json");
-		sent.push({ method, path: pathname, body: isJson ? request.postDataJSON() : null });
+		const body = isJson ? request.postDataJSON() : null;
+		sent.push({ method, path: pathname, body });
 		const refused = options.refuse?.[key];
-		return refused ? fail(409, refused) : ok(options.answers?.[key] ?? null);
+		if (key === "PUT /page/slots/visibility" && !refused) {
+			const { slot, isPaused } = body as { slot: ServingSlot; isPaused: boolean };
+			pausedSlots = SERVING_SLOTS.filter((one) => (one === slot ? isPaused : pausedSlots.includes(one)));
+			return route.fulfill({ status: 204 });
+		}
+		// 保存した内容を返す（本物の API と同じ）
+		const saved =
+			method === "PUT" && pathname in read ? { ...(read[pathname]!(searchParams) as object), ...body } : null;
+		return refused ? fail(409, refused) : ok(options.answers?.[key] ?? saved);
 	});
 	return { sent, root: store.root };
 }

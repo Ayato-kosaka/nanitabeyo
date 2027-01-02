@@ -87,7 +87,16 @@ jest.mock("@/hooks/useHaptics", () => {
 	return { useHaptics: () => ({ lightImpact, mediumImpact }) };
 });
 jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: jest.fn() }) }));
-jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: jest.fn() }) }));
+// フォームは開いた時点で、店舗の投稿の募集を読み込む（#2280）。このテストの店舗には募集が無い
+jest.mock("@/hooks/useAPICall", () => {
+	const callBackend = jest.fn(async () => ({
+		campaign: null,
+		isSponsored: false,
+		account: "none",
+		isStoreMember: false,
+	}));
+	return { useAPICall: () => ({ callBackend }) };
+});
 jest.mock("@/hooks/useFileUploader", () => ({ useFileUploader: () => ({ uploadFile: jest.fn() }) }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 jest.mock("@/contexts/AuthProvider", () => ({

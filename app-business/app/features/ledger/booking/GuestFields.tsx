@@ -8,7 +8,7 @@ import { useStore } from "../../../lib/store";
 import { formatDateShort } from "../../../lib/time";
 import { useLedgerReads, type GuestMatch } from "../../../offline";
 import { toServiceTime } from "@shared/domain/serviceDate";
-import { Combobox, Field, IconButton, useDebounced } from "../../../ui";
+import { Combobox, Field, IconButton, Input, useDebounced } from "../../../ui";
 import type { BookingDraft } from "./draft";
 import { bookingMessages } from "./messages";
 
@@ -37,7 +37,7 @@ function useGuestMatches(text: string, isEnabled: boolean) {
 	});
 }
 
-/** 電話番号と名前。どちらを先に打っても、前に来た人が出る */
+/** 電話番号と名前。どちらを先に打っても、前に来た人が出る。メールアドレスは、通知を希望するお客様だけ */
 export function GuestFields({
 	state,
 	draft,
@@ -53,7 +53,7 @@ export function GuestFields({
 	guest: GuestMatch | null;
 	onChange: (patch: Partial<BookingDraft>) => void;
 	onPick: (guest: GuestMatch | null) => void;
-	errors: { name?: string; phone?: string };
+	errors: { name?: string; phone?: string; email?: string };
 	/** もう入っている予約を直すとき。名簿の人へ勝手につなぎ替えない */
 	isPassive?: boolean;
 }) {
@@ -74,13 +74,19 @@ export function GuestFields({
 	// 番号を全部打って 1 人に決まったら、選ぶ手間を省いて出す。名前を先に聞いて打っていたら触らない
 	const only = toE164(draft.phone) && byPhone.data?.length === 1 ? byPhone.data[0]! : null;
 	const isBlank = draft.name.trim() === "";
+	// «別の方» で解除したお客様を、同じ電話番号からもう一度選択しない
+	const [declinedId, setDeclinedId] = useState<string | null>(null);
 	useEffect(() => {
-		if (only && isBlank && guest === null && !isPassive) onPick(only);
-	}, [only, isBlank, guest, onPick, isPassive]);
+		if (only && only.id !== declinedId && isBlank && guest === null && !isPassive) onPick(only);
+	}, [only, declinedId, isBlank, guest, onPick, isPassive]);
 
 	return (
 		<div className="flex flex-col gap-4">
-			<Field label={t("phone")} hint={isPassive ? undefined : t("phoneHint")} error={errors.phone}>
+			<Field
+				label={t("phone")}
+				hint={isPassive ? undefined : t("phoneHint")}
+				error={errors.phone}
+				showOptional={!isPassive}>
 				<Combobox
 					inputMode="tel"
 					text={draft.phone}
@@ -94,7 +100,7 @@ export function GuestFields({
 					onSelect={(item) => pick(byPhone.data, item.value)}
 				/>
 			</Field>
-			<Field label={t("name")} hint={isPassive ? undefined : t("nameHint")} error={errors.name}>
+			<Field label={t("name")} hint={isPassive ? undefined : t("nameHint")} error={errors.name} isRequired={!isPassive}>
 				<Combobox
 					text={draft.name}
 					onTextChange={(name) => {
@@ -120,11 +126,31 @@ export function GuestFields({
 							</p>
 						)}
 					</div>
-					<IconButton label={t("otherGuest")} onClick={() => onPick(null)}>
+					<IconButton
+						label={t("otherGuest")}
+						onClick={() => {
+							setDeclinedId(guest.id);
+							onPick(null);
+						}}>
 						<X aria-hidden className="size-5" />
 					</IconButton>
 				</div>
 			)}
+			<Field
+				label={t("email")}
+				hint={isPassive ? undefined : t("emailHint")}
+				error={errors.email}
+				showOptional={!isPassive}>
+				<Input
+					type="email"
+					inputMode="email"
+					autoComplete="off"
+					autoCapitalize="none"
+					maxLength={254}
+					value={draft.email}
+					onChange={(event) => onChange({ email: event.target.value })}
+				/>
+			</Field>
 		</div>
 	);
 }

@@ -8,6 +8,7 @@ import { DeclinedRequests } from './declined-requests';
 import { GuestAvailability } from './guest-availability';
 import { GuestBookingController } from './guest-booking.controller';
 import { GuestBookingService } from './guest-booking.service';
+import { GuestCourses } from './guest-courses';
 import { GuestLedger } from './guest-ledger';
 import { GuestReservationController } from './guest-reservation.controller';
 import { GuestReservationsService } from './guest-reservations.service';
@@ -30,6 +31,7 @@ import { GuestWaitlistService } from './guest-waitlist.service';
   providers: [
     GuestStores,
     GuestAvailability,
+    GuestCourses,
     GuestLedger,
     DeclinedRequests,
     GuestBookingService,

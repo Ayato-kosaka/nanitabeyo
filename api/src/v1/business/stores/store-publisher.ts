@@ -15,6 +15,13 @@ import { Prisma } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
 import { enqueueOutbox } from '../../../core/ledger';
 import { timeColumnToMinutes } from '../../restaurants/restaurant-opening-status';
+import { publishDraftPosts, withdrawPosts } from '../content/store-posts';
+import { draftSocial, publishDraftSocial } from '../content/store-social';
+import {
+  type DraftLinks,
+  mergeDraftLinks,
+  removeDraftLinks,
+} from './draft-links';
 import {
   calendarToday,
   fromDateColumn,
@@ -43,12 +50,6 @@ export type DraftHours = {
   week: HoursSlot[][];
   lastOrderFoodMinutes: number | null;
   lastOrderDrinkMinutes: number | null;
-};
-/** `stores.draft_links`。profile は、店舗マスターの行がまだ無い店の紹介文など（行ができたら移す） */
-export type DraftLinks = {
-  phone?: string | null;
-  website?: string | null;
-  profile?: Prisma.JsonObject;
 };
 export type SourcedWeek = {
   week: HoursSlot[][];
@@ -314,14 +315,7 @@ export class StorePublisher {
     links: { phone?: string | null; website?: string | null },
   ): Promise<void> {
     if (!store.isVerified || !store.restaurantId) {
-      await tx.stores.update({
-        where: { id: store.id },
-        data: {
-          draft_links: { ...store.draftLinks, ...links },
-          updated_at: new Date(),
-        },
-        select: { id: true },
-      });
+      await mergeDraftLinks(tx, store.id, links);
       return;
     }
     for (const kind of ['phone', 'website'] as const) {
@@ -339,13 +333,19 @@ export class StorePublisher {
     }
   }
 
-  /** 本人確認が通ったトランザクションの中で 1 回だけ呼ぶ。下書きをまとめて客に見せる */
+  /**
+   * 認証の完了と、解約した店舗の再開で呼ぶ。下書きをまとめて客に見せる。
+   *
+   * 【設計】解約済みの店舗を認証した場合は何もしない。閉店中の店舗のページと投稿を表示しないため。下書きは残し、
+   * 再開のときに、この関数が登録する
+   */
   async publishAll(tx: Tx, storeId: string, userId: string): Promise<void> {
     const store = await this.readStore(tx, storeId);
     const { restaurantId } = store;
     if (!store.isVerified || !restaurantId) {
       throw new Error('STORE_NOT_VERIFIED');
     }
+    if (store.status === 'closed') return;
     if (store.draftHours) await this.writeWeek(tx, store, store.draftHours);
     await this.writeLinks(tx, store, {
       phone: store.draftLinks.phone ?? undefined,
@@ -353,19 +353,10 @@ export class StorePublisher {
     });
     await tx.stores.update({
       where: { id: storeId },
-      data: {
-        draft_opening_hours: Prisma.DbNull,
-        draft_links: Prisma.DbNull,
-      },
+      data: { draft_opening_hours: Prisma.DbNull },
       select: { id: true },
     });
-    const accounts = await tx.restaurant_social_accounts.findMany({
-      where: { restaurant_id: restaurantId, owner_store_id: storeId },
-      select: { platform: true, url: true },
-    });
-    for (const account of accounts) {
-      await writeOwnerLink(tx, restaurantId, account.platform, account.url);
-    }
+    await removeDraftLinks(tx, storeId, ['phone', 'website', 'profile']);
     await this.writeExceptions(tx, store);
     // 前の持ち主の紹介文を先に下げる。公開できるのは 1 つの店に 1 つだけ（DB が守る）
     await tx.restaurant_profiles.updateMany({
@@ -401,18 +392,38 @@ export class StorePublisher {
         },
       });
     }
+    // ページを公開した後に登録する。公開していない店舗が追加した投稿は、表示の対象にならない
+    await publishDraftSocial(tx, restaurantId, storeId);
+    await publishDraftPosts(
+      tx,
+      { storeId, restaurantId, isOperator: true },
+      userId,
+    );
     await this.notifyChannels(tx, storeId);
   }
 
-  /** 店が持ち主でなくなった（閉店・運営が別の事業者を認めた）。店が入れた値を客から見えなくする */
+  /**
+   * 店が持ち主でなくなった（解約・運営が別の事業者を認めた）。店が入れた値を客から見えなくする。
+   * 店舗の鍵を取った後に読んだ `store` を渡す。
+   *
+   * 【設計】
+   * - 店舗の SNS と、店舗が追加した投稿は、外す前に下書きへ移す。再開したとき、または再び認証されたときに登録し直すため。
+   * - 運営者が替わった後に、前の運営者について呼ばれた場合は何もしない。店が入れた値の行には店舗の列が無く、
+   *   新しい運営者の値を削除するため。
+   * - 公開データにもある値を店が上書きしていた場合に、次の取り込みで戻るよう、取り込みのハッシュを消す
+   */
   async withdrawAll(tx: Tx, store: StoreRow): Promise<void> {
-    if (!store.restaurantId) return;
-    const mine = { restaurant_id: store.restaurantId, source: 'owner' };
+    const { id: storeId, restaurantId } = store;
+    if (!restaurantId || !store.isVerified) return;
+    await withdrawPosts(tx, restaurantId, storeId);
+    await draftSocial(tx, restaurantId, storeId);
+    const mine = { restaurant_id: restaurantId, source: 'owner' };
     await tx.restaurant_opening_hours.deleteMany({ where: mine });
     await tx.restaurant_hours_exceptions.deleteMany({ where: mine });
     await tx.restaurant_links.deleteMany({ where: mine });
+    await tx.$executeRaw`UPDATE restaurants SET source_row_hash = NULL WHERE id = ${restaurantId}::uuid`;
     await tx.restaurant_profiles.updateMany({
-      where: { restaurant_id: store.restaurantId, owner_store_id: store.id },
+      where: { restaurant_id: restaurantId, owner_store_id: storeId },
       data: { is_published: false },
     });
   }
@@ -478,7 +489,7 @@ export const LOCKED_COLUMNS: Readonly<Record<LockedField, readonly string[]>> =
   };
 
 /** 同じ値を取り込みが先に入れていても、店の値として上書きする（店が確かめた値なので、非表示のフラグも外す） */
-export async function writeOwnerLink(
+async function writeOwnerLink(
   tx: Tx,
   restaurantId: string,
   kind: string,

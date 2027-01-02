@@ -1,8 +1,10 @@
+import { isEmailLike } from "@shared/domain/guestBooking";
 import type { CourseOrder, ReservationChanges, ReservationCreate } from "@shared/domain/ledger/commands";
 import { minuteOf } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { toInstant } from "@shared/domain/serviceDate";
-import { toE164 } from "../../../lib/phone";
+import { formatPhone, toE164 } from "../../../lib/phone";
+import type { GuestMatch } from "../../../offline";
 
 /** 予約の入力欄の中身。新しく入れるときも、直すときも同じ形 */
 export type BookingDraft = {
@@ -18,6 +20,7 @@ export type BookingDraft = {
 	guestId: string | null;
 	name: string;
 	phone: string;
+	email: string;
 	allergies: readonly string[];
 	guestRequest: string;
 	occasion: string;
@@ -34,6 +37,7 @@ export const emptyDraft = (seat: Pick<BookingDraft, "partySize" | "minute" | "ta
 	guestId: null,
 	name: "",
 	phone: "",
+	email: "",
 	allergies: [],
 	guestRequest: "",
 	occasion: "",
@@ -41,7 +45,34 @@ export const emptyDraft = (seat: Pick<BookingDraft, "partySize" | "minute" | "ta
 	tags: [],
 });
 
+/** 顧客台帳のお客様を入力欄に反映する。すでに入力したアレルギーとタグは残す */
+export function guestPatch(current: Partial<BookingDraft>, guest: GuestMatch): Partial<BookingDraft> {
+	return {
+		guestId: guest.id,
+		name: guest.name || (current.name ?? ""),
+		phone: guest.phoneE164 ? formatPhone(guest.phoneE164) : (current.phone ?? ""),
+		email: guest.email ?? current.email ?? "",
+		allergies: [...new Set([...(current.allergies ?? []), ...guest.allergies])],
+		tags: [...new Set([...(current.tags ?? []), ...guest.tags])],
+	};
+}
+
+/** 選択したお客様を解除する。そのお客様のメールアドレスを残すと、別のお客様の予約の通知が届く */
+export const releasePatch = (current: Partial<BookingDraft>, guest: GuestMatch | null): Partial<BookingDraft> => ({
+	guestId: null,
+	name: "",
+	...(guest?.email && current.email === guest.email && { email: "" }),
+});
+
 const textOrNull = (value: string) => value.trim() || null;
+/** 通知の宛先。空欄は null（メールを送信しない） */
+export const emailOf = ({ email }: Pick<BookingDraft, "email">): string | null =>
+	textOrNull(email)?.toLowerCase() ?? null;
+/** 入力したメールアドレスの形が正しいか。任意のため、空欄は正しい */
+export const isEmailOk = (draft: Pick<BookingDraft, "email">): boolean => {
+	const email = emailOf(draft);
+	return email === null || isEmailLike(email);
+};
 
 export const startMsOf = (state: LedgerState, minute: number) =>
 	toInstant(state.serviceDate, minute, state.timeZone).getTime();
@@ -67,12 +98,35 @@ export function createCommandOf(
 			guestId: draft.guestId,
 			guestName: textOrNull(draft.name),
 			guestPhoneE164: toE164(draft.phone),
+			guestEmail: emailOf(draft),
 			allergies: draft.allergies,
 			guestRequest: textOrNull(draft.guestRequest),
 			occasion: textOrNull(draft.occasion),
 			staffNote: textOrNull(draft.staffNote),
 			tags: draft.tags,
 		},
+	};
+}
+
+/** 登録できなかった予約の内容を、入力欄に戻す。時刻は営業日が決まってから入れるので、含まない */
+export function patchOf(command: ReservationCreate): Partial<BookingDraft> {
+	const { details = {} } = command;
+	return {
+		partySize: command.partySize,
+		childCount: command.childCount ?? 0,
+		durationMinutes: command.durationMinutes ?? null,
+		seatTypeId: command.seatTypeId ?? null,
+		tableId: command.tableIds?.[0] ?? null,
+		courses: command.courses ?? [],
+		guestId: details.guestId ?? null,
+		name: details.guestName ?? "",
+		phone: details.guestPhoneE164 ? formatPhone(details.guestPhoneE164) : "",
+		email: details.guestEmail ?? "",
+		allergies: details.allergies ?? [],
+		guestRequest: details.guestRequest ?? "",
+		occasion: details.occasion ?? "",
+		staffNote: details.staffNote ?? "",
+		tags: details.tags ?? [],
 	};
 }
 
@@ -91,6 +145,7 @@ export function draftOf(state: LedgerState, row: Reservation, phone: string): Bo
 		guestId: row.guestId,
 		name: row.guestName ?? "",
 		phone,
+		email: row.guestEmail ?? "",
 		allergies: row.allergies,
 		guestRequest: row.guestRequest ?? "",
 		occasion: row.occasion ?? "",
@@ -125,6 +180,7 @@ export function changesOf(
 	put("guestId", before.guestId, after.guestId);
 	put("guestName", textOrNull(before.name), textOrNull(after.name));
 	put("guestPhoneE164", toE164(before.phone), toE164(after.phone));
+	put("guestEmail", emailOf(before), emailOf(after));
 	put("allergies", before.allergies, after.allergies);
 	put("guestRequest", textOrNull(before.guestRequest), textOrNull(after.guestRequest));
 	put("occasion", textOrNull(before.occasion), textOrNull(after.occasion));

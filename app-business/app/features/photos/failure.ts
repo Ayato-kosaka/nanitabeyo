@@ -11,8 +11,12 @@ const BY_CODE: Partial<Record<string, FailureKey>> = {
 	STORE_NOT_LINKED: "notLinked",
 	STORE_NOT_VERIFIED: "notVerified",
 	EDITED_BY_OTHERS: "editedByOthers",
-	MENU_IS_PUBLISHED: "menuIsPublished",
-	MENU_EMPTY: "menuEmpty",
+	SECTION_NAME_TAKEN: "sectionTaken",
+	MENU_VIDEO_INVALID: "videoInvalid",
+	CATEGORY_MISMATCH: "categoryMismatch",
+	LINKED_BY_AUTHOR: "linkedByAuthor",
+	MENU_NEEDS_CATEGORY: "needsCategory",
+	DISH_CATEGORY_REQUIRED: "needsCategory",
 	COURSE_IN_USE: "courseInUse",
 	PERMISSION_DENIED: "denied",
 };
@@ -27,11 +31,24 @@ const BY_KIND: Partial<Record<string, FailureKey>> = {
 	not_found: "gone",
 };
 
-/** メニュー・コース・写真の書き込みが断られた理由。«何が起きて、次に何をするか» の 1 文 */
-export function failureText(error: unknown, t: Translate<FailureKey>): string {
-	if (error instanceof UnreadableImageError) return t("unreadable");
-	if (!isApiError(error)) return t("unknown");
-	return t(BY_CODE[error.code ?? ""] ?? BY_KIND[error.kind] ?? "unknown");
+/** 結果を別の文で示した後に続ける場合の言い換え。保存できなかったことを繰り返さない */
+const NEXT: Partial<Record<FailureKey, FailureKey>> = {
+	offline: "nextOffline",
+	server: "nextRetry",
+	unknown: "nextRetry",
+};
+
+function keyOf(error: unknown): FailureKey {
+	if (error instanceof UnreadableImageError) return "unreadable";
+	if (!isApiError(error)) return "unknown";
+	return BY_CODE[error.code ?? ""] ?? BY_KIND[error.kind] ?? "unknown";
+}
+/** 料理・コース・写真の書き込みが断られた理由。«何が起きて、次に何をするか» の 1 文 */
+export const failureText = (error: unknown, t: Translate<FailureKey>): string => t(keyOf(error));
+/** できなかった操作の文（failed）に、次に行うことを続ける */
+export function failureAfter(failed: string, error: unknown, t: Translate<FailureKey>): string {
+	const key = keyOf(error);
+	return t("failedThen", { failed, next: t(NEXT[key] ?? key) });
 }
 /** 確かめの窓を閉じただけ。失敗として見せない */
 export const isCancelled = (error: unknown): boolean =>

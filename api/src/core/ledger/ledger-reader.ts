@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { ChangesPage, Snapshot } from '@shared/contracts/ledger';
 import {
+  hiddenFieldsOf,
+  RESERVATION_GUEST_FIELDS,
+} from '@shared/domain/guestFields';
+import {
   type CourseLine,
   LOST_FIELD,
   type LedgerEvent,
@@ -183,25 +187,16 @@ const page = (
 
 type Guest = Partial<Reservation> & Partial<WaitlistEntry>;
 
+/** 見せない項目の代わりの値。ここに無い項目は null */
+const EMPTY: Guest = { allergies: [], answers: {}, riskFlags: [] };
 /** この人に見せない項目と、その代わりの値。PIN を入れる前の共用端末は連絡先もアレルギーも見えない */
 function hiddenFields(permissions: Permissions): Guest {
-  return {
-    ...(permissions.has('guest:read')
-      ? {}
-      : { guestId: null, guestName: null }),
-    ...(permissions.has('guest:read_contact')
-      ? {}
-      : { guestPhoneE164: null, guestEmail: null }),
-    ...(permissions.has('guest:read_sensitive')
-      ? {}
-      : {
-          allergies: [],
-          guestRequest: null,
-          staffNote: null,
-          answers: {},
-          riskFlags: [],
-        }),
-  } as Guest;
+  return Object.fromEntries(
+    hiddenFieldsOf(RESERVATION_GUEST_FIELDS, permissions).map((field) => [
+      field,
+      EMPTY[field] ?? null,
+    ]),
+  );
 }
 
 function hide<T extends object>(row: T, hidden: Guest): T {
@@ -209,8 +204,14 @@ function hide<T extends object>(row: T, hidden: Guest): T {
   for (const [field, value] of Object.entries(hidden)) {
     if (field in next) next[field] = value;
   }
-  // 待ちの名前は «必ずある» 型なので、伏せるときも空にする
-  if (next.guestName === null && 'ticketNo' in next) next.guestName = '';
+  if ('ticketNo' in next) {
+    // 待ちの名前は «必ずある» 型なので、伏せるときも空にする
+    if (next.guestName === null) next.guestName = '';
+    // 呼び出したお客様へメールが届くかは、連絡先を見られない担当者にも要る。アドレスは返さない
+    if ('guestEmail' in hidden) {
+      next.hasEmail = (row as Partial<WaitlistEntry>).guestEmail !== null;
+    }
+  }
   return next as T;
 }
 

@@ -120,7 +120,6 @@ export function toGuestRow(
 }
 
 export const MENU_COLUMNS = {
-  restaurant_menus: { select: { name: true } },
   restaurant_menu_sections: { select: { name: true } },
   restaurant_menu_item_options: {
     where: { kind: 'size' },
@@ -143,13 +142,13 @@ export function toMenuRow(row: MenuRow): MenuExportRow {
   };
   return {
     id: row.id,
-    menuName: row.restaurant_menus.name,
     sectionName: row.restaurant_menu_sections?.name ?? null,
     name: row.name,
     nameEn: english('name'),
     description: row.description,
     descriptionEn: english('description'),
     priceAmount: amount(row.price_amount),
+    lunchPriceAmount: amount(row.lunch_price_amount),
     takeoutPriceAmount: amount(row.takeout_price_amount),
     deliveryPriceAmount: amount(row.delivery_price_amount),
     priceIncludesTax: row.price_includes_tax,
@@ -160,7 +159,8 @@ export function toMenuRow(row: MenuRow): MenuExportRow {
     mayContain: row.may_contain,
     labels: row.labels,
     isSignature: row.is_signature,
-    isHidden: row.is_hidden,
+    servingSlots: row.serving_slots as MenuExportRow['servingSlots'],
+    isPublished: row.is_published,
     sizes: row.restaurant_menu_item_options.map((option) => ({
       name: option.name,
       priceDelta: Number(option.price_delta_amount),

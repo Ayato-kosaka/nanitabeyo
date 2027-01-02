@@ -34,7 +34,7 @@ export function RetentionSection({
 	};
 	const choices = [...new Set([...CHOICES, ...(months === null ? [] : [months])])].sort((a, b) => a - b);
 	return (
-		<Section title={t("retention")} description={t("retentionHint")} className="pt-8">
+		<Section title={t("retention")} description={t("retentionHint")}>
 			<Field label={t("retentionPeriod")} className="max-w-64">
 				<Select
 					value={String(months ?? NONE)}

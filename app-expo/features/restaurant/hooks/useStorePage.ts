@@ -1,9 +1,10 @@
 import type { PublicCouponList } from "@shared/contracts/coupons";
-import type { PublicMenus, PublicNews, PublicPhotos, PublicVideo } from "@shared/contracts/menus";
+import type { PublicNews, PublicPhotos, PublicVideo } from "@shared/contracts/menus";
 import type { QueryDishMediaByIdsDto } from "@shared/api/v1/dto";
 import type { QueryDishMediaByIdsResponse } from "@shared/api/v1/res";
 import { useMemo } from "react";
 import { useLoad } from "@/features/booking/hooks/useLoad";
+import type { PublicMenus } from "@/features/restaurant/lib/menuView";
 import { useAPICall } from "@/hooks/useAPICall";
 import { useLocale } from "@/hooks/useLocale";
 

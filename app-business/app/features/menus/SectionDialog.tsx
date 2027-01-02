@@ -2,22 +2,24 @@ import type { MenuSection } from "@shared/domain/menu";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { Button, Dialog, Field, Input, showToast } from "../../ui";
-import type { useMenuEditor } from "./api";
+import type { MenuEditor } from "./api";
+import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
 import { TranslationsField } from "./TranslationsField";
 
-/** 見出し（区分）を足す・直す */
+/** 見出しの追加と編集 */
 export function SectionDialog({
 	section,
 	editor,
 	onClose,
 }: {
-	/** null なら新しく足す */
+	/** null は新しい見出し */
 	section: MenuSection | null;
-	editor: ReturnType<typeof useMenuEditor>;
+	editor: MenuEditor;
 	onClose: () => void;
 }) {
-	const t = useT(menuMessages);
+	const t = useT(listMessages);
+	const common = useT(menuMessages);
 	const [name, setName] = useState(section?.name ?? "");
 	const [translations, setTranslations] = useState(section?.translations ?? {});
 	const [hasTried, setHasTried] = useState(false);
@@ -38,17 +40,17 @@ export function SectionDialog({
 			title={t(section ? "sectionEdit" : "addSection")}
 			footer={
 				<Button variant="primary" isBusy={editor.isBusy} onClick={() => void save()}>
-					{t(section ? "save" : "add")}
+					{section ? common("save") : t("addShort")}
 				</Button>
 			}>
-			<Field label={t("sectionName")} error={hasTried && name.trim() === "" ? t("needName") : null}>
+			<Field label={t("sectionName")} error={hasTried && name.trim() === "" ? t("needSectionName") : null}>
 				<Input
 					value={name}
 					maxLength={100}
 					placeholder={t("sectionNamePlaceholder")}
 					onChange={(event) => setName(event.target.value)}
 					onKeyDown={(event) => {
-						// 日本語の変換を決める Enter で保存しない
+						// 日本語の変換を確定する Enter では保存しない
 						if (event.key === "Enter" && !event.nativeEvent.isComposing) void save();
 					}}
 				/>

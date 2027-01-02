@@ -1,3 +1,4 @@
+import { isRewardNoticeKind, type RewardNoticeData } from "@shared/domain/ads/notice";
 import { REMINDER_CATEGORY, REMINDER_REPLIES } from "@shared/domain/guestNotice";
 import * as Notifications from "expo-notifications";
 import { useRootNavigationState, useRouter } from "expo-router";
@@ -9,11 +10,11 @@ import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
 
 /**
- * #2194 予約のプッシュ通知のタップと、前日の確認の返事。UI を描かず副作用だけを実行する。
+ * #2194 予約のプッシュ通知のタップと、前日の確認の返事。#2280 報酬の通知のタップ。UI を描かず副作用だけを実行する。
  *
  * 【設計】
  * - 返事のボタンはアプリを開いてから送る。閉じたまま送ると、失敗しても本人に伝える画面が無い
- * - 予約の通知ではないタップには何もしない（これまでどおり、アプリが開くだけ）
+ * - 予約と報酬のほかの通知のタップには何もしない（これまでどおり、アプリが開くだけ）
  */
 export function BookingNoticeTap() {
 	return Platform.OS === "web" ? null : <NativeNoticeTap />;
@@ -46,6 +47,13 @@ function NativeNoticeTap() {
 		const key = `${identifier}|${response.actionIdentifier}`;
 		if (handled.current === key) return;
 		handled.current = key;
+		const { type, kind } = (content.data ?? {}) as Partial<RewardNoticeData>;
+		if (type === "rewards" && isRewardNoticeKind(kind)) {
+			Notifications.clearLastNotificationResponse();
+			logFrontendEvent({ event_name: "reward_notice_opened", error_level: "log", payload: { kind } });
+			router.push({ pathname: "/[locale]/rewards", params: { locale } });
+			return;
+		}
 		const push = readNoticePush(content.data, response.actionIdentifier);
 		if (!push) return;
 		// 次に普通に起動したとき、同じ通知の画面をもう一度開かない

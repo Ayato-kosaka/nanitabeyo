@@ -95,8 +95,19 @@ export function format<K extends string>(
 ): string {
 	const own = locale === "ja" || locale === "en" ? undefined : messages.guest[locale]?.[key];
 	const template = own ?? (locale === "ja" ? undefined : messages.en[key]) ?? messages.ja[key];
-	return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? textOf(vars[name]!) : whole));
+	const isEnglish = template === messages.en[key];
+	return (isEnglish ? singular(template, vars) : template).replace(/\{(\w+)\}/g, (whole, name: string) =>
+		name in vars ? textOf(vars[name]!) : whole,
+	);
 }
+/** 英語の «1 guests» を «1 guest» にする。文言は複数形で書き、1 件のときだけここで単数形にする */
+const COUNTED =
+	/\{(\w+)\} (booking|change|condition|day|group|guest|heading|hour|item|location|minute|open|photo|post|price|row|save|seat|table|video|view)s\b(?: (still )?(have|are|need|differ)\b)?/g;
+const SINGULAR_VERB = { have: "has", are: "is", need: "needs", differ: "differs" };
+const singular = (template: string, vars: MessageVars) =>
+	template.replace(COUNTED, (whole, name: string, noun: string, still = "", verb?: keyof typeof SINGULAR_VERB) =>
+		String(vars[name]) === "1" ? `{${name}} ${noun}${verb ? ` ${still}${SINGULAR_VERB[verb]}` : ""}` : whole,
+	);
 /** 件数や人数は、どの画面でも 3 桁ごとに区切る。区切らない番号（予約番号・確認用の番号・年）は、文字列で渡す */
 const textOf = (value: string | number) => (typeof value === "number" ? value.toLocaleString("en-US") : value);
 

@@ -7,6 +7,7 @@ import {
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
+import { type GuestLinkKind, LINK_CODE_LENGTH } from '@shared/domain/guestLink';
 import { env } from '../config/env';
 import { unavailable } from './business-error';
 
@@ -44,9 +45,11 @@ function keyFor(
     | 'second-factor'
     | 'pay-link'
     | 'guest-link'
+    | 'guest-link-code'
     | 'visitor'
     | 'store-verification'
-    | 'partner-webhook',
+    | 'partner-webhook'
+    | 'ai-confirm',
 ): Buffer {
   if (!env.BUSINESS_TOKEN_SECRET) {
     throw unavailable('NOT_CONFIGURED', 'BUSINESS_TOKEN_SECRET is missing');
@@ -76,6 +79,24 @@ export const hashRecoveryCode = (userId: string, code: string) =>
 export const guestLinkToken = (kind: 'm' | 'w', id: string) =>
   `nb${kind}_${createHmac('sha256', keyFor('guest-link')).update(`${kind}:${id}`).digest('base64url')}`;
 
+const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+/**
+ * 通知の URL に使う短いコード（形は shared/domain/guestLink.ts）。長い形と同じく ID から作る。
+ * 長い形の先頭を切り出さずに別の用途の値にするのは、短いコードから長い形を推測できないようにするため
+ */
+export function guestLinkCode(kind: GuestLinkKind, id: string): string {
+  const digest = createHmac('sha256', keyFor('guest-link-code'))
+    .update(`${kind}:${id}`)
+    .digest('hex');
+  let rest = BigInt(`0x${digest}`);
+  let code = '';
+  for (let i = 0; i < LINK_CODE_LENGTH; i++) {
+    code += BASE62[Number(rest % 62n)];
+    rest /= 62n;
+  }
+  return `${kind}${code}`;
+}
+
 /**
  * 店の本人確認と、知らせの届け先の確かめに使う 6 桁。DB にはハッシュだけを置く。
  * 行の ID から作るので、別の行の番号では通らず、送り先がまだ無い «お試し» の画面にも同じ番号を出せる。
@@ -102,6 +123,13 @@ export const payLinkToken = (paymentId: string) =>
  */
 export const partnerWebhookSecret = (connectionId: string, version: number) =>
   `whsec_${createHmac('sha256', keyFor('partner-webhook')).update(`${connectionId}:${version}`).digest('base64')}`;
+
+/**
+ * #2281 AI サービスから確定・取消を行うときの確認用コード。直前に提示した内容（予約の内容・金額・規約）から作る。
+ * 内容が 1 つでも変われば一致しないため、提示していない内容では確定できない
+ */
+export const aiConfirmationCode = (summary: string) =>
+  keyed('ai-confirm', summary).slice(0, 20);
 
 /** 荒らしを数えるための «同じ相手» の印。IP は個人の情報なので、元に戻せない形でだけ持つ */
 export const hashVisitor = (ip: string) => keyed('visitor', ip).slice(0, 24);

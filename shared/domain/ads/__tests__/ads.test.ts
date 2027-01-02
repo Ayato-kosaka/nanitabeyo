@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { campaignActions, demandsIn, periodProblem } from "../campaign";
+import { BUDGET_STEPS, campaignActions, demandsIn, periodProblem } from "../campaign";
 import {
 	chargeOf,
 	judgeOutcomes,
@@ -11,6 +11,7 @@ import {
 	type Outcome,
 	type RewardRule,
 } from "../rewards";
+import { IS_STORE_AD_TERMS_PUBLISHED, STORE_AD_TERMS } from "../storeTerms";
 
 const rule: RewardRule = {
 	creatorRateBp: 7000,
@@ -109,21 +110,107 @@ test("成果が 0 件なら、支払った全額を返す", () => {
 	assert.deepEqual([nothing.distributedMinor, nothing.refundMinor, nothing.posts], [0, 10_360, []]);
 });
 
-test("成果 1 件と 1 人あたりの上限で余った額は、ほかの投稿者へ回さず店舗へ返す", () => {
+test("1 人の上限を超えた分は、ほかの投稿者へ成果に応じて配分し直し、残額が無ければ返金しない", () => {
+	const opens = (count: number, creatorUserId: string) =>
+		Array.from({ length: count }, () => outcome({ postId: `post-${creatorUserId}`, creatorUserId }));
+	const amounts = (outcomes: Outcome[], extra: Partial<RewardRule>, budgetMinor = 1000) => {
+		const { posts, distributedMinor, refundMinor } = run(outcomes, extra, budgetMinor);
+		return { shares: posts.map(({ amountMinor }) => amountMinor), distributedMinor, refundMinor };
+	};
+	// 広告原資 1,000 円・分配の総額 700 円・1 人の上限 350 円。点は 9:1:1
+	const three = [...opens(9, "c1"), ...opens(1, "c2"), ...opens(1, "c3")];
+	assert.deepEqual(amounts(three, { capPerCreatorBp: 5000 }), {
+		shares: [350, 175, 175],
+		distributedMinor: 700,
+		refundMinor: 0,
+	});
+	// 配分し直した結果、2 人目も上限に達する場合は、さらに残りの投稿者へ配分する（上限 280 円）
+	assert.deepEqual(amounts([...opens(20, "c1"), ...opens(8, "c2"), ...opens(1, "c3")], { capPerCreatorBp: 4000 }), {
+		shares: [280, 280, 140],
+		distributedMinor: 700,
+		refundMinor: 0,
+	});
+	// 配分する相手が残らないときの残額だけを、店舗へ返す
+	assert.deepEqual(amounts(opens(5, "c1"), { capPerCreatorBp: 5000 }), {
+		shares: [350],
+		distributedMinor: 350,
+		refundMinor: 350,
+	});
+});
+
+test("上限は投稿ではなく人に掛かる。成果 1 件の上限を超えた分も、配分し直す", () => {
 	const visits = [
 		outcome({ kind: "visit" }),
 		outcome({ kind: "visit", postId: "p2" }),
 		outcome({ kind: "visit", postId: "p3", creatorUserId: "c3" }),
 	];
+	const perCreator = run(visits, { capPerCreatorBp: 5000 });
+	assert.deepEqual(
+		perCreator.posts.map(({ amountMinor }) => amountMinor),
+		[1750, 1750, 3500],
+	);
 	const perOutcome = run(visits, { capPerOutcomeMinor: 1000 });
 	assert.deepEqual([perOutcome.distributedMinor, perOutcome.refundMinor], [3000, 4000]);
-	const perCreator = run(visits, { capPerCreatorBp: 5000 });
-	const own = perCreator.posts.filter(({ creatorUserId }) => creatorUserId === "c1");
-	assert.equal(
-		own.reduce((all, { amountMinor }) => all + amountMinor, 0),
-		3500,
+	// 来店の投稿は 1 件で 3,000 円まで。地図だけの投稿は 2 件で 6,000 円まで受け取れる
+	const uneven = run(
+		[outcome({ kind: "visit" }), ...[1, 2].map(() => outcome({ postId: "p2", creatorUserId: "c2" }))],
+		{ capPerOutcomeMinor: 3000 },
 	);
-	assert.equal(perCreator.distributedMinor + perCreator.refundMinor, 7000);
+	assert.deepEqual(
+		uneven.posts.map(({ amountMinor }) => amountMinor),
+		[3000, 4000],
+	);
+});
+
+test("どの成果と上限でも、分配と返金の合計は枠と一致し、1 人の上限を超えない。残額が出るのは、全員が上限に達したときだけ", () => {
+	let seed = 11;
+	const random = (max: number) => (seed = (seed * 48_271) % 2_147_483_647) % max;
+	for (let round = 0; round < 300; round += 1) {
+		const capPerCreatorBp = 500 + random(9501);
+		const outcomes = Array.from({ length: 1 + random(30) }, () => {
+			const creatorUserId = `c${random(5)}`;
+			return outcome({
+				creatorUserId,
+				postId: `${creatorUserId}-${random(3)}`,
+				kind: random(4) ? "map_open" : "visit",
+			});
+		});
+		const { posts, poolMinor, distributedMinor, refundMinor } = run(
+			outcomes,
+			{ capPerCreatorBp },
+			100 + random(100_000),
+		);
+		const cap = Math.floor((poolMinor * capPerCreatorBp) / 10_000);
+		const perCreator = new Map<string, number>();
+		for (const { creatorUserId, amountMinor } of posts) {
+			perCreator.set(creatorUserId, (perCreator.get(creatorUserId) ?? 0) + amountMinor);
+		}
+		const totals = [...perCreator.values()];
+		assert.ok(totals.every((total) => total <= cap));
+		if (distributedMinor === 0) continue;
+		assert.equal(distributedMinor + refundMinor, poolMinor);
+		if (refundMinor > 0) assert.ok(totals.every((total) => total === cap));
+	}
+});
+
+test("運営が 1 回目を除いても、同じ人の同じ日の 2 回目と、集中した分は有効にならない", () => {
+	const first = outcome({ actorKey: "g", invalidReason: "operator" });
+	assert.deepEqual(reasons([first, outcome({ actorKey: "g" })]), ["operator", "repeat"]);
+	// 取り消した予約は成果ではないので、同じ日に取り直した予約は数える
+	assert.deepEqual(
+		reasons([
+			outcome({ actorKey: "g", kind: "reservation", invalidReason: "cancelled" }),
+			outcome({ actorKey: "g", kind: "reservation" }),
+		]),
+		["cancelled", null],
+	);
+	const burst = Array.from({ length: 11 }, (_, index) =>
+		outcome({ atMs: DAY + index * 1000, invalidReason: index === 0 ? "operator" : null }),
+	);
+	assert.deepEqual(
+		reasons(burst).filter((reason) => reason !== null),
+		["operator", "burst"],
+	);
 });
 
 test("点の無い種類は成果にしない。規則の値が壊れていれば 0 点とみなす", () => {
@@ -141,6 +228,13 @@ test("点の無い種類は成果にしない。規則の値が壊れていれ�
 		outcomes: judged,
 	});
 	assert.equal(distributedMinor, 0);
+});
+
+test("広告原資の選択肢は、最低額が 1,000 円のとき 1,000・3,000・5,000・10,000 円になる", () => {
+	assert.deepEqual(
+		BUDGET_STEPS.map((ratio) => 1000 * ratio),
+		[1000, 3000, 5000, 10_000],
+	);
 });
 
 test("期間の条件", () => {
@@ -165,4 +259,11 @@ test("案内文で、評価・文言・修正・ハッシュタグを条件に�
 	assert.deepEqual(demandsIn("「美味しい」と書いてください。悪い感想は控えてください"), ["praise"]);
 	assert.deepEqual(demandsIn("季節の鍋を始めました。率直な感想をお待ちしています"), []);
 	assert.deepEqual(demandsIn(null), []);
+});
+
+test("店舗向けの利用条件の案文: 法務の確認が済むまで表示しない。再配分・返金・中止の扱いを含み、率と金額を固定しない", () => {
+	assert.equal(IS_STORE_AD_TERMS_PUBLISHED, false);
+	const text = STORE_AD_TERMS.join("\n");
+	for (const word of ["再配分", "返金", "中止", "「PR」", "禁止"]) assert.ok(text.includes(word), word);
+	assert.doesNotMatch(text, /\d+(?:\.\d+)?\s?[%円]/);
 });

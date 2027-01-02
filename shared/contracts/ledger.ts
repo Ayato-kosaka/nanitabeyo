@@ -5,12 +5,14 @@
  * 上限の値は DB の CHECK に合わせる（越えると 500 ではなく 400 で返したい）。
  */
 import { z } from "zod";
+import { isEmail } from "../domain/guestBooking";
 import type { CalendarDay } from "../domain/ledger/calendar";
 import { ACTOR_KINDS, LOCK_KINDS, RESERVATION_SOURCES, type LedgerState, type PatchOp } from "../domain/ledger/types";
-import { ON_CONFLICT, type LedgerCommand } from "../domain/ledger/commands";
+import { MAX_ALLERGY_LENGTH, ON_CONFLICT, type LedgerCommand } from "../domain/ledger/commands";
 import type { LedgerReason, LedgerWarning } from "../domain/ledger/reasons";
 import { RESERVATION_ACTIONS } from "../domain/reservationStatus";
-import { addDays } from "../domain/serviceDate";
+import { addDays, isServiceDate } from "../domain/serviceDate";
+import { hasUnstorableText } from "../domain/storableText";
 
 const id = z.string().uuid();
 const ms = z.number().int().min(0).max(4_102_444_800_000);
@@ -21,8 +23,13 @@ const minutes = z.number().int().min(5).max(1440);
 const tableIds = z.array(id).max(50);
 const override = text(200).nullable().optional();
 const onConflict = z.enum(ON_CONFLICT).optional();
-export const serviceDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const serviceDateSchema = z
+	.string()
+	.regex(/^\d{4}-\d{2}-\d{2}$/)
+	.refine(isServiceDate, "invalid_date");
 
+/** お客様のメールアドレス。画面の入力欄（isEmailLike）と同じ検査 */
+export const guestEmailSchema = z.string().max(254).refine(isEmail, "invalid_email");
 const details = z.object({
 	guestId: id.nullable(),
 	guestName: optionalText(100),
@@ -30,10 +37,10 @@ const details = z.object({
 		.string()
 		.regex(/^\+[1-9]\d{4,14}$/)
 		.nullable(),
-	guestEmail: z.string().email().max(254).nullable(),
+	guestEmail: guestEmailSchema.nullable(),
 	guestLanguage: text(20),
 	guestRequest: optionalText(2000),
-	allergies: z.array(text(100)).max(50),
+	allergies: z.array(text(MAX_ALLERGY_LENGTH)).max(50),
 	occasion: optionalText(100),
 	staffNote: optionalText(2000),
 	tags: z.array(text(50)).max(50),
@@ -61,6 +68,15 @@ const base = z
 	.object({ lockNo: z.number().int().min(0), values: changes.extend({ tableIds: tableIds.optional() }).optional() })
 	.optional();
 
+/** 配席の確定後に、スタッフが確認した席の移動（#2302） */
+const confirmedMoves = z.object({
+	tableIds: tableIds.min(1),
+	moves: z
+		.array(z.object({ reservationId: id, startMs: ms, partySize, from: tableIds.min(1), to: tableIds.min(1) }))
+		.min(1)
+		.max(20),
+});
+
 const reservation = z.object({
 	id,
 	code: z.string().regex(/^[0-9A-Z-]{3,12}$/),
@@ -78,6 +94,7 @@ const reservation = z.object({
 	tableIds: tableIds.nullable().optional(),
 	onConflict,
 	lockTable: z.boolean().optional(),
+	confirmedMoves: confirmedMoves.nullable().optional(),
 	sourceMedia: optionalText(100).optional(),
 	externalId: optionalText(200).optional(),
 	sourceDishMediaId: id.nullable().optional(),
@@ -192,7 +209,7 @@ type Parsed = z.output<typeof ledgerCommandSchema>;
 const matchesDomain: [Parsed, LedgerCommand["type"]] extends [LedgerCommand, Parsed["type"]] ? true : never = true;
 void matchesDomain;
 
-const MUTATION_VERSION = 1;
+export const MUTATION_VERSION = 1;
 export const mutationSchema = z.object({
 	/** 1 回だけ効かせるための鍵。まとめて元に戻すときの batchId も同じ */
 	mutationId: id,
@@ -228,7 +245,11 @@ export const mutationsInput = z.object({
 				.passthrough()
 				.transform((raw): Mutation | UnreadableMutation => {
 					const parsed = mutationSchema.safeParse(raw);
-					if (parsed.success) return parsed.data;
+					if (parsed.success) {
+						// 保存できない文字は DB の書き込みで失敗し、束ごと 500 になる。1 件だけを返す
+						if (!hasUnstorableText(parsed.data)) return parsed.data;
+						return { mutationId: raw.mutationId, unreadable: "invalid_input", paths: ["unstorable_text"] };
+					}
 					const isNewer = typeof raw.v === "number" && raw.v > MUTATION_VERSION;
 					return {
 						mutationId: raw.mutationId,

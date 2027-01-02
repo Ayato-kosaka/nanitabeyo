@@ -2,7 +2,7 @@ import type { ChannelCheck, ChannelConnection, ChannelMismatch } from "@shared/c
 import { Link } from "react-router";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Badge, Button, Facts, Notice, Section, showToast } from "../../ui";
+import { Badge, Button, Facts, List, Notice, Section, showToast } from "../../ui";
 import { useDateText } from "../guests/format";
 import { useSend } from "../guests/request";
 import { checkMessages, mismatchMessages } from "./messages";
@@ -67,11 +67,11 @@ function Mismatches({ check }: { check: ChannelCheck }) {
 			<Notice tone="danger" title={t("mismatchTitle", { n: check.mismatchCount })}>
 				<p>{t("mismatchBody")}</p>
 			</Notice>
-			<ul className="divide-y divide-line border-y border-line">
+			<List>
 				{check.mismatches.map((item) => (
 					<MismatchRow key={item.externalId} item={item} />
 				))}
-			</ul>
+			</List>
 			{check.mismatchCount > check.mismatches.length && (
 				<p className="text-note text-ink-3">{t("rest", { n: check.mismatchCount - check.mismatches.length })}</p>
 			)}
@@ -100,7 +100,7 @@ function MismatchRow({ item }: { item: ChannelMismatch }) {
 			{item.reservationId && (
 				<Link
 					to={`/app/${store.id}/reservations/${item.reservationId}?date=${dateOf(item.startMs)}`}
-					className="inline-flex min-h-tap items-center text-body font-semibold underline underline-offset-4">
+					className="inline-flex min-h-tap items-center text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 					{t("open")}
 				</Link>
 			)}

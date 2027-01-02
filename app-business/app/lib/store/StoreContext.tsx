@@ -1,5 +1,5 @@
 import type { BusinessPermission, BusinessRole } from "@shared/domain/permissions";
-import { deviceAccess, PERMISSION_RULES, permissionsOfRole } from "@shared/domain/permissions";
+import { deviceAccess, PERMISSION_RULES, permissionsAfterClosing, permissionsOfRole } from "@shared/domain/permissions";
 import type { LedgerActor } from "@shared/domain/ledger/types";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { setStaffSession } from "../session";
@@ -68,7 +68,8 @@ export function StoreProvider({
 	const close = useCallback(() => setIsAskingOperator(false), []);
 
 	const permissions = useMemo(() => {
-		const granted = new Set(store.permissions);
+		const all = new Set(store.permissions);
+		const granted = store.status === "closed" ? permissionsAfterClosing(all) : all;
 		if (!isSharedDevice) return granted;
 		// 端末に許したことと、その人の役割の両方にあるものだけ。だれも選んでいない間は «見る» だけ
 		const role = operator ? permissionsOfRole(operator.role) : permissionsOfRole("viewer");
@@ -80,20 +81,22 @@ export function StoreProvider({
 					(isDemo || !permission.includes(":read") || PERMISSION_RULES[permission].device === "own"),
 			),
 		);
-	}, [store.permissions, isSharedDevice, isDemo, operator]);
+	}, [store.permissions, store.status, isSharedDevice, isDemo, operator]);
 
 	const value = useMemo<StoreAccess>(() => {
+		const isClosed = store.status === "closed";
 		const canWithOperator = (permission: BusinessPermission) => permissions.has(permission);
 		// だれも選んでいない共用端末では、押したあとに «だれ？» を聞く。先に消すと何ができる端末か分からない
 		const canAfterAsking = (permission: BusinessPermission) =>
 			permissions.has(permission) ||
 			(isSharedDevice &&
+				!isClosed &&
 				operator === null &&
 				store.permissions.includes(permission) &&
 				permissionsOfRole("staff").has(permission));
 		const can = operator || !isSharedDevice ? canWithOperator : canAfterAsking;
 		const needsManager = (permission: BusinessPermission) => {
-			if (!isSharedDevice || !operator || !store.permissions.includes(permission)) return false;
+			if (!isSharedDevice || isClosed || !operator || !store.permissions.includes(permission)) return false;
 			// お試しは、店長で入っていれば二度聞かない（本物の端末では、店長でも毎回聞く）
 			if (isDemo && permissions.has(permission)) return false;
 			return deviceAccess(permission, operator.role, "manager") === "ask_manager";

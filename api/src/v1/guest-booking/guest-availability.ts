@@ -18,10 +18,9 @@ import { judgePlacement, slotsOf } from '@shared/domain/ledger/select';
 import type { LedgerSettings, LedgerState } from '@shared/domain/ledger/types';
 import { nearestOpenSlots } from '@shared/domain/guestBooking';
 import { addDays, toInstant, toServiceTime } from '@shared/domain/serviceDate';
-import { storeImageOf } from '@shared/domain/storeImage';
 import { BusinessTransaction } from '../../core/business';
-import { env } from '../../core/config/env';
 import { LedgerRepository } from '../../core/ledger';
+import { readGuestCourses, toGuestCourse } from './guest-course-view';
 import { type GuestStore, GuestStores } from './guest-stores';
 import { translate } from './translate';
 
@@ -45,6 +44,8 @@ export type AskOptions = {
   channel?: 'web' | 'staff';
   /** 滞在の長さを決めてあるとき（店の人だけ） */
   durationMinutes?: number;
+  /** 配席の確定後に、席の移動を確認すれば受けられる時刻も答える（店の人だけ。#2302） */
+  proposesMoves?: boolean;
 };
 type Reception = {
   state: 'open' | 'paused' | 'off';
@@ -170,7 +171,6 @@ export class GuestAvailability {
   async page(key: string, language: string): Promise<GuestBookingPage> {
     const store = await this.stores.get(key);
     const { db } = this.transaction;
-    const where = { store_id: store.storeId, is_active: true };
     const [settings, texts, courses, seatTypes, questions] = await Promise.all([
       this.settingsOf(store),
       db.store_settings.findUniqueOrThrow({
@@ -180,10 +180,7 @@ export class GuestAvailability {
           guest_note_prompt: true,
         },
       }),
-      db.courses.findMany({
-        where: { ...where, is_web_visible: true },
-        orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
-      }),
+      readGuestCourses(db, store.storeId),
       db.seat_types.findMany({
         // ネットで売る卓が 1 つも無い種類は、選んでも必ず «満席» になる
         where: {
@@ -211,26 +208,7 @@ export class GuestAvailability {
       minParty: settings.webMinParty,
       maxParty: settings.webMaxParty,
       isWaitlistOpen: state !== 'off' && settings.waitlistEnabled,
-      courses: courses.map((course) => {
-        const text = translate(course.translations, language);
-        return {
-          id: course.id,
-          name: text.name ?? course.name,
-          description: text.description ?? course.description,
-          priceAmount:
-            course.price_amount === null ? null : Number(course.price_amount),
-          priceCurrency: course.price_currency,
-          priceUnit: course.price_unit as 'person' | 'group',
-          durationMinutes: course.duration_minutes,
-          minParty: course.min_party,
-          maxParty: course.max_party,
-          imageUrls: course.image_paths.flatMap(
-            (path) =>
-              storeImageOf(path, `https://${env.CDN_PUBLIC_HOST}`)?.mediumUrl ??
-              [],
-          ),
-        };
-      }),
+      courses: courses.map((course) => toGuestCourse(course, language)),
       seatTypes,
       questions,
       notePrompt: texts.guest_note_prompt,
@@ -335,15 +313,24 @@ export class GuestAvailability {
       })),
       dayReason: result.dayReason && guestReasonOf(result.dayReason),
       alternatives: needsOther
-        ? await this.alternatives(store, state, input.minute!, input, options)
+        ? await this.alternatives(
+            store,
+            { state, slots: result.slots },
+            input.minute!,
+            input,
+            options,
+          )
         : null,
     };
   }
 
-  /** 希望の時刻に入らないときの案。近い時刻・近い日・ほかの席の種類・同じ事業者のほかの店 */
+  /**
+   * 希望の時刻に入らないときの案。近い時刻・近い日・ほかの席の種類・同じ事業者のほかの店。
+   * slots は、呼び出し側が同じ条件で調べ終えたその日の一覧（同じ計算を 2 回しない）
+   */
   async alternatives(
     store: GuestStore,
-    state: LedgerState,
+    { state, slots }: { state: LedgerState; slots: readonly Slot[] },
     minute: number,
     party: GuestParty,
     options: AskOptions = {},
@@ -355,7 +342,6 @@ export class GuestAvailability {
       channel === 'web'
         ? receptionOf(store, settings, nowMs)
         : { firstDate: todayOf(state, nowMs), lastDate: LAST_DATE };
-    const { slots } = await this.judgeDay(state, party, options);
     const nearby = datesBetween(
       addDays(date, -NEAR_DAYS.before),
       addDays(date, NEAR_DAYS.after),
@@ -459,7 +445,9 @@ export class GuestAvailability {
 
   // ---- 台帳を読む ----
 
-  async settingsOf({ storeId }: GuestStore): Promise<LedgerSettings> {
+  async settingsOf({
+    storeId,
+  }: Pick<GuestStore, 'storeId'>): Promise<LedgerSettings> {
     return (await this.ledger.readHead(this.transaction.db, storeId)).settings;
   }
 
@@ -502,6 +490,7 @@ export class GuestAvailability {
       seatTypeId: party.seatTypeId,
       courses: party.courses,
       exceptId: options.exceptReservationId,
+      proposesMoves: options.proposesMoves,
       isStoreOffline: await this.ledger.isStoreOffline(
         this.transaction.db,
         state,

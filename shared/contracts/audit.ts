@@ -5,6 +5,7 @@
  * 文をここに 1 つだけ置く。新しい操作の文を登録し忘れても、対象と動詞から文を作る。
  */
 import { z } from "zod";
+import type { StockState } from "../domain/menu";
 import type { BusinessRole } from "../domain/permissions";
 import { dateSchema, pageInput, textSchema } from "./common";
 import { CLOSING_GRACE_DAYS } from "./company";
@@ -40,7 +41,7 @@ export const AUDIT_CATEGORIES = {
 		"integration",
 		"support",
 	],
-	menu: ["menu", "menu_item", "course", "photo", "video", "news", "coupon", "ad", "campaign"],
+	menu: ["menu_item", "menu_section", "course", "photo", "video", "news", "coupon", "ad", "campaign"],
 	money: [
 		"payment",
 		"refund",
@@ -132,8 +133,9 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"payment_account.opened": "売上の受取口座の登録を開始しました",
 	"payment_account.payout_schedule_changed": "売上の入金の頻度を変更しました",
 	"payment_account.stores_changed": "受取口座を使用する店舗を変更しました",
-	"export.created": "会社のデータをまとめて書き出しました",
-	"guest.exported": "お客様の情報を書き出しました",
+	"export.created": "会社のデータを一括でダウンロードしました",
+	"guest.exported": "お客様の情報をダウンロードしました",
+	"message_template.test_sent": "通知文のテスト送信をしました",
 	"message_template.broadcast_saved": "一斉送信の下書きを保存しました",
 	"message_template.broadcast_deleted": "一斉送信の下書きを削除しました",
 	"guest.erased": "お客様の個人情報を削除しました",
@@ -142,7 +144,12 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"guest.retention_erased": "保存期間を過ぎたお客様の個人情報を自動で削除しました",
 	"guest.marketing_granted": "お客様のお知らせの配信を「受け取る」に変更しました",
 	"guest.marketing_revoked": "お客様のお知らせの配信を「停止」に変更しました",
-	"report.exported": "店舗のデータを書き出しました",
+	"report.exported": "店舗のデータをダウンロードしました",
+	"support.view_shared": "なに食べよ運営への画面の共有を開始しました",
+	"support.view_unshared": "なに食べよ運営への画面の共有を終了しました",
+	"support.viewed": "なに食べよ運営が、共有中の画面を確認しました",
+	"content.unpublished": "なに食べよ運営が、公開中の内容の掲載を停止しました",
+	"content.stop_lifted": "なに食べよ運営が、掲載の停止を解除しました",
 	"import.started": "ファイルからの取り込みを始めました",
 	"import.finished": "ファイルからの取り込みが完了しました",
 	"import.revert_started": "取り込みの取り消しを始めました",
@@ -157,6 +164,10 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"store.alert_contact_changed": "通知の宛先が受け取る種類を変更しました",
 	"store.alert_contact_removed": "通知の宛先を削除しました",
 	"store.pin_policy_changed": "共用端末の暗証番号の設定を変更しました",
+	"store.lunch_menu_paused": "ランチのメニューの提供を停止しました",
+	"store.lunch_menu_resumed": "ランチのメニューの提供を再開しました",
+	"store.dinner_menu_paused": "ディナーのメニューの提供を停止しました",
+	"store.dinner_menu_resumed": "ディナーのメニューの提供を再開しました",
 	"settings.voice_changed": "電話の受け答えの設定を変更しました",
 	"store_group.created": "店舗グループを作成しました",
 	"store_group.updated": "店舗グループを変更しました",
@@ -187,11 +198,16 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"staff.left": "スタッフを退職にしました",
 	"staff.returned": "スタッフを復帰しました",
 	"staff.reordered": "スタッフの表示順を変更しました",
-	"step_up.approved": "店長が操作を 1 回承認しました",
+	"step_up.approved": "店長が操作を 1回承認しました",
 	"permission.denied": "権限がなく、実行されませんでした",
+	"menu_item.stock_changed": "料理の販売状況を変更しました",
+	"menu_item.photo_read": "メニューの写真から料理を読み取りました",
+	"menu_item.translated": "メニューを自動で翻訳しました",
+	"menu_item.post_linked": "お客様の投稿を料理に関連付けました",
+	"menu_item.post_unlinked": "お客様の投稿と料理の関連付けを取り消しました",
 	"campaign.submitted": "投稿の募集を審査へ提出しました",
 	"campaign.withdrawn": "投稿の募集の審査への提出を取り下げました",
-	"campaign.canceled": "投稿の募集を取りやめました",
+	"campaign.canceled": "投稿の募集を中止しました",
 	"campaign.paid": "投稿の募集の費用を支払いました",
 	"campaign.ended": "投稿の募集を期限より前に終了しました",
 	"campaign.approved": "投稿の募集が審査で承認されました",
@@ -199,7 +215,14 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"campaign.outcome_removed": "投稿の募集の成果が集計から除外されました",
 	"campaign.outcome_restored": "投稿の募集の成果が集計に戻されました",
 	"campaign.settled": "投稿の募集の報酬と返金額が確定しました",
-	"audit.exported": "操作履歴を書き出しました",
+	"campaign.adjusted": "投稿の募集の成果を確定後に除外したため、追加で返金しました",
+	"booking_memo.transcribed": "予約のメモの録音を文字に変換しました",
+	"booking_memo.completed": "予約のメモの読み取りを補完しました",
+	"audit.exported": "操作履歴をダウンロードしました",
+	"ai_connection.created": "AI サービスとの接続を許可しました",
+	"ai_connection.revoked": "AI サービスとの接続を解除しました",
+	"guest.contact_viewed": "お客様の連絡先を閲覧しました",
+	"guest.notes_viewed": "お客様のアレルギー・メモを閲覧しました",
 };
 const NOUNS: Readonly<Record<string, string>> = {
 	organization: "会社の情報",
@@ -219,9 +242,9 @@ const NOUNS: Readonly<Record<string, string>> = {
 	message_template: "お客様への文面",
 	integration: "外部との連携",
 	api_key: "連携用のキー",
-	ai_connection: "AI との接続",
-	menu: "メニュー",
-	menu_item: "品",
+	ai_connection: "AI サービスとの接続",
+	menu_item: "料理",
+	menu_section: "メニューの見出し",
 	course: "コース",
 	photo: "写真",
 	video: "動画",
@@ -239,7 +262,7 @@ const NOUNS: Readonly<Record<string, string>> = {
 	invoice: "請求書",
 	agreement: "規約",
 	guest: "顧客",
-	export: "書き出し",
+	export: "ダウンロード",
 	import: "取り込み",
 };
 const VERBS: Readonly<Record<string, string>> = {
@@ -247,6 +270,7 @@ const VERBS: Readonly<Record<string, string>> = {
 	updated: "を変更しました",
 	changed: "を変更しました",
 	saved: "を保存しました",
+	copied: "を複製しました",
 	deleted: "を削除しました",
 	removed: "を削除しました",
 	published: "を公開しました",
@@ -257,7 +281,7 @@ const VERBS: Readonly<Record<string, string>> = {
 	restored: "を元に戻しました",
 	connected: "を接続しました",
 	disconnected: "の接続を解除しました",
-	exported: "を書き出しました",
+	exported: "をダウンロードしました",
 	erased: "の情報を削除しました",
 	merged: "を統合しました",
 	signed: "に同意しました",
@@ -287,6 +311,8 @@ const REASONS: Readonly<Record<string, string>> = {
 	replaced: "端末の交換",
 	broken: "故障",
 	owner_transfer: "オーナーの移譲",
+	token_reused: "使用済みの認証情報が再度使用された",
+	requested_by_service: "AI サービス側で解除された",
 	other: "その他",
 };
 const ROLE_NAMES: Readonly<Record<BusinessRole, string>> = {
@@ -295,6 +321,38 @@ const ROLE_NAMES: Readonly<Record<BusinessRole, string>> = {
 	manager: "店長",
 	staff: "スタッフ",
 	viewer: "閲覧のみ",
+};
+/** 料理の変更で履歴に残す項目（`PATCH menu-items` の項目名）。まとめて表示する項目には同じ名前を付ける */
+const MENU_ITEM_FIELDS: Readonly<Record<string, string>> = {
+	sectionId: "見出し",
+	name: "料理名",
+	description: "説明",
+	priceAmount: "価格",
+	lunchPriceAmount: "価格",
+	takeoutPriceAmount: "価格",
+	deliveryPriceAmount: "価格",
+	priceIncludesTax: "価格",
+	priceNote: "価格",
+	isAlcohol: "酒類の区分",
+	media: "写真・動画",
+	allergenStatus: "アレルギー",
+	allergens: "アレルギー",
+	mayContain: "アレルギー",
+	labels: "表示するラベル",
+	isSignature: "看板メニュー",
+	listedFrom: "掲載期間",
+	listedUntil: "掲載期間",
+	servingSlots: "提供の時間帯",
+	serveFromMinute: "提供時間",
+	serveUntilMinute: "提供時間",
+	translations: "翻訳",
+	dishCategoryId: "料理の種類",
+	options: "サイズ・追加",
+};
+const STOCK_NAMES: Readonly<Record<StockState, string>> = {
+	available: "販売中",
+	today: "本日売り切れ",
+	until_back: "売り切れ（再開するまで）",
 };
 const roleName = (value: unknown) => ROLE_NAMES[value as BusinessRole] ?? String(value);
 const roleNames = (value: unknown) => (Array.isArray(value) ? value.map(roleName).join("・") : roleName(value));
@@ -314,7 +372,15 @@ export function auditNotes(entry: Pick<AuditLogEntry, "detail">): string[] {
 	if (typeof detail.removedCount === "number" && detail.removedCount > 0) {
 		notes.push(`権限を ${detail.removedCount}件削除`);
 	}
+	if (typeof detail.dishCount === "number" && detail.dishCount > 1) notes.push(`${detail.dishCount}品`);
+	if (Array.isArray(detail.fields)) {
+		notes.push([...new Set(detail.fields.flatMap((field) => MENU_ITEM_FIELDS[String(field)] ?? []))].join("・"));
+	}
+	const stock = STOCK_NAMES[detail.state as StockState];
+	if (stock) notes.push(stock);
+	if (typeof detail.service === "string") notes.push(detail.service);
 	if (typeof detail.rowCount === "number") notes.push(`${detail.rowCount}件`);
+	if (detail.includesGuests === true) notes.push("お客様の情報を含む");
 	if (detail.isOtherEmail === true) notes.push("招待先と違うメールアドレスで参加");
 	if (typeof detail.reason === "string") notes.push(`理由: ${REASONS[detail.reason] ?? detail.reason}`);
 	return notes;

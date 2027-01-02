@@ -1,10 +1,13 @@
-import { Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Post } from '@nestjs/common';
 import {
   attendanceInput,
   type AttendanceOutlook,
   type AvailabilityInput,
   availabilityInput,
+  type DeclinedEntries,
+  declinedEntriesInput,
   declinedInput,
+  type DeclinedRecord,
   type DeclinedSummary,
   type MovePlan,
   type MovePlanInput,
@@ -99,13 +102,34 @@ export class ReservationsController {
   }
 
   @Post('declined-requests')
-  @HttpCode(204)
+  @HttpCode(200)
   @RequireBusinessPermission('reservation:write')
   recordDeclined(
     @CurrentStore() store: StoreContext,
     @ZodBody(recordDeclinedInput) input: RecordDeclinedInput,
-  ): Promise<void> {
+  ): Promise<DeclinedRecord> {
     return this.availability.recordDeclined(store, input);
+  }
+
+  @Delete('declined-requests/:id')
+  @HttpCode(204)
+  @RequireBusinessPermission('reservation:write')
+  cancelDeclined(
+    @CurrentStore() store: StoreContext,
+    @IdParam('id') id: string,
+  ): Promise<void> {
+    return this.availability.cancelDeclined(store, id);
+  }
+
+  /** #2303 日報から開く、その日のお断りの記録 */
+  @Get('declined-requests/records')
+  @RequireBusinessPermission('reservation:read')
+  declinedEntries(
+    @CurrentStore() store: StoreContext,
+    @ZodQuery(declinedEntriesInput)
+    { date }: z.output<typeof declinedEntriesInput>,
+  ): Promise<DeclinedEntries> {
+    return this.availability.declinedEntries(store, date);
   }
 
   @Get('declined-requests')

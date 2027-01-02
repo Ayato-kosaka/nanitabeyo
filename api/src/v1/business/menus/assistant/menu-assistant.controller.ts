@@ -11,7 +11,6 @@ import type { Request } from 'express';
 import type { z } from 'zod';
 import {
   CurrentStore,
-  IdParam,
   RequireBusinessPermission,
   type StoreContext,
   ZodBody,
@@ -38,16 +37,16 @@ export class MenuAssistantController {
     return this.readings.read(store, page, request);
   }
 
-  @Post('menus/:menuId/translations')
+  /** 店舗の見出しと料理のうち、翻訳の無いものを自動で翻訳する */
+  @Post('menu-items/translations')
   @HttpCode(200)
   @RequireBusinessPermission('menu:write')
   translateMenu(
     @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
     @ZodBody(translateMenuInput)
     { languages }: z.output<typeof translateMenuInput>,
   ): Promise<TranslateMenuResult> {
-    return this.translations.translateMenu(store, menuId, languages);
+    return this.translations.translateMenu(store, languages);
   }
 
   @Post('translations')

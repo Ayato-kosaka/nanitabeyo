@@ -1,4 +1,3 @@
-import type { MenuKind, PublicMenu } from "@shared/domain/menu";
 import { useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -14,6 +13,7 @@ import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { MenuItemRow } from "@/features/restaurant/components/MenuItemRow";
 import { useStorePageApi } from "@/features/restaurant/hooks/useStorePage";
+import type { MenuKind, PublicMenu } from "@/features/restaurant/lib/menuView";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";

@@ -686,7 +686,10 @@
 			"restaurant_id": { "name": "店舗マスター ID", "note": "正式な店舗名・住所の参照先。練習用は空" },
 			"display_name": { "name": "社内での呼称", "note": "店舗マスターが未設定の間は店舗名として使用" },
 			"draft_opening_hours": { "name": "認証前の営業時間", "note": "認証後に店舗マスターへ反映する" },
-			"draft_links": { "name": "認証前の連絡先など", "note": "電話番号・公式サイト・紹介文など。認証後に反映" },
+			"draft_links": {
+				"name": "認証前の連絡先など",
+				"note": "電話番号・公式サイト・紹介文・SNS・SNS の投稿。認証後に反映"
+			},
 			"timezone": { "name": "タイムゾーン" },
 			"verification_status": { "name": "店舗認証の状態", "note": "未認証・確認中・認証済み・却下" },
 			"verified_at": { "name": "認証日時" },

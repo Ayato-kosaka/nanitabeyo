@@ -7,9 +7,11 @@ import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatDate } from "../../../lib/time";
 import { useSyncStatus } from "../../../offline";
-import { Button, ConfirmDialog, EmptyState, LinkButton, Notice, RadioList, Section } from "../../../ui";
+import { Button, ConfirmDialog, EmptyState, LinkButton, Notice, RadioList, Section, TextLink } from "../../../ui";
+import { beforeOpenText } from "../../store-setup/reception/before";
+import { receptionMessages } from "../../store-setup/reception/messages";
 import { useLedgerActions } from "../useLedgerActions";
-import { useIsPhone } from "../useMediaQuery";
+import { useIsPhone } from "../../../lib/useMediaQuery";
 import { useMoment } from "../useMoment";
 import { ChangeList } from "./ChangeList";
 import { changesOfDay, splitsOf, unchangedCount } from "./changes";
@@ -17,7 +19,7 @@ import { LooseList, looseOf } from "./LooseList";
 import { seatingMessages } from "./messages";
 import { SplitDiff } from "./SplitDiff";
 
-/** 締めの画面の主ボタン。日の状態で «締める / まとめて確かめた / 開ける» が入れ替わる */
+/** 配席の画面の主ボタン。日の状態で «確定する / 一括で確認済みにする / 確定を解除する» が入れ替わる */
 export function SeatingAction({ state }: { state: LedgerState }) {
 	const t = useT(seatingMessages);
 	const locale = useLocale();
@@ -36,7 +38,7 @@ export function SeatingAction({ state }: { state: LedgerState }) {
 		setIsBusy(false);
 	};
 	if (day === "closed" || !canPress("seating:freeze")) return null;
-	// 締めは店じゅうの端末に効く。切れている端末の古い席割りで締めさせない
+	// 確定は店舗のすべての端末に反映する。通信が切れている端末の古い配席では確定させない
 	const disabledReason = connection === "online" ? undefined : t("offline");
 	if (day === "frozen") {
 		return changed > 0 ? (
@@ -81,7 +83,7 @@ export function SeatingAction({ state }: { state: LedgerState }) {
 	);
 }
 
-/** 1 行の現在地（締めたか・何件見ればよいか） */
+/** 1 行の現在地（確定したか・何件見ればよいか） */
 export function useSeatingLead(state: LedgerState): string {
 	const t = useT(seatingMessages);
 	const moment = useMoment(state);
@@ -102,6 +104,7 @@ export function useSeatingLead(state: LedgerState): string {
 
 export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: number }) {
 	const t = useT(seatingMessages);
+	const locale = useLocale();
 	const { store, can } = useStore();
 	const isPhone = useIsPhone();
 	const { connection } = useSyncStatus();
@@ -111,25 +114,22 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 	const changes = useMemo(() => changesOfDay(state), [state]);
 	const splits = useMemo(() => splitsOf(state, changes), [state, changes]);
 	const reviewedMs = state.day?.reviewedMs ?? null;
-	const minutes = state.settings.freezeMinutesBeforeOpen;
+	const reception = useT(receptionMessages);
+	const when = beforeOpenText(state.settings.freezeMinutesBeforeOpen, reception);
 	const isEmpty = !reservationsOfDay(state).some((row) => isOccupying(row.status)) && changes.length === 0;
 	const canFreeze = can("seating:freeze");
-	const timeline = (
-		<LinkButton variant="quiet" to={`/app/${store.id}/ledger?date=${state.serviceDate}`}>
-			{t("timeline")}
-		</LinkButton>
-	);
+	const timeline = <TextLink to={`/app/${store.id}/ledger?date=${state.serviceDate}`}>{t("timeline")}</TextLink>;
 	const isFrozen = state.day?.state === "frozen";
 	return (
 		<>
 			{isEmpty ? (
-				<EmptyState title={t("empty")} body={t("emptyBody")} />
+				<EmptyState title={t("empty", { date: formatDate(state.serviceDate, locale) })} body={t("emptyBody")} />
 			) : (
 				<>
 					<LooseList state={state} nowMs={nowMs} />
 					{isFrozen && (
-						// 席割りが決まってから印刷する。決まる前の紙は、卓の欄が古くなる
-						<div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-m border border-line-strong px-4 py-3">
+						// 配席が決まってから印刷する。決まる前の紙は、卓の欄が古くなる
+						<div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-l border border-line bg-surface px-[18px] py-3 max-md:px-4">
 							<p className="min-w-0 flex-1 basis-60">{t("printLead")}</p>
 							<LinkButton to={`/app/${store.id}/print?date=${state.serviceDate}&for=hall`}>{t("printOpen")}</LinkButton>
 						</div>
@@ -165,7 +165,17 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 				</>
 			)}
 			{canFreeze && (
-				<Section title={t("mode")} description={t("modeNote")} className="max-w-[640px]">
+				<Section
+					id="mode"
+					title={t("mode")}
+					description={t("modeNote")}
+					aside={
+						can("booking_settings:write") && (
+							<LinkButton variant="quiet" to={`/app/${store.id}/settings/reception#freeze`}>
+								{t("modeWhen")}
+							</LinkButton>
+						)
+					}>
 					<RadioList
 						label={t("mode")}
 						value={state.settings.freezeMode}
@@ -173,13 +183,13 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 							{
 								value: "manual_confirm",
 								label: t("modeManual"),
-								description: t("modeManualBody", { n: minutes }),
+								description: t("modeManualBody", { when }),
 								disabledReason: connection === "online" ? undefined : t("offline"),
 							},
 							{
 								value: "auto",
 								label: t("modeAuto"),
-								description: t("modeAutoBody", { n: minutes }),
+								description: t("modeAutoBody", { when }),
 								disabledReason: connection === "online" ? undefined : t("offline"),
 							},
 						]}

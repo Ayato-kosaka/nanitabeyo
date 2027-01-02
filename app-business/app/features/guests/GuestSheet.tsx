@@ -1,4 +1,5 @@
 import type { CreateGuestInput, GuestContact, GuestDetail, UpdateGuestInput } from "@shared/contracts/guests";
+import { isEmailLike } from "@shared/domain/guestBooking";
 import { useState, type FormEvent } from "react";
 import { useT } from "../../lib/i18n";
 import { formatPhone, toE164 } from "../../lib/phone";
@@ -71,7 +72,7 @@ export function GuestSheet({
 	const errors = {
 		name: draft.name.trim() === "" ? t("nameNeeded") : null,
 		phone: draft.phone.trim() !== "" && phoneE164 === null ? t("phoneBad") : null,
-		email: draft.email.trim() !== "" && !/^\S+@\S+\.\S+$/.test(draft.email.trim()) ? t("emailBad") : null,
+		email: draft.email.trim() !== "" && !isEmailLike(draft.email) ? t("emailBad") : null,
 	};
 	const shown = isTried ? errors : { name: null, phone: null, email: null };
 

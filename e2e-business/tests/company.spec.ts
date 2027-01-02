@@ -35,7 +35,7 @@ const SCREENS: readonly {
 	{
 		name: "org-owner",
 		path: "/app/org/members",
-		see: { many: /オーナーの移譲が進んでいます/, one: /オーナーが 1 人のみです/ },
+		see: { many: /オーナーの移譲が進んでいます/, one: /オーナーが 1名のみです/ },
 	},
 	{
 		name: "org-sso",
@@ -113,17 +113,21 @@ for (const screen of SCREENS) {
 				guard,
 			}, info) => {
 				if (["error", "offline", "forbidden"].includes(state)) guard.allow(NETWORK_NOISE);
+				const isStorePage = screen.path.startsWith(store);
 				await openOrg(page, {
 					kind: ["one", "empty"].includes(state) ? (state as OrgKind) : "many",
 					permissions: state === "forbidden" ? [] : undefined,
 					isBroken: state === "error",
-					hasStore: screen.path.startsWith(store),
+					hasStore: isStorePage,
 					isOperator: screen.isOperator,
 					theme,
 				});
+				const ledgerArrival = state === "offline" && isStorePage ? page.waitForResponse(/\/snapshot\?/) : null;
 				await page.goto(screen.path);
 				if (state === "offline") {
 					await expect(shown(page, screen.see.many!)).toBeVisible({ timeout: 20_000 });
+					// 代用の店舗は切断後も応答する。台帳が後から届くと、画面は «接続中» と判断する。届いてから切断する
+					await (await ledgerArrival)?.finished();
 					await context.setOffline(true);
 				}
 				await expect(shown(page, text)).toBeVisible({ timeout: 20_000 });
@@ -172,15 +176,15 @@ test("解約: 会社名を入力するまで進めない", async ({ page }, info
 		});
 });
 
-test("データを書き出すと、目的を入力したうえで zip が保存される", async ({ page }, info) => {
+test("データをダウンロードすると、目的を入力したうえで zip が保存される", async ({ page }, info) => {
 	const { sent } = await openOrg(page);
 	await page.goto("/app/org/leave");
-	await press(page, "データを書き出す");
+	await press(page, "データをダウンロードする");
 	const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
-	await dialog.getByLabel(/書き出しの目的/).fill("乗り換えのため");
+	await dialog.getByLabel(/ダウンロードの目的/).fill("乗り換えのため");
 	await inspect(page, info.project.name, "org-leave/export");
 	const download = page.waitForEvent("download");
-	await dialog.getByRole("button", { name: "書き出す", exact: true }).click();
+	await dialog.getByRole("button", { name: "ダウンロードする", exact: true }).click();
 	expect((await download).suggestedFilename()).toMatch(/^なに食べよ_灯り商店_.*\.zip$/);
 	expect(sent.at(-1)?.body).toEqual({ reason: "乗り換えのため" });
 });
@@ -208,6 +212,8 @@ test("店舗の設定をコピーする前に、変更される内容を一覧�
 	await inspect(page, info.project.name, "store-copy/choose");
 	await sheet.getByRole("button", { name: /確認する/ }).click();
 	await expect(sheet.getByText(/1〜12名/)).toBeVisible();
+	// コースの席種・時間帯の条件は、コピー先に同じ名前が無いと設定されない
+	await expect(sheet.getByText(/同じ名前の席種・受付の時間帯が無いコースは、その条件が設定されず/)).toBeVisible();
 	await inspect(page, info.project.name, "store-copy/preview");
 	await sheet
 		.getByRole("button", { name: /コピーする/ })
@@ -224,7 +230,7 @@ test("通知の宛先を追加し、確認コードを入力する", async ({ pa
 	const sheet = page.getByRole("dialog");
 	await sheet.getByLabel("メールアドレス").fill("kitchen");
 	await sheet.getByRole("button", { name: "追加する", exact: true }).click();
-	await expect(sheet.getByText("メールアドレスの形式で入力してください")).toBeVisible();
+	await expect(sheet.getByText("メールアドレスの形式が正しくありません。例: info@example.com")).toBeVisible();
 	await sheet.getByLabel("メールアドレス").fill("kitchen@example.com");
 	await inspect(page, info.project.name, "store-alerts/add");
 	await sheet.getByRole("button", { name: "追加する", exact: true }).click();

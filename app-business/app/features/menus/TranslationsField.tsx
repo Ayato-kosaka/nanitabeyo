@@ -20,7 +20,7 @@ import { menuMessages } from "./messages";
 const rtl = (language: MenuLanguage) => (language === "ar" ? "rtl" : undefined);
 const QUIET = ["TOO_MANY_REQUESTS", "SERVICE_UNAVAILABLE", "NOT_CONFIGURED"];
 
-/** 自動翻訳が断られた理由 */
+/** 自動翻訳を実行できなかった理由 */
 export function useTranslationFailure() {
 	const t = useT(menuMessages);
 	const failure = useT(failureMessages);
@@ -31,7 +31,7 @@ export function useTranslationFailure() {
 	};
 }
 
-/** 言葉ごとの名前と説明。空の欄は «日本語のまま出る» */
+/** 言語ごとの名前と説明。空の欄は、日本語で表示される */
 export function TranslationsField({
 	value,
 	onChange,
@@ -71,10 +71,9 @@ export function TranslationsField({
 		<Disclosure
 			title={t("languages")}
 			summary={
-				filled.length === 0
-					? t("languagesHint")
-					: t("languagesCount", { list: filled.map((language) => t(`lang_${language}`)).join("・") })
-			}>
+				filled.length > 0 && t("languagesCount", { list: filled.map((language) => t(`lang_${language}`)).join("・") })
+			}
+			note={filled.length === 0 && t("languagesHint")}>
 			<div className="flex flex-col items-start gap-1.5">
 				<Button isBusy={isBusy} icon={<Languages aria-hidden className="size-5" />} onClick={() => void translate()}>
 					{t("autoTranslate")}

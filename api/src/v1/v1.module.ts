@@ -9,6 +9,7 @@ import { DishMediaImportsModule } from './dish-media-imports/dish-media-imports.
 import { DishCategoriesModule } from './dish-categories/dish-categories.module';
 import { DishCategoryVariantsModule } from './dish-category-variants/dish-category-variants.module';
 import { DishReviewsModule } from './dish-reviews/dish-reviews.module';
+import { ReviewCommentsModule } from './review-comments/review-comments.module';
 import { DishesModule } from './dishes/dishes.module';
 import { LocationsModule } from './locations/locations.module';
 import { UsersModule } from './users/users.module';
@@ -40,6 +41,7 @@ import { PartnerModule } from './partner/partner.module';
     DishCategoriesModule,
     DishCategoryVariantsModule,
     DishReviewsModule,
+    ReviewCommentsModule,
     DishesModule,
     LocationsModule,
     UsersModule,

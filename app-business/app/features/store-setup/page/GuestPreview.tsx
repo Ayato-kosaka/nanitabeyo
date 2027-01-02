@@ -21,7 +21,7 @@ export function GuestPreview({ page, hours }: { page: StorePage; hours: StoreHou
 		basic.hasPrivateRoom && "個室",
 		basic.canPrivateHire && "貸切",
 		basic.hasParking && "駐車場",
-		basic.welcomesChildren && "子ども連れ歓迎",
+		basic.welcomesChildren && "お子様連れ歓迎",
 		basic.smoking && smoking(basic.smoking),
 		...basic.amenities.map((key) => amenity(key)),
 	].filter((item): item is string => Boolean(item));

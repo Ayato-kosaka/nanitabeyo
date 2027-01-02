@@ -33,7 +33,7 @@ export const failureMessages = defineMessages(
 	{
 		offline: "インターネットに接続されていません。接続を確認して、再度お試しください。",
 		server: "システムの問題で処理できませんでした。再度お試しください。",
-		rateLimited: "操作が続いたため、一時的に停止しています。1 分ほど経過してからお試しください。",
+		rateLimited: "操作が続いたため、一時的に停止しています。1分ほど経過してからお試しください。",
 		expired: "ログインの有効期限が切れました。再度ログインしてください。",
 		unknown: "処理できませんでした。再度お試しください。",
 		PERMISSION_DENIED: "この操作の権限がありません。店長またはオーナーに依頼してください。",
@@ -45,7 +45,7 @@ export const failureMessages = defineMessages(
 		PAYMENT_ACCOUNT_NOT_READY:
 			"受取口座を利用できないため、処理できません。会社の「受取口座と入金」で、不足している項目を入力してください。",
 		AMOUNT_OUT_OF_RANGE: "金額が範囲を超えています。金額を修正してください。",
-		FEE_CLAIM_EXPIRED: "来店予定日から 30 日を過ぎたため、請求できません。お客様が同意した期限です。",
+		FEE_CLAIM_EXPIRED: "来店予定日から 30日を過ぎたため、請求できません。お客様が同意した期限です。",
 		SERVICE_UNAVAILABLE: "決済会社に接続できません。しばらくしてから、再度お試しください。",
 		NOT_CONFIGURED: "決済の準備が完了していません。運営にお問い合わせください。",
 	},

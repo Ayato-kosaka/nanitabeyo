@@ -6,6 +6,7 @@
  */
 
 import type { GuestReason } from "../contracts/errors";
+import { cutText } from "./storableText";
 
 const MINUTE = 60_000;
 
@@ -144,6 +145,20 @@ export function googleCalendarUrl(entry: CalendarEntry): string {
 	return `https://calendar.google.com/calendar/render?${query.toString()}`;
 }
 
+/** Outlook.com の予定表。空白を + で渡すと、題名と説明に + がそのまま表示される */
+export function outlookCalendarUrl(entry: CalendarEntry): string {
+	const query = new URLSearchParams({
+		path: "/calendar/action/compose",
+		rru: "addevent",
+		subject: entry.title,
+		startdt: new Date(entry.startMs).toISOString(),
+		enddt: new Date(entry.endMs).toISOString(),
+		body: entry.details,
+	});
+	if (entry.location) query.set("location", entry.location);
+	return `https://outlook.live.com/calendar/0/deeplink/compose?${query.toString().replace(/\+/g, "%20")}`;
+}
+
 // ==== 受けられない理由 ====
 
 /** 客に見せる 1 文の種類。文そのものは、画面が言語ごとに持つ（店の中の事情は API が返さない） */
@@ -159,7 +174,10 @@ export type GuestProblem =
 	| "Consent"
 	| "Limit"
 	| "Coupon"
+	| "Email"
 	| "Other";
+/** ログインしていないお客様の予約に、メールアドレスが無い（#2267） */
+export const GUEST_EMAIL_REQUIRED = "GUEST_EMAIL_REQUIRED";
 const PROBLEM_OF: Record<GuestReason, GuestProblem> = {
 	full: "Full",
 	web_closed: "Late",
@@ -182,6 +200,8 @@ const REFUSAL_OF: Record<string, GuestProblem> = {
 	/** 同じ人の仮押さえ・これからの予約・待ちの件数が上限。もう一度押しても通らない */
 	GUEST_LIMIT_REACHED: "Limit",
 	COUPON_NOT_USABLE: "Coupon",
+	/** 画面は、メールアドレスの欄に誤りを表示する */
+	[GUEST_EMAIL_REQUIRED]: "Email",
 };
 /** API の断りの言葉から。通信やサーバーの失敗など、予約の理由でないものは null */
 export const guestProblemOf = (code: string | null | undefined): GuestProblem | null =>
@@ -243,8 +263,16 @@ export function splitPhone(e164: string): { region: DialRegion; local: string } 
 	return { region: found.region, local: found.region === "JP" ? `0${rest}` : rest };
 }
 
-/** 書き間違いを止めるだけの検査。届くかどうかは、送ってみないと分からない */
-export const isEmailLike = (text: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text.trim());
+const EMAIL = /^(?!\.)(?!.*\.\.)[A-Z0-9_'+\-.]*[A-Z0-9_+-]@(?:[A-Z0-9][A-Z0-9-]*\.)+[A-Z]{2,}$/i;
+/**
+ * メールアドレスの形式。届くかどうかは、送ってみないと分からない。
+ *
+ * #2267 【設計】画面と契約（shared/contracts の guestEmailSchema）が同じ関数を使う。画面の検査のほうが緩いと、
+ * 画面を通った予約の登録が、API で全体ごと断られる（通信が切れている間の登録では、電話を切った後に分かる）
+ */
+export const isEmail = (text: string): boolean => EMAIL.test(text);
+/** 入力欄の値。前後の空白は、送るときに落とす */
+export const isEmailLike = (text: string): boolean => isEmail(text.trim());
 
 /**
  * 表示が義務の 8 品目。店の台帳には日本語で残すので、客の言語が何でも値はこの日本語にする。
@@ -268,7 +296,7 @@ export const toAllergyList = (chosen: readonly Allergen[], others: string): stri
 		...chosen.map((key) => ALLERGENS[key]),
 		...others
 			.split(/[、,，\n]/)
-			.map((item) => item.trim().slice(0, 100))
+			.map((item) => cutText(item.trim(), 100))
 			.filter(Boolean),
 	]),
 ];

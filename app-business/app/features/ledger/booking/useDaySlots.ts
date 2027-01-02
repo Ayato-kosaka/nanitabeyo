@@ -2,7 +2,7 @@ import type { LedgerState } from "@shared/domain/ledger/types";
 import { useMemo, useState } from "react";
 import { useComputed } from "../compute/useComputed";
 import type { BookingDraft } from "./draft";
-import { keepSlots, queryOf, type SlotQuery } from "./placement";
+import { keepSlots, queryOf, type AskOptions, type SlotQuery } from "./placement";
 
 type Ready = { state: LedgerState; draft: BookingDraft; nowMs: number };
 
@@ -15,10 +15,10 @@ export function useDaySlots(
 	state: LedgerState | null,
 	draft: BookingDraft | null,
 	nowMs: number,
-	exceptId?: string,
+	options?: AskOptions,
 ): Ready | null {
 	// お名前や時刻の変更では、1 日分の空きは変わらない。条件が同じなら計算し直さない
-	const key = draft && JSON.stringify(queryOf(draft, nowMs, exceptId));
+	const key = draft && JSON.stringify(queryOf(draft, nowMs, options));
 	const args = useMemo((): [SlotQuery] => [JSON.parse(key ?? "null")], [key]);
 	const { answer, isPending } = useComputed("slots", key ? state : null, args);
 	const [settled, setSettled] = useState<Ready | null>(null);

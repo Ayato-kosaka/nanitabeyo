@@ -7,7 +7,12 @@ import {
   OutboxRegistry,
   type OutboxMessage,
 } from '../../src/core/ledger';
-import { BusinessTransaction } from '../../src/core/business';
+import {
+  BusinessContextService,
+  BusinessTransaction,
+} from '../../src/core/business';
+import { CloudTasksService } from '../../src/core/cloud-tasks/cloud-tasks.service';
+import { AppLoggerService } from '../../src/core/logger/logger.service';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestStore, type TestStore } from './support/store';
 
@@ -70,7 +75,7 @@ describe('外へ送るもの', () => {
       topic: 'test.confirm',
       attempt: 1,
     });
-    // 予約の変更では、連絡・顧客・席割りの送信も一緒に積まれる。ここで数えるのは、この試験が足した送信だけ
+    // 予約の変更では、連絡・顧客・配席の送信も一緒に積まれる。ここで数えるのは、この試験が足した送信だけ
     expect(
       (await rows())
         .filter((row) => row.topic === 'test.confirm')
@@ -165,6 +170,36 @@ describe('外へ送るもの', () => {
     ]);
   });
 
+  it('遅い処理は、ほかの送信を待たせない。1 件ずつ取り出し、順番を待つ処理を «送信中» にしない', async () => {
+    let answer = () => {};
+    const waiting = new Promise<void>((done) => (answer = done));
+    const read: unknown[] = [];
+    api.get(OutboxRegistry).handle(
+      'test.slow',
+      async ({ payload }) => {
+        read.push(payload.n);
+        await waiting;
+      },
+      { isSlow: true },
+    );
+    for (const n of [1, 2, 3]) await enqueue('test.slow', { n });
+    await enqueue('test.stock', { n: 4 });
+    const draining = drain();
+    for (let i = 0; i < 100 && (!sent.length || !read.length); i += 1)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent).toMatchObject([{ payload: { n: 4 } }]);
+    expect(read).toEqual([1]);
+    expect((await rows()).map((row) => row.status)).toEqual([
+      'sending',
+      'pending',
+      'pending',
+      'sent',
+    ]);
+    answer();
+    expect(await draining).toBeGreaterThanOrEqual(4);
+    expect(read).toEqual([1, 2, 3]);
+  });
+
   it('何台で同時に送っても、1 件は 1 回', async () => {
     for (let n = 0; n < 45; n += 1) await enqueue('test.stock', { n });
     const { db } = api.get(BusinessTransaction);
@@ -172,10 +207,13 @@ describe('外へ送るもの', () => {
     const others = Array.from(
       { length: 3 },
       () =>
-        Object.assign(Object.create(api.get(OutboxDispatcher)) as object, {
-          running: null,
-          isRequestedAgain: false,
-        }) as unknown as OutboxDispatcher,
+        new OutboxDispatcher(
+          api.get(BusinessTransaction),
+          api.get(OutboxRegistry),
+          api.get(BusinessContextService),
+          api.get(CloudTasksService),
+          api.get(AppLoggerService),
+        ),
     );
     await Promise.all(others.map((dispatcher) => dispatcher.drain()));
     expect(sent.map((message) => message.payload.n).sort(byNumber)).toEqual(

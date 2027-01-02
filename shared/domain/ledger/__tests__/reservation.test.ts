@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import type { LedgerCommand } from "../commands";
 import { decide } from "../decide";
 import { reconcile } from "../merge";
+import { courseProblemOf } from "../select";
 import type { LedgerCourse } from "../types";
+import { addDays, dayOfWeek, toInstant } from "../../serviceDate";
 import {
 	DATE,
 	act,
@@ -317,6 +319,38 @@ test("コース: 滞在の長さ・受けたときの値段・1 日の数・締�
 		changes: { partySize: 5, courses: [{ courseId: "K", quantity: 5 }] },
 	}).state;
 	assert.deepEqual([changed.courseLines.a[0].quantity, changed.courseLines.a[0].unitAmount], [5, 100]);
+});
+
+test("コースを選べない理由。予約を断る条件と同じ判定で、理由ごとに示す (番号 18)", () => {
+	const problem = (
+		extra: Partial<LedgerCourse>,
+		query: Partial<Parameters<typeof courseProblemOf>[2]> = {},
+		shop = store({ state: { courses: { K: course("K", extra) } } }),
+	) => courseProblemOf(shop, shop.courses.K, { nowMs: hm("12:00"), partySize: 4, ...query });
+	assert.equal(problem({}), null);
+	assert.deepEqual(problem({ minParty: 6 }), { kind: "min_party", minParty: 6 });
+	assert.deepEqual(problem({ maxParty: 3 }), { kind: "max_party", maxParty: 3 });
+	const otherDays = [0, 1, 2, 3, 4, 5, 6].filter((day) => day !== dayOfWeek(DATE));
+	assert.deepEqual(problem({ daysOfWeek: otherDays }), { kind: "weekday", daysOfWeek: otherDays });
+	const [before, after] = [addDays(DATE, -1), addDays(DATE, 1)];
+	assert.deepEqual(problem({ availableFrom: after }), { kind: "not_started", from: after });
+	assert.deepEqual(problem({ availableUntil: before }), { kind: "ended", until: before });
+	assert.equal(problem({ availableFrom: DATE, availableUntil: DATE }), null);
+	const cutoff = problem({ cutoffDays: 1, cutoffMinute: 21 * 60 });
+	assert.deepEqual(cutoff, { kind: "cutoff", untilMs: toInstant(before, 21 * 60, "Asia/Tokyo").getTime() });
+	// 席の種類と時刻は、お客様が選んだ場合だけ判定する
+	assert.equal(problem({ seatTypeIds: ["room"] }), null);
+	assert.deepEqual(problem({ seatTypeIds: ["room"] }, { seatTypeId: "hall" }), { kind: "seat_type" });
+	assert.equal(problem({ servicePeriodIds: ["lunch"] }), null);
+	assert.deepEqual(problem({ servicePeriodIds: ["lunch"] }, { minute: 19 * 60 }), { kind: "service_period" });
+	assert.equal(problem({ servicePeriodIds: ["dinner"] }, { minute: 19 * 60 }), null);
+	// 1 日の上限。自分が押さえている席の分は数えない
+	const limited = { courses: { K: course("K", { dailyLimit: 6 }) } };
+	const order = phone("a", "19:00", 4, { courses: [{ courseId: "K", quantity: 4 }] });
+	const { state } = run(store({ state: limited }), order);
+	assert.deepEqual(problem({}, {}, state), { kind: "sold_out" });
+	assert.equal(problem({}, { partySize: 2 }, state), null);
+	assert.equal(problem({}, { exceptId: "a" }, state), null);
 });
 
 test("メモや名前の変更は席に触らない。同じ値を送っても何も変わらない", () => {

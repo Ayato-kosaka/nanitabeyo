@@ -34,6 +34,8 @@ const row = {
   description: '',
   price: 220,
   price_with_tax: null,
+  lunch_price: null,
+  served_only: null,
   price_note: null,
   is_alcohol: false,
   name_unsure: false,
@@ -69,14 +71,23 @@ describe('読み取りの返事', () => {
       items: [
         row,
         { ...row, name: 'だし巻き', price: 99_999_999 },
+        { ...row, name: '刺身', lunch_price: 180, served_only: 'dinner' },
         { ...row, name: '  ' },
       ],
     });
     const page = await assistant.readMenu(Buffer.from('jpeg'));
     expect(page.isTaxIncluded).toBe(false);
-    expect(page.items.map((item) => [item.name, item.price])).toEqual([
-      ['つくね', 220],
-      ['だし巻き', null],
+    expect(
+      page.items.map((item) => [
+        item.name,
+        item.price,
+        item.lunchPrice,
+        item.servingSlots,
+      ]),
+    ).toEqual([
+      ['つくね', 220, null, []],
+      ['だし巻き', null, null, []],
+      ['刺身', 220, 180, ['dinner']],
     ]);
     expect(page.items[0]).toMatchObject({
       description: null,
@@ -112,7 +123,7 @@ describe('読み取りの返事', () => {
 });
 
 describe('翻訳の返事', () => {
-  it('番号で原文と合わせる。順が違っても、抜けていても、ほかの品目の訳を入れない', async () => {
+  it('番号で原文と合わせる。順が違っても、抜けていても、ほかの料理の訳を入れない', async () => {
     const { assistant } = assistantWith({
       items: [
         { index: 2, en: { name: 'C', description: 'about C' } },

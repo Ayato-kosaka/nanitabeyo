@@ -1,33 +1,28 @@
-import type { InboxEntry, InboxReservation } from "@shared/contracts/inbox";
-import type { ReservationAction } from "@shared/domain/reservationStatus";
+import type { InboxReservation } from "@shared/contracts/inbox";
+import { INBOX_NOTICE_KINDS } from "@shared/domain/ledger/types";
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import { Ellipsis, Phone } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cx } from "../../lib/cx";
 import { useT, useLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDateShort, formatMoment, formatTime } from "../../lib/time";
-import { useLedger, useNow } from "../../offline";
-import { Badge, Button, IconButton, LinkButton, Menu, showToast, type BadgeTone, type MenuItem } from "../../ui";
-import { sourceMessages, tableNames, useGuestLabel, useLedgerActions } from "../ledger";
-import { useSend } from "../guests/request";
+import { formatDateShort, formatMoment, formatTime, joinDateTime } from "../../lib/time";
+import { useNow } from "../../offline";
+import { Badge, Button, IconButton, LinkButton, Menu, TextLink, type MenuItem } from "../../ui";
+import { sourceMessages, useGuestLabel, useLedgerActions } from "../ledger";
 import { AssignDialog } from "./AssignDialog";
+import { toneOf } from "./attention";
+import type { InboxGroup } from "./InboxView";
+import { Kinds } from "./Kinds";
 import { MergeDialog } from "./MergeDialog";
-import { isResendable } from "../messaging/resendable";
+import { deliveryMessages } from "../messaging/messages";
+import { failedMessageOf, isResendable, isSendable, nextStepOf } from "../messaging/resendable";
+import { ResendDialog } from "../messaging/ResendDialog";
 import { inboxMessages, kindMessages } from "./messages";
-import { useEntryText } from "./useEntryText";
-
-const TONE: Partial<Record<InboxEntry["kind"], BadgeTone>> = {
-	request: "warn",
-	delivery_failed: "danger",
-	overlap: "danger",
-	correction: "danger",
-	offline_conflict: "warn",
-	duplicate: "warn",
-	payment: "warn",
-	risk: "warn",
-	new: "ok",
-	cancelled: "neutral",
-};
+import { registerPath } from "./registerPath";
+import { clashOf, isCallItem, isInHouse, kindOf } from "./sections";
+import { useAnswer } from "./useAnswer";
+import { useEntryNote, useEntryText } from "./useEntryText";
 
 /** 直す場所が設定の画面にある知らせ */
 const CHANNEL = { path: "integrations", label: "channels", permission: "booking_settings:write" } as const;
@@ -41,72 +36,100 @@ const SETTINGS_OF: Partial<Record<string, typeof CHANNEL | typeof POS>> = {
 	table_not_mapped: POS,
 };
 
-/** 受付箱の 1 件。何が起きたか → だれのいつの予約か → 押すもの、の順に読める */
-export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today: string; isOffline: boolean }) {
+/** 受付管理の 1 行。何が起きたか → だれのいつの予約か → 押すもの、の順に読める */
+export function InboxRow({
+	group: { attention, entries },
+	isTarget,
+	today,
+	isOffline,
+}: {
+	group: InboxGroup;
+	isTarget: boolean;
+	today: string;
+	isOffline: boolean;
+}) {
+	// 操作は先頭の項目で決める。まとめた項目の相手の予約と、統合の操作は、ほかの項目からも出す
+	const [entry] = entries;
 	const t = useT(inboxMessages);
-	const kind = useT(kindMessages);
+	const delivery = useT(deliveryMessages);
 	const entryText = useEntryText();
+	const entryNote = useEntryNote();
+	const row = useRef<HTMLLIElement>(null);
+	useEffect(() => {
+		if (!isTarget) return;
+		row.current?.scrollIntoView({ block: "center" });
+		row.current?.focus({ preventScroll: true });
+	}, [isTarget]);
 	const locale = useLocale();
 	const nowMs = useNow();
-	const ledger = useLedger();
 	const guestLabel = useGuestLabel();
 	const { store, can, canPress, isDemo } = useStore();
 	const { reservation } = entry;
 	const date = reservation?.serviceDate ?? today;
-	const { run } = useLedgerActions(date);
-	// 受付箱の項目は、どの日の台帳にも入っている。読み込み済みの本日の台帳で記録する（通信が無くても操作できる）
+	// 受付管理の項目は、どの日の台帳にも入っている。読み込み済みの本日の台帳で記録する（通信が無くても操作できる）
 	const { run: runInbox } = useLedgerActions(today);
-	const { send, isBusy } = useSend("inbox");
-	const [open, setOpen] = useState<"merge" | "assign" | null>(null);
-	const [isAnswering, setIsAnswering] = useState(false);
+	const [open, setOpen] = useState<"merge" | "assign" | "resend" | null>(null);
+	const { answer, isAnswering } = useAnswer(date);
 	const root = `/app/${store.id}`;
 	const clock = (ms: number) => formatTime(ms, store.timeZone, store.dayEndHour);
-	const text = entryText(entry);
+	const texts = [...entries.map((one) => entryText(one, attention?.count)), ...entries.map(entryNote)].filter(
+		(text) => text !== null,
+	);
+	const duplicate = entries.find((one) => one.kind === "duplicate" && one.others.length > 0);
+	const others = [...new Map(entries.flatMap((one) => one.others.map((other) => [other.id, other]))).values()];
 	const isOpen = entry.status === "open";
+	const isNews = (INBOX_NOTICE_KINDS as readonly string[]).includes(entry.kind);
+	const kindLabel = useT(kindMessages);
 	const canWrite = can("reservation:write");
 	const canOpenCalls = can("voice:read") && store.features.includes(VOICE_FEATURE);
 
-	const resolve = () => void runInbox({ type: "inbox.resolve", id: entry.id }, { done: t("seenDone") });
-	const answer = async (row: InboxReservation, action: Extract<ReservationAction, "confirm" | "decline">) => {
-		setIsAnswering(true);
-		// ほかの日の予約は、その日の台帳を読んでから判定する（卓が残っているかを手元でも確かめるため）
-		await ledger.load(date);
-		const lockNo = ledger.read(date).state?.reservations[row.id]?.lockNo ?? row.lockNo;
-		await run(
-			{ type: "reservation.action", id: row.id, action, base: { lockNo } },
-			{
-				done: (after) => {
-					const tables = tableNames(
-						after,
-						(after.seats[row.id] ?? []).map((seat) => seat.tableId),
-					);
-					const name = guestLabel(row);
-					return action === "decline"
-						? t("declined", { name })
-						: [t("accepted", { name }), tables].filter(Boolean).join(" ");
-				},
-			},
-		);
-		setIsAnswering(false);
-	};
-	const resend = async (row: InboxReservation) => {
-		const sent = await send("POST", "/messages/send", { reservationId: row.id, requestId: crypto.randomUUID() });
-		if (sent.ok) {
-			showToast({ message: t("resent") });
-			void runInbox({ type: "inbox.resolve", id: entry.id });
-		}
+	const resolve = () => {
+		for (const { id } of entries) void runInbox({ type: "inbox.resolve", id }, { done: t("seenDone") });
 	};
 
 	const isAsking = isOpen && entry.kind === "request" && reservation?.status === "requested" && canWrite;
-	const canResend = entry.kind === "delivery_failed" && isResendable(entry.payload.messageKind) && canWrite;
-	const canMerge = entry.kind === "duplicate" && entry.others.length > 0 && canPress("reservation:cancel");
+	const isFailed = entry.kind === "delivery_failed";
+	const isCallOnly = kindOf(entry) === "call_guest";
+	// メールは未達だが、アプリ内通知で知らせている。電話ではなく、宛先の修正を先に案内する
+	const isToldInApp = isFailed && !isCallItem(entry);
+	const canResend =
+		isFailed &&
+		canWrite &&
+		isResendable(entry.payload.messageKind) &&
+		reservation !== null &&
+		isSendable(reservation, nowMs);
+	const canMerge = duplicate && canPress("reservation:cancel") && !isOffline && !isDemo;
+	const isMergeFirst = isOpen && !!canMerge && entry === duplicate;
+	const kind = kindOf(entry);
+	// 重複の可能性がある予約に未配席も重なっているときは、統合を先に、卓の選択を次に並べる
+	const seatKind = entries.map(kindOf).find((one) => ["unassigned", "overlap", "blocked"].includes(one));
+	const ledgerOf = (one: InboxReservation) => `${root}/ledger?date=${one.serviceDate}&r=${one.id}`;
+	const clashing = entries.find((one) => kindOf(one) === "overlap");
+	const clash = clashing ? clashOf(clashing) : null;
+	// どちらの組も着席中のときは、先に来店した組の面を開き、退店を登録する
+	const isBothSeated = !!clash && !!reservation && isInHouse(clash.other) && isInHouse(reservation);
+	const canSeat = isOpen && reservation && can("seating:write");
+	const next =
+		isOpen && isBothSeated && canWrite
+			? { to: ledgerOf(clash.other), label: t("leave"), name: t("leaveOf", { name: guestLabel(clash.other) }) }
+			: canSeat && seatKind === "unassigned"
+				? { to: ledgerOf(reservation), label: t("pickTable") }
+				: canSeat && seatKind
+					? {
+							to: ledgerOf(reservation),
+							label: t("changeTable"),
+							name: t("changeTableOf", { name: guestLabel(reservation) }),
+						}
+					: isOpen && kind === "unregistered" && canWrite
+						? { to: registerPath(store.id, entry, store), label: t("register") }
+						: null;
 	// 「店舗情報の修正依頼」も同じ種別で届く。グルメサイトとの食い違いとは、開く画面が違う
 	const isStoreReport = entry.payload.code === "store_report";
 	// 顧客を削除するか、依頼を取り下げると、自動で対応済みになる。確認しただけでは消えない
 	const isEraseRequest = entry.payload.code === "guest_erase_requested";
 	const settings = SETTINGS_OF[String(entry.payload.code)];
 	const link =
-		entry.kind === "waitlist"
+		entry.kind === "waitlist" || (isFailed && !reservation && entry.waiting.length > 0)
 			? { to: `${root}/waitlist`, label: t("waitlist") }
 			: entry.kind === "voice" && typeof entry.payload.callId === "string" && canOpenCalls
 				? { to: `${root}/calls/${entry.payload.callId}`, label: t("openCall") }
@@ -124,7 +147,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 									? { to: `${root}/settings/${settings.path}`, label: t(settings.label) }
 									: null;
 	const phone = reservation?.guestPhoneE164;
-	const isCalling = entry.kind === "delivery_failed" && phone;
+	const isCalling = isFailed && !isToldInApp && phone;
 
 	const more: MenuItem[] = [
 		...(isOpen
@@ -151,21 +174,41 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 			: []),
 	];
 	return (
-		<li className="flex flex-col gap-3 py-4 lg:flex-row lg:items-start lg:gap-6">
+		<li
+			ref={row}
+			tabIndex={isTarget ? -1 : undefined}
+			aria-current={isTarget || undefined}
+			className={cx(
+				"flex flex-col gap-3 px-[18px] py-4 max-md:px-4 lg:flex-row lg:items-start lg:gap-6",
+				isTarget && "bg-link-tint outline-2 -outline-offset-2 outline-link",
+			)}>
 			<div className="flex min-w-0 flex-1 flex-col gap-1.5">
 				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-note text-ink-3">
-					<Badge tone={TONE[entry.kind]}>
-						{isStoreReport ? t("storeReport") : isEraseRequest ? t("eraseRequest") : kind(entry.kind)}
-					</Badge>
-					<Received ms={entry.createdMs} nowMs={nowMs} />
+					{!isOpen || isNews ? (
+						<Badge>{kindLabel(kind)}</Badge>
+					) : isStoreReport || isEraseRequest ? (
+						<Badge tone={toneOf(attention)}>{t(isStoreReport ? "storeReport" : "eraseRequest")}</Badge>
+					) : (
+						<Kinds attention={attention} />
+					)}
+					<Received ms={entry.createdMs} />
 					{reservation && <SourceName reservation={reservation} />}
 					{entry.assignee && (
 						<span className="font-semibold text-ink-2">{t("assignee", { name: entry.assignee.name })}</span>
 					)}
 				</p>
-				{text && <p className="text-body text-ink">{text}</p>}
+				{texts.map((text) => (
+					<p key={text} className="text-body text-ink">
+						{text}
+					</p>
+				))}
+				{isOpen && isFailed && !isCallOnly && (
+					<p className="text-body text-ink">
+						{delivery(reservation || isToldInApp ? nextStepOf(Boolean(phone), canResend, isToldInApp) : "failedCall")}
+					</p>
+				)}
 				{reservation && <ReservationLine reservation={reservation} today={today} />}
-				{entry.others.map((other) => (
+				{others.map((other) => (
 					<ReservationLine key={other.id} reservation={other} today={today} />
 				))}
 				{entry.waiting.map((wait) => (
@@ -196,29 +239,46 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 			<div className="flex shrink-0 flex-wrap items-start gap-2 max-lg:[&>*:not([data-quiet])]:flex-1">
 				{isAsking && reservation && (
 					<>
-						<Button isBusy={isAnswering} onClick={() => void answer(reservation, "decline")}>
+						<Button isBusy={isAnswering} className="lg:mr-2" onClick={() => void answer(reservation, "decline")}>
 							{t("decline")}
 						</Button>
-						<Button isBusy={isAnswering} onClick={() => void answer(reservation, "confirm")}>
+						<Button variant="action" isBusy={isAnswering} onClick={() => void answer(reservation, "confirm")}>
 							{t("accept")}
 						</Button>
 					</>
 				)}
+				{next && (
+					<LinkButton to={next.to} variant={isMergeFirst ? "secondary" : "action"} aria-label={next.name}>
+						{next.label}
+					</LinkButton>
+				)}
 				{isOpen && isCalling && (
-					<Button icon={<Phone aria-hidden className="size-5" />} onClick={() => location.assign(`tel:${phone}`)}>
+					<Button
+						variant={next || isMergeFirst ? "secondary" : "action"}
+						icon={<Phone aria-hidden className="size-5" />}
+						onClick={() => location.assign(`tel:${phone}`)}>
 						{t("call")}
 					</Button>
 				)}
-				{isOpen && canResend && reservation && !isOffline && !isDemo && (
-					<Button isBusy={isBusy} onClick={() => void resend(reservation)}>
-						{t("resend")}
+				{isOpen && canResend && !isOffline && (
+					<Button
+						variant={isToldInApp && !next && !isMergeFirst ? "action" : "secondary"}
+						onClick={() => setOpen("resend")}>
+						{delivery(isCallOnly ? "sendFirst" : "fix")}
 					</Button>
 				)}
-				{isOpen && canMerge && !isOffline && !isDemo && <Button onClick={() => setOpen("merge")}>{t("merge")}</Button>}
+				{isOpen && canMerge && (
+					<Button
+						variant={isMergeFirst ? "action" : "secondary"}
+						className={isMergeFirst ? "order-first" : undefined}
+						onClick={() => setOpen("merge")}>
+						{t("merge")}
+					</Button>
+				)}
 				{link && !isAsking && (
-					<LinkButton to={link.to} variant="quiet" className="underline underline-offset-4">
-						{link.label}
-					</LinkButton>
+					<span data-quiet className="flex min-h-tap items-center px-1">
+						<TextLink to={link.to}>{link.label}</TextLink>
+					</span>
 				)}
 				{isOpen && !isAsking && !isEraseRequest && canWrite && <Button onClick={resolve}>{t("seen")}</Button>}
 				{more.length > 0 && canWrite && (
@@ -236,25 +296,32 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 					</span>
 				)}
 			</div>
-			{open === "merge" && <MergeDialog entry={entry} onClose={() => setOpen(null)} />}
+			{open === "merge" && duplicate && <MergeDialog entry={duplicate} onClose={() => setOpen(null)} />}
 			{open === "assign" && <AssignDialog entry={entry} onClose={() => setOpen(null)} />}
+			{open === "resend" && reservation && (
+				<ResendDialog
+					reservationId={reservation.id}
+					serviceDate={reservation.serviceDate}
+					previous={failedMessageOf(entry.payload)}
+					inboxId={entry.id}
+					onClose={() => setOpen(null)}
+				/>
+			)}
 		</li>
 	);
 }
 
-function Received({ ms, nowMs }: { ms: number; nowMs: number }) {
+/** 受信した日時。経過時間とは混ぜず、本日は時刻、ほかの日は日付と時刻で書く */
+function Received({ ms }: { ms: number }) {
 	const t = useT(inboxMessages);
 	const locale = useLocale();
 	const { store } = useStore();
-	const minutes = Math.floor((nowMs - ms) / 60_000);
-	const date = new Date(ms).toLocaleDateString("sv-SE", { timeZone: store.timeZone });
+	const dayOf = (at: number) => new Date(at).toLocaleDateString("sv-SE", { timeZone: store.timeZone });
+	const time = formatTime(ms, store.timeZone, 24);
+	const isToday = dayOf(ms) === dayOf(useNow());
 	return (
 		<time dateTime={new Date(ms).toISOString()}>
-			{minutes < 1
-				? t("justNow")
-				: minutes < 60
-					? t("minutesAgo", { n: minutes })
-					: `${minutes < 18 * 60 ? "" : `${formatDateShort(date, locale)} `}${formatTime(ms, store.timeZone, 24)}`}
+			{t("received", { time: isToday ? time : joinDateTime(formatDateShort(dayOf(ms), locale), time) })}
 		</time>
 	);
 }
@@ -292,8 +359,7 @@ export function ReservationLine({ reservation, today }: { reservation: InboxRese
 			<p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-section">
 				<span className="font-bold [overflow-wrap:anywhere]">{guestLabel(reservation)}</span>
 				<span className={isActive ? "font-bold" : "text-ink-3 line-through"}>
-					{reservation.serviceDate !== today && `${formatDateShort(reservation.serviceDate, locale)} `}
-					{formatTime(reservation.startMs, store.timeZone, store.dayEndHour)}
+					{formatMoment(reservation.startMs, today, store, locale)}
 				</span>
 				<span className={isActive ? "font-bold" : "text-ink-3 line-through"}>
 					{t("party", { n: reservation.partySize })}

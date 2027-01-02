@@ -24,6 +24,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DishMediaService } from './dish-media.service';
 import { DishMediaRepository } from './dish-media.repository';
 import { PostDisclosures } from '../business/ads/post-disclosures';
+import { OutboxDispatcher } from '../../core/ledger';
 import { DishMediaAssembler } from './dish-media.assembler';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
@@ -71,6 +72,7 @@ describe('DishMediaService テレメトリの FK 違反ハンドリング', () =
   };
   let prisma: { withTransaction: jest.Mock };
   let cloudTasks: { enqueueNotification: jest.Mock };
+  let disclosures: { of: jest.Mock };
   let logger: {
     debug: jest.Mock;
     warn: jest.Mock;
@@ -88,6 +90,7 @@ describe('DishMediaService テレメトリの FK 違反ハンドリング', () =
       }),
       toggleReaction: jest.fn().mockResolvedValue(undefined),
     };
+    disclosures = { of: jest.fn() };
     cloudTasks = {
       enqueueNotification: jest.fn().mockResolvedValue(undefined),
     };
@@ -114,11 +117,77 @@ describe('DishMediaService テレメトリの FK 違反ハンドリング', () =
         { provide: TranscoderService, useValue: {} },
         { provide: CloudTasksService, useValue: cloudTasks },
         { provide: ClsService, useValue: { get: jest.fn() } },
-        { provide: PostDisclosures, useValue: {} },
+        { provide: PostDisclosures, useValue: disclosures },
+        { provide: OutboxDispatcher, useValue: { kick: jest.fn() } },
       ],
     }).compile();
 
     service = module.get<DishMediaService>(DishMediaService);
+  });
+
+  describe('#2280 「広告を含む」をオフにした検索', () => {
+    const search = async (
+      pages: string[][],
+      sponsored: string[],
+      excludesSponsored = true,
+    ) => {
+      const findDishMediaIds = jest.fn();
+      for (const page of pages) findDishMediaIds.mockResolvedValueOnce(page);
+      Object.assign(repo, { findDishMediaIds });
+      disclosures.of.mockImplementation((ids: string[]) =>
+        Promise.resolve(
+          new Map(
+            ids
+              .filter((id) => sponsored.includes(id))
+              .map((id) => [id, { sponsorName: null, reasons: ['gift'] }]),
+          ),
+        ),
+      );
+      const shown = jest
+        .spyOn(service, 'fetchDishMediaEntryItems')
+        .mockResolvedValue({ items: [] });
+      await service.findByCriteria(
+        { location: '35,139', radius: 500, categoryId: 'c', excludesSponsored },
+        USER_ID,
+      );
+      return {
+        ids: shown.mock.calls[0][0],
+        excluded: findDishMediaIds.mock.calls.map((call: unknown[]) => call[3]),
+      };
+    };
+
+    it('PR の投稿を候補から外して探し直し、次の投稿で補う。順序は変えない', async () => {
+      expect(
+        await search(
+          [
+            ['a', 'pr1', 'b'],
+            ['a', 'pr2', 'b'],
+            ['a', 'c', 'b'],
+          ],
+          ['pr1', 'pr2'],
+        ),
+      ).toEqual({
+        ids: ['a', 'c', 'b'],
+        excluded: [[], ['pr1'], ['pr1', 'pr2']],
+      });
+    });
+
+    it('探し直す回数に上限があり、残った PR の投稿も返さない', async () => {
+      const pages = Array.from({ length: 9 }, (_, n) => ['a', `pr${n}`]);
+      const { ids, excluded } = await search(
+        pages,
+        pages.map(([, id]) => id),
+      );
+      expect(ids).toEqual(['a']);
+      expect(excluded).toHaveLength(5);
+    });
+
+    it('既定では、PR の投稿も同じ順位のまま返し、探し直さない', async () => {
+      expect(await search([['pr1', 'a']], ['pr1'], false)).toEqual({
+        ids: ['pr1', 'a'],
+        excluded: [[]],
+      });
+    });
   });
 
   describe('#1223 impression', () => {
@@ -415,6 +484,7 @@ describe('DishMediaService #1560 投稿とレビューの 1 トランザクシ�
     media_processing_status: 'processing',
     thumbnail_processing_status: 'processing',
   };
+  const SPONSORSHIP = { sponsorName: '募集する店舗', reasons: ['campaign'] };
   const NEW_REVIEW = {
     id: '44444444-4444-4444-8444-444444444444',
     dish_id: DISH_ID,
@@ -494,7 +564,11 @@ describe('DishMediaService #1560 投稿とレビューの 1 トランザクシ�
         { provide: TranscoderService, useValue: {} },
         { provide: CloudTasksService, useValue: cloudTasks },
         { provide: ClsService, useValue: { get: jest.fn() } },
-        { provide: PostDisclosures, useValue: { attach: jest.fn() } },
+        {
+          provide: PostDisclosures,
+          useValue: { attach: jest.fn().mockResolvedValue(SPONSORSHIP) },
+        },
+        { provide: OutboxDispatcher, useValue: { kick: jest.fn() } },
       ],
     }).compile();
     service = module.get<DishMediaService>(DishMediaService);
@@ -525,6 +599,8 @@ describe('DishMediaService #1560 投稿とレビューの 1 トランザクシ�
     expect(repo.createDishReviewForMedia.mock.calls[0][2]).toBe(NEW_MEDIA);
 
     expect(result.dishReview?.id).toBe(NEW_REVIEW.id);
+    // アプリは投稿の直後、この応答をそのまま表示する。«PR» を欠かさない
+    expect(result.sponsorship).toEqual(SPONSORSHIP);
   });
 
   it('外部呼び出し（リサイズの enqueue）はコミット後に行う', async () => {

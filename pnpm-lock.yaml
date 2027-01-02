@@ -6,6 +6,9 @@ settings:
 
 packageExtensionsChecksum: sha256-wPJci9dcvSWA0COHnuVMr/iuCDmWJ0fnd7seQTkXbHE=
 
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"
+
 importers:
   .:
     dependencies:
@@ -317,6 +320,9 @@ importers:
       lucide-react:
         specifier: ^1.96.0
         version: 1.96.0(@types/react@19.2.18)(react@19.2.7)
+      pdfjs-dist:
+        specifier: 5.7.284
+        version: 5.7.284
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -13841,6 +13847,11 @@ packages:
   pause@0.0.1:
     resolution:
       { integrity: sha512-KG8UEiEVkR3wGEb4m5yZkVCzigAD+cVEJck2CzYZO37ZGJfctvVptVO192MwrtPhzONn6go8ylnOdMhKqi4nfg== }
+
+  pdfjs-dist@5.7.284:
+    resolution:
+      { integrity: sha512-h4EdYQczmGhbOlqc3PPZwxevn7ApdWPbovAuWXOB/DjIyigSnwfy2oze7c6mRcSr9XgLp3eN3EeL4DyySTPMFw== }
+    engines: { node: ">=22.13.0 || >=24" }
 
   peek-readable@4.1.0:
     resolution:
@@ -31042,6 +31053,8 @@ snapshots:
   pathe@2.0.3: {}
 
   pause@0.0.1: {}
+
+  pdfjs-dist@5.7.284: {}
 
   peek-readable@4.1.0: {}
 

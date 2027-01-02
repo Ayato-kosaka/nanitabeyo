@@ -4,7 +4,7 @@ import { useState } from "react";
 import { storePath } from "../../../lib/api";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
-import { Badge, Button, EmptyState, IconButton, LinkButton, Notice, showToast } from "../../../ui";
+import { Badge, Button, EmptyState, IconButton, LinkButton, List, Notice, showToast } from "../../../ui";
 import { usePaymentsSend } from "../api";
 import { draftOf, templateOf, type PolicyDraft } from "./draft";
 import { policyMessages } from "./messages";
@@ -32,7 +32,7 @@ export function PolicyRules({ list }: { list: PolicyList }) {
 		else if (result.error) showToast({ message: result.error, tone: "failed" });
 	};
 	return (
-		<div className="flex max-w-[760px] flex-col gap-5">
+		<div className="flex flex-col gap-5">
 			{!account.canCharge && (
 				<Notice
 					tone="warn"
@@ -57,7 +57,7 @@ export function PolicyRules({ list }: { list: PolicyList }) {
 			) : (
 				<>
 					<p className="text-body text-ink-2">{t("orderHint")}</p>
-					<ol aria-label={t("tabRules")} className="divide-y divide-line border-y border-line">
+					<List as="ol" label={t("tabRules")}>
 						{items.map((policy, index) => (
 							<li key={policy.policyKey} className="relative flex items-center gap-3 py-3 hover-fine:bg-surface-2">
 								<span aria-hidden className="w-6 shrink-0 text-center text-section font-bold text-ink-3">
@@ -97,7 +97,7 @@ export function PolicyRules({ list }: { list: PolicyList }) {
 								)}
 							</li>
 						))}
-					</ol>
+					</List>
 					<Button className="self-start" onClick={() => start("course")}>
 						{t("add")}
 					</Button>

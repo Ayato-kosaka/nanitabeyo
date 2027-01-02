@@ -55,7 +55,7 @@ export function ManageWait({ token, wait, onChanged }: { token: string; wait: Gu
 		});
 
 	const heading = {
-		waiting: ["waiting", "waitingBody"],
+		waiting: ["waiting", wait.hasEmail ? "waitingBody" : "waitingBodyNoEmail"],
 		notified: ["waitOffer", null],
 		booked: ["waitBooked", null],
 		closed: ["waitClosed", "waitClosedBody"],

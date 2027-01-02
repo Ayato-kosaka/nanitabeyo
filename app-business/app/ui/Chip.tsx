@@ -2,14 +2,16 @@ import { ToggleGroup } from "radix-ui";
 import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
 import type { Option } from "./Choice";
+import { CHOSEN_ON, SOFT } from "./surface";
 
 const chip = cx(
 	"inline-flex min-h-tap items-center justify-center gap-1.5 rounded-m border border-line-input bg-surface px-3.5 text-body text-ink whitespace-nowrap",
 	"hover-fine:bg-surface-2",
-	// 選んだものは «濃い枠 + 太字 + 灰の地»。色の違いだけで見せない
-	"data-[state=on]:border-2 data-[state=on]:border-ink data-[state=on]:bg-surface-2 data-[state=on]:px-[13px] data-[state=on]:font-bold",
+	CHOSEN_ON,
 	"disabled:border-line disabled:bg-surface-2 disabled:text-ink-disabled",
 );
+
+const soft = cx(SOFT, CHOSEN_ON);
 
 /** 1 つだけ選ぶ（席の種類・時間帯など） */
 export function ChipGroup<T extends string>({
@@ -18,12 +20,15 @@ export function ChipGroup<T extends string>({
 	value,
 	onChange,
 	className,
+	look = "field",
 }: {
 	label: string;
 	options: readonly Option<T>[];
 	value: T | null;
 	onChange: (value: T) => void;
 	className?: string;
+	/** field = 入力の項目、filter = 一覧の絞り込み（条件の行と同じ小さい形） */
+	look?: "field" | "filter";
 }) {
 	return (
 		<ToggleGroup.Root
@@ -39,7 +44,7 @@ export function ChipGroup<T extends string>({
 					value={option.value}
 					disabled={option.disabledReason !== undefined}
 					title={option.disabledReason}
-					className={chip}>
+					className={look === "filter" ? soft : chip}>
 					{option.label}
 				</ToggleGroup.Item>
 			))}
@@ -77,10 +82,11 @@ export function ChipMultiGroup<T extends string>({
 	);
 }
 
-export type BadgeTone = "neutral" | "ok" | "warn" | "danger" | "brand";
+export type BadgeTone = "neutral" | "ok" | "info" | "warn" | "danger" | "brand";
 const TONES: Record<BadgeTone, string> = {
-	neutral: "bg-surface-2 text-ink-2",
+	neutral: "bg-surface-2 text-ink-3",
 	ok: "bg-ok-tint text-ok",
+	info: "bg-info-tint text-info",
 	warn: "bg-warn-tint text-warn",
 	danger: "bg-danger-tint text-danger",
 	brand: "bg-brand-tint text-on-brand-tint",
@@ -90,7 +96,7 @@ export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; childr
 	return (
 		<span
 			className={cx(
-				"inline-flex items-center rounded-s px-1.5 py-0.5 text-sub font-semibold whitespace-nowrap",
+				"inline-flex min-h-[22px] shrink-0 items-center rounded-s px-2 text-sub font-medium whitespace-nowrap",
 				TONES[tone],
 			)}>
 			{children}

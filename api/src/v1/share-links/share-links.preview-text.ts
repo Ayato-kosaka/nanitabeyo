@@ -12,6 +12,7 @@
 // `PUBLIC_LOCALES` に載っているロケールは URL prefix として実在し、そのロケールで
 // 共有される。1 つでも欠けると、そのロケールのユーザーの共有カードだけが英語になる。
 
+import { cutText } from '@shared/domain/storableText';
 import type { PublicLocale } from '@shared/v1/constants/publicLocales';
 
 /** 共有カードのテンプレートに差し込む値 */
@@ -192,5 +193,5 @@ export const PREVIEW_DESCRIPTION_MAX_LENGTH = 300;
 export function truncatePreviewText(text: string, max: number): string {
   const normalized = text.replace(/\s+/g, ' ').trim();
   if (normalized.length <= max) return normalized;
-  return `${normalized.slice(0, max - 1)}…`;
+  return `${cutText(normalized, max - 1)}…`;
 }

@@ -12,6 +12,7 @@ import { storePageUrl } from "../links/urls";
 import { FormError } from "../SettingsPage";
 import { ChangeSheet, type ChangeKind } from "./ChangeSheet";
 import { GuestPreview } from "./GuestPreview";
+import { MenuSlots } from "./MenuSlots";
 import { itemNames, pageMessages } from "./messages";
 import { RequestList } from "./RequestList";
 
@@ -24,7 +25,7 @@ const ITEM_PATHS: Readonly<Record<PageItem, string>> = {
 	access: "page/basic",
 	payment: "page/basic",
 	budget: "page/basic",
-	photos: "photos",
+	photos: "menus",
 	menus: "menus",
 	reception: "settings/reception",
 };
@@ -42,6 +43,16 @@ export function ShopPage({ page }: { page: StorePage }) {
 	// 閉店した店舗で行えるのは、営業再開の申請だけ
 	const isClosed = store.status === "closed";
 	const canWrite = can("store_profile:write") && !isClosed;
+	const openPageLink = page.publicPath && (
+		<a
+			href={storePageUrl(page.publicPath)}
+			target="_blank"
+			rel="noreferrer"
+			className="inline-flex min-h-tap items-center gap-1.5 text-body font-semibold underline underline-offset-4">
+			{t("openPage")}
+			<ExternalLink aria-hidden className="size-4" />
+		</a>
+	);
 	const day = (iso: string) => formatDate(dateOf(iso, store.timeZone), locale);
 	const doneCount = page.items.filter((row) => row.isDone).length;
 	const todo = page.items.filter((row) => !row.isDone);
@@ -63,8 +74,8 @@ export function ShopPage({ page }: { page: StorePage }) {
 	const changeButton = (kind: ChangeKind, label: string) =>
 		!pending.has(kind) && <Button onClick={() => setChange(kind)}>{label}</Button>;
 	return (
-		<div className="grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-			<div>
+		<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+			<div className="flex min-w-0 flex-col gap-5">
 				<FormError text={error} />
 				<Section>
 					{page.disputeRespondBy && (
@@ -77,22 +88,12 @@ export function ShopPage({ page }: { page: StorePage }) {
 							{t("disputeBody", { date: day(page.disputeRespondBy) })}
 						</StateNotice>
 					)}
-					{page.isPublic ? (
-						<StateNotice
-							tone="ok"
-							title={t("statePublic")}
-							action={
-								page.publicPath && (
-									<a
-										href={storePageUrl(page.publicPath)}
-										target="_blank"
-										rel="noreferrer"
-										className="inline-flex min-h-tap items-center gap-1.5 text-body font-semibold underline underline-offset-4">
-										{t("openPage")}
-										<ExternalLink aria-hidden className="size-4" />
-									</a>
-								)
-							}>
+					{isClosed ? (
+						<StateNotice tone="warn" title={t("stateClosed")} action={page.isPublic && openPageLink}>
+							{t("stateClosedHint")}
+						</StateNotice>
+					) : page.isPublic ? (
+						<StateNotice tone="ok" title={t("statePublic")} action={openPageLink}>
 							{page.infoConfirmedAt ? t("confirmedAt", { date: day(page.infoConfirmedAt) }) : t("neverConfirmed")}
 						</StateNotice>
 					) : page.isDemo ? (
@@ -140,7 +141,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 								<li key={row.item} className="flex min-h-13 items-center gap-3 py-1">
 									<Icon aria-hidden className={cx("size-5 shrink-0", row.isDone ? "text-ok" : "text-ink-3")} />
 									<span className={cx("flex-1 text-body", !row.isDone && "font-semibold")}>{item(row.item)}</span>
-									{!row.isDone && (
+									{!row.isDone && canWrite && (
 										<LinkButton
 											aria-label={`${item(row.item)}: ${t("fill")}`}
 											to={`/app/${store.id}/${ITEM_PATHS[row.item]}`}>
@@ -152,6 +153,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 						})}
 					</List>
 				</Section>
+				{page.isVerified && !isClosed && <MenuSlots page={page} onError={setError} />}
 				<Section title={t("facts")} description={t("factsHint")}>
 					<Facts
 						items={[
@@ -176,7 +178,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 					</Section>
 				)}
 			</div>
-			<aside aria-label={t("preview")} className="lg:sticky lg:top-16 lg:self-start">
+			<aside aria-label={t("preview")} className="lg:sticky lg:top-4 lg:self-start">
 				<Section title={t("preview")} description={page.isPublic ? undefined : t("previewDraft")}>
 					<GuestPreview page={page} hours={hours.data} />
 				</Section>

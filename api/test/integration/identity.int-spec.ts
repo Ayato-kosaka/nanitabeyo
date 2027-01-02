@@ -117,6 +117,17 @@ describe('事業者と店を作る', () => {
     expect(actions[1].request_id).not.toBeNull();
   });
 
+  it('受付管理の件数に、受信の通知を含めない', async () => {
+    const store = await createTestStore(api);
+    await api.db.inbox_items.createMany({
+      data: ['new', 'changed', 'cancelled', 'waitlist', 'request'].map(
+        (kind) => ({ store_id: store.storeId, kind }),
+      ),
+    });
+    const { data } = await store.owner.call<Me>('get', '/v1/business/me');
+    expect(data.stores.map((one) => one.openInboxCount)).toEqual([1]);
+  });
+
   it('同時に 5 回作っても 1 つ', async () => {
     const me = login();
     const input = { id: randomUUID(), name: '同時', memberName: '佐藤' };
@@ -266,6 +277,22 @@ describe('二段階', () => {
 });
 
 describe('共用端末の登録と名簿', () => {
+  it('登録コードの総当たりは、Authorization を毎回変えても制限する', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 22; i++) {
+      const caller = api.caller({
+        authorization: `Bearer changed-${i}`,
+        'x-forwarded-for': '203.0.117.1',
+      });
+      const { status } = await caller('post', '/v1/business/devices/claim', {
+        code: 'ABCD-2345',
+      });
+      statuses.push(status);
+    }
+    expect(statuses.slice(0, 20)).not.toContain(429);
+    expect(statuses.slice(20)).toEqual([429, 429]);
+  });
+
   it('コードを出す → 端末で打つ → 使える。コードは 1 回だけ', async () => {
     const store = await createTestStore(api);
     const issued = await store.manager.call<DeviceCode>(

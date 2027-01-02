@@ -16,6 +16,19 @@
 **CI と同じ `VITE_SUPABASE_URL=https://pr-check.supabase.co VITE_SUPABASE_ANON_KEY=pr-check VITE_ENABLE_DEV_TOOLS=1` を
 付けて build する。** 付けないとログインの欄が出ず、その試験は飛ばされる（接続先は実在しなくてよい）。
 
+## 店舗向けサイトの料金
+
+料金・特典・契約の条件の数値は、リポジトリに置かない。形式は `app/features/lp/pricing.ts` の `pricingSchema` が正である。
+
+| 設定                                            | 表示                                                                                                                                                 |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SITE_PRICING`（JSON）を渡して build する  | 料金表・特典・シミュレーションを表示する。値に誤りがある場合は、build を止める                                                                       |
+| `siteControllerProvisional` が true             | サイトコントローラーありの金額に「（仮）」を付ける。料金を確定した時点で false にする                                                                |
+| 渡さない                                        | 料金に関する節・金額・入口を表示しない                                                                                                               |
+| 渡さず、`VITE_ENABLE_DEV_TOOLS=1` で build する | URL の `#pricing=<base64url の JSON>` で渡した値を、そのタブだけに表示する。本番の build に入らないことを `scripts/assert-site-build.mjs` が確認する |
+
+提供の準備中の機能は `app/features/lp/site/preparing.ts` の一覧で管理する。提供を開始した機能を一覧から外すと、札と注記が消える。
+
 ## 台帳の操作の流れ
 
 ```

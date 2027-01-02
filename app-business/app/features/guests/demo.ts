@@ -13,6 +13,7 @@ import { autoTagsOf, ERASE_DUE_DAYS } from "@shared/domain/guest";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { addDays, toInstant, toServiceTime } from "@shared/domain/serviceDate";
 import { ApiError, type ApiRequest } from "../../lib/api";
+import { answerMessages, answerUnanswered } from "../messaging/demo";
 
 /**
  * #2194 お試しの店の顧客。今日の台帳から名簿を組み立てる（別に持つと、予約の中身と食い違う）。
@@ -22,16 +23,18 @@ export type DemoRequest = ApiRequest & {
 	rest: string;
 	today: string;
 	nowMs: number;
+	/** 本日の台帳 */
 	state: LedgerState;
+	store: { id: string; name: string };
 };
 
 const PAST_VISITS = 6;
 const DAYS_BETWEEN = 23;
 const DAY = 86_400_000;
 const NOTES: readonly [preferences: string | null, note: string | null][] = [
-	["窓側の席・最初は冷たいお茶", "お会計は席で。領収書はいつも要る"],
-	["日本酒は辛口", null],
-	[null, "お子さん用の椅子を 1 つ"],
+	["窓側の席を希望。1 杯目は冷たいお茶", "会計は席で対応。領収書が必要"],
+	["日本酒は辛口を希望", null],
+	[null, "お子様用の椅子 1 脚"],
 ];
 
 type Person = GuestDetail & { visits: GuestVisit[]; phoneE164: string | null };
@@ -102,7 +105,7 @@ function peopleOf({ state, today, nowMs }: DemoRequest): Person[] {
 			isVip: false,
 			isBlocked: false,
 			lockNo: 0,
-			contact: { phoneLast4: row.guestPhoneE164?.slice(-4) ?? null, emailMasked: null, isTextable: true },
+			contact: { phoneLast4: row.guestPhoneE164?.slice(-4) ?? null, emailMasked: null },
 			birthday: null,
 			preferences,
 			note,
@@ -276,5 +279,7 @@ function answerGuests(request: DemoRequest): unknown {
 /** お試しの店の答え。道の先頭で、担当の見本へ振り分ける */
 export async function answerDemo(request: DemoRequest): Promise<unknown> {
 	if (request.rest.startsWith("/guests")) return answerGuests(request);
+	if (request.rest.startsWith("/messages")) return answerMessages(request);
+	if (request.rest.startsWith("/reservations")) return answerUnanswered(request);
 	throw new ApiError({ kind: "not_found", status: 404, code: "NOT_FOUND" });
 }

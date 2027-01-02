@@ -53,6 +53,8 @@ const expectNoOverflow = async (page: Page) =>
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 async function fillContact(page: Page): Promise<void> {
 	await last(page, "booking-name").fill("見本 花子");
+	// 予約の通知はメールで送るため、ログインしていないお客様には必須（#2267）
+	await last(page, "booking-email").fill("hanako@example.com");
 	await last(page, "booking-phone").fill("09012345678");
 }
 
@@ -82,6 +84,7 @@ test("店のページ → 予約 → 変更 → キャンセル", async ({ page 
 	await expect(last(page, "booking-status")).toHaveText("予約が確定しました");
 	expect(calls.find(({ path }) => path.endsWith("/confirm"))?.body).toMatchObject({
 		name: "見本 花子",
+		email: "hanako@example.com",
 		phoneE164: "+819012345678",
 	});
 	// 予約を開く鍵は、URL に出さない（行動ログに残るため）

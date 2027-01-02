@@ -38,6 +38,11 @@ import { SafeFetchError } from '../../core/safe-fetch/safe-fetch.types';
 import { StorageService } from '../../core/storage/storage.service';
 import { CloudTasksService } from '../../core/cloud-tasks/cloud-tasks.service';
 import { DishCategoriesRepository } from '../dish-categories/dish-categories.repository';
+import {
+  isStoppedPost,
+  lockPosts,
+  showPostAgain,
+} from '../dish-media/store-media-writes';
 import { RestaurantsRepository } from '../restaurants/restaurants.repository';
 import { DishCategoryVariantDictionaryService } from './dish-category-variant-dictionary.service';
 import {
@@ -227,6 +232,25 @@ function playbackUpdate(playback: EmbedPlaybackVerdict):
   };
 }
 
+/**
+ * 登録済みの投稿に書く、読み取った内容。
+ *
+ * - #1375 サムネイルの URL を更新する。Instagram / TikTok の CDN URL は署名付きで、数日〜数週間で失効するため。
+ * - #1641 再生できるかの判定は、**メタデータの取得の成否とは別の条件で書く。** YouTube の «埋め込み不可» は
+ *   oEmbed の 401（= response.status は 'unknown'）になる。`status === 'ok'` に含めると、最も必要な場合に書けない。
+ */
+const detailsOf = (
+  response: ResolveDishMediaImportResponse,
+  playback: EmbedPlaybackVerdict,
+) => ({
+  ...(response.status === 'ok' && {
+    thumbnail_url: response.metadata.thumbnailUrl,
+    embed_status: 'available' as const,
+    last_verified_at: new Date(),
+  }),
+  ...playbackUpdate(playback),
+});
+
 /** URL から読んだ投稿と、再生できるかの判定 */
 export type ReadPost = {
   response: ResolveDishMediaImportResponse;
@@ -405,16 +429,47 @@ export class DishMediaImportsService {
     return this.createFrom(await this.read(dto.url), dto, userId);
   }
 
-  /** #2197 `createFrom` に渡す投稿を読む。店舗向けは、保存の前に投稿したアカウントを確かめる */
+  /**
+   * #2197 投稿を読む。店舗が追加する投稿も、これで読む。店舗の投稿の行は、店舗の鍵と下書きの扱いがあるため、
+   * business/content/store-posts.ts が作る（#2377）
+   */
   read(url: string): Promise<ReadPost> {
     return this.resolveInternal({ url });
   }
 
-  /** `userId` が null のとき（店舗が自分の店のページに載せるとき）は «食べたい» に入れない */
-  async createFrom(
+  /** #2377 店舗が追加した投稿に、読み取り済みの内容を書く。投稿の登録と同じトランザクションで呼ぶ */
+  async writeDetails(
+    tx: Pick<Prisma.TransactionClient, 'dish_media_external_embeddings'>,
+    dishMediaId: string,
+    { response, playback }: ReadPost,
+  ): Promise<void> {
+    const data = detailsOf(response, playback);
+    if (Object.keys(data).length > 0)
+      await tx.dish_media_external_embeddings.updateMany({
+        where: { dish_media_id: dishMediaId },
+        data,
+      });
+  }
+
+  /** #2377 店舗が追加した投稿のサムネイルを複製する。登録が確定した後に呼ぶ（外部から読むため） */
+  async copyThumbnail(
+    dishMediaId: string,
+    { response }: ReadPost,
+  ): Promise<void> {
+    const { provider } = response.source;
+    const { thumbnailUrl } = response.metadata;
+    if (response.status === 'ok' && provider && thumbnailUrl)
+      await this.replicateExternalThumbnail(
+        dishMediaId,
+        provider,
+        thumbnailUrl,
+      );
+  }
+
+  private async createFrom(
     { response: resolved, playback }: ReadPost,
     dto: CreateDishMediaImportDto,
-    userId: string | null,
+    userId: string,
   ): Promise<CreateDishMediaImportResponse> {
     if (resolved.status === 'unsupported') {
       throw new BadRequestException(`IMPORT_UNSUPPORTED:${resolved.reason}`);
@@ -468,7 +523,7 @@ export class DishMediaImportsService {
   /** `create()` の本体。P2002 リトライのために切り出してある */
   private async runCreateTransaction(
     dto: CreateDishMediaImportDto,
-    userId: string | null,
+    userId: string,
     resolved: ResolveDishMediaImportResponse,
     playback: EmbedPlaybackVerdict,
     appVersion: string,
@@ -480,7 +535,22 @@ export class DishMediaImportsService {
 
     return this.prisma
       .withTransaction(async (tx) => {
-        /* 1. dish（店舗 × 料理カテゴリ）。無ければ作る */
+        /* 1. #1599 / #2377 投稿の鍵。
+
+           以降の «無ければ作る» はすべて findFirst → create である。同じ投稿を同時に 2 件登録すると、
+           後の処理が `dmee_provider_content_dish_uq` の違反（P2002）になる。Postgres では、違反した時点で
+           トランザクション全体が中断するため、捕捉して読み直すことはできない。鍵を取り、1 件ずつ処理する。
+
+           鍵は、店舗の操作（投稿の追加・取り外し、解約、運営者の交代）と、運営による停止と共通である。
+           行（dishes を含む）を変更する前に取る。順序が違うと、店舗の操作と互いに待ち合う */
+        await lockPosts(tx, dto.restaurantId, [externalContentId]);
+        const post = { provider, externalContentId };
+        if (await isStoppedPost(tx, dto.restaurantId, post)) {
+          // 運営が掲載を停止した投稿。利用者が登録し直しても、表示に戻さない
+          throw new BadRequestException('IMPORT_UNAVAILABLE:stopped');
+        }
+
+        /* 1.5 dish（店舗 × 料理カテゴリ）。無ければ作る */
         const dish = await tx.dishes.upsert({
           where: {
             restaurant_id_category_id: {
@@ -495,40 +565,6 @@ export class DishMediaImportsService {
           update: {},
         });
 
-        /* 1.5 #1599 【バグ】以降の «無ければ作る» はすべて findFirst → create の
-           TOCTOU である。同じ SNS 投稿を同じ料理へ同時に取り込むリクエストが
-           2 本来ると、両方の findFirst が空振りして両方が create し、後発が
-           `dmee_provider_content_dish_uq` で P2002 になって 500 になる。
-
-           ⚠️ **catch して読み直す方式は取れない。** ここは `$transaction` 内で、
-              Postgres では P2002 が出た時点でトランザクション全体が aborted に
-              なるため、同じ tx での後続クエリはすべて失敗する。
-              «そもそも同時に来ない» ようにするしかない。
-
-           ⚠️ dish_media には自然キーの UNIQUE が無い（PK はランダム UUID）ので、
-              dmee 側だけを ON CONFLICT DO NOTHING にする手も使えない。
-              先に作った dish_media が «どこからも参照されない孤児» として
-              残ってしまう。
-
-           そこで自然キーで xact 単位の advisory lock を取り、この区間を直列化する。
-           `pg_advisory_xact_lock` は commit / rollback のどちらでも自動解放される
-           （明示的な unlock が不要で、途中で例外が出てもロックが残らない）。
-           待つのはまったく同じ (provider, 投稿, 料理) を同時に取り込む相手だけで、
-           tx 本体は短いので実質的な直列化コストは無い。 */
-        const importLockKey = `dish_media_import:${provider}:${externalContentId}:${dish.id}`;
-        /* ⚠️ `$queryRaw` ではなく `$executeRaw` を使うこと。
-
-           `pg_advisory_xact_lock` の戻り値は `void` で、`$queryRaw` は結果セットの
-           各列を Prisma の型へ復元しようとするため、**必ず**次で落ちる（#1629 / dev 実測）:
-
-             PrismaClientKnownRequestError: Raw query failed. Code: `N/A`.
-             Message: `Failed to deserialize column of type 'void'.`
-
-           つまり «同時実行のとき» ではなく **取り込みが毎回 500 になる**。
-           `::text` などへキャストして逃げることはできない（void からのキャストは無い）。
-           `$executeRaw` は列を復元せず作用行数だけを返すので、void でも通る。 */
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${importLockKey})::bigint)`;
-
         /* 2. 同じ SNS 投稿が同じ料理へ既に取り込まれていないか */
         const existing = await tx.dish_media_external_embeddings.findFirst({
           where: {
@@ -538,55 +574,22 @@ export class DishMediaImportsService {
           },
           select: {
             dish_media_id: true,
-            // #1513 論理削除された行も自然キーの UNIQUE
-            // (`dmee_provider_content_dish_uq`) を占有し続ける。取り込み直しを
-            // 成立させるには、既存行が削除済みかどうかをここで知る必要がある
-            dish_media: { select: { deleted_at: true } },
           },
         });
 
         let dishMediaId = existing?.dish_media_id ?? null;
         const created = dishMediaId === null;
 
-        // #1513 一度削除した SNS 投稿を同じ料理へ取り込み直したときは、既存行を復活させる。
-        // 自然キーの UNIQUE があるので新しい dish_media を作ることはできず、ここで
-        // `deleted_at` を戻さないと «取り込みは成功したのにどこにも出ない» 状態になる。
-        // 復活させてよいのは、この行が特定のユーザーの持ち物ではない（`user_id` は常に
-        // NULL で、ユーザーとの紐付けは下の reactions(save) だけ）ためである。
-        if (dishMediaId !== null && existing?.dish_media.deleted_at) {
-          await tx.dish_media.update({
-            where: { id: dishMediaId },
-            data: { deleted_at: null, updated_at: new Date() },
-          });
-        }
-
         if (dishMediaId !== null) {
-          const data = {
-            // #1375（3 巡目）再取り込み時はサムネイル URL を更新する。Instagram / TikTok の
-            // CDN URL は署名付きで数日〜数週間で失効するため、取れたときに貼り替えておく
-            ...(resolved.status === 'ok'
-              ? {
-                  thumbnail_url: resolved.metadata.thumbnailUrl,
-                  embed_status: 'available' as const,
-                  last_verified_at: new Date(),
-                }
-              : {}),
-            /* #1641 再生可否も貼り替える。**メタデータ取得の成否とは別の条件で書く。**
-               YouTube の «埋め込み不可» は oEmbed 401（= resolved.status は 'unknown'）
-               として現れるので、`status === 'ok'` の中に入れると
-               **一番書きたいケースだけ書けない**。 */
-            ...playbackUpdate(playback),
-          };
-          if (Object.keys(data).length > 0) {
-            await tx.dish_media_external_embeddings.updateMany({
-              where: {
-                provider,
-                external_content_id: externalContentId,
-                dish_id: dish.id,
-              },
-              data,
-            });
-          }
+          // #1513 / #2377 削除された投稿と、ページを公開していない店舗が追加した投稿を、表示に戻す。
+          // 自然キーの UNIQUE があるため、新しい行は作れない。戻さないと、取り込みは成功するが、どこにも表示されない。
+          // 今回登録したのは利用者なので、店舗が追加した投稿ではなくなる（登録元は null）
+          await showPostAgain(tx, dto.restaurantId, dishMediaId, null);
+          // 再取り込み時は、読み取った内容で更新する。書かれる列は detailsOf を参照
+          await this.writeDetails(tx, dishMediaId, {
+            response: resolved,
+            playback,
+          });
         }
 
         if (dishMediaId === null) {
@@ -644,15 +647,17 @@ export class DishMediaImportsService {
         // «今回このユーザーのために新しく保存したか» になる（1 = 新規 / 0 = 既存）。
         // findUnique + create の 2 クエリが 1 クエリに減る副産物もある。
         const savedNow = await tx.reactions.createMany({
-          data: (userId === null ? [] : [userId]).map((user_id) => ({
-            user_id,
-            target_type: 'dish_media',
-            target_id: dishMediaId,
-            action_type: 'save',
-            created_at: new Date(),
-            created_version: appVersion,
-            lock_no: 0,
-          })),
+          data: [
+            {
+              user_id: userId,
+              target_type: 'dish_media',
+              target_id: dishMediaId,
+              action_type: 'save',
+              created_at: new Date(),
+              created_version: appVersion,
+              lock_no: 0,
+            },
+          ],
           skipDuplicates: true,
         });
 
@@ -668,16 +673,10 @@ export class DishMediaImportsService {
         // （Instagram scontent は実測 4〜5 日）ので、自ストレージへ複製して恒久化する。
         // 失敗しても取り込み自体は成立している（外部 URL フォールバックが効く）ので
         // create は失敗にしない
-        if (
-          resolved.status === 'ok' &&
-          resolved.metadata.thumbnailUrl !== null
-        ) {
-          await this.replicateExternalThumbnail(
-            result.dishMediaId,
-            provider,
-            resolved.metadata.thumbnailUrl,
-          );
-        }
+        await this.copyThumbnail(result.dishMediaId, {
+          response: resolved,
+          playback,
+        });
         return result;
       });
   }

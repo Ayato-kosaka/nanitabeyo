@@ -1,5 +1,5 @@
 import type { PublicCoupon } from "@shared/contracts/coupons";
-import type { PublicMenus, PublicNews } from "@shared/contracts/menus";
+import type { PublicNews } from "@shared/contracts/menus";
 import { Image } from "expo-image";
 import { ChevronRight, Play } from "lucide-react-native";
 import React, { useState } from "react";
@@ -11,7 +11,7 @@ import { CouponCard } from "@/features/booking/components/Coupons";
 import { MenuItemRow } from "@/features/restaurant/components/MenuItemRow";
 import { RestaurantSection } from "@/features/restaurant/components/RestaurantSection";
 import type { StoreVideo } from "@/features/restaurant/hooks/useStorePage";
-import { countItems, highlightsOf } from "@/features/restaurant/lib/menuView";
+import { countItems, highlightsOf, type PublicMenus } from "@/features/restaurant/lib/menuView";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";

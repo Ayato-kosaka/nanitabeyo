@@ -23,6 +23,7 @@ import {
 	Input,
 	InputWithUnit,
 	LinkButton,
+	List,
 	Notice,
 	SaveBar,
 	Section,
@@ -129,7 +130,7 @@ export function BasicForm({ page }: { page: StorePage }) {
 			{writer.isConflict && <ConflictNotice onTakeTheirs={writer.takeTheirs} onKeepMine={writer.keepMine} />}
 			<FormError text={writer.errorText} />
 			{!page.isVerified && (
-				<div className="pb-5">
+				<div>
 					<Notice>{page.isDemo ? t("demo") : t("notPublic")}</Notice>
 				</div>
 			)}
@@ -321,7 +322,7 @@ function HiddenLinks({ links }: { links: readonly SourcedLink[] }) {
 				<h3 className="text-body font-semibold">{t("imported")}</h3>
 				<p className="text-note text-ink-3">{t("importedHint")}</p>
 			</div>
-			<ul className="divide-y divide-line border-y border-line">
+			<List>
 				{imported.map((link) => (
 					<li key={`${link.kind}-${link.value}`} className="flex flex-wrap items-center justify-between gap-x-3 py-1.5">
 						<span className="min-w-0 flex-1 basis-52 text-body break-all">
@@ -339,7 +340,7 @@ function HiddenLinks({ links }: { links: readonly SourcedLink[] }) {
 						</Button>
 					</li>
 				))}
-			</ul>
+			</List>
 			<ConfirmDialog
 				isOpen={target !== null}
 				onClose={() => setTarget(null)}

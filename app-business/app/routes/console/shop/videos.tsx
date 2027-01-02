@@ -29,11 +29,7 @@ export default function VideosScreen() {
 			actions={
 				list?.isLinked &&
 				tab === "shown" &&
-				list.videos.length > 0 && (
-					<Button variant="primary" onClick={() => setIsAdding(true)}>
-						{t("add")}
-					</Button>
-				)
+				list.videos.length > 0 && <Button onClick={() => setIsAdding(true)}>{t("add")}</Button>
 			}>
 			{videos.error && !list ? (
 				<ErrorState error={videos.error} onRetry={() => void videos.refetch()} />
@@ -72,6 +68,9 @@ export default function VideosScreen() {
 	);
 }
 
+/** 登録できずに下書きに残っている投稿。本人確認を待っている投稿は、画面の上部でまとめて案内する */
+const isHeld = ({ draftReason }: StoreVideo) => draftReason !== null && draftReason !== "pending";
+
 function Shown({ list, videos, onAdd }: { list: VideoList; videos: Videos; onAdd: () => void }) {
 	const t = useT(videoMessages);
 	const [editingId, setEditingId] = useState<string | null>(null);
@@ -80,15 +79,7 @@ function Shown({ list, videos, onAdd }: { list: VideoList; videos: Videos; onAdd
 	const itemsOf = (video: StoreVideo) => video.menuItemIds.flatMap((id) => names.get(id) ?? []).join("、");
 	if (list.videos.length === 0)
 		return (
-			<EmptyState
-				title={t("emptyTitle")}
-				body={t("emptyBody")}
-				action={
-					<Button variant="primary" onClick={onAdd}>
-						{t("add")}
-					</Button>
-				}
-			/>
+			<EmptyState title={t("emptyTitle")} body={t("emptyBody")} action={<Button onClick={onAdd}>{t("add")}</Button>} />
 		);
 	return (
 		<>
@@ -99,13 +90,11 @@ function Shown({ list, videos, onAdd }: { list: VideoList; videos: Videos; onAdd
 						<PostTile
 							key={video.id}
 							post={video}
-							isDimmed={!video.isPublished || video.playback === "not_playable"}
+							isDimmed={isHeld(video) || video.playback === "not_playable"}
 							label={t("openVideo", { name: items || video.dishName || t("fromApp") })}
 							onOpen={() => setEditingId(video.id)}>
 							<span className="flex flex-wrap gap-1.5">
-								{video.isOfficial && <Badge tone="ok">{t("official")}</Badge>}
-								{video.isPinned && <Badge>{t("pinned")}</Badge>}
-								{!video.isPublished && <Badge>{t("hidden")}</Badge>}
+								{isHeld(video) && <Badge>{t("hidden")}</Badge>}
 								{video.playback === "not_playable" && <Badge tone="danger">{t("notPlayable")}</Badge>}
 							</span>
 							<span className="line-clamp-2 text-note font-semibold">{items || t("noItems")}</span>

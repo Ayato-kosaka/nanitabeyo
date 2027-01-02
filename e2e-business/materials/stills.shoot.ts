@@ -3,6 +3,7 @@ import { test } from "../support/test";
 import { inspect, settle } from "./page-state";
 import { OUT } from "./out-dir";
 import { isPicked } from "./plan";
+import { useSampleData } from "./sample";
 import { CHAPTERS, type Device } from "./screens";
 
 for (const chapter of CHAPTERS) {
@@ -12,6 +13,7 @@ for (const chapter of CHAPTERS) {
 			test.skip(!(shot.on ?? ["pc", "phone"]).includes(device), "この大きさは一覧の対象外");
 			const cleanups: (() => void)[] = [];
 			try {
+				useSampleData(page);
 				await shot.open.run({ page, allow: guard.allow, cleanup: (work) => cleanups.push(work) });
 				await settle(page);
 				await page.screenshot({

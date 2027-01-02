@@ -1,13 +1,11 @@
-import type { MessageSettings, SaveTemplateInput } from "@shared/contracts/messaging";
+import type { MessageSettings, SaveTemplateInput, TestMessageResult } from "@shared/contracts/messaging";
 import {
 	checkText,
 	defaultText,
 	PLACEHOLDERS,
 	placeholdersFor,
 	renderMessage,
-	smsSize,
 	tokenOf,
-	type MessageChannel,
 	type MessageLanguage,
 	type TextProblem,
 } from "@shared/domain/messaging";
@@ -24,12 +22,10 @@ import type { EditableKind } from "./TextsTab";
 /** 1 つの文を直す所。右（スマホでは下）に、お客様に届く形をいつも出す */
 export function TextEditor({
 	kind,
-	channel,
 	language,
 	settings,
 }: {
 	kind: EditableKind;
-	channel: MessageChannel;
 	language: MessageLanguage;
 	settings: MessageSettings;
 }) {
@@ -37,18 +33,16 @@ export function TextEditor({
 	const { store } = useStore();
 	const today = useToday();
 	const { send, isBusy } = useSend("messages");
-	const custom = settings.templates.find(
-		(row) => row.kind === kind && row.channel === channel && row.language === language,
-	);
-	const standard = useMemo(() => defaultText(kind, channel, language), [kind, channel, language]);
+	const custom = settings.templates.find((row) => row.kind === kind && row.language === language);
+	const standard = useMemo(() => defaultText(kind, language), [kind, language]);
 	const saved = { subject: custom?.subject ?? standard.subject ?? "", body: custom?.body ?? standard.body };
 	const [draft, setDraft] = useState(saved);
 	const [isTried, setIsTried] = useState(false);
+	const [testTo, setTestTo] = useState("");
 	const [isResetting, setIsResetting] = useState(false);
 	const bodyRef = useRef<HTMLTextAreaElement>(null);
 	const isDirty = draft.subject !== saved.subject || draft.body !== saved.body;
-	const text = { subject: channel === "email" ? draft.subject : null, body: draft.body };
-	const problems = checkText(kind, channel, text);
+	const problems = checkText(kind, draft);
 	const wordOf = (problem: TextProblem): string => {
 		switch (problem.code) {
 			case "empty":
@@ -73,13 +67,12 @@ export function TextEditor({
 			.join(" / ") || null;
 
 	const vars = useMemo(
-		() => sampleVars(kind, language, { ...settings.store, timeZone: store.timeZone }, today),
-		[kind, language, settings.store, store.timeZone, today],
+		() => sampleVars(kind, language, settings, { timeZone: store.timeZone, today }),
+		[kind, language, settings, store.timeZone, today],
 	);
-	const preview = renderMessage({ kind, channel, language }, vars, text);
-	const size = smsSize(preview.body);
-	const path = `/messages/templates/${kind}/${channel}/${language}`;
-	const input: SaveTemplateInput = { subject: text.subject, body: draft.body };
+	const preview = renderMessage({ kind, language }, vars, draft);
+	const path = `/messages/templates/${kind}/email/${language}`;
+	const input: SaveTemplateInput = draft;
 
 	const save = async () => {
 		setIsTried(true);
@@ -100,13 +93,15 @@ export function TextEditor({
 	const test = async () => {
 		setIsTried(true);
 		if (problems.length > 0) return;
-		const sent = await send<{ to: string }>(
+		// 空欄なら、ログイン中の本人へ送る
+		const to = testTo.trim();
+		const sent = await send<TestMessageResult>(
 			"POST",
 			"/messages/test",
-			{ kind, language, ...input },
+			{ kind, language, ...input, ...(to ? { to } : {}) },
 			{ isReadOnly: true },
 		);
-		if (sent.ok) showToast({ message: t(settings.isPractice ? "testedPractice" : "tested", { to: sent.data.to }) });
+		if (sent.ok) showToast({ message: t(sent.data.isPractice ? "testedPractice" : "tested", { to: sent.data.to }) });
 	};
 	const insert = (token: string) => {
 		const area = bodyRef.current;
@@ -115,25 +110,19 @@ export function TextEditor({
 		setDraft({ ...draft, body: draft.body.slice(0, at) + token + draft.body.slice(at) });
 	};
 	return (
-		<div className="grid gap-x-8 gap-y-6 xl:grid-cols-2">
+		<div className="grid gap-x-6 gap-y-6 xl:grid-cols-2">
 			<div className="flex flex-col gap-5">
-				{channel === "email" && (
-					<Field label={t("subject")} error={errorOf(true)}>
-						<Input
-							value={draft.subject}
-							lang={language}
-							onChange={(event) => setDraft({ ...draft, subject: event.target.value })}
-						/>
-					</Field>
-				)}
-				<Field
-					label={t("body")}
-					error={errorOf(false)}
-					aside={custom && <Badge>{t("edited")}</Badge>}
-					hint={channel === "sms" ? t("smsSize", { n: size.length, segments: size.segments }) : undefined}>
+				<Field label={t("subject")} error={errorOf(true)}>
+					<Input
+						value={draft.subject}
+						lang={language}
+						onChange={(event) => setDraft({ ...draft, subject: event.target.value })}
+					/>
+				</Field>
+				<Field label={t("body")} error={errorOf(false)} aside={custom && <Badge>{t("edited")}</Badge>}>
 					<Textarea
 						ref={bodyRef}
-						rows={channel === "sms" ? 4 : 10}
+						rows={10}
 						lang={language}
 						value={draft.body}
 						onChange={(event) => setDraft({ ...draft, body: event.target.value })}
@@ -160,10 +149,13 @@ export function TextEditor({
 				<h3 className="text-body font-semibold">{t("preview")}</h3>
 				<div
 					lang={language}
-					className="flex flex-col gap-3 rounded-l border border-line-strong bg-surface-2 p-4 [overflow-wrap:anywhere]">
+					className="flex flex-col gap-3 rounded-m border border-line bg-surface-2 p-4 [overflow-wrap:anywhere]">
 					{preview.subject && <p className="border-b border-line-strong pb-3 text-body font-bold">{preview.subject}</p>}
 					<p className="text-body whitespace-pre-line">{preview.body}</p>
 				</div>
+				<Field label={t("testTo")} hint={t("testToHint")}>
+					<Input type="email" autoComplete="off" value={testTo} onChange={(event) => setTestTo(event.target.value)} />
+				</Field>
 				<div className="flex flex-wrap gap-2">
 					<Button isBusy={isBusy} onClick={() => void test()}>
 						{t("test")}

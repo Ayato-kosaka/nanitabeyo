@@ -29,7 +29,8 @@ type LinkedStore = { storeId: string; restaurantId: string; timezone: string };
  *   店が増えるほど遅くなる。BigQuery は 1 日遅れで、店ごとに見せる仕組みも無いので使わない。
  * - 毎晩まとめて数え、画面を開いたときに 1 時間より古ければその店だけ数え直す。
  *   定期の処理が止まっていても、開いた店舗の数字は古くならない。
- * - 数え直しは «その期間を消して入れ直す»。何度流しても同じ結果になる。
+ * - 数え直しは、その期間のすべての行を今の記録に合わせる。何度流しても同じ結果になる。
+ *   ただし、投稿ごとの行の料理カテゴリーは、最初に集計した時点の値を変えない（#2377）。
  */
 @Injectable()
 export class MetricsRollup {
@@ -175,7 +176,19 @@ export class MetricsRollup {
     const counts = sql`${count('impression')}, (count(DISTINCT user_id) FILTER (WHERE kind = 'impression'))::int,
       ${count('complete')}, ${count('save')}, ${count('page_view')}, ${count('map_open')}, ${count('phone_call')},
       ${count('site_open')}, ${count('reservation')}, ${count('visit')}`;
-    const columns = sql`impressions, viewers, completes, saves, page_views, map_opens, phone_calls, site_opens, reservations, visits`;
+    const names = [
+      'impressions',
+      'viewers',
+      'completes',
+      'saves',
+      'page_views',
+      'map_opens',
+      'phone_calls',
+      'site_opens',
+      'reservations',
+      'visits',
+    ].map((name) => Prisma.raw(name));
+    const columns = Prisma.join(names);
 
     // 日 × 24 時間を副問い合わせで引くと、初回の 400 日ぶんで 1 万回の走査になる
     const hourly = sql`ARRAY[${Prisma.join(
@@ -186,14 +199,23 @@ export class MetricsRollup {
       ),
     )}]`;
 
-    await tx.$executeRaw`DELETE FROM ads.daily_metrics WHERE restaurant_id = ${store} AND date >= ${first}`;
-    await tx.$executeRaw`DELETE FROM ads.daily_store_metrics WHERE restaurant_id = ${store} AND date >= ${first}`;
+    // 料理カテゴリーは、最初に集計した時点の値を残す。店舗が料理の種類を変えても、先月の «ラーメン 3 件» を «うどん 3 件» に変えない
     await tx.$executeRaw`
-      WITH ${events}
-      INSERT INTO ads.daily_metrics (restaurant_id, dish_media_id, date, ${columns})
-      SELECT ${store}, post_id, day, ${counts} FROM dated
-      WHERE post_id IS NOT NULL AND day BETWEEN ${first} AND ${last}
-      GROUP BY post_id, day`;
+      WITH ${events}, counted AS (
+        SELECT post_id, day, ${counts} FROM dated
+        WHERE post_id IS NOT NULL AND day BETWEEN ${first} AND ${last}
+        GROUP BY post_id, day
+      )
+      INSERT INTO ads.daily_metrics AS met (restaurant_id, dish_media_id, date, ${columns}, dish_category_id)
+      SELECT ${store}, counted.*, dsh.category_id
+      FROM counted JOIN dish_media med ON med.id = counted.post_id JOIN dishes dsh ON dsh.id = med.dish_id
+      ON CONFLICT (restaurant_id, date, dish_media_id) DO UPDATE SET
+        ${Prisma.join(names.map((name) => sql`${name} = EXCLUDED.${name}`))},
+        dish_category_id = COALESCE(met.dish_category_id, EXCLUDED.dish_category_id), updated_at = now()`;
+    // 数え直して 0 件になった行。上の文が書いた行の updated_at は、この処理の開始の時刻（now()）と同じになる
+    await tx.$executeRaw`
+      DELETE FROM ads.daily_metrics WHERE restaurant_id = ${store} AND date >= ${first} AND updated_at <> now()`;
+    await tx.$executeRaw`DELETE FROM ads.daily_store_metrics WHERE restaurant_id = ${store} AND date >= ${first}`;
     await tx.$executeRaw`
       WITH ${events}
       INSERT INTO ads.daily_store_metrics (restaurant_id, date, ${columns}, hourly_impressions)

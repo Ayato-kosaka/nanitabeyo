@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { menuSheet, toCsv, type MenuExportRow } from "../export";
 import { convertMenus, type ImportedMenuItem, type MenuConvertOptions } from "../menus";
-import { planMenuImport, type ExistingMenuItem, type MenuPlanInput } from "../planMenus";
+import { planMenuImport, type ExistingMenuItem, type MenuImportPlan, type MenuPlanInput } from "../planMenus";
 import { toPreviousRows } from "../plan";
-import { codes, open } from "./helpers";
+import { codes, cpuMs, open } from "./helpers";
 
 const menus = (csv: string, options: MenuConvertOptions = {}) => {
 	const { table, map } = open(csv, "menus");
@@ -94,13 +94,13 @@ test("税は、欄 → 見出し → 店の答え、の順に決める", () => {
 
 const ITEM: MenuExportRow = {
 	id: "i1",
-	menuName: "ディナー",
 	sectionName: "前菜",
 	name: "季節のサラダ",
 	nameEn: "Seasonal salad",
 	description: "旬の野菜。\n毎日変わります",
 	descriptionEn: null,
 	priceAmount: 880,
+	lunchPriceAmount: null,
 	takeoutPriceAmount: 860,
 	deliveryPriceAmount: null,
 	priceIncludesTax: true,
@@ -111,7 +111,8 @@ const ITEM: MenuExportRow = {
 	mayContain: ["shrimp"],
 	labels: ["人気", "=危ない印"],
 	isSignature: true,
-	isHidden: false,
+	servingSlots: ["dinner"],
+	isPublished: true,
 	sizes: [
 		{ name: "並", priceDelta: 0 },
 		{ name: "小", priceDelta: -200 },
@@ -130,12 +131,12 @@ const ITEMS: MenuExportRow[] = [
 		allergens: [],
 		mayContain: [],
 		labels: [],
-		isHidden: true,
+		servingSlots: [],
+		isPublished: false,
 	},
 	{
 		...ITEM,
 		id: "i3",
-		menuName: "ドリンク",
 		sectionName: "日本酒",
 		name: "見本の酒",
 		isAlcohol: true,
@@ -190,8 +191,27 @@ test("書き出しを直して戻すと、直した所だけ変わる。消し�
 	assert.deepEqual(made.missingTargetIds, ["i3"]);
 });
 
+test("同じ名前のサイズを昼と夜に分けた料理: 件数が同じなら価格を変え、件数が変わればサイズを変えずに知らせる", () => {
+	const sizes = [
+		{ name: "大盛り", priceDelta: 100 },
+		{ name: "大盛り", priceDelta: 200 },
+	];
+	const [item] = asExisting([{ ...ITEM, sizes }]);
+	const existing = [{ ...item, sizeSlots: ["lunch" as const, "dinner" as const] }];
+	const edit = (next: typeof sizes) => plan(csvOf([{ ...ITEM, sizes: next }]), { existing }).actions[0];
+	const [lunch, dinner] = sizes;
+	const changed = edit([{ ...lunch, priceDelta: 120 }, dinner]);
+	assert.deepEqual(changed.type === "update" && changed.patch, { sizes: [{ ...lunch, priceDelta: 120 }, dinner] });
+	const unclear = edit([{ ...lunch, priceDelta: 120 }]);
+	assert.equal(unclear.type, "unchanged");
+	assert.deepEqual(unclear.type === "unchanged" && unclear.kept.map(({ field }) => field), ["sizes"]);
+});
+
 test("値段だけの表を上げても、説明・アレルギー・大きさは消えない", () => {
-	const made = plan("品名,価格\n季節のサラダ,900\n新しい品,500\n", { existing: asExisting(ITEMS) });
+	const csv = "品名,価格\n季節のサラダ,900\n新しい品,500\n";
+	const [held] = plan(csv, { existing: asExisting(ITEMS) }).actions;
+	assert.deepEqual(held, { type: "skip", rowNo: 2, reason: "needs_choice" }, "価格の変更は、店舗が選ぶまで登録しない");
+	const made = plan(csv, { existing: asExisting(ITEMS), choices: { 2: "update" } });
 	const [salad, added] = made.actions;
 	assert.ok(salad.type === "update" && added.type === "create");
 	assert.deepEqual(salad.patch, { priceAmount: 900 });
@@ -222,7 +242,13 @@ test("自分の表をもう一度上げると、店の画面で直した値段�
 			priceAmount: record.name === "サラダ" ? 950 : record.priceAmount,
 		}),
 	);
-	const again = plan("区分,品名,価格,説明\n前菜,サラダ,900,旬の野菜 10 種\n前菜,スープ,550,\n", { existing, previous });
+	const next = "区分,品名,価格,説明\n前菜,サラダ,900,旬の野菜 10 種\n前菜,スープ,550,\n";
+	assert.deepEqual(
+		plan(next, { existing, previous }).actions.map(({ type }) => type),
+		["update", "skip"],
+		"前回から価格を変えた行は、店舗が選ぶまで登録しない",
+	);
+	const again = plan(next, { existing, previous, choices: { 3: "update" } });
 	const [salad, soup] = again.actions;
 	assert.ok(salad.type === "update" && soup.type === "update");
 	assert.deepEqual(salad.patch, { description: "旬の野菜 10 種" });
@@ -303,13 +329,12 @@ test("酒: 名前から分かるものは酒に、飲み物の区分で決めら
 	);
 });
 
-test("書き出しの往復: 区切りの入った印・大きさ、酒でない «〜ハイ»、区分の無い品が、そのまま戻る", () => {
+test("書き出しの往復: 区切りの入った印・大きさ、酒でない «〜ハイ»、見出しの無い料理が、そのまま戻る", () => {
 	const items: MenuExportRow[] = [
 		ITEM,
 		{
 			...ITEM,
 			id: "i9",
-			menuName: null,
 			sectionName: null,
 			name: "見本ハイ",
 			isAlcohol: false,
@@ -320,9 +345,9 @@ test("書き出しの往復: 区切りの入った印・大きさ、酒でない
 			],
 		},
 	];
-	const { rows } = menus(csvOf(items), { defaultMenuName: "メニュー" });
+	const { rows } = menus(csvOf(items));
 	const back = rows[1].record as ImportedMenuItem;
-	assert.deepEqual([back.menuName, back.sectionName, back.isAlcohol], [null, null, false]);
+	assert.deepEqual([back.sectionName, back.isAlcohol], [null, false]);
 	assert.deepEqual([back.labels, back.sizes], [items[1].labels, items[1].sizes]);
 	assert.deepEqual(codes(rows[1], "check"), []);
 	assert.deepEqual(
@@ -338,4 +363,306 @@ test("上げ直し: 読めなくなった値段の欄で、いまの値段を消
 	const [cleared] = plan("品名,テイクアウト価格\n季節のサラダ,\n", { existing }).actions;
 	assert.ok(cleared.type === "update");
 	assert.deepEqual(cleared.patch, { takeoutPriceAmount: null });
+});
+
+test("提供の時間帯: «ランチ» «ディナー» に分けた表を時間帯として読む。時間帯ではない名前は見出しにする", () => {
+	const read = (csv: string) =>
+		menus(csv).rows.map(({ record }) => record && [record.name, record.sectionName, record.servingSlots]);
+	assert.deepEqual(read("メニュー,料理名,価格\nランチ,定食,1000\n,カレー,900\nディナー,お造り,1800\n"), [
+		["定食", null, ["lunch"]],
+		["カレー", null, ["lunch"]],
+		["お造り", null, ["dinner"]],
+	]);
+	assert.deepEqual(read("メニュー,料理名,価格\nグランドメニュー,定食,1000\nドリンク,お茶,300\n"), [
+		["定食", null, []],
+		["お茶", "ドリンク", []],
+	]);
+	// «提供の時間帯» の列では、空欄を上の行と同じとは読まない
+	assert.deepEqual(read("提供の時間帯,料理名,価格\n昼・夜,定食,1000\n,カレー,900\n"), [
+		["定食", null, ["lunch", "dinner"]],
+		["カレー", null, []],
+	]);
+	const [row] = menus("メニュー,見出し,料理名,価格\n宴会,鍋,見本の鍋,3000\n").rows;
+	assert.deepEqual([row.record?.sectionName, row.record?.servingSlots], ["鍋", []]);
+	assert.ok(codes(row, "check").includes("serving_slots_unknown"));
+});
+
+test("公開: 列に «公開» と書いた料理だけを公開とする。«非公開» の列では、空欄を公開とする", () => {
+	const read = (csv: string) => menus(csv).rows.map(({ record }) => record?.isPublished);
+	assert.deepEqual(read("料理名,価格\nサラダ,880\n"), [false]);
+	assert.deepEqual(read("料理名,価格,公開\nサラダ,880,○\nスープ,500,\n丼,900,×\n"), [true, false, false]);
+	assert.deepEqual(read("料理名,価格,非公開\nサラダ,880,○\nスープ,500,\n"), [false, true]);
+});
+
+// ---------------------------------------------------------------------------
+// 昼と夜の価格（#2377）。番号は、設計の場面の番号
+// ---------------------------------------------------------------------------
+
+const HEAD = "見出し,品名,説明,提供の時間帯,価格";
+const withHead = (...lines: string[]) => [HEAD, ...lines, ""].join("\n");
+/** 登録済みの料理。書いていない項目は空 */
+const registered = (id: string, values: Partial<ExistingMenuItem>): ExistingMenuItem => ({
+	...asExisting([ITEM])[0],
+	id,
+	itemId: id,
+	sectionName: null,
+	nameEn: null,
+	description: null,
+	takeoutPriceAmount: null,
+	allergenStatus: "unchecked",
+	allergens: [],
+	mayContain: [],
+	labels: [],
+	isSignature: false,
+	servingSlots: ["lunch", "dinner"],
+	sizes: [],
+	...values,
+});
+const typesOf = ({ actions }: MenuImportPlan) => actions.map(({ type }) => type);
+const checksOf = ({ checks }: MenuImportPlan) => checks.map(({ rowNo, reason, isHeld }) => [rowNo, reason, isHeld]);
+/** 計画を実行した後の料理 */
+function run(existing: readonly ExistingMenuItem[], { actions }: MenuImportPlan): ExistingMenuItem[] {
+	const patches = new Map(
+		actions.flatMap((one) => (one.type === "update" ? [[one.targetId, one.patch] as const] : [])),
+	);
+	return [
+		...existing.map((item) => ({ ...item, ...patches.get(item.id) })),
+		...actions.flatMap((one) => (one.type === "create" ? [{ ...one.record, id: `new${one.rowNo}` }] : [])),
+	];
+}
+const pricesOf = ({ priceAmount, lunchPriceAmount }: ImportedMenuItem) => [lunchPriceAmount, priceAmount];
+
+test("昼の価格の列を読む。夜の価格が無い料理の昼の価格は登録せず、確認の対象とする", () => {
+	const { rows } = menus("品名,夜の価格（税込）,昼の価格\n唐揚げ,900,800\n冷奴,300,300\n刺身,時価,1200\n");
+	assert.deepEqual(
+		rows.map(({ record }) => record && pricesOf(record)),
+		[
+			[800, 900],
+			[null, 300],
+			[null, null],
+		],
+	);
+	assert.deepEqual(
+		rows.map((row) => codes(row, "check").includes("lunch_price_alone")),
+		[false, false, true],
+	);
+	assert.deepEqual(
+		menus("品名,価格,ランチ価格\n唐揚げ,900,800\n").rows.map(({ record }) => record && pricesOf(record)),
+		[[800, 900]],
+	);
+});
+
+test("書き出しの往復: 昼と夜の価格と、提供の時間帯が、そのまま戻る", () => {
+	const items: MenuExportRow[] = [
+		{ ...ITEM, servingSlots: ["lunch", "dinner"], lunchPriceAmount: 780 },
+		{ ...ITEM, id: "i2", name: "昼だけの定食", servingSlots: ["lunch"], priceAmount: 700 },
+	];
+	const existing = asExisting(items);
+	assert.deepEqual(typesOf(plan(csvOf(items), { existing })), ["unchanged", "unchanged"]);
+	const edited = plan(csvOf([{ ...items[0], lunchPriceAmount: 820 }, items[1]]), { existing });
+	assert.deepEqual(edited.actions[0].type === "update" && edited.actions[0].patch, { lunchPriceAmount: 820 });
+});
+
+test("昼と夜に分けた表: 昼と夜の行を、昼と夜の価格を持つ 1 件にまとめる", () => {
+	const made = plan(withHead(",唐揚げ,,昼,800", ",唐揚げ,,夜,900", ",冷奴,,夜,300", ",冷奴,,昼,300"));
+	assert.deepEqual(typesOf(made), ["create", "into_row", "create", "into_row"]);
+	assert.deepEqual(
+		run([], made).map((item) => [item.name, ...pricesOf(item), item.servingSlots]),
+		[
+			["唐揚げ", 800, 900, ["lunch", "dinner"]],
+			["冷奴", null, 300, ["lunch", "dinner"]],
+		],
+	);
+	assert.deepEqual(made.checks, []);
+});
+
+test("昼だけ価格の記載が無い行は、夜の行とまとめずに 2 件とし、同じ名前の確認を示す (番号 220)", () => {
+	const made = plan(withHead(",刺身,,昼,", ",刺身,,夜,1200"));
+	assert.deepEqual(typesOf(made), ["create", "create"]);
+	assert.deepEqual(checksOf(made), [[3, "same_name", false]]);
+});
+
+test("値上げの後の再度の取り込みは、2 件にせず価格の確認とし、店舗が選んだ価格だけを変える (番号 227・228・229)", () => {
+	const existing = [
+		registered("udon", { name: "うどん", servingSlots: ["dinner"], priceAmount: 900 }),
+		registered("karaage", { name: "唐揚げ", priceAmount: 800 }),
+	];
+	const csv = withHead(",うどん,,昼,700", ",唐揚げ,,昼・夜,880");
+	assert.deepEqual(typesOf(plan(csv, { existing })), ["update", "skip"], "昼の提供が無い料理には、昼の価格を加える");
+	const both = [registered("udon", { name: "うどん", priceAmount: 900 }), existing[1]];
+	const asked = plan(csv, { existing: both });
+	assert.deepEqual(checksOf(asked), [
+		[2, "price_differs", true],
+		[3, "price_differs", true],
+	]);
+	assert.deepEqual(
+		asked.checks.map(({ choices }) => choices),
+		[
+			["update", "lunch", "new", "skip"],
+			["update", "new", "skip"],
+		],
+	);
+	assert.deepEqual(asked.missingTargetIds, [], "確認中の料理を、ファイルに無い料理として数えない");
+	const chosen = plan(csv, { existing: both, choices: { 2: "lunch", 3: "update" } });
+	assert.deepEqual([typesOf(chosen), chosen.checks], [["update", "update"], []]);
+	assert.deepEqual(run(both, chosen).map(pricesOf), [
+		[700, 900],
+		[null, 880],
+	]);
+});
+
+test("昼と夜で見出しが違う料理は、夜の見出しで 1 件にまとめて示し、店舗は 2 件に分けられる (番号 230・232)", () => {
+	const csv = withHead("定食,唐揚げ,,昼,800", "一品,唐揚げ,,夜,900");
+	const made = plan(csv);
+	assert.deepEqual(checksOf(made), [[3, "section_differs", false]]);
+	assert.deepEqual(
+		run([], made).map((item) => [item.sectionName, ...pricesOf(item)]),
+		[["一品", 800, 900]],
+	);
+	// 昼の行を先に登録してある場合も、同じ結果になる
+	const lunchOnly = [
+		registered("i1", { name: "唐揚げ", sectionName: "定食", servingSlots: ["lunch"], priceAmount: 800 }),
+	];
+	const added = plan(withHead("一品,唐揚げ,,夜,900"), { existing: lunchOnly });
+	assert.deepEqual([typesOf(added), checksOf(added)], [["update"], [[2, "section_differs", false]]]);
+	assert.deepEqual(
+		run(lunchOnly, added).map((item) => [item.sectionName, ...pricesOf(item), item.servingSlots]),
+		[["一品", 800, 900, ["lunch", "dinner"]]],
+	);
+	const split = plan(csv, { choices: { 3: "new" } });
+	assert.deepEqual(
+		run([], split).map((item) => [item.sectionName, item.servingSlots]),
+		[
+			["定食", ["lunch"]],
+			["一品", ["dinner"]],
+		],
+	);
+	assert.deepEqual(split.checks, []);
+});
+
+test("昼と夜の価格を同時に更新する: 行の順によらず同じ結果とし、同じ表の再度の取り込みでは変えない (番号 288・289・290)", () => {
+	const existing = [registered("i1", { name: "唐揚げ", lunchPriceAmount: 800, priceAmount: 900 })];
+	const rows = [",唐揚げ,,昼,900", ",唐揚げ,,夜,1000"];
+	for (const lines of [rows, [...rows].reverse()]) {
+		const made = plan(withHead(...lines), { existing, choices: { 2: "update", 3: "update" } });
+		assert.deepEqual(typesOf(made), ["update", "into_row"]);
+		const after = run(existing, made);
+		assert.deepEqual(after.map(pricesOf), [[900, 1000]]);
+		assert.deepEqual(typesOf(plan(withHead(...lines), { existing: after })), ["unchanged", "unchanged"]);
+		// 控えには、2 行を反映した値を残す。価格を変えた次の表でも、店舗が画面で変えた値を区別できる
+		const [lead] = made.actions;
+		assert.ok(lead.type === "update");
+		assert.deepEqual([pricesOf(lead.record), lead.before], [[900, 1000], { lunchPriceAmount: 800, priceAmount: 900 }]);
+	}
+});
+
+test("昼も夜も同じ価格の料理の、夜だけを更新する: 昼の価格は変わらない (番号 291)", () => {
+	const existing = [registered("i1", { name: "唐揚げ", priceAmount: 800 })];
+	const made = plan(withHead(",唐揚げ,,夜,900"), { existing, choices: { 2: "update" } });
+	assert.deepEqual(run(existing, made).map(pricesOf), [[800, 900]]);
+});
+
+test("昼だけ・夜だけの料理と、時間帯の列が無い表の更新: 表示する価格を変える (番号 293)", () => {
+	const existing = [
+		registered("i1", { name: "塩唐揚げ", servingSlots: ["lunch"], priceAmount: 700, lunchPriceAmount: 650 }),
+		registered("i2", { name: "冷奴", servingSlots: ["dinner"], priceAmount: 300 }),
+	];
+	const both = plan(withHead(",塩唐揚げ,,昼,700", ",冷奴,,夜,350"), {
+		existing,
+		choices: { 2: "update", 3: "update" },
+	});
+	assert.deepEqual(run(existing, both).map(pricesOf), [
+		[null, 700],
+		[null, 350],
+	]);
+	const plain = plan("品名,価格\n塩唐揚げ,750\n冷奴,500\n", { existing, choices: { 2: "update", 3: "update" } });
+	assert.deepEqual(run(existing, plain).map(pricesOf), [
+		[null, 750],
+		[null, 500],
+	]);
+});
+
+test("同じ名前・同じ時間帯の 2 行の両方で更新を選んでも、対象を決められないため登録しない (番号 294)", () => {
+	const existing = [registered("i1", { name: "とり天", priceAmount: 900 })];
+	const csv = withHead(",とり天,,夜,950", ",とり天,,夜,1500");
+	const made = plan(csv, { existing, choices: { 2: "update", 3: "update" } });
+	assert.deepEqual(typesOf(made), ["skip", "skip"]);
+	assert.deepEqual(checksOf(made), [
+		[2, "ambiguous", true],
+		[3, "ambiguous", true],
+	]);
+});
+
+test("片方だけが時価になる行は、その行だけを確認の対象とし、ほかの行を登録する (番号 295・296・297・298)", () => {
+	const existing = [
+		registered("i1", { name: "刺身", lunchPriceAmount: 900, priceAmount: 1200 }),
+		registered("i2", { name: "焼き魚", priceAmount: null, priceNote: "時価" }),
+	];
+	const csv = withHead(",枝豆,,夜,350", ",刺身,,夜,時価", ",冷奴,,夜,300", ",焼き魚,,昼,900");
+	const made = plan(csv, { existing, choices: { 3: "update", 5: "update" } });
+	assert.deepEqual(typesOf(made), ["create", "skip", "create", "skip"]);
+	assert.deepEqual(checksOf(made), [
+		[3, "one_slot_without_price", true],
+		[5, "one_slot_without_price", true],
+	]);
+	assert.deepEqual([made.summary.skippedBy, made.summary.ask], [{ needs_choice: 2 }, 0]);
+	// 画面で刺身を昼だけの料理に変えた後は、夜の行を別の料理として登録できる
+	const lunchOnly = [{ ...existing[0], servingSlots: ["lunch" as const], priceAmount: 900, lunchPriceAmount: null }];
+	const split = plan(withHead(",刺身,,夜,時価"), { existing: lunchOnly, choices: { 2: "new" } });
+	assert.deepEqual(
+		run(lunchOnly, split).map((item) => [item.servingSlots, item.priceAmount, item.priceNote]),
+		[
+			[["lunch"], 900, null],
+			[["dinner"], null, "時価"],
+		],
+	);
+});
+
+test("説明が違う行は別の料理として登録し、説明の列が無い表では名前で同じ料理とみなす", () => {
+	const existing = [registered("i1", { name: "刺身", description: "2 点盛り", priceAmount: 900 })];
+	const made = plan(withHead(",刺身,5 点盛り,昼・夜,1500"), { existing });
+	assert.deepEqual([typesOf(made), checksOf(made)], [["create"], [[2, "same_name", false]]]);
+	assert.deepEqual(typesOf(plan("品名,価格\n刺身,900\n", { existing })), ["unchanged"]);
+});
+
+test("登録しないことを選んだ行と、全く同じ行も登録しない", () => {
+	const existing = [registered("i1", { name: "唐揚げ", priceAmount: 800 })];
+	const csv = "品名,価格\n唐揚げ,900\n唐揚げ,900\n";
+	assert.deepEqual(plan(csv, { existing }).summary.skippedBy, { needs_choice: 2 });
+	assert.deepEqual(plan(csv, { existing, choices: { 2: "skip" } }).summary.skippedBy, { by_store: 2 });
+	assert.deepEqual(typesOf(plan(csv, { existing, choices: { 2: "update" } })), ["update", "into_row"]);
+});
+
+test("同じ料理を 2 つの見出しや昼と夜に分けて書いた表を、もう一度取り込んでも、何も変わらない", () => {
+	const csv = [
+		"見出し,品名,提供の時間帯,価格,ラベル,看板メニュー",
+		"定食,唐揚げ,昼,800,,○",
+		"一品,唐揚げ,夜,900,人気,",
+		"前菜,冷奴,,300,,",
+		"おつまみ,冷奴,,300,おすすめ,",
+		"",
+	].join("\n");
+	const made = plan(csv);
+	assert.deepEqual(typesOf(made), ["create", "into_row", "create", "into_row"]);
+	const existing = run([], made).map((item) => ({ ...item, itemId: item.id }));
+	assert.deepEqual(
+		existing.map(({ sectionName, labels, isSignature }) => [sectionName, labels, isSignature]),
+		[
+			["一品", ["人気"], true],
+			["前菜", [], false],
+		],
+	);
+	const previous = toPreviousRows(made.actions, { 2: "new2", 4: "new4" });
+	for (const again of [plan(csv, { existing, previous }), plan(csv, { existing })])
+		assert.deepEqual(run(existing, again), existing);
+});
+
+test("同じ名前の行が多い表でも、処理時間は行の数に比例する", () => {
+	const { table, map, rows } = menus(
+		`品名,価格\n${Array.from({ length: 5_000 }, (_, index) => `唐揚げ,${index + 1}`).join("\n")}\n`,
+	);
+	const startedAt = cpuMs();
+	const made = planMenuImport({ counts: table.counts, map, rows, existing: [] });
+	assert.equal(made.summary.create, 5_000);
+	assert.ok(cpuMs() - startedAt < 2_000);
 });

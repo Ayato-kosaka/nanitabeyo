@@ -116,8 +116,11 @@ const BOOKED: GuestReservation = {
 	partySize: 2,
 	childCount: 1,
 	seatType: PAGE.seatTypes[0]!,
-	courses: [{ courseId: id(11), name: PAGE.courses[0]!.name, quantity: 2, unitAmount: 6000, currency: "JPY" }],
+	courses: [
+		{ courseId: id(11), name: PAGE.courses[0]!.name, quantity: 2, unitAmount: 6000, currency: "JPY", content: null },
+	],
 	guestName: "Maximiliana von Habsburg-Lothringen",
+	hasEmail: true,
 	request: "ベビーカーで伺います。入口に近い席だと助かります。",
 	allergies: [ALLERGENS.shrimp, "キウイ"],
 	occasion: OCCASIONS.birthday,
@@ -144,6 +147,7 @@ const WAIT: GuestWait = {
 	fromMs: at(DAY, 1080),
 	toMs: at(DAY, 1200),
 	partySize: 2,
+	hasEmail: true,
 	offer: null,
 	reservationToken: null,
 };

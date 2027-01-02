@@ -12,7 +12,17 @@ import { OutboxDispatcher } from '../../src/core/ledger';
 import { ImportRunner } from '../../src/v1/business/stores/imports/import-runner';
 import { startTestApi, type TestApi } from './support/api';
 import {
-  createTestRestaurant,
+  addSection,
+  changeDish,
+  createTestCategories,
+  dishNames,
+  newDish,
+  newDishes,
+  openShop,
+  readCatalog,
+  readDishes,
+} from './support/menu';
+import {
   createTestStore,
   DATE,
   passSecondFactor,
@@ -23,6 +33,7 @@ import {
 let api: TestApi;
 beforeAll(async () => {
   api = await startTestApi();
+  await createTestCategories(api);
 });
 afterAll(() => api?.close());
 jest.setTimeout(90_000);
@@ -630,64 +641,277 @@ describe('取り込みの途中で失敗する', () => {
   });
 });
 
-describe('メニューの取り込み', () => {
-  it('下書きのメニューとして登録し、税込か税抜かを確かめてから実行する。取り消すとメニューごと無くなる', async () => {
-    const store = await openStore();
-    const restaurantId = await createTestRestaurant(api, '取り込みの店舗');
-    await api.db.stores.update({
-      where: { id: store.storeId },
-      data: { restaurant_id: restaurantId },
+describe('料理の取り込み', () => {
+  const load = async (
+    store: TestStore,
+    text: string,
+    menuChoices: PreviewImportInput['menuChoices'] = {},
+  ) => {
+    const planned = await preview(store, 'menus', text, {
+      priceIncludesTax: true,
+      menuChoices,
     });
+    return {
+      id: planned.id,
+      summary: planned.data.summary,
+      checks: planned.data.menuChecks.map(({ rowNo, reason, isHeld }) => [
+        rowNo,
+        reason,
+        isHeld,
+      ]),
+      job: await run(store, planned.id, planned.data.planKey),
+    };
+  };
+  const itemsOf = async (store: TestStore) =>
+    (await readCatalog(store)).items.map((item) => [
+      item.name,
+      item.priceAmount,
+      item.isPublished,
+    ]);
+
+  it('見出しごとに非公開で登録し、税込か税抜かを確認してから実行する。取り消すと、料理も見出しも削除する', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
     const text = csv(
       'メニュー,カテゴリ,商品名,価格,説明',
       'ディナー,焼き物,焼き鳥 盛り合わせ,980,5 本',
       'ディナー,焼き物,手羽先,480,',
-      'ディナー,飲み物,生ビール,600,',
+      'グランドメニュー,飲み物,生ビール,600,',
     );
     const asked = await preview(store, 'menus', text);
     expect(asked.data).toMatchObject({
       needsTaxAnswer: true,
       summary: { create: 3, isReady: false },
     });
-    const planned = await preview(store, 'menus', text, {
-      priceIncludesTax: true,
+    const { id, job } = await load(store, text);
+    expect(job).toMatchObject({
+      status: 'done',
+      failures: [],
+      unpublishedItems: 3,
     });
-    const job = await run(store, planned.id, planned.data.planKey);
-    expect(job).toMatchObject({ status: 'done', failures: [] });
-    const menus = await api.db.restaurant_menus.findMany({
-      where: { owner_store_id: store.storeId, deleted_at: null },
-      include: {
-        restaurant_menu_sections: true,
-        restaurant_menu_items: { orderBy: { sort_order: 'asc' } },
-      },
-    });
-    expect(menus).toHaveLength(1);
-    expect(menus[0]).toMatchObject({ name: 'ディナー', is_published: false });
-    expect(menus[0].restaurant_menu_sections.map((row) => row.name)).toEqual([
+    const { sections, items } = await readCatalog(store);
+    expect(sections.map((section) => section.name)).toEqual([
       '焼き物',
       '飲み物',
     ]);
-    expect(
-      menus[0].restaurant_menu_items.map((row) => [
-        row.name,
-        Number(row.price_amount),
-        row.is_alcohol,
-      ]),
-    ).toEqual([
-      ['焼き鳥 盛り合わせ', 980, false],
-      ['手羽先', 480, false],
-      ['生ビール', 600, true],
+    expect(items).toMatchObject([
+      {
+        name: '焼き鳥 盛り合わせ',
+        sectionId: sections[0].id,
+        priceAmount: 980,
+        servingSlots: ['dinner'],
+        isAlcohol: false,
+        isPublished: false,
+      },
+      { name: '手羽先', servingSlots: ['dinner'], isPublished: false },
+      {
+        name: '生ビール',
+        sectionId: sections[1].id,
+        servingSlots: [],
+        isAlcohol: true,
+        isPublished: false,
+      },
     ]);
 
     const again = await preview(store, 'menus', text, {
       priceIncludesTax: true,
     });
     expect(again.data.summary).toMatchObject({ create: 0, updated: 0 });
-    await revert(store, planned.id);
-    expect(
-      await api.db.restaurant_menus.count({
-        where: { owner_store_id: store.storeId, deleted_at: null },
-      }),
-    ).toBe(0);
+    await revert(store, id);
+    expect(await readCatalog(store)).toMatchObject({ sections: [], items: [] });
+  });
+
+  it('公開中の料理に影響せず、店舗が登録した見出しと、変更した料理は取り消しても残る', async () => {
+    const { store, restaurantId } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    const sectionId = await addSection(store, '定食');
+    await newDish(store, { name: '唐揚げ定食', sectionId });
+    const text = csv(
+      '見出し,料理名,価格,公開',
+      '定食,特製よせ鍋,980,公開',
+      '定食,唐揚げ弁当,780,公開',
+      '一品,季節の一皿,700,公開',
+    );
+    const { id, job } = await load(store, text);
+    // 新しい料理は、内容を確認してから店舗が公開する
+    expect(job).toMatchObject({ failures: [], unpublishedItems: 3 });
+    expect(dishNames(await readDishes(api, restaurantId))).toEqual([
+      '唐揚げ定食',
+    ]);
+    const { sections, items } = await readCatalog(store);
+    expect(sections.map((section) => section.name)).toEqual(['定食', '一品']);
+    expect(sections[0].id).toBe(sectionId);
+
+    const edited = items.find((item) => item.name === '季節の一皿');
+    await changeDish(store, edited?.id as string, { priceAmount: 800 });
+    const { plan } = await revert(store, id);
+    expect(plan).toMatchObject({ remove: 2, keepEdited: 1 });
+    expect(await itemsOf(store)).toEqual([
+      ['唐揚げ定食', 680, true],
+      ['季節の一皿', 800, false],
+    ]);
+  });
+
+  it('公開へ変更する取り込みでも、料理の種類が未設定の料理は非公開のまま残し、件数を返す。変更の無い料理はそのまま残す', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    await newDishes(store, [
+      { name: '若鶏の唐揚げ', isPublished: false },
+      { name: '特製よせ鍋', dishCategoryId: null, isPublished: false },
+      { name: '焼き鳥' },
+    ]);
+    const { job } = await load(
+      store,
+      csv(
+        '料理名,価格,公開',
+        '特製よせ鍋,980,公開',
+        '若鶏の唐揚げ,780,公開',
+        '焼き鳥,680,公開',
+      ),
+      { 2: 'update', 3: 'update' },
+    );
+    expect(job).toMatchObject({
+      status: 'done',
+      failures: [],
+      unpublishedItems: 1,
+    });
+    expect(await itemsOf(store)).toEqual([
+      ['若鶏の唐揚げ', 780, true],
+      ['特製よせ鍋', 980, false],
+      ['焼き鳥', 680, true],
+    ]);
+  });
+
+  const pricesOf = async (store: TestStore) =>
+    (await readCatalog(store)).items.map((item) => [
+      item.name,
+      item.lunchPriceAmount,
+      item.priceAmount,
+      item.servingSlots,
+    ]);
+  const HEAD = '見出し,料理名,提供の時間帯,価格';
+
+  it('昼と夜に分けた表は、昼と夜の価格を持つ 1 件にまとめる。取り消すと、料理・昼の価格・見出しを元に戻す (番号 220・230)', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    const sectionId = await addSection(store, '一品');
+    await newDish(store, { name: '冷奴', sectionId, servingSlots: ['dinner'] });
+    const { id, summary, checks, job } = await load(
+      store,
+      csv(
+        HEAD,
+        '定食,唐揚げ,昼,800',
+        '一品,唐揚げ,夜,900',
+        '定食,刺身,昼,',
+        '一品,刺身,夜,1200',
+        '定食,冷奴,昼,300',
+      ),
+    );
+    expect(summary).toMatchObject({ create: 3, updated: 1, intoRow: 1 });
+    expect(checks).toEqual([
+      [3, 'section_differs', false],
+      [5, 'same_name', false],
+      [6, 'section_differs', false],
+    ]);
+    expect(job).toMatchObject({ status: 'done', failures: [] });
+    const both = ['lunch', 'dinner'];
+    expect(await pricesOf(store)).toEqual([
+      ['冷奴', 300, 680, both],
+      ['唐揚げ', 800, 900, both],
+      ['刺身', null, 1200, ['dinner']],
+      ['刺身', null, null, ['lunch']],
+    ]);
+    await revert(store, id);
+    expect(await pricesOf(store)).toEqual([['冷奴', null, 680, ['dinner']]]);
+  });
+
+  it('同じ表を 2 人が同時に取り込んでも、料理は 2 倍にならない。後の人は確認し直し、登録済みになる (番号 270)', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    const text = csv(`${HEAD}（税込）`, ',唐揚げ,,800', ',枝豆,夜,350');
+    const previews = [
+      await preview(store, 'menus', text),
+      await preview(store, 'menus', text),
+    ];
+    const start = ({ id, data }: (typeof previews)[number]) =>
+      store.owner.call('post', store.path(`/imports/${id}/run`), {
+        planKey: data.planKey,
+        hasConfirmedRights: true,
+      });
+    const replies = await Promise.all(previews.map(start));
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+    const later = replies.findIndex((reply) => reply.status === 409);
+    expect((await settle(store, previews[1 - later].id)).status).toBe('done');
+    expect((await start(previews[later])).code).toBe('IMPORT_PLAN_CHANGED');
+    const { data } = await preview(store, 'menus', text);
+    expect(data.summary).toMatchObject({ create: 0, updated: 0, unchanged: 2 });
+    expect(await pricesOf(store)).toHaveLength(2);
+  });
+
+  it('登録済みの料理と価格だけが違う行は、店舗が選ぶまで登録せず、ほかの行は登録する (番号 227・228・229・295・296)', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    await newDishes(store, [
+      { name: '唐揚げ', priceAmount: 800 },
+      { name: '刺身', priceAmount: 1200, lunchPriceAmount: 900 },
+    ]);
+    const text = csv(HEAD, ',唐揚げ,昼,700', ',刺身,夜,時価', ',枝豆,夜,350');
+    const asked = await load(store, text);
+    expect(asked.checks).toEqual([
+      [2, 'price_differs', true],
+      [3, 'one_slot_without_price', true],
+    ]);
+    expect(asked.summary).toMatchObject({ create: 1, isReady: true });
+    expect(asked.job).toMatchObject({ status: 'done', failures: [] });
+    const [sashimi, edamame] = [
+      ['刺身', 900, 1200, []],
+      ['枝豆', null, 350, ['dinner']],
+    ];
+    expect(await pricesOf(store)).toEqual([
+      ['唐揚げ', null, 800, []],
+      sashimi,
+      edamame,
+    ]);
+    // 確認の画面で選んだ後の取り込み。昼の価格だけを変え、夜の価格は変えない
+    const chosen = await load(store, text, { 2: 'lunch' });
+    expect(chosen.summary).toMatchObject({ create: 0, updated: 1 });
+    expect(await pricesOf(store)).toEqual([
+      ['唐揚げ', 700, 800, []],
+      sashimi,
+      edamame,
+    ]);
+    // 取り込みの後に店舗が夜の価格を変えた料理は、取り消しても、昼と夜の価格の両方を残す
+    const [karaage] = (await readCatalog(store)).items;
+    await changeDish(store, karaage.id, { priceAmount: 850 });
+    const { plan } = await revert(store, chosen.id);
+    expect(plan).toMatchObject({ restore: 0, keepEdited: 1 });
+    expect((await pricesOf(store))[0]).toEqual(['唐揚げ', 700, 850, []]);
+  });
+
+  it('同じ名前のサイズを昼と夜に分けた料理は、サイズの価格を変えても、それぞれの時間帯で選べる。件数が変わった表では、サイズを変えない', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    const size = (priceDelta: number, servingSlot: 'lunch' | 'dinner') => ({
+      kind: 'size' as const,
+      name: '大盛り',
+      priceDelta,
+      servingSlot,
+    });
+    const sizes = [size(100, 'lunch'), size(200, 'dinner')];
+    await newDish(store, { name: '唐揚げ', priceAmount: 800, options: sizes });
+    const sizesOf = async () => (await readCatalog(store)).items[0].options;
+    const sheet = (text: string) =>
+      csv('料理名,価格,サイズ別の価格', `唐揚げ,800,"${text}"`);
+    const { id, job } = await load(
+      store,
+      sheet('大盛り 920円 / 大盛り 1020円'),
+    );
+    expect(job).toMatchObject({ status: 'done', failures: [] });
+    expect(await sizesOf()).toEqual([size(120, 'lunch'), size(220, 'dinner')]);
+    await revert(store, id);
+    expect(await sizesOf()).toEqual(sizes);
+    const unclear = await load(store, sheet('大盛り 920円'));
+    expect(unclear.summary).toMatchObject({ updated: 0, keptFields: 1 });
+    expect(await sizesOf()).toEqual(sizes);
   });
 });

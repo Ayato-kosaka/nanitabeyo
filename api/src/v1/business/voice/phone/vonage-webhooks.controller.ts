@@ -15,6 +15,7 @@ import {
   notFound,
   unauthenticated,
 } from '../../../../core/business';
+import { AcceptsUnstorableText } from '../../../../core/interceptors/storable-text.interceptor';
 import { SkipResponseWrap } from '../../../../core/interceptors/response-wrap.interceptor';
 import { PhoneCallsService } from './phone-calls.service';
 import { PhoneConfig } from './phone-config';
@@ -33,6 +34,9 @@ const eventSchema = z.object({
 
 /** #2194 電話の会社からの通知。鍵の代わりに、届いたままの本文の署名で相手を確かめる */
 @Controller('v1/webhooks/vonage')
+@AcceptsUnstorableText(
+  '署名で差出人を確かめた知らせ。断ると、相手が同じ知らせを送り続ける',
+)
 @SkipResponseWrap()
 export class VonageWebhooksController {
   constructor(

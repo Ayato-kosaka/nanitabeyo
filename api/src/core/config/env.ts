@@ -79,9 +79,10 @@ const envSchema = z.object({
     .string()
     .default('5000')
     .transform((v) => Number(v)),
+  // DB が戻ってから書き込みを再開するまでの、最も長い待ち時間になる
   PRISMA_OPEN_CAP_MS: z
     .string()
-    .default('120000')
+    .default('15000')
     .transform((v) => Number(v)),
   PRISMA_MAX_RETRIES: z
     .string()
@@ -191,7 +192,7 @@ const envSchema = z.object({
    */
   STATIC_MASTER_PUBLISH_DIR_PATH: z.string().optional(),
   /**
-   * #2194 店が上げた画像を、公開用のバケットではなく手元のフォルダに置く（手元の起動・結合テスト用）。
+   * #2194 画像を、GCS のバケットではなく手元のフォルダに置く（手元の起動・結合テスト用）。
    * 本番では効かない。`BUSINESS_MEDIA_BASE_URL` は画像の URL の前半（未設定なら公開用の CDN）。
    */
   BUSINESS_MEDIA_LOCAL_DIR: z.string().optional(),
@@ -226,6 +227,15 @@ const envSchema = z.object({
   /** #2194 店向けの画面と客の予約の画面の URL の前半。客へ送るリンクに使う。未設定ならリンクを作れない */
   BUSINESS_WEB_BASE_URL: z.string().url().optional(),
   /**
+   * #2281 AI サービスから接続するときの、この API の公開 URL（`https://api.example.com`）。
+   * 認可の仕様が、この値と接続先の URL の完全一致を求める。未設定なら AI サービスからの接続を提供しない
+   */
+  MCP_PUBLIC_URL: z
+    .string()
+    .url()
+    .transform((url) => new URL(url).origin)
+    .optional(),
+  /**
    * #2194 電話の AI の音声モデル。鍵が無い環境では、文字の会話だけが使える。
    *
    * ⚠️ `GOOGLE_API_KEY` を流用しない。音声は使った分だけ費用がかかるので、鍵ごとに上限を設けて止められるようにする。
@@ -254,8 +264,24 @@ const envSchema = z.object({
   VONAGE_APPLICATION_ID: z.string().optional(),
   VONAGE_PRIVATE_KEY_BASE64: z.string().optional(),
   VONAGE_SIGNATURE_SECRET: z.string().min(32).optional(),
+  /**
+   * #2267 お客様への通知のメール（Resend）。3 つがそろったときだけ、実際に送信する（不足は起動時のログに出る）。
+   * 送信元は、送信サービスで認証したドメインのアドレス（例: `notify@example.com`）
+   */
+  RESEND_API_KEY: z.string().optional(),
+  MESSAGE_EMAIL_FROM: z.string().optional(),
+  RESEND_WEBHOOK_SECRET: z.string().optional(),
+  /**
+   * #2267 実際に送信してよい宛先（カンマ区切り。メールアドレス・`@ドメイン`）。
+   * 本番以外では、未設定ならどの宛先にも送信しない。本番では、設定したときだけ宛先を限定する
+   */
+  MESSAGE_ALLOWED_RECIPIENTS: z.string().optional(),
+  /** #2267 通知に記載する URL の短いドメイン（例: `https://example.jp`）。未設定なら BUSINESS_WEB_BASE_URL */
+  GUEST_LINK_BASE_URL: z.string().url().optional(),
   /** #2194 POS への通知を localhost にも送る（手元の模擬の POS と試験で使う）。本番では効かない */
   PARTNER_WEBHOOK_ALLOW_LOCAL: z.enum(['true', 'false']).optional(),
+  /** #2282 予約のメモの録音を文字に変換する相手。`sample` は見本の結果を返す（動作確認用。本番では効かない） */
+  BOOKING_MEMO_TRANSCRIBER: z.enum(['off', 'sample']).default('off'),
 });
 
 /**

@@ -1,87 +1,81 @@
-import { MAX_READING_PHOTOS } from "@shared/contracts/menuReading";
-import { useState } from "react";
-import { useSearchParams } from "react-router";
-import { useMenus } from "../../../features/menus/api";
-import { ApplySection } from "../../../features/menus/reading/ApplySection";
-import { isWaiting, sectionsOf, type DraftRow } from "../../../features/menus/reading/draft";
+import { MAX_ITEMS_PER_REQUEST, MAX_MENU_ITEMS, type MenuCatalog } from "@shared/contracts/menus";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import { ActionBar } from "../../../features/menus/ActionBar";
+import {
+	previousValues,
+	useMenuAccess,
+	useMenuCatalog,
+	useMenuEditor,
+	type ItemEdit,
+} from "../../../features/menus/api";
+import { listSearch } from "../../../features/menus/listPlace";
+import { sectionsOf } from "../../../features/menus/reading/draft";
 import { readingMessages } from "../../../features/menus/reading/messages";
-import { PhotoStrip, PickButton } from "../../../features/menus/reading/PhotoStrip";
-import { RowEditor } from "../../../features/menus/reading/RowEditor";
+import { planReading, toItemEdits, toNewItems } from "../../../features/menus/reading/plan";
+import { RegisterSettings } from "../../../features/menus/reading/RegisterSettings";
+import { ReviewTable } from "../../../features/menus/reading/ReviewTable";
+import { SourceInput } from "../../../features/menus/reading/SourceInput";
 import { useReading, type Reading } from "../../../features/menus/reading/useReading";
+import { stopAtInvalidAmount } from "../../../features/menus/wholeNumber";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import {
 	Button,
-	ChipGroup,
 	ConfirmDialog,
-	Dialog,
 	EmptyState,
 	ErrorState,
-	Input,
 	LinkButton,
 	Notice,
 	Page,
-	Section,
 	showToast,
 	SkeletonRows,
 } from "../../../ui";
 
+/** 写真・文章・ファイルから、料理をまとめて登録する */
 export default function MenuImportScreen() {
 	const t = useT(readingMessages);
 	const { store } = useStore();
-	const [params] = useSearchParams();
-	const menus = useMenus();
-	const reading = useReading();
+	const { canEdit, isDemo } = useMenuAccess();
+	const { data: catalog, error, refetch } = useMenuCatalog();
+	const reading = useReading(catalog);
 	const [isDiscarding, setIsDiscarding] = useState(false);
-	const { photos, rows, isReading, isSample } = reading;
-	const list = menus.data;
+	const list = `/app/${store.id}/menus${listSearch(store.id)}`;
+	const { sources, rows, isReading, isSample } = reading;
 	return (
 		<Page
 			title={t("title")}
 			lead={t("lead")}
-			isDemo={isSample}
+			backTo={{ to: list, label: t("backToList") }}
+			isDemo={isDemo || isSample}
 			actions={
-				photos.length > 0 &&
+				sources.length > 0 &&
 				!isReading && (
 					<Button variant="quiet" onClick={() => (rows.length > 0 ? setIsDiscarding(true) : reading.reset())}>
 						{t("restart")}
 					</Button>
 				)
 			}>
-			{menus.error && !list ? (
-				<ErrorState error={menus.error} onRetry={() => void menus.refetch()} />
-			) : !list ? (
-				<SkeletonRows />
-			) : !list.isLinked ? (
+			{!catalog ? (
+				error ? (
+					<ErrorState error={error} onRetry={() => void refetch()} />
+				) : (
+					<SkeletonRows />
+				)
+			) : !catalog.isLinked || !canEdit ? (
 				<EmptyState
 					title={t("notLinkedTitle")}
 					body={t("notLinkedBody")}
 					action={<LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>}
 				/>
-			) : photos.length === 0 ? (
-				<Start reading={reading} />
 			) : (
-				<div className="flex flex-col gap-6">
+				<div className="@container flex flex-col gap-4 pb-20">
 					{isSample && <Notice tone="warn">{t("sample")}</Notice>}
-					<PhotoStrip reading={reading} />
-					{!isReading && (
-						<div className="flex flex-wrap items-center gap-3">
-							<PickButton reading={reading}>{t("pickMore")}</PickButton>
-						</div>
-					)}
+					<SourceInput reading={reading} tax={catalog.tax} />
 					{rows.length > 0 ? (
-						<>
-							<Rows reading={reading} />
-							{!isReading && (
-								<ApplySection
-									reading={reading}
-									drafts={list.menus.filter((menu) => menu.status === "draft")}
-									initialTarget={params.get("menu")}
-								/>
-							)}
-						</>
+						<Review reading={reading} catalog={catalog} />
 					) : (
-						!isReading && <EmptyState title={t("nothing")} body={t("nothingBody")} />
+						sources.length > 0 && !isReading && <EmptyState title={t("nothing")} body={t("nothingBody")} />
 					)}
 				</div>
 			)}
@@ -100,153 +94,110 @@ export default function MenuImportScreen() {
 	);
 }
 
-function Start({ reading }: { reading: Reading }) {
+/** 確認の表と登録。見出しを作成してから、登録済みの料理を更新し、新しい料理を登録する */
+function Review({ reading, catalog }: { reading: Reading; catalog: MenuCatalog }) {
 	const t = useT(readingMessages);
-	return (
-		<div className="flex max-w-[640px] flex-col items-start gap-6">
-			<div className="flex flex-col gap-1">
-				<h2 className="text-section font-bold">{t("pickTitle")}</h2>
-				<p className="text-body text-ink-3">{t("pickBody", { n: MAX_READING_PHOTOS })}</p>
-			</div>
-			<PickButton reading={reading} isPrimary>
-				{t("pick")}
-			</PickButton>
-			<section className="flex flex-col gap-1.5">
-				<h3 className="text-body font-bold">{t("tipsTitle")}</h3>
-				<ol className="list-decimal pl-5 text-body text-ink-2">
-					{(["tip1", "tip2", "tip3"] as const).map((tip) => (
-						<li key={tip}>{t(tip)}</li>
-					))}
-				</ol>
-			</section>
-			<p className="text-note text-ink-3">{t("allergy")}</p>
-		</div>
-	);
-}
+	const { store } = useStore();
+	const navigate = useNavigate();
+	const editor = useMenuEditor();
+	const [isPublishing, setIsPublishing] = useState(false);
+	const [isApplying, setIsApplying] = useState(false);
+	const { rows, isReading } = reading;
+	const plan = useMemo(() => planReading(rows, catalog), [rows, catalog]);
+	const { creates, updates } = plan;
+	const { held } = plan.counts;
+	const undecided = creates.filter(({ row }) => row.category === null).length;
+	const blocked = isReading
+		? t("applyReading")
+		: creates.length + updates.length === 0
+			? held > 0
+				? t("applyBlocked", { n: held })
+				: t("applyNothing")
+			: catalog.items.length + creates.length > MAX_MENU_ITEMS
+				? t("applyTooMany", { max: MAX_MENU_ITEMS, n: catalog.items.length })
+				: null;
 
-/** 確認が要る品目を先に、残りはカテゴリごとに。広い画面では、触れている行の写真を横に出す */
-function Rows({ reading }: { reading: Reading }) {
-	const t = useT(readingMessages);
-	const { rows, setRows, photos } = reading;
-	const [page, setPage] = useState<number | null>(null);
-	const [isPhotoOpen, setIsPhotoOpen] = useState(false);
-	const doubted = rows.filter((row) => row.isDoubted);
-	const rest = rows.filter((row) => !row.isDoubted);
-	const left = rows.filter(isWaiting).length;
-	const shownPage = page ?? doubted[0]?.page ?? rows[0].page;
-	const photo = photos.find((one) => one.page === shownPage);
-	const included = rows.filter((row) => row.isTaxIncluded).length;
-	const groups = [...sectionsOf(rest), null].map((section) => ({
-		section,
-		rows: rest.filter((row) => (row.section?.trim() || null) === section),
-	}));
-
-	const editor = (row: DraftRow) => (
-		<RowEditor
-			key={row.id}
-			row={row}
-			onChange={(next) => setRows((all) => all.map((one) => (one.id === row.id ? next : one)))}
-			onRemove={() => {
-				const index = rows.indexOf(row);
-				setRows((all) => all.filter((one) => one.id !== row.id));
-				showToast({
-					message: t("removed", { name: row.name }),
-					action: { label: t("undo"), onPress: () => setRows((all) => all.toSpliced(index, 0, row)) },
-				});
-			}}
-			onFocus={() => setPage(row.page)}
-			photoClassName="lg:hidden"
-			onShowPhoto={() => {
-				setPage(row.page);
-				setIsPhotoOpen(true);
-			}}
-		/>
-	);
-	const picture = photo?.url ? (
-		<img
-			src={photo.url}
-			alt={t("photo", { n: shownPage + 1 })}
-			className="max-h-[72dvh] w-full rounded-m bg-surface-2 object-contain"
-		/>
-	) : (
-		<p className="text-note text-ink-3">{t("photoGone")}</p>
-	);
+	/** 途中で失敗した場合は false。再度登録すれば続きから入る（登録済みの行は、変更なしと判定される） */
+	const register = async (): Promise<boolean> => {
+		const sectionIds = new Map(catalog.sections.map(({ id, name }) => [name, id]));
+		const named = [
+			...creates.map(({ record }) => record.sectionName),
+			...updates.map(({ patch }) => patch.sectionName ?? null),
+		];
+		for (const name of sectionsOf(named.map((section) => ({ section })))) {
+			if (sectionIds.has(name)) continue;
+			const created = await editor.sections.add(name);
+			if (!created.ok) return false;
+			sectionIds.set(name, created.data.id);
+		}
+		const undo: ItemEdit[] = [];
+		const edits = toItemEdits(updates, sectionIds);
+		for (let from = 0; from < edits.length; from += MAX_ITEMS_PER_REQUEST) {
+			const part = edits.slice(from, from + MAX_ITEMS_PER_REQUEST);
+			const result = await editor.saveItems(part);
+			if (!result.ok) return false;
+			const saved = new Map(result.data.items.map((item) => [item.id, item]));
+			for (const { item, set } of part) undo.push({ item: saved.get(item.id) ?? item, set: previousValues(item, set) });
+		}
+		const items = toNewItems(creates, sectionIds, isPublishing);
+		for (let from = 0; from < items.length; from += MAX_ITEMS_PER_REQUEST) {
+			if (!(await editor.addItems(items.slice(from, from + MAX_ITEMS_PER_REQUEST))).ok) return false;
+		}
+		const published = items.filter((item) => item.isPublished).length;
+		const added =
+			published > 0 ? t("appliedPublished", { n: items.length, published }) : t("applied", { n: items.length });
+		const done = items.length === 0 ? "" : undo.length === 0 ? added : `${added}${t("sentenceEnd")}`;
+		const changed = undo.length === 0 ? "" : t("updated", { n: undo.length });
+		showToast({
+			message: `${done}${changed}${held > 0 ? t("stillHeld", { n: held }) : ""}`,
+			action:
+				undo.length === 0
+					? undefined
+					: {
+							label: t("undoUpdates"),
+							onPress: async () => {
+								for (let from = 0; from < undo.length; from += MAX_ITEMS_PER_REQUEST)
+									if (!(await editor.saveItems(undo.slice(from, from + MAX_ITEMS_PER_REQUEST))).ok) return;
+								showToast({ message: t("updatesUndone", { n: undo.length }) });
+							},
+						},
+		});
+		return true;
+	};
+	const apply = async () => {
+		if (stopAtInvalidAmount()) return;
+		setIsApplying(true);
+		const left = rows.filter((row) => plan.rows.get(row.id)?.kind === "held");
+		const isDone = await register();
+		setIsApplying(false);
+		if (!isDone) return;
+		reading.finish(left);
+		// 確認が残る行がある場合は、この画面で続ける
+		if (left.length > 0) return window.scrollTo({ top: 0 });
+		// 種類が未確定の料理が残る場合は、続けて設定できるように絞り込んで表示する
+		void navigate(`/app/${store.id}/menus${undecided > 0 ? "?filter=uncategorized" : ""}`);
+	};
+	const counts = { n: creates.length, m: updates.length };
 	return (
-		<div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,400px)]">
-			<div className="min-w-0">
-				{doubted.length > 0 && (
-					<Section
-						title={t("checkTitle")}
-						description={t("checkBody")}
-						aside={
-							<p role="status" className={left > 0 ? "font-bold text-warn" : "font-bold text-ok"}>
-								{left > 0 ? t("checkLeft", { n: left }) : t("checkDone")}
-							</p>
-						}>
-						<ul className="divide-y divide-line border-y border-line">{doubted.map(editor)}</ul>
-					</Section>
-				)}
-				<Section title={t("tax")} description={t("taxHint")}>
-					<ChipGroup
-						label={t("tax")}
-						options={[
-							{ value: "in", label: t("taxIncluded") },
-							{ value: "out", label: t("taxExcluded") },
-						]}
-						value={included === rows.length ? "in" : included === 0 ? "out" : null}
-						onChange={(value) => setRows((all) => all.map((row) => ({ ...row, isTaxIncluded: value === "in" })))}
-					/>
-				</Section>
-				{rest.length > 0 && (
-					<Section title={t("restTitle")} description={t("restBody")}>
-						{groups.map(
-							(group, index) =>
-								group.rows.length > 0 && (
-									<div key={index} className="flex flex-col gap-1 pt-2">
-										{group.section === null ? (
-											<h3 className="text-body font-bold">{t("noSection")}</h3>
-										) : (
-											<SectionName
-												name={group.section}
-												onRename={(name) =>
-													setRows((all) =>
-														all.map((row) => (row.section?.trim() === group.section ? { ...row, section: name } : row)),
-													)
-												}
-											/>
-										)}
-										<ul className="divide-y divide-line border-y border-line">{group.rows.map(editor)}</ul>
-									</div>
-								),
-						)}
-					</Section>
-				)}
-			</div>
-			<aside aria-label={t("photo", { n: shownPage + 1 })} className="max-lg:hidden">
-				<div className="sticky top-4 flex flex-col gap-2">
-					<p className="text-note font-semibold text-ink-3">{t("photo", { n: shownPage + 1 })}</p>
-					{picture}
-				</div>
-			</aside>
-			<Dialog isOpen={isPhotoOpen} onClose={() => setIsPhotoOpen(false)} title={t("photo", { n: shownPage + 1 })}>
-				{picture}
-			</Dialog>
-		</div>
-	);
-}
-
-/** 打っている途中の名前でまとめ直すと、同じ名前になった瞬間に 2 つの見出しが 1 つになる。離れたときに決める */
-function SectionName({ name, onRename }: { name: string; onRename: (name: string) => void }) {
-	const t = useT(readingMessages);
-	const [draft, setDraft] = useState(name);
-	return (
-		<Input
-			aria-label={t("sectionName")}
-			className="max-w-[320px] font-bold"
-			maxLength={100}
-			value={draft}
-			onChange={(event) => setDraft(event.target.value)}
-			onBlur={() => (draft.trim() === "" ? setDraft(name) : draft.trim() !== name && onRename(draft.trim()))}
-		/>
+		<>
+			<ReviewTable reading={reading} plan={plan} registered={catalog.sections} />
+			<RegisterSettings
+				reading={reading}
+				plan={plan}
+				isPublishing={isPublishing}
+				onPublishingChange={setIsPublishing}
+			/>
+			<p className="px-1 text-note text-ink-3">{t("allergy")}</p>
+			<ActionBar className="flex-wrap items-center justify-end gap-3">
+				{held > 0 && !blocked && <p className="text-note font-semibold text-warn">{t("applyHeld", { n: held })}</p>}
+				<Button variant="primary" isBusy={isApplying} disabledReason={blocked} onClick={() => void apply()}>
+					{updates.length === 0
+						? t("apply", counts)
+						: creates.length === 0
+							? t("applyUpdates", counts)
+							: t("applyBoth", counts)}
+				</Button>
+			</ActionBar>
+		</>
 	);
 }

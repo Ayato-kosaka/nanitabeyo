@@ -1,5 +1,4 @@
-import type { CalendarDay } from "@shared/domain/ledger/calendar";
-import { calendarDayOf } from "@shared/domain/ledger/calendar";
+import { calendarDayOf, isFull, type CalendarDay, type FreeSpace } from "@shared/domain/ledger/calendar";
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { japaneseHolidayName } from "@shared/domain/holidays";
 import { useQuery } from "@tanstack/react-query";
@@ -12,12 +11,12 @@ import { useStore } from "../../lib/store";
 import { addDays, dayOfWeek, formatDate, formatMonth, weekdayNames } from "../../lib/time";
 import { useLedgerReads } from "../../offline";
 import { Button, ErrorState, IconButton, Skeleton } from "../../ui";
-import { useIsPhone } from "./useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 
 const messages = defineMessages(
 	{
-		previous: "前の月",
-		next: "次の月",
+		previous: "前月を表示する",
+		next: "翌月を表示する",
 		thisMonth: "今月",
 		groups: "{n}組",
 		covers: "{n}名",
@@ -25,14 +24,23 @@ const messages = defineMessages(
 		closed: "休業",
 		full: "満席",
 		almost: "残り {n}卓",
-		fullPeriod: "{period} 満席",
-		almostPeriod: "{period} 残り {n}卓",
-		loose: "卓未定 {n}",
-		today: "今日",
+		almostSeats: "残り {n}席",
+		walkIns: "ウォークイン {n}組",
+		walkInsOf: "ウォークイン {n}組 {people}名",
+		loose: "未配席 {n}",
+		today: "本日",
 		total: "この月 {groups}組 {covers}名",
 		legend: "残りの卓は、最も混雑する時刻の数です",
 	},
-	{ thisMonth: "This month", today: "Today", closed: "Closed", full: "Full", none: "None" },
+	{
+		thisMonth: "This month",
+		today: "Today",
+		closed: "Closed",
+		full: "Full",
+		none: "None",
+		walkIns: "{n} walk-in",
+		walkInsOf: "Walk-ins {n}, {people} guests",
+	},
 );
 
 /** «残り» を文字で出しはじめる卓の割合。これより空いている日は、数を並べても読む物が増えるだけ */
@@ -42,8 +50,8 @@ type Tightness = 0 | 1 | 2;
 /** いちばん混む時間帯の埋まり具合。地の濃さは 3 段だけ */
 function tightnessOf(day: CalendarDay): Tightness {
 	if (day.tables === 0 || day.periods.length === 0) return 0;
-	const free = Math.min(...day.periods.map((period) => period.freeTables)) / day.tables;
-	return free === 0 ? 2 : free <= ALMOST ? 1 : 0;
+	if (day.periods.some(isFull)) return 2;
+	return Math.min(...day.periods.map((period) => period.freeTables)) / day.tables <= ALMOST ? 1 : 0;
 }
 
 /** 1 か月の入り。日を押すと、その日の台帳へ */
@@ -161,7 +169,14 @@ function DayCell({
 	const tightness = day && !isPast ? tightnessOf(day) : 0;
 	const tight =
 		day && !isPast ? day.periods.filter((period) => day.tables > 0 && period.freeTables / day.tables <= ALMOST) : [];
-	const worst = Math.min(...tight.map((period) => period.freeTables));
+	const spaceText = (space: FreeSpace) =>
+		isFull(space)
+			? t("full")
+			: space.freeTables > 0
+				? t("almost", { n: space.freeTables })
+				: t("almostSeats", { n: space.freeSeats });
+	const [worst] = tight.toSorted((a, b) => a.freeTables - b.freeTables || a.freeSeats - b.freeSeats);
+	const walkIns = day?.walkIns.groups ?? 0;
 	const words =
 		day === null
 			? []
@@ -169,9 +184,7 @@ function DayCell({
 				? [t("closed")]
 				: [
 						day.groups > 0 ? `${t("groups", { n: day.groups })} ${t("covers", { n: day.covers })}` : t("none"),
-						...tight.map(({ name, freeTables }) =>
-							freeTables === 0 ? t("fullPeriod", { period: name }) : t("almostPeriod", { period: name, n: freeTables }),
-						),
+						...tight.map((period) => `${period.name} ${spaceText(period)}`),
 						...(day.unassigned > 0 && !isPast ? [t("loose", { n: day.unassigned })] : []),
 					];
 	const holiday = japaneseHolidayName(date);
@@ -180,7 +193,15 @@ function DayCell({
 			<Link
 				to={to}
 				data-date={date}
-				aria-label={[formatDate(date, locale), isToday && t("today"), holiday, ...words].filter(Boolean).join(" ")}
+				aria-label={[
+					formatDate(date, locale),
+					isToday && t("today"),
+					holiday,
+					...words,
+					day && walkIns > 0 && t("walkInsOf", { n: walkIns, people: day.walkIns.covers }),
+				]
+					.filter(Boolean)
+					.join(" ")}
 				aria-current={isToday ? "date" : undefined}
 				className={cx(
 					"flex h-full min-h-[72px] flex-col gap-0.5 px-1 py-1.5 hover-fine:bg-surface-2 md:min-h-[104px] md:px-2.5",
@@ -191,7 +212,7 @@ function DayCell({
 					<span
 						className={cx(
 							"text-body font-bold",
-							isToday && "flex size-7 items-center justify-center rounded-full bg-ink text-canvas",
+							isToday && "flex size-7 items-center justify-center rounded-full bg-pick text-on-pick",
 						)}>
 						{Number(date.slice(8))}
 					</span>
@@ -204,11 +225,7 @@ function DayCell({
 				) : isPhone ? (
 					<span className="flex flex-col items-center text-sub leading-tight">
 						{day.groups > 0 && <span className="font-bold">{t("groups", { n: day.groups })}</span>}
-						{tight.length > 0 && (
-							<span className="font-semibold whitespace-nowrap text-warn">
-								{worst === 0 ? t("full") : t("almost", { n: worst })}
-							</span>
-						)}
+						{worst && <span className="font-semibold whitespace-nowrap text-warn">{spaceText(worst)}</span>}
 					</span>
 				) : (
 					<>
@@ -218,8 +235,13 @@ function DayCell({
 								<span className="text-note">{t("covers", { n: day.covers })}</span>
 							</span>
 						)}
+						{walkIns > 0 && (
+							<span className="text-sub leading-tight whitespace-nowrap text-ink-3">
+								{t("walkIns", { n: walkIns })}
+							</span>
+						)}
 						{words.slice(1).map((word) => (
-							<span key={word} className="truncate text-note font-semibold text-warn">
+							<span key={word} className="text-note leading-tight font-semibold text-balance text-warn">
 								{word}
 							</span>
 						))}

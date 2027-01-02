@@ -96,6 +96,20 @@ test("自動の締めは最初の入店の前。人が確かめる店では «�
 	);
 });
 
+test("自動で確定する店舗でも、卓が未定の予約が残る日は確定せず、確認を通知する", () => {
+	const settings = { freezeMode: "auto", freezeMinutesBeforeOpen: 60 } as const;
+	const loose = play(store({ settings }), phone("a", "19:00"), { type: "seating.unassign", reservationId: "a" });
+	const nowMs = openingMs(loose)! - 60 * 60_000;
+	assert.equal(loose.reservations.a?.isUnassigned, true);
+	const waiting = run(loose, dueCommands(loose, nowMs)[0].command, system({ nowMs })).state;
+	assert.deepEqual(
+		[waiting.day?.state, openInbox(waiting).at(-1)?.split(":")[0]],
+		["awaiting_confirm", "freeze_confirm"],
+	);
+	// 通知は 1 回だけ。同じ日に何度も送らない
+	assert.deepEqual(dueCommands(waiting, nowMs + 60_000), []);
+});
+
 test("締めの時刻を過ぎてから人が解除した日は、自動でまた締めない。先に解除した日は時刻どおり締める", () => {
 	const base = store({ settings: { freezeMode: "auto", freezeMinutesBeforeOpen: 60 } });
 	const dueMs = openingMs(base)! - 60 * 60_000;

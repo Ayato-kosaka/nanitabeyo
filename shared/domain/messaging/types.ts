@@ -15,7 +15,8 @@ export const MESSAGE_KINDS = [
 ] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
-export const MESSAGE_CHANNELS = ["email", "sms"] as const;
+/** #2267 送信する経路。お客様への通知は、メールだけで送信する */
+export const MESSAGE_CHANNELS = ["email"] as const;
 export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
 
 /** 既定の文がある言語。ほかの言語の客には英語で送る */

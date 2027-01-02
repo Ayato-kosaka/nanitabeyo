@@ -1,4 +1,4 @@
-import type { CampaignDetail, CampaignPost } from "@shared/contracts/ads";
+import { CAMPAIGN_TERMS_VERSION, type CampaignDetail, type CampaignPost } from "@shared/contracts/ads";
 import { campaignActions, isPaidStatus, MIN_CAMPAIGN_DAYS } from "@shared/domain/ads/campaign";
 import { REWARD_KINDS } from "@shared/domain/ads/rewards";
 import { addDays } from "@shared/domain/serviceDate";
@@ -24,9 +24,11 @@ import {
 } from "../../ui";
 import { Figure, Figures } from "../analytics/Figure";
 import { useStoreLink } from "../analytics/format";
-import { CampaignForm, Cost } from "./CampaignForm";
+import { CampaignForm } from "./CampaignForm";
+import { Cost } from "./Cost";
 import { adsMessages } from "./messages";
 import { MoneyNotice, StatusBadge, useAdsText } from "./parts";
+import { SubmitDialog } from "./SubmitDialog";
 import { useCampaign, useCampaigns, useCampaignWrite } from "./useAds";
 
 type Asking = "submit" | "pay" | "discard" | "cancel";
@@ -85,19 +87,16 @@ function Loaded({
 	const show = (minor: number) => text.money(minor, currency);
 	const actions = campaignActions(status);
 	const allows = (action: (typeof actions)[number]) => actions.includes(action);
-	const run = async (step: string, message: string) => {
-		const done = await write.send("POST", `/${campaign.id}/${step}`, { lockNo });
+	const run = async (step: string, message: string, extra?: object) => {
+		const done = await write.send("POST", `/${campaign.id}/${step}`, { lockNo, ...extra });
 		setAsking(null);
 		if (done) showToast({ message });
 	};
 	const [from, to] = [text.date(campaign.startsOn), text.date(campaign.endsOn)];
-	const dialogs: Record<Asking, { title: string; body: ReactNode; label: string; onConfirm: () => void }> = {
-		submit: {
-			title: t("submitTitle"),
-			body: t("submitBody"),
-			label: t("submit"),
-			onConfirm: () => void run("submit", t("submittedToast")),
-		},
+	const dialogs: Record<
+		Exclude<Asking, "submit">,
+		{ title: string; body: ReactNode; label: string; onConfirm: () => void }
+	> = {
 		pay: {
 			title: t("payTitle", { amount: show(campaign.chargeMinor) }),
 			body: (
@@ -123,7 +122,7 @@ function Loaded({
 			onConfirm: () => void run("cancel", t(status === "scheduled" ? "canceledToast" : "endedToast")),
 		},
 	};
-	const dialog = asking && dialogs[asking];
+	const dialog = asking && asking !== "submit" ? dialogs[asking] : null;
 	const canPay = can("ads:pay");
 	return (
 		<Page title={campaign.title} backTo={backTo} isDemo={money === "fake"}>
@@ -156,7 +155,7 @@ function Loaded({
 						]}
 					/>
 				</Section>
-				<Section title={t("cost")} description={t("costNote")} className="max-w-[480px]">
+				<Section title={t("cost")} className="max-w-[560px]">
 					<Cost budgetMinor={campaign.budgetMinor} rule={campaign.rule} show={show} />
 				</Section>
 				{(allows("discard") || (allows("cancel") && canPay)) && (
@@ -167,6 +166,13 @@ function Loaded({
 					</div>
 				)}
 			</div>
+			{asking === "submit" && (
+				<SubmitDialog
+					isBusy={write.isBusy}
+					onClose={() => setAsking(null)}
+					onSubmit={() => void run("submit", t("submittedToast"), { termsVersion: CAMPAIGN_TERMS_VERSION })}
+				/>
+			)}
 			{dialog && (
 				<ConfirmDialog
 					isOpen
@@ -317,12 +323,13 @@ function Results({
 	const spent = settlement ? chargeMinor - settlement.refundMinor : chargeMinor;
 	const { date } = useAdsText();
 	const { store } = useStore();
+	const dayOf = (ms: number) => date(new Date(ms).toLocaleDateString("sv-SE", { timeZone: store.timeZone }));
 	const columns: Column<CampaignPost>[] = [
 		{ key: "dish", header: t("dish"), isTitle: true, cell: (post) => post.dishName },
 		{
 			key: "posted",
 			header: t("postedOn"),
-			cell: (post) => date(new Date(post.createdMs).toLocaleDateString("sv-SE", { timeZone: store.timeZone })),
+			cell: (post) => dayOf(post.createdMs),
 		},
 		...REWARD_KINDS.map((kind) => ({
 			key: kind,
@@ -339,6 +346,9 @@ function Results({
 						<Figure label={t("distributed")} value={show(settlement.distributedMinor)} />
 						<Figure label={t("refund")} value={show(settlement.refundMinor)} />
 					</Figures>
+					{settlement.adjustedMs !== null && (
+						<p className="text-note text-ink-2">{t("adjusted", { date: dayOf(settlement.adjustedMs) })}</p>
+					)}
 				</Section>
 			)}
 			<Section title={t("results")} description={t("resultsNote")}>
@@ -364,7 +374,7 @@ function Results({
 					columns={columns}
 					rows={campaign.postList}
 					rowKey={(post) => post.dishMediaId}
-					empty={<p className="border-y border-line py-3 text-body text-ink-3">{t("postListEmpty")}</p>}
+					empty={<p className="text-data text-ink-3">{t("postListEmpty")}</p>}
 				/>
 			</Section>
 		</>

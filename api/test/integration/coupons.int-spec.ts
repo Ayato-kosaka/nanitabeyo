@@ -80,6 +80,7 @@ const book = (couponId: string | null, extra: object = {}, call = newGuest()) =>
       partySize: 2,
       name: '山田 花子',
       phoneE164: newPhone(),
+      email: `${randomUUID()}@example.com`,
       couponId,
       ...extra,
     },
@@ -460,6 +461,7 @@ describe('予約で使う', () => {
         {
           name: '山田 花子',
           phoneE164: newPhone(),
+          email: 'hanako@example.com',
           couponId,
         },
       );

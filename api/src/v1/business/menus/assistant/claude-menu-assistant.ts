@@ -1,6 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { MenuLanguage, Translations } from '@shared/domain/menu';
+import {
+  type MenuLanguage,
+  SERVING_SLOTS,
+  type Translations,
+} from '@shared/domain/menu';
 import { type ReadPage, READING_PROBLEMS } from '@shared/domain/menuReading';
+import { cutText } from '@shared/domain/storableText';
 import { z } from 'zod';
 import { unavailable } from '../../../../core/business';
 import { AppLoggerService } from '../../../../core/logger/logger.service';
@@ -9,7 +14,7 @@ import { MenuAssistant, type SourceText } from './menu-assistant';
 const MODEL = 'claude-haiku-5-5';
 /** 画面は 2 分で待つのをやめる。それより先に、こちらで理由の付いた失敗にする */
 const TIMEOUT_MS = 100_000;
-/** 品目 150 ほどの大きなメニュー表でも、途中で切れない長さ */
+/** 料理 150 件ほどの大きなメニュー表でも、途中で切れない長さ */
 const MAX_TOKENS = 32_000;
 
 const LANGUAGE_NAMES: Readonly<Record<MenuLanguage, string>> = {
@@ -30,6 +35,8 @@ const READ_INSTRUCTIONS = `あなたは、飲食店のメニュー表の写真�
 - section は、その品目が属する見出しです。見出しが無ければ null にします。
 - price は数字だけにします。漢数字（六八〇）、全角、カンマ、「¥」「円」「-」は数字に直します。
 - 税抜と税込の価格が両方書かれているときは、price に税抜、price_with_tax に税込を入れます。1 つだけなら price に入れ、price_with_tax は null にします。
+- 1 つの品目に昼（ランチ）と夜（ディナー）の価格が分かれて書かれているときは、price に夜、lunch_price に昼の価格を入れます。昼の価格に税抜と税込の両方があれば、税込を入れます。分かれていなければ lunch_price は null にします。
+- served_only は、昼だけの提供と書かれている品目を "lunch"、夜だけの提供と書かれている品目を "dinner" にします。見出しや表題に「ランチ」「ディナー」とある場合も含みます。書かれていなければ null にします。
 - price_note には「時価」「2名様から」のような、価格に添えられた短い言葉を入れます。
 - description には、品目に添えられた説明を入れます。無ければ null にします。
 - is_alcohol は、酒類のときだけ true にします。
@@ -72,6 +79,8 @@ const READ_SCHEMA = strictObject({
       description: nullable('string'),
       price: nullable('integer'),
       price_with_tax: nullable('integer'),
+      lunch_price: nullable('integer'),
+      served_only: { type: ['string', 'null'], enum: [...SERVING_SLOTS, null] },
       price_note: nullable('string'),
       is_alcohol: { type: 'boolean' },
       name_unsure: { type: 'boolean' },
@@ -84,7 +93,7 @@ const cut = (max: number) =>
   z
     .string()
     .nullable()
-    .transform((value) => value?.trim().slice(0, max) || null);
+    .transform((value) => cutText(value?.trim() ?? '', max) || null);
 /** 入れられない価格（負・1,000 万円以上）は «価格なし» にして、店舗に確認してもらう */
 const price = z
   .number()
@@ -103,10 +112,12 @@ const readReply = z.object({
   items: z.array(
     z.object({
       section: cut(100),
-      name: z.string().transform((value) => value.trim().slice(0, 100)),
+      name: z.string().transform((value) => cutText(value.trim(), 100)),
       description: cut(1000),
       price,
       price_with_tax: price,
+      lunch_price: price,
+      served_only: z.enum(SERVING_SLOTS).nullable(),
       price_note: cut(50),
       is_alcohol: z.boolean(),
       name_unsure: z.boolean(),
@@ -159,6 +170,8 @@ export class ClaudeMenuAssistant extends MenuAssistant {
           description: item.description,
           price: item.price,
           priceWithTax: item.price_with_tax,
+          lunchPrice: item.lunch_price,
+          servingSlots: item.served_only ? [item.served_only] : [],
           priceNote: item.price_note,
           isAlcohol: item.is_alcohol,
           isNameUnsure: item.name_unsure,
@@ -191,7 +204,7 @@ export class ClaudeMenuAssistant extends MenuAssistant {
       },
     });
     const translated = z.object({
-      name: z.string().transform((value) => value.trim().slice(0, 200)),
+      name: z.string().transform((value) => cutText(value.trim(), 200)),
       description: cut(2000),
     });
     const reply = z

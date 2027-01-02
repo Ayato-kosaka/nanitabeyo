@@ -2,7 +2,7 @@ import type { InboxEntry, InboxReservation } from "@shared/contracts/inbox";
 import { useState } from "react";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDateShort, formatTime } from "../../lib/time";
+import { formatDateShort, formatTime, joinDateTime } from "../../lib/time";
 import { Button, Dialog, RadioList, showToast } from "../../ui";
 import { sourceMessages } from "../ledger";
 import { useSend } from "../guests/request";
@@ -51,7 +51,7 @@ export function MergeDialog({ entry, onClose }: { entry: InboxEntry; onClose: ()
 				onChange={setKeepId}
 				options={rows.map((row) => ({
 					value: row.id,
-					label: `${formatDateShort(row.serviceDate, locale)} ${formatTime(row.startMs, store.timeZone, store.dayEndHour)} ${t("party", { n: row.partySize })}`,
+					label: `${joinDateTime(formatDateShort(row.serviceDate, locale), formatTime(row.startMs, store.timeZone, store.dayEndHour))} ${t("party", { n: row.partySize })}`,
 					description: [
 						row.sourceMedia ?? source(row.source),
 						t("code", { code: row.code }),

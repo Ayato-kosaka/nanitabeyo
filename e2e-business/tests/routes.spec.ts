@@ -28,7 +28,8 @@ for (const scope of ["store", "org"] as const) {
 	});
 }
 
-const PUBLIC = ["/", "/features", "/demo", "/pricing", "/flow", "/terms", "/privacy"];
+/** /features・/pricing・/flow は、トップページの節へ移動する（lp.spec.ts が確認する） */
+const PUBLIC = ["/", "/demo", "/terms", "/privacy", "/tokushoho"];
 for (const theme of ["light", "dark"] as const) {
 	test(`ログインの外の画面（${theme === "light" ? "明るい" : "暗い"}）`, async ({ page, guard }) => {
 		test.slow();
@@ -84,7 +85,7 @@ test("ログインの奥の段と、入れ間違い", async ({ page, guard }) =>
 	await press("店舗の共用端末を登録する");
 	await look("端末の登録");
 	await press("戻る");
-	await press("初めての方は、店舗を登録する");
+	await press("店舗を新規登録する");
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("店舗の登録");
 	await look("登録");
 });
@@ -99,7 +100,7 @@ test("部品の見本", async ({ page, guard }) => {
 	await expectAccessible(page);
 });
 
-test("紹介のページは、申込みフォームと見本の台帳のほかに JavaScript を読まない。無い住所は 404 を返す @smoke", async ({
+test("紹介のページは、申込みフォーム・見本の台帳・計測のほかに JavaScript を読まない。無い住所は 404 を返す @smoke", async ({
 	page,
 	request,
 	guard,
@@ -111,7 +112,7 @@ test("紹介のページは、申込みフォームと見本の台帳のほか�
 		await page.goto(path);
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	}
-	expect(scripts.map((url) => new URL(url).pathname)).toEqual(["/lp.js"]);
+	expect([...new Set(scripts.map((url) => new URL(url).pathname))].sort()).toEqual(["/lp-measure.js", "/lp.js"]);
 	expect((await request.get("/no-such-page")).status()).toBe(404);
 	expect((await request.get("/app/demo/ledger")).status()).toBe(200);
 });

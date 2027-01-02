@@ -462,6 +462,7 @@ export class InvitationsService {
       select: { display_name: true },
     });
     const delivery = await this.mailer.send({
+      organizationId,
       to: invitation.email,
       organizationName: invitation.organizations.name,
       inviterName: inviter?.display_name ?? null,

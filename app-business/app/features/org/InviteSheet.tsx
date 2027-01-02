@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { InvitationSent } from "@shared/contracts/identity";
+import { isEmailLike } from "@shared/domain/guestBooking";
 import { useT } from "../../lib/i18n";
 import { roleMessages } from "../../nav/messages";
 import { Button, Field, FormStack, Input, Notice, RadioList, Sheet } from "../../ui";
 import { useSend } from "./api";
-import { InvitationLink } from "./InvitationLink";
+import { InvitationLink, InvitationLinkFooter } from "./InvitationLink";
 import { orgMessages, roleSummaryMessages } from "./messages";
 import { hasSameScope, NEW_ROLE, type GivenRole } from "./roles";
 import { RolesField } from "./RolesField";
@@ -50,7 +51,7 @@ function Form({ onClose, base, timeZone, company }: Omit<Parameters<typeof Invit
 
 	const errors = {
 		name: name.trim() === "" ? t("needName") : null,
-		email: /^\S+@\S+\.\S+$/.test(email.trim()) ? null : t("needEmail"),
+		email: isEmailLike(email) ? null : t("needEmail"),
 	};
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
@@ -73,11 +74,7 @@ function Form({ onClose, base, timeZone, company }: Omit<Parameters<typeof Invit
 				onClose={onClose}
 				title={t("linkTitle")}
 				description={name}
-				footer={
-					<Button variant="primary" onClick={onClose}>
-						{t("linkDone")}
-					</Button>
-				}>
+				footer={<InvitationLinkFooter sent={sent} onClose={onClose} />}>
 				<InvitationLink sent={sent} email={email} timeZone={timeZone} />
 			</Sheet>
 		);

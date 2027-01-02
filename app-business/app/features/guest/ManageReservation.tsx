@@ -12,6 +12,7 @@ import { CancelDialog } from "./CancelDialog";
 import { ChangeForm } from "./ChangeForm";
 import { useGuestFormat, useGuestT } from "./format";
 import { CallLink } from "./GuestStates";
+import { KeepLink } from "./KeepLink";
 import { LateForm } from "./LateForm";
 import { manageMessages } from "./manageMessages";
 import { VisitForm } from "./VisitForm";
@@ -26,7 +27,7 @@ function headingOf(booking: GuestReservation, isNew: boolean): { title: Text; bo
 		case "hold":
 			return { title: "hold" };
 		case "requested":
-			return { title: "requested", body: "requestedBody" };
+			return { title: "requested", body: booking.hasEmail ? "requestedBody" : "requestedBodyNoEmail" };
 		case "cancelled":
 			if (booking.cancelledBy === "guest") return { title: "cancelledByGuest" };
 			return { title: booking.cancelledBy === "store" ? "cancelledByStore" : "cancelled" };
@@ -67,6 +68,7 @@ export function ManageReservation({
 	const canSayLate =
 		booking.status === "confirmed" && booking.startMs - Date.now() < 12 * HOUR && Date.now() < booking.startMs + HOUR;
 
+	const pageUrl = `${window.location.origin}/m/${token}`;
 	const leftMs = booking.startMs - Date.now();
 	const canConfirmVisit =
 		!isNew && booking.status === "confirmed" && !booking.isGuestConfirmed && leftMs > 0 && leftMs <= VISIT_CONFIRM_MS;
@@ -145,24 +147,22 @@ export function ManageReservation({
 			<AttachedCoupon token={token} version={`${booking.status}:${booking.startMs}`} />
 
 			{isBeforeVisit && (
-				<div className="flex flex-col gap-3">
-					<div className="flex flex-wrap gap-2">
-						<CalendarMenu
-							fileName={`booking-${booking.code}.ics`}
-							entry={{
-								uid: `${booking.id}@nanitabeyo`,
-								title: t("calendarTitle", { store: booking.storeName, n: booking.partySize }),
-								startMs: booking.startMs,
-								endMs: booking.endMs,
-								location: [booking.storeName, booking.storeAddress].filter(Boolean).join(" "),
-								details: `${t("calendarNote", { code: booking.code })}\n${window.location.origin}/m/${token}`,
-							}}
-						/>
-						<MapLink name={booking.storeName} address={booking.storeAddress} label={t("map")} />
-					</div>
-					{isNew && <KeepLink />}
+				<div className="flex flex-wrap gap-2">
+					<CalendarMenu
+						fileName={`booking-${booking.code}.ics`}
+						entry={{
+							uid: `${booking.id}@nanitabeyo`,
+							title: t("calendarTitle", { store: booking.storeName, n: booking.partySize }),
+							startMs: booking.startMs,
+							endMs: booking.endMs,
+							location: [booking.storeName, booking.storeAddress].filter(Boolean).join(" "),
+							details: `${t("calendarNote", { code: booking.code })}\n${pageUrl}`,
+						}}
+					/>
+					<MapLink name={booking.storeName} address={booking.storeAddress} label={t("map")} />
 				</div>
 			)}
+			{isBeforeVisit && <KeepLink url={pageUrl} />}
 
 			{canConfirmVisit && <VisitForm token={token} onSent={onChanged} />}
 			{canSayLate && <LateForm token={token} booking={booking} onSent={onChanged} />}
@@ -250,23 +250,5 @@ function MapLink({ name, address, label }: { name: string; address: string | nul
 			{label}
 			<ExternalLink aria-hidden className="size-4 text-ink-3" />
 		</a>
-	);
-}
-
-/** 会員登録が無いので、このリンクをなくすと自分では変えられない。だから最初の 1 回は言う */
-function KeepLink() {
-	const t = useT(manageMessages);
-	return (
-		<div className="flex flex-col items-start gap-1 text-note text-ink-2">
-			<p>{t("keepLink")}</p>
-			<button
-				type="button"
-				className="min-h-tap font-semibold underline underline-offset-4"
-				onClick={() => {
-					void navigator.clipboard.writeText(window.location.href).then(() => showToast({ message: t("copied") }));
-				}}>
-				{t("copyLink")}
-			</button>
-		</div>
 	);
 }

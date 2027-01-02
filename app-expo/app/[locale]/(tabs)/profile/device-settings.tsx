@@ -30,6 +30,7 @@ import { SettingsMenuItem } from "@/features/settings/components/SettingsMenuIte
 import { SettingsToggleItem } from "@/features/settings/components/SettingsToggleItem";
 import { setHapticsEnabled } from "@/features/settings/hapticsSettingsStore";
 import { useHapticsEnabled } from "@/features/settings/hooks/useHapticsEnabled";
+import { setIncludesSponsored, useIncludesSponsored } from "@/features/settings/sponsoredPostsStore";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
@@ -46,6 +47,7 @@ export default function DeviceSettingsScreen() {
 	const { locale } = useLocale();
 
 	const hapticsEnabled = useHapticsEnabled();
+	const includesSponsored = useIncludesSponsored();
 
 	// #949 【設計】Stack push 画面のため、戻る導線は ScreenHeader が持つ。
 	// 履歴が無い着地（web の直リンク / ディープリンクのコールドロード）だけは戻る先が
@@ -102,6 +104,19 @@ export default function DeviceSettingsScreen() {
 		[lightImpact, logFrontendEvent],
 	);
 
+	const handleToggleSponsored = useCallback(
+		(next: boolean) => {
+			lightImpact();
+			void setIncludesSponsored(next);
+			logFrontendEvent({
+				event_name: "settings_sponsored_posts_toggled",
+				error_level: "log",
+				payload: { isIncluded: next },
+			});
+		},
+		[lightImpact, logFrontendEvent],
+	);
+
 	return (
 		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
@@ -127,7 +142,7 @@ export default function DeviceSettingsScreen() {
 					  表示テーマは 3 択ラジオを直置きせず `profile/theme` へ送る（同じくオーナー指示）。
 					  これで «この画面に並ぶのは 1 行 1 設定» という形が揃う。
 					*/}
-					<Section rows>
+					<Section rows divider>
 						<SettingsMenuItem
 							label={i18n.t("Settings.language.navigationLabel")}
 							onPress={handleNavigateToLanguage}
@@ -146,6 +161,17 @@ export default function DeviceSettingsScreen() {
 							isLast
 							testID="settings-theme"
 							accessibilityRole="link"
+						/>
+					</Section>
+					{/* #2280 «PR» の表示がある投稿を除く設定 */}
+					<Section rows>
+						<SettingsToggleItem
+							label={i18n.t("Settings.sponsoredPosts.title")}
+							description={i18n.t("Settings.sponsoredPosts.description")}
+							value={includesSponsored}
+							onValueChange={handleToggleSponsored}
+							isLast
+							testID="settings-sponsored-posts"
 						/>
 					</Section>
 				</ScrollView>

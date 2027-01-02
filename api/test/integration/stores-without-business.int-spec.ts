@@ -1,12 +1,12 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { GetRestaurantOpeningHoursResponse } from '@shared/v1/res';
+import { RemoteConfigService } from '../../src/core/remote-config/remote-config.service';
 import { DishMediaRepository } from '../../src/v1/dish-media/dish-media.repository';
 import { DishesRepository } from '../../src/v1/dishes/dishes.repository';
 import { RestaurantsRepository } from '../../src/v1/restaurants/restaurants.repository';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
-import { databaseName } from './support/env';
+import { alterAsOwner } from './support/owner';
 import { createTestRestaurant } from './support/store';
 
 /**
@@ -16,30 +16,6 @@ import { createTestRestaurant } from './support/store';
  * その間も動くことを、列と表を実際に取り除いた Postgres で確かめる（模擬の DB では、Prisma が
  * 読む列の過不足が分からない）。取り除く列は 20261224T0050 のロールバックと同じ。
  */
-/** API の接続は表の定義を変えられない。このファイル専用の DB を、作成したときと同じ接続で変更する */
-const alterAsOwner = (...statements: string[]) =>
-  execFileSync(
-    'psql',
-    [
-      '-X',
-      '-q',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-d',
-      databaseName(),
-      ...statements.flatMap((sql) => ['-c', `SET search_path TO dev; ${sql}`]),
-    ],
-    {
-      env: {
-        PGHOST: '/tmp',
-        PGPORT: '55440',
-        PGUSER: 'postgres',
-        PGOPTIONS: '--client-min-messages=warning',
-        ...process.env,
-      },
-    },
-  );
-
 let api: TestApi;
 let restaurantId: string;
 beforeAll(async () => {
@@ -115,6 +91,18 @@ it('来店客からの訂正の報告を受け付ける', async () => {
     authorization: `Bearer ${reporter.token}`,
   })('post', '/v1/restaurant-reports', { restaurantId, field: 'closed' });
   expect(status).toBe(201);
+});
+
+it('レビューのコメントと、店舗からの返信の一覧が開く', async () => {
+  const setting = jest
+    .spyOn(api.get(RemoteConfigService), 'areReviewCommentsPublic')
+    .mockResolvedValue(true);
+  for (const [path, expected] of [
+    [`/v1/dish-reviews/${randomUUID()}/comments`, 404],
+    [`/v1/restaurants/${restaurantId}/replies`, 200],
+  ] as const)
+    expect((await visitor()('get', path)).status).toBe(expected);
+  setting.mockRestore();
 });
 
 it('取り込みは、鍵の列が無ければすべての列を従来どおり書く', async () => {

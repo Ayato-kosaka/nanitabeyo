@@ -2,21 +2,39 @@ import { Injectable } from '@nestjs/common';
 import {
   type MyRewards,
   type OpenCampaignList,
-  REWARD_TERMS_VERSION,
   type RestaurantCampaign,
-  type RewardAccountState,
   type rewardAccountInput,
   type RewardItem,
   type RewardPayout,
 } from '@shared/contracts/ads';
-import { payoutDate } from '@shared/domain/ads/payout';
+import {
+  PAYOUT_TIME_ZONE,
+  payoutDate,
+  payoutSplit,
+} from '@shared/domain/ads/payout';
 import type { z } from 'zod';
-import { BusinessTransaction, conflict, type Tx } from '../../../core/business';
+import { Prisma } from '../../../../../shared/prisma/client';
+import {
+  BusinessTransaction,
+  conflict,
+  type Tx,
+  unavailable,
+} from '../../../core/business';
 import { hasBusinessStores } from '../../restaurants/managed-store';
+import { fromDateColumn } from '../stores/store-values';
 import { AdsMoney } from './ads-money';
 import { readOutcomes } from './campaign-outcomes';
-import { lastDateOf, readFocusItems, readRule } from './campaign-rows';
+import {
+  dateOf,
+  IS_SPONSORED_NOW,
+  isCoveredByPayout,
+  lastDateOf,
+  readFocusItems,
+  readRule,
+  toRewardTerms,
+} from './campaign-rows';
 import { countKinds } from './campaigns.service';
+import { accountStateOf } from './creator-consent';
 
 const CURRENCY = 'JPY';
 const MAX_CAMPAIGNS = 50;
@@ -30,7 +48,7 @@ export class CreatorsService {
     private readonly money: AdsMoney,
   ) {}
 
-  /** 募集中のもの。並び順は終わりの近い順だけで、予算の額では変えない */
+  /** 募集中のもの。並び順は終了日の近い順だけで、広告原資の額では変えない */
   async open(restaurantId?: string): Promise<OpenCampaignList> {
     const { db } = this.transaction;
     if (!(await hasBusinessStores(db))) return { items: [] };
@@ -65,11 +83,13 @@ export class CreatorsService {
           .filter(({ id }) => row.focus_menu_item_ids.includes(id))
           .map(({ name }) => name),
         endsOn: lastDateOf(row.ends_at, row.stores.timezone),
+        budgetMinor: Number(row.budget_minor),
+        currency: row.currency,
       })),
     };
   }
 
-  /** 投稿の画面で案内する募集。参加できない店舗の関係者には案内しない（post-disclosures.ts と同じ条件） */
+  /** 投稿の画面で案内する募集。店舗の関係者は報酬の対象外だが、投稿に «PR» と表示されるので案内する */
   async ofRestaurant(
     restaurantId: string,
     userId: string,
@@ -77,10 +97,18 @@ export class CreatorsService {
     const {
       items: [campaign],
     } = await this.open(restaurantId);
-    if (!campaign) return { campaign: null, account: 'none' };
     const { db } = this.transaction;
-    const [account, memberships] = await Promise.all([
+    if (!campaign) {
+      return {
+        campaign: null,
+        isSponsored: await this.isSponsored(db, restaurantId),
+        account: 'none',
+        isStoreMember: false,
+      };
+    }
+    const [account, rule, memberships] = await Promise.all([
       this.account(userId),
+      readRule(db),
       db.members.count({
         where: {
           user_id: userId,
@@ -92,15 +120,24 @@ export class CreatorsService {
       }),
     ]);
     return {
-      campaign: memberships > 0 ? null : campaign,
-      account: stateOf(account),
+      campaign,
+      isSponsored: true,
+      account: accountStateOf(account, rule),
+      isStoreMember: memberships > 0,
     };
+  }
+
+  private async isSponsored(db: Tx, restaurantId: string): Promise<boolean> {
+    if (!(await hasBusinessStores(db))) return false;
+    const rows = await db.$queryRaw<unknown[]>`
+      SELECT 1 FROM ads.campaigns cam WHERE cam.restaurant_id = ${restaurantId}::uuid AND ${IS_SPONSORED_NOW} LIMIT 1`;
+    return rows.length > 0;
   }
 
   private account(userId: string) {
     return this.transaction.db.creator_accounts.findUnique({
       where: { user_id: userId },
-      select: { status: true, terms_version: true },
+      include: { rule_versions: true },
     });
   }
 
@@ -109,28 +146,48 @@ export class CreatorsService {
     input: z.output<typeof rewardAccountInput>,
   ): Promise<MyRewards> {
     await this.transaction.run(async (tx) => {
+      const rule = await readRule(tx);
+      if (!rule) throw unavailable('NOT_CONFIGURED', 'no ad rule');
+      // 画面に表示した数値と違う条件で、同意を記録しない
+      if (rule.version !== input.ruleVersion) throw conflict('TERMS_CHANGED');
       const found = await tx.creator_accounts.findUnique({
         where: { user_id: userId },
-        select: { status: true },
+        include: { rule_versions: true },
       });
       // 停止は、本人の登録し直しでは解けない
       if (found?.status === 'suspended')
         throw conflict('CAMPAIGN_NOT_IN_STATE');
-      if (found?.status === 'active') return;
-      const provider = this.money.registerCreator();
+      // 送り直し。条件が変わった後の登録は、同意の版と日時を記録し直す
+      if (accountStateOf(found, rule) === 'active') return;
+      const providerAccountId =
+        found?.provider_account_id ??
+        this.money.registerCreator()?.accountId ??
+        null;
+      const now = new Date();
       const values = {
         is_adult_confirmed: input.isAdult,
         resident_country: input.residentCountry,
         terms_version: input.termsVersion,
-        terms_agreed_at: new Date(),
-        status: provider ? 'active' : 'incomplete',
-        provider_account_id: provider?.accountId ?? null,
-        updated_at: new Date(),
+        terms_rule_version_id: rule.id,
+        terms_agreed_at: now,
+        status: providerAccountId ? 'active' : 'incomplete',
+        provider_account_id: providerAccountId,
+        updated_at: now,
       };
       await tx.creator_accounts.upsert({
         where: { user_id: userId },
         create: { user_id: userId, ...values },
         update: values,
+      });
+      await tx.creator_consents.createMany({
+        data: {
+          creator_user_id: userId,
+          terms_version: input.termsVersion,
+          rule_version_id: rule.id,
+          is_adult_confirmed: input.isAdult,
+          resident_country: input.residentCountry,
+          agreed_at: now,
+        },
       });
     });
     return this.rewards(userId);
@@ -139,7 +196,7 @@ export class CreatorsService {
   async rewards(userId: string): Promise<MyRewards> {
     const { db } = this.transaction;
     const now = new Date();
-    if (!(await hasBusinessStores(db))) return this.empty(now);
+    if (!(await hasBusinessStores(db))) return this.empty();
     const [account, rule, [sums], open, items, payouts] = await Promise.all([
       this.account(userId),
       readRule(db),
@@ -155,26 +212,43 @@ export class CreatorsService {
         include: { payout_batches: { select: { period_start: true } } },
       }),
     ]);
-    const minPayoutMinor = Number(rule?.min_payout_minor ?? 0);
-    const pending = payouts.find(({ status }) => status === 'pending');
-    const isPayable =
-      account?.status === 'active' &&
-      sums.unpaidMinor >= Math.max(1, minPayoutMinor);
+    const terms = rule && toRewardTerms(rule);
+    const state = accountStateOf(account, rule);
+    // 前の月の振込がまだなら、古い月から案内する。停止中の人には、振込を案内しない
+    const pending =
+      state === 'suspended'
+        ? undefined
+        : payouts.filter(({ status }) => status === 'pending').at(-1);
+    const split =
+      terms && state === 'active' ? payoutSplit(sums.unpaidMinor, terms) : null;
+    const payoutOn =
+      terms &&
+      payoutDate(
+        now,
+        terms.payoutDay,
+        pending && fromDateColumn(pending.payout_batches.period_start),
+      );
     return {
-      ...this.empty(now),
+      ...this.empty(),
       isAvailable: open > 0 || account !== null || sums.rows > 0,
-      account: stateOf(account),
+      account: state,
       unpaidMinor: sums.unpaidMinor,
-      nextPayoutMinor: pending
-        ? Number(pending.net_minor)
-        : isPayable
-          ? sums.unpaidMinor
-          : 0,
-      nextPayoutOn: payoutDate(now, pending !== undefined),
-      minPayoutMinor,
+      nextPayout: pending
+        ? {
+            grossMinor: Number(pending.gross_minor),
+            feeMinor: Number(pending.fee_minor),
+            netMinor: Number(pending.net_minor),
+          }
+        : split && { grossMinor: sums.unpaidMinor, ...split },
+      // 予定日を過ぎても振り込まれていないときは、過ぎた日を «次回» と示さない
+      nextPayoutOn:
+        payoutOn !== null && payoutOn >= dateOf(now, PAYOUT_TIME_ZONE)
+          ? payoutOn
+          : null,
+      terms,
       items,
       payouts: payouts.map((row) => ({
-        periodStart: row.payout_batches.period_start.toISOString().slice(0, 10),
+        periodStart: fromDateColumn(row.payout_batches.period_start),
         grossMinor: Number(row.gross_minor),
         feeMinor: Number(row.fee_minor),
         taxMinor: Number(row.withheld_tax_minor),
@@ -184,16 +258,16 @@ export class CreatorsService {
     };
   }
 
-  private empty(now: Date): MyRewards {
+  private empty(): MyRewards {
     return {
       isAvailable: false,
       money: this.money.mode,
       account: 'none',
       currency: CURRENCY,
       unpaidMinor: 0,
-      nextPayoutMinor: 0,
-      nextPayoutOn: payoutDate(now, false),
-      minPayoutMinor: 0,
+      nextPayout: null,
+      nextPayoutOn: null,
+      terms: null,
       items: [],
       payouts: [],
     };
@@ -212,8 +286,11 @@ export class CreatorsService {
       SELECT cam.id AS "campaignId", rst.name AS "restaurantName", pst.dish_media_id AS "dishMediaId",
         COALESCE(cat.labels ->> 'ja', cat.label_en) AS "dishName", cam.ends_at AS "endsAt", sto.timezone AS "timeZone",
         cam.status = 'settled' AS "isSettled", COALESCE(led.amount, 0)::double precision AS "amountMinor",
-        EXISTS (SELECT 1 FROM ads.reward_ledger pay WHERE pay.creator_user_id = pst.creator_user_id
-          AND pay.kind = 'paid' AND pay.created_at > led.confirmed_at) AS "isPaid"
+        COALESCE(led.reversed, 0)::double precision AS "reversedMinor",
+        ${isCoveredByPayout({
+          creatorUserId: Prisma.sql`pst.creator_user_id`,
+          confirmedAt: Prisma.sql`led.confirmed_at`,
+        })} AS "isPaid"
       FROM ads.campaign_posts pst
       JOIN ads.campaigns cam ON cam.id = pst.campaign_id
       JOIN business.stores sto ON sto.id = cam.store_id
@@ -222,7 +299,9 @@ export class CreatorsService {
       JOIN dishes dsh ON dsh.id = med.dish_id
       JOIN dish_categories cat ON cat.id = dsh.category_id
       LEFT JOIN LATERAL (
-        SELECT sum(lin.amount_minor) AS amount, min(lin.created_at) AS confirmed_at FROM ads.reward_ledger lin
+        SELECT sum(lin.amount_minor) AS amount, min(lin.created_at) AS confirmed_at,
+          -sum(lin.amount_minor) FILTER (WHERE lin.kind = 'reversed') AS reversed
+        FROM ads.reward_ledger lin
         WHERE lin.campaign_id = cam.id AND lin.dish_media_id = pst.dish_media_id AND lin.kind IN ('confirmed', 'reversed')
       ) led ON true
       WHERE pst.creator_user_id = ${userId}::uuid AND NOT pst.is_opted_out
@@ -251,16 +330,4 @@ export class CreatorsService {
       }),
     );
   }
-}
-
-/** 規約が変わったら、同意し直すまで «手続き中» に見せる */
-function stateOf(
-  account: { status: string; terms_version: string | null } | null,
-): RewardAccountState {
-  if (!account) return 'none';
-  if (account.status === 'suspended') return 'suspended';
-  return account.status === 'active' &&
-    account.terms_version === REWARD_TERMS_VERSION
-    ? 'active'
-    : 'incomplete';
 }

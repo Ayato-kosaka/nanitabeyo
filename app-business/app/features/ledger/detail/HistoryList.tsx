@@ -5,7 +5,7 @@ import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatMoment } from "../../../lib/time";
 import { useIsSending, useLedger, useLedgerReads, useToday } from "../../../offline";
-import { Button, ErrorState, Notice, Section, SkeletonRows } from "../../../ui";
+import { Button, ErrorState, List, Notice, Section, SkeletonRows } from "../../../ui";
 import { isApiError } from "../../../lib/api";
 import { useLedgerActions } from "../useLedgerActions";
 import { canUndo, entriesOf, type HistoryEntry } from "./history";
@@ -71,11 +71,11 @@ export function HistoryList({
 			) : entries.length === 0 ? (
 				<p className="text-ink-3">{t("historyEmpty")}</p>
 			) : (
-				<ol data-testid="history" className="divide-y divide-line border-y border-line">
+				<List as="ol" testId="history">
 					{entries.map((entry) => (
 						<Entry key={entry.batchId} state={state} entry={entry} canWrite={can("reservation:write")} />
 					))}
-				</ol>
+				</List>
 			)}
 			{query.hasNextPage && (
 				<Button isBusy={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>

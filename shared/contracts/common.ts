@@ -5,30 +5,27 @@
  * 端末の時刻帯で解釈しない。ID は画面が決めて送る（切れていた端末の送り直しで 2 件できない）。
  */
 import { z } from "zod";
-import { addDays } from "../domain/serviceDate";
+import { isStorableText } from "../domain/storableText";
 import type { ErrorBody } from "./errors";
-import { serviceDateSchema } from "./ledger";
+import { guestEmailSchema, serviceDateSchema } from "./ledger";
 
 export const idSchema = z.string().uuid();
 /** 2100 年まで。秒で送ってきた・桁を間違えた値を止める */
 export const instantMsSchema = z.number().int().min(0).max(4_102_444_800_000);
 /** 暦に無い日（2 月 30 日）を通さない。DB まで届くと 500 になる */
-export const dateSchema = serviceDateSchema.refine((date) => {
-	try {
-		return addDays(date, 0) === date;
-	} catch {
-		return false;
-	}
-}, "invalid_date");
+export const dateSchema = serviceDateSchema;
 
-/** 前後の空白を除いた、空でない文字 */
-export const textSchema = (max: number) => z.string().trim().min(1).max(max);
+export { guestEmailSchema };
+
+/** 前後の空白を除いた、空でない文字。DB に保存できない文字は断る */
+export const textSchema = (max: number) => z.string().trim().min(1).max(max).refine(isStorableText, "not_storable");
 /** 空欄は null にそろえる。"" と null の 2 通りを DB に残さない */
 export const optionalTextSchema = (max: number) =>
 	z
 		.string()
 		.trim()
 		.max(max)
+		.refine(isStorableText, "not_storable")
 		.nullish()
 		.transform((value) => value || null);
 

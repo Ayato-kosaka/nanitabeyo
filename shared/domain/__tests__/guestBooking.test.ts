@@ -1,12 +1,16 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
+import { z } from "zod";
+import { guestEmailSchema } from "../../contracts/ledger";
 import {
 	bookingLinkPath,
 	bookingSteps,
 	clampParty,
 	coursesForParty,
 	googleCalendarUrl,
+	outlookCalendarUrl,
 	guestClock,
+	isEmail,
 	isEmailLike,
 	nearestOpenSlots,
 	openSlotsByMeal,
@@ -100,6 +104,16 @@ test("Google カレンダーの URL に、日時と場所が入る", () => {
 	assert.equal(new URL(googleCalendarUrl({ ...entry, location: null })).searchParams.has("location"), false);
 });
 
+test("Outlook の予定表の URL に、日時と場所が入り、空白を + で渡さない", () => {
+	const text = outlookCalendarUrl(entry);
+	assert.ok(!text.includes("+"));
+	const { searchParams } = new URL(text);
+	assert.equal(searchParams.get("startdt"), "2026-12-25T10:00:00.000Z");
+	assert.equal(searchParams.get("subject"), entry.title);
+	assert.equal(searchParams.get("body"), entry.details);
+	assert.equal(new URL(outlookCalendarUrl({ ...entry, location: null })).searchParams.has("location"), false);
+});
+
 test("電話は国番号を付けて保存し、欄に戻すと打ったとおりになる", () => {
 	assert.equal(toPhoneE164("JP", "０９０-0000-0000"), "+819000000000");
 	assert.equal(toPhoneE164("JP", "03 0000 1234"), "+81300001234");
@@ -123,6 +137,21 @@ test("メールは書き間違いだけを止める", () => {
 		false,
 		false,
 	]);
+});
+
+test("#2267 メールアドレスの検査は、API の契約と同じ結果になる（画面だけが受け付けると、保存に失敗する）", () => {
+	const refused = ["a..b@example.com", "a.@example.com", ".a@example.com", "ａ@example.com", "a@例え.jp", "a@-x.com"];
+	const accepted = ["a@example.com", "a.b+c@mail.example.co.jp", "o'neil@example.com", "a_b-c@example.com"];
+	for (const text of [...refused, ...accepted, "a@example", "a b@example.com", ""]) {
+		assert.equal(isEmail(text), z.string().email().safeParse(text).success, text);
+		assert.equal(isEmail(text), guestEmailSchema.safeParse(text).success, text);
+	}
+	assert.deepEqual(
+		accepted.map(isEmail),
+		accepted.map(() => true),
+	);
+	assert.deepEqual(refused.slice(0, 5).map(isEmail), [false, false, false, false, false]);
+	assert.equal(guestEmailSchema.safeParse(`${"a".repeat(250)}@example.com`).success, false);
 });
 
 test("深夜の時刻は «翌» と 24 時までの時刻に分ける", () => {

@@ -83,6 +83,13 @@ const row = (partySize: number, minutes = 120) =>
     reservation_courses: [],
   }) as unknown as reservations & { reservation_courses: [] };
 
+describe('サイトの 1 通の内容', () => {
+  it('要望が上限を超えるとき、上限の位置にある絵文字を途中で切らずに除く', () => {
+    const request = `${'あ'.repeat(1999)}🍣`;
+    expect(notice(1, { request }).wish.guestRequest).toBe('あ'.repeat(1999));
+  });
+});
+
 describe('サイトの側で変わった項目', () => {
   it('サイトの変更が台帳に入った後の店の修正は、先に始まっていたトランザクションでも残す', () => {
     const media = { isMedia: true };

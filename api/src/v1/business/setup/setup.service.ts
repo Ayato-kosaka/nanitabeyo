@@ -27,7 +27,6 @@ import {
   BusinessContextService,
   BusinessTransaction,
   conflict,
-  notFound,
   type StoreContext,
   type Tx,
 } from '../../../core/business';
@@ -40,6 +39,7 @@ import { assignSlug } from '../stores/links.service';
 import { PublishChecks } from '../stores/publish-checks';
 import { ReceptionService } from '../stores/reception.service';
 import { profileUserId } from '../stores/store-actor';
+import { lockActiveStore } from '../stores/store-lock';
 import { StorePublisher } from '../stores/store-publisher';
 import { fromDateColumn } from '../stores/store-values';
 import { readAgreements, signAgreements } from './agreements';
@@ -391,6 +391,12 @@ export class SetupService {
     const { storeId } = store;
     const seq = await this.transaction.run(
       async (tx) => {
+        // 閉店中の店舗は、次の assertReady が «足りないもの» として返す
+        const { restaurantId, isOperator } = await lockActiveStore(
+          tx,
+          storeId,
+          { allowsClosed: true },
+        );
         const changed = await this.ledger.noteStructureChange(
           tx,
           storeId,
@@ -399,13 +405,11 @@ export class SetupService {
         );
         await this.checks.assertReady(tx, storeId);
         await this.reception.writeRules(tx, storeId, { webEnabled: true });
-        await tx.restaurant_profiles.updateMany({
-          where: {
-            restaurant_id: store.restaurantId ?? undefined,
-            owner_store_id: storeId,
-          },
-          data: { is_published: true },
-        });
+        if (isOperator && restaurantId)
+          await tx.restaurant_profiles.updateMany({
+            where: { restaurant_id: restaurantId, owner_store_id: storeId },
+            data: { is_published: true },
+          });
         await tx.stores.update({
           where: { id: storeId },
           data: { setup_completed_at: new Date(), updated_at: new Date() },

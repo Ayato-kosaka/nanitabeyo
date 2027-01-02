@@ -1,5 +1,6 @@
+import { isBooked } from "@shared/domain/ledger/calendar";
 import type { LedgerState, LedgerTable, Reservation, SeatAssignment, TableBlock } from "@shared/domain/ledger/types";
-import { toInstant } from "@shared/domain/serviceDate";
+import { formatMinute, toInstant } from "@shared/domain/serviceDate";
 
 /**
  * #2197 タイムラインの位置の計算。画面（React）から切り離して、数字だけで確かめられるようにする。
@@ -8,10 +9,20 @@ export const MINUTE = 60_000;
 export const SLOT_MINUTES = 15;
 /** 15 分の幅。文字の大きさは変えずに、時間の見える長さだけを変える */
 export const ZOOMS = [24, 36, 48, 72] as const;
-export type Zoom = (typeof ZOOMS)[number];
+/**
+ * 選べる幅。いちばん小さいものは、営業時間が画面の右端までちょうど収まる幅にする（右側に空白を残さない）。
+ * 営業時間が長く、収めると札の文字が読めなくなるときは、いちばん小さい倍率のまま横へ送る。
+ */
+export function zoomsFor(space: number, axis: Pick<Axis, "startMinute" | "endMinute">): number[] {
+	const slots = (axis.endMinute - axis.startMinute) / SLOT_MINUTES;
+	// 端数を切り捨てる。1px でもはみ出すと、横に送る棒が出る
+	const least = Math.max(ZOOMS[0], Math.floor((space / slots) * 100) / 100);
+	return [least, ...ZOOMS.filter((zoom) => zoom > least * 1.1)];
+}
 export const LANE_HEIGHT = 52;
 export const CARD_HEIGHT = 44;
-export const HEAD_HEIGHT = 32;
+/** 時刻の見出し。上の段に «19:00 33名»、下の段に現在時刻を置く。同じ段に置くと、人数に重なって読めない */
+export const HEAD_HEIGHT = 40;
 export const LABEL_WIDTH = 96;
 const UNASSIGNED_ROWS = 2;
 
@@ -49,10 +60,20 @@ export function buildAxis(state: LedgerState, slotWidth: number): Axis {
 export const isOnTimeline = (row: Reservation) => row.status !== "cancelled" && row.status !== "deleted";
 
 export const minuteAt = (axis: Axis, ms: number) => (ms - axis.zeroMs) / MINUTE;
+/** 時刻の文字。着席の記録には秒とミリ秒があるので、分に切り捨てる */
+export const clockAt = (axis: Axis, ms: number) => formatMinute(Math.floor(minuteAt(axis, ms)));
 export const xOfMinute = (axis: Axis, minute: number) => ((minute - axis.startMinute) / SLOT_MINUTES) * axis.slotWidth;
 export const xOf = (axis: Axis, ms: number) => xOfMinute(axis, minuteAt(axis, ms));
 export const axisWidth = (axis: Axis) => xOfMinute(axis, axis.endMinute);
 export const msOfMinute = (axis: Axis, minute: number) => axis.zeroMs + minute * MINUTE;
+/**
+ * 開いたときに左端に置く時刻。必ず正時にする（途中から始めると、見出しの «19:00» が欠ける）。
+ * 幅の広い画面では 1 時間前から、狭い画面では現在の時刻を含む 1 時間から見せ、これからの予約の幅を残す。
+ */
+export const startMinuteFor = (axis: Axis, nowMs: number, space: number): number => {
+	const hourWidth = (60 / SLOT_MINUTES) * axis.slotWidth;
+	return Math.max(axis.startMinute, floorTo(minuteAt(axis, nowMs) - (space >= hourWidth * 4 ? 60 : 15), 60));
+};
 /** 指の位置 → 刻みに揃えた分 */
 export function minuteOfX(axis: Axis, x: number, step: number): number {
 	const minute = axis.startMinute + (x / axis.slotWidth) * SLOT_MINUTES;
@@ -87,7 +108,11 @@ const seatRange = (reservation: Reservation, seat: SeatAssignment | undefined) =
 	endMs: seat?.endMs ?? reservation.endMs,
 });
 
-export function buildLanes(state: LedgerState): { lanes: Lane[]; unassigned: UnassignedLane } {
+/** 時刻の軸を渡すと、前日から続く予約のうち、軸の始まりまでに終わるものを除く。見えない予約を読み上げない */
+export function buildLanes(state: LedgerState, axis?: Axis): { lanes: Lane[]; unassigned: UnassignedLane } {
+	const isOutside = (range: { startMs: number; endMs: number }) =>
+		axis !== undefined &&
+		(minuteAt(axis, range.endMs) <= axis.startMinute || minuteAt(axis, range.startMs) >= axis.endMinute);
 	const byTable = new Map<string, Omit<CardItem, "row">[]>();
 	const waiting: Omit<CardItem, "row">[] = [];
 	for (const reservation of Object.values(state.reservations)) {
@@ -101,6 +126,7 @@ export function buildLanes(state: LedgerState): { lanes: Lane[]; unassigned: Una
 			continue;
 		}
 		for (const seat of seats) {
+			if (isOutside(seatRange(reservation, seat))) continue;
 			const cards = byTable.get(seat.tableId) ?? [];
 			cards.push({ reservation, ...seatRange(reservation, seat), tableCount: seats.length });
 			byTable.set(seat.tableId, cards);
@@ -133,11 +159,11 @@ export function buildLanes(state: LedgerState): { lanes: Lane[]; unassigned: Una
 	};
 }
 
-/** 1 時間ごとの来店人数。仕込みと人員の配置は、組数よりも «何時に何名来るか» で決まる */
+/** 1 時間ごとの来店人数。仮予約は、確定するまで数えない（題の横の人数と合計が一致する）。仕込みと人員の配置は、組数よりも «何時に何名来るか» で決まる */
 export function coversByHour(state: LedgerState, axis: Axis): Map<number, number> {
 	const found = new Map<number, number>();
 	for (const row of Object.values(state.reservations)) {
-		if (row.serviceDate !== state.serviceDate || !isOnTimeline(row) || row.status === "no_show") continue;
+		if (row.serviceDate !== state.serviceDate || !isBooked(row.status)) continue;
 		const hour = floorTo(minuteAt(axis, row.startMs), 60);
 		found.set(hour, (found.get(hour) ?? 0) + row.partySize);
 	}

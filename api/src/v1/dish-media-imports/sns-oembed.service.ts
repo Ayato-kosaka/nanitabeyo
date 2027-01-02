@@ -34,6 +34,7 @@ import type {
   SnsProvider,
   SnsUrlContent,
 } from '../../../../shared/utils/snsUrl';
+import { cutText } from '@shared/domain/storableText';
 
 /**
  * #1641 **その投稿が «埋め込みの枠の中で再生できるか»。**
@@ -264,7 +265,7 @@ export class SnsOembedService {
     if (typeof value !== 'string') return null;
     const trimmed = value.trim();
     if (trimmed.length === 0) return null;
-    return trimmed.slice(0, MAX_FIELD_LENGTH);
+    return cutText(trimmed, MAX_FIELD_LENGTH);
   }
 
   /**
@@ -388,10 +389,16 @@ export class SnsOembedService {
     } catch (error) {
       if (!isInstagramRateLimited(error)) throw error;
 
-      this.logger.warn('InstagramEmbedRetrying', 'fetchInstagramEmbedMetadata', {
-        status:
-          error instanceof SafeFetchError ? (error.detail?.status ?? null) : null,
-      });
+      this.logger.warn(
+        'InstagramEmbedRetrying',
+        'fetchInstagramEmbedMetadata',
+        {
+          status:
+            error instanceof SafeFetchError
+              ? (error.detail?.status ?? null)
+              : null,
+        },
+      );
       await sleep(INSTAGRAM_EMBED_RETRY_DELAY_MS);
       return fetchOnce();
     }

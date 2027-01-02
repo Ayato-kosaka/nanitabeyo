@@ -7,7 +7,6 @@ import {
 	floorAt,
 	floorMessages,
 	ledgerMessages,
-	LedgerTools,
 	StatusTag,
 	statusMessages,
 	useGuestLabel,
@@ -21,7 +20,7 @@ import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatMinute } from "../../../lib/time";
 import { useLedgerDay, useNow } from "../../../offline";
-import { Button, ChipGroup, Dialog, EmptyState, LinkButton, List, ListRow } from "../../../ui";
+import { Button, ChipGroup, Dialog, EmptyState, LinkButton, List, ListRow, Slider } from "../../../ui";
 
 const HOUR = 60 * 60_000;
 
@@ -78,20 +77,11 @@ export default function FloorScreen() {
 	const bookMinute = Math.ceil(minute / state.settings.slotMinutes) * state.settings.slotMinutes;
 	return (
 		<div className="flex h-full flex-col">
-			<LedgerTools>
-				<p className="flex gap-3 pr-1 text-note whitespace-nowrap text-ink-3 max-md:hidden">
-					<span>{t("usedCount", { n: used })}</span>
-					<span className="font-semibold text-ink">
-						{t("freeCount", {
-							n: floor.filter((item) => item.now.length === 0 && item.blockedUntilMs === null).length,
-						})}
-					</span>
-				</p>
-			</LedgerTools>
 			{(areas.length > 1 || loose.length > 0) && (
-				<div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-surface px-3 py-1.5">
+				<div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-surface px-4 py-1.5">
 					{areas.length > 1 && (
 						<ChipGroup
+							look="filter"
 							label={t("areas")}
 							value={area?.id ?? null}
 							onChange={setAreaId}
@@ -134,14 +124,16 @@ export default function FloorScreen() {
 						<span className="text-note text-ink-3">{t("now")}</span>
 					) : (
 						isToday && (
-							<Button variant="quiet" className="px-2 underline underline-offset-4" onClick={() => setPicked(null)}>
+							<Button
+								variant="quiet"
+								className="px-2 text-link! hover-fine:underline hover-fine:underline-offset-4"
+								onClick={() => setPicked(null)}>
 								{t("backToNow")}
 							</Button>
 						)
 					)}
 				</div>
-				<input
-					type="range"
+				<Slider
 					aria-label={t("at")}
 					aria-valuetext={formatMinute(minute)}
 					min={range.from}
@@ -149,8 +141,17 @@ export default function FloorScreen() {
 					step={state.settings.slotMinutes}
 					value={Math.min(range.to, Math.max(range.from, minute))}
 					onChange={(event) => setPicked({ date, minute: Number(event.target.value) })}
-					className="h-tap min-w-0 flex-1 accent-cta"
+					className="flex-1"
 				/>
+				{/* 件数は表示時刻の時点のもの。桁が変わっても、つまみの位置がずれない幅を取る */}
+				<p className="flex w-44 shrink-0 justify-end gap-3 text-note whitespace-nowrap text-ink-3 tabular-nums max-md:hidden">
+					<span>{t("usedCount", { n: used })}</span>
+					<span className="font-semibold text-ink">
+						{t("freeCount", {
+							n: floor.filter((item) => item.now.length === 0 && item.blockedUntilMs === null).length,
+						})}
+					</span>
+				</p>
 			</div>
 			<Dialog
 				isOpen={openedTable !== undefined}

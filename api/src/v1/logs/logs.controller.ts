@@ -33,12 +33,16 @@ import {
 import { AuthAnonGuard } from '../../core/auth/auth.guard';
 import { CurrentUser } from '../../core/auth/current-user.decorator';
 import { RequestUser } from '../../core/auth/auth.types';
+import { AcceptsUnstorableText } from '../../core/interceptors/storable-text.interceptor';
 
 // ドメイン Service
 import { LogsService } from './logs.service';
 
 @ApiTags('Logs')
 @Controller('v1/logs')
+@AcceptsUnstorableText(
+  '切れた絵文字を含む 1 件のために、まとめて送られた動作の記録を失わない',
+)
 export class LogsController {
   constructor(private readonly logsService: LogsService) {}
 

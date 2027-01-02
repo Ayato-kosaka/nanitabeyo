@@ -9,11 +9,11 @@ import { MoneyNotice, useAdsText } from "../parts";
 import { adsOpsMessages } from "./messages";
 import { opsAdsKey, useOpsAdsSend } from "./useOpsAds";
 
-/** 月ごとの振込。精算を確定した担当者とは別の管理者が承認する */
+/** 月ごとの振込。精算を確定した担当者とは別の管理者が承認し、振込予定日に振り込む */
 export function Payouts() {
 	const t = useT(adsOpsMessages);
 	const locale = useLocale();
-	const { money } = useAdsText();
+	const { money, date } = useAdsText();
 	const { send, isBusy, error: sendError } = useOpsAdsSend({ OTHER_OPERATOR_REQUIRED: t("payoutOther") });
 	const [asking, setAsking] = useState<PayoutBatch | null>(null);
 	const { data, error, refetch } = useQuery({
@@ -24,15 +24,36 @@ export function Payouts() {
 	if (!data) return error ? <ErrorState error={error} onRetry={() => void refetch()} /> : <SkeletonRows />;
 	const month = ({ periodStart }: PayoutBatch) =>
 		new Intl.DateTimeFormat(locale, { timeZone: "UTC", year: "numeric", month: "long" }).format(new Date(periodStart));
+	/** 月・金額・日付は、列の幅が狭くても途中で折り返さない */
+	const whole = (text: string) => <span className="whitespace-nowrap">{text}</span>;
 	const columns: Column<PayoutBatch>[] = [
-		{ key: "month", header: t("month"), isTitle: true, cell: month },
-		{ key: "creators", header: t("creators"), align: "right", cell: ({ creators }) => t("people", { n: creators }) },
+		{ key: "month", header: t("month"), isTitle: true, cell: (batch) => whole(month(batch)) },
 		{
-			key: "total",
-			header: t("total"),
+			key: "creators",
+			header: t("creators"),
 			align: "right",
-			cell: ({ netMinor, currency }) => money(netMinor, currency),
+			width: "4.5rem",
+			cell: ({ creators }) => whole(t("people", { n: creators })),
 		},
+		{
+			key: "gross",
+			header: t("payoutGross"),
+			align: "right",
+			cell: ({ grossMinor, currency }) => whole(money(grossMinor, currency)),
+		},
+		{
+			key: "fee",
+			header: t("payoutFee"),
+			align: "right",
+			cell: ({ feeMinor, currency }) => whole(money(feeMinor, currency)),
+		},
+		{
+			key: "net",
+			header: t("payoutNet"),
+			align: "right",
+			cell: ({ netMinor, currency }) => whole(money(netMinor, currency)),
+		},
+		{ key: "payoutOn", header: t("payoutOn"), cell: ({ payoutOn }) => whole(date(payoutOn)) },
 		{
 			key: "state",
 			header: t("payoutState"),
@@ -72,8 +93,11 @@ export function Payouts() {
 						<div className="flex flex-col gap-2">
 							<p>
 								{t("payoutBody", {
+									date: date(asking.payoutOn),
 									people: t("people", { n: asking.creators }),
 									amount: money(asking.netMinor, asking.currency),
+									gross: money(asking.grossMinor, asking.currency),
+									fee: money(asking.feeMinor, asking.currency),
 								})}
 							</p>
 							{data.money === "fake" && <p className="font-semibold">{t("payoutDemo")}</p>}

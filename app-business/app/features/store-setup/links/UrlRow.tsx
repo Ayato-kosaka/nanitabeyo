@@ -4,8 +4,8 @@ import { Button } from "../../../ui";
 import { useCopy } from "../copy";
 import { commonMessages } from "../messages";
 
-/** 予約ページ・店ページの URL。写す・開くの 2 つだけ */
-export function UrlRow({ url, openLabel }: { url: string; openLabel: string }) {
+/** 予約ページ・店ページの URL。写す・開くの 2 つだけ。人が開くページでない URL は、開くを出さない */
+export function UrlRow({ url, openLabel }: { url: string; openLabel?: string }) {
 	const t = useT(commonMessages);
 	const copy = useCopy();
 	return (
@@ -14,14 +14,16 @@ export function UrlRow({ url, openLabel }: { url: string; openLabel: string }) {
 				{url}
 			</code>
 			<Button onClick={() => void copy(url)}>{t("copy")}</Button>
-			<a
-				href={url}
-				target="_blank"
-				rel="noreferrer"
-				className="inline-flex min-h-tap items-center gap-1.5 px-2 text-body font-semibold underline underline-offset-4">
-				{openLabel}
-				<ExternalLink aria-hidden className="size-4" />
-			</a>
+			{openLabel && (
+				<a
+					href={url}
+					target="_blank"
+					rel="noreferrer"
+					className="inline-flex min-h-tap items-center gap-1.5 px-2 text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
+					{openLabel}
+					<ExternalLink aria-hidden className="size-4" />
+				</a>
+			)}
 		</div>
 	);
 }

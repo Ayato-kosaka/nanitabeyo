@@ -69,7 +69,12 @@ const total = (partySize: number, childCount: number | null = null): PartyWords 
 	childCount,
 });
 
-export type HearPartyOptions = { isAsked?: boolean; isChildrenAsked?: boolean };
+export type HearPartyOptions = {
+	isAsked?: boolean;
+	isChildrenAsked?: boolean;
+	/** 文字で書かれた数字。音声認識の取り違え（«四、五人» → «45人»）を疑わない */
+	isWritten?: boolean;
+};
 
 export function hearParty(text: SpeechText, options: HearPartyOptions = {}): Heard<PartyWords, PartyWhy> {
 	const { plain } = text;
@@ -214,7 +219,7 @@ export function hearParty(text: SpeechText, options: HearPartyOptions = {}): Hea
 	if (childCount === null) {
 		// «四、五人» が «45人» と届くことがある
 		const [tens, ones] = [Math.floor(said / 10), said % 10];
-		if (said >= 12 && said <= 89 && ones === tens + 1)
+		if (!options.isWritten && said >= 12 && said <= 89 && ones === tens + 1)
 			return ambiguous([total(tens), total(ones), total(said)], "range");
 		return value(total(said), corrected);
 	}

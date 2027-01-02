@@ -19,6 +19,7 @@ import {
   type VoiceEvent,
   type VoiceSession,
 } from '@shared/domain/voice';
+import { cutText } from '@shared/domain/storableText';
 import { Prisma } from '../../../../../shared/prisma/client';
 import {
   type ActorContext,
@@ -491,7 +492,7 @@ export class VoiceCallsService {
     const { callId, lockNo } = claim;
     const endedAt = session.isEnded ? new Date() : null;
     const reservationId = session.written.at(-1)?.reservationId ?? null;
-    const summary = summarize(session, profile.store).slice(0, 500) || null;
+    const summary = cutText(summarize(session, profile.store), 500) || null;
     const purgeAfter = new Date(
       Date.now() + profile.settings.transcriptDays * DAY_MS,
     );

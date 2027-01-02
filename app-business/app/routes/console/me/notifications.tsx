@@ -8,7 +8,6 @@ import { LineDown } from "../../../features/org/LineDown";
 import { useWhen } from "../../../features/org/when";
 import { apiFetch } from "../../../lib/api";
 import { useT } from "../../../lib/i18n";
-import { AccountFrame } from "../../../shell/AccountFrame";
 import {
 	Badge,
 	Button,
@@ -53,70 +52,62 @@ export default function MyNotificationsScreen() {
 		void navigate(item.path);
 	};
 	return (
-		<AccountFrame>
-			<Page
-				title={t("title")}
-				lead={t("lead")}
-				width="form"
-				actions={
-					unreadCount > 0 && (
-						<Button isBusy={isBusy} onClick={() => void readAll()}>
-							{t("readAll")}
-						</Button>
-					)
-				}>
-				<LineDown />
-				<div className="flex flex-col gap-5">
-					<ChipGroup
-						label={t("title")}
-						value={filter}
-						onChange={setFilter}
-						options={[
-							{ value: "all", label: t("filterAll") },
-							{ value: "unread", label: t("filterUnread") },
-						]}
-					/>
-					{alerts.isPending ? (
-						<SkeletonRows />
-					) : !alerts.data ? (
-						<ErrorState error={alerts.error} onRetry={() => void alerts.refetch()} />
-					) : items.length === 0 ? (
-						<EmptyState
-							title={t(filter === "unread" ? "noneUnread" : "none")}
-							body={filter === "all" && t("noneBody")}
-						/>
-					) : (
-						<List label={t("title")}>
-							{items.map((item) => (
-								<ListRow
-									key={item.id}
-									onClick={() => open(item)}
-									title={
-										<span className="flex flex-wrap items-center gap-2">
-											<span className={item.isRead ? "font-normal" : undefined}>{item.title}</span>
-											{!item.isRead && <Badge tone="warn">{t("unread")}</Badge>}
-										</span>
-									}
-									description={
-										<span className="flex flex-col">
-											{item.body && <span className="text-ink-2">{item.body}</span>}
-											<span>{[when.dateTime(item.createdAt), item.storeName ?? item.organizationName].join("・")}</span>
-										</span>
-									}
-								/>
-							))}
-						</List>
-					)}
-					{alerts.hasNextPage && (
-						<Button
-							className="self-start"
-							isBusy={alerts.isFetchingNextPage}
-							onClick={() => void alerts.fetchNextPage()}>
-							{t("more")}
-						</Button>
-					)}
-				</div>
-			</Page>
-		</AccountFrame>
+		<Page
+			title={t("title")}
+			lead={t("lead")}
+			width="form"
+			actions={
+				unreadCount > 0 && (
+					<Button isBusy={isBusy} onClick={() => void readAll()}>
+						{t("readAll")}
+					</Button>
+				)
+			}>
+			<LineDown />
+			<div className="flex flex-col gap-5">
+				<ChipGroup
+					label={t("title")}
+					value={filter}
+					onChange={setFilter}
+					options={[
+						{ value: "all", label: t("filterAll") },
+						{ value: "unread", label: t("filterUnread") },
+					]}
+				/>
+				{alerts.isPending ? (
+					<SkeletonRows />
+				) : !alerts.data ? (
+					<ErrorState error={alerts.error} onRetry={() => void alerts.refetch()} />
+				) : items.length === 0 ? (
+					<EmptyState title={t(filter === "unread" ? "noneUnread" : "none")} body={filter === "all" && t("noneBody")} />
+				) : (
+					<List label={t("title")}>
+						{items.map((item) => (
+							<ListRow
+								key={item.id}
+								onClick={() => open(item)}
+								title={
+									<span className="flex flex-wrap items-center gap-2">
+										<span className={item.isRead ? "font-normal" : undefined}>{item.title}</span>
+										{!item.isRead && <Badge tone="warn">{t("unread")}</Badge>}
+									</span>
+								}
+								description={
+									<span className="flex flex-col">
+										{item.body && <span className="whitespace-pre-line text-ink-2">{item.body}</span>}
+										<span>{[when.dateTime(item.createdAt), item.storeName ?? item.organizationName].join("・")}</span>
+									</span>
+								}
+							/>
+						))}
+					</List>
+				)}
+				{alerts.hasNextPage && (
+					<Button className="self-start" isBusy={alerts.isFetchingNextPage} onClick={() => void alerts.fetchNextPage()}>
+						{t("more")}
+					</Button>
+				)}
+			</div>
+		</Page>
 	);
 }

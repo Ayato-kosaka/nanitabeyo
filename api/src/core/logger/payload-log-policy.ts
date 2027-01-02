@@ -1,3 +1,4 @@
+import { isLinkCode } from '@shared/domain/guestLink';
 import { maskSensitiveFields } from '../interceptors/response-wrap.utils';
 
 /**
@@ -8,9 +9,14 @@ import { maskSensitiveFields } from '../interceptors/response-wrap.utils';
  */
 const PRIVATE_PATHS = [
   /^\/v1\/(admin|business|partner|booking|webhooks)(\/|$)/,
-  /^\/v1\/restaurants\/[^/]+\/booking(\/|$)/,
+  /^\/v1\/restaurants\/[^/]+\/(booking|post-campaign)(\/|$)/,
+  // #2377 コメント・返信の本文と、通報・報告の自由記述。第三者の個人情報が書かれる場合がある
+  /^\/v1\/dish-reviews\/[^/]+\/comments(\/|$)/,
+  /^\/v1\/restaurants\/[^/]+\/replies(\/|$)/,
+  /^\/v1\/(content-reports|restaurant-reports)(\/|$)/,
+  /^\/v1\/(post-campaigns|users\/me\/reward(s|-account))(\/|$)/,
   /^\/internal\/(booking|payments|voice|channels)(\/|$)/,
-  /^\/mcp(\/|$)/,
+  /^\/(mcp|oauth)(\/|$)/,
 ];
 
 export const NOT_LOGGED = '[not logged]';
@@ -18,9 +24,24 @@ export const NOT_LOGGED = '[not logged]';
 const pathOf = (url: string | undefined) => (url ?? '').split(/[?#]/)[0];
 
 export function isPrivatePath(url: string | undefined): boolean {
-  const path = pathOf(url);
+  // Express の経路の照合は、大文字と小文字を区別しない。区別すると、処理は同じなのに、本文がログに残る
+  const path = pathOf(url).toLowerCase();
   return PRIVATE_PATHS.some((pattern) => pattern.test(path));
 }
+
+/** 店向けのスキーマに触る SQL（ORM は "booking"."guests"、生 SQL は booking.guests と書く） */
+const BUSINESS_SQL = /\b"?(business|booking|payments|ads|voice)"?\./i;
+/** #2377 コメント・通報・報告と、掲載の停止（理由と、運営の担当者の ID）の表。PRIVATE_PATHS と同じ理由で、本文を出さない */
+const FREE_TEXT_SQL =
+  /\b(dish_review_comments|content_reports|restaurant_reports|restaurant_media_stops)\b/i;
+
+/**
+ * 本番以外で記録する、SQL の引数。店向けの表への問い合わせでは、引数に客の氏名・電話・PIN のハッシュが載る
+ */
+export const queryParamsForLog = (query: string, params: string): string =>
+  BUSINESS_SQL.test(query) || FREE_TEXT_SQL.test(query)
+    ? NOT_LOGGED
+    : params.substring(0, 200);
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** 予約の確認ページのように、パスの中の文字列そのものが合言葉になっている口がある */
@@ -28,7 +49,9 @@ const hideSecretSegments = (path: string) =>
   path
     .split('/')
     .map((segment) =>
-      segment.length > 24 && !UUID.test(segment) ? ':secret' : segment,
+      isLinkCode(segment) || (segment.length > 24 && !UUID.test(segment))
+        ? ':secret'
+        : segment,
     )
     .join('/');
 

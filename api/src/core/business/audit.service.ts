@@ -114,7 +114,12 @@ const actorColumns = (actor: ActorContext) => {
     actor_id: actorId,
     actor_name: actorName,
     device_id: 'deviceId' in actor ? actor.deviceId : null,
-    client_ref: actor.kind === 'api_key' ? actor.apiKeyId : null,
+    client_ref:
+      actor.kind === 'api_key'
+        ? actor.apiKeyId
+        : actor.kind === 'store_ai'
+          ? actor.connectionId
+          : null,
     on_behalf_of: actor.kind === 'store_ai' ? actor.memberId : null,
   };
 };

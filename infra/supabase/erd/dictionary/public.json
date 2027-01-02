@@ -205,7 +205,12 @@
 			"media_processing_status": { "name": "加工の状態", "note": "待機・処理中・完了・失敗" },
 			"thumbnail_processing_status": { "name": "縮小画像の加工状態", "note": "待機・処理中・完了・失敗" },
 			"render_type": { "name": "表示方式", "note": "自社保存・SNS の公式埋め込み" },
-			"deleted_at": { "name": "削除日時", "note": "空は未削除。行を残す論理削除" }
+			"deleted_at": { "name": "削除日時", "note": "空は未削除。行を残す論理削除" },
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "店舗が登録した写真・動画の場合に設定" },
+			"added_by_store_id": {
+				"name": "投稿を追加した店舗 ID",
+				"note": "店舗が追加した SNS の投稿の場合に設定。その店舗のページの公開中だけ表示"
+			}
 		}
 	},
 	"dish_media_analysis_results": {
@@ -548,22 +553,6 @@
 			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
 		}
 	},
-	"restaurant_featured_media": {
-		"name": "店舗の掲載投稿",
-		"description": "店舗が自店のページに掲載する投稿 1 件",
-		"reason": "掲載する投稿と順序を店舗が選べるようにするため",
-		"personalData": false,
-		"columns": {
-			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
-			"dish_media_id": { "name": "料理メディア ID" },
-			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
-			"social_account_id": { "name": "公式 SNS ID", "note": "店舗の公式投稿の場合に設定。それ以外は空" },
-			"pinned_order": { "name": "固定表示の順", "note": "0〜9。空は固定しない" },
-			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
-			"added_by": { "name": "追加者 ID", "note": "利用者または従業員の ID" },
-			"created_at": { "name": "作成日時" }
-		}
-	},
 	"restaurant_hours_exceptions": {
 		"name": "特別営業日",
 		"description": "特定日の休業または営業時間の変更 1 件",
@@ -619,12 +608,13 @@
 	},
 	"restaurant_menu_item_media": {
 		"name": "品目の写真・動画",
-		"description": "メニューの品目と写真・動画の対応 1 件",
+		"description": "写真・動画・投稿に写っている品目の対応 1 件。品目と写真の料理が一致する行だけを表示に使う",
 		"reason": "同じ写真・動画を複製せず、品目に複数対応させるため",
 		"personalData": false,
 		"columns": {
 			"menu_item_id": { "name": "メニュー品目 ID" },
 			"dish_media_id": { "name": "料理メディア ID" },
+			"kind": { "name": "対応の種類", "note": "店舗の写真・店舗の動画・店舗が選んだ投稿・投稿者が選んだ品目" },
 			"sort_order": { "name": "表示順", "note": "0 が先頭" },
 			"linked_by": { "name": "対応付けた人の ID", "note": "利用者または従業員の ID" },
 			"created_at": { "name": "作成日時" }
@@ -641,6 +631,7 @@
 			"kind": { "name": "オプション区分", "note": "サイズ（1 つ選択）・追加（複数選択可）" },
 			"name": { "name": "オプション名" },
 			"price_delta_amount": { "name": "差額", "note": "品目の価格との差。減額は負の値" },
+			"serving_slot": { "name": "適用する時間帯", "note": "ランチ・ディナー。空は両方" },
 			"translations": { "name": "翻訳", "note": "言語ごとの文。日本語は各列が正" },
 			"sort_order": { "name": "表示順", "note": "小さい順に表示" },
 			"created_at": { "name": "作成日時" }
@@ -648,13 +639,13 @@
 	},
 	"restaurant_menu_items": {
 		"name": "メニュー品目",
-		"description": "メニューに載せる料理・飲み物 1 品",
-		"reason": "価格・アレルゲン・品切れを品目ごとに管理するため",
+		"description": "店舗が登録した料理・飲み物 1 品。登録と一般向けの表示の単位",
+		"reason": "公開・掲載期間・価格・アレルゲン・品切れを品目ごとに管理するため",
 		"personalData": false,
 		"columns": {
 			"id": { "name": "メニュー品目 ID" },
 			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
-			"menu_id": { "name": "メニュー ID" },
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
 			"section_id": { "name": "メニュー分類 ID", "note": "空は分類なし" },
 			"name": { "name": "品目名" },
 			"description": { "name": "説明" },
@@ -662,23 +653,30 @@
 			"takeout_price_amount": { "name": "持ち帰り価格", "note": "扱わない場合は空" },
 			"delivery_price_amount": { "name": "配達価格", "note": "扱わない場合は空" },
 			"price_currency": { "name": "通貨コード", "note": "既定は JPY" },
-			"price_includes_tax": { "name": "税込価格", "note": "3 種の価格に共通。偽は税抜" },
+			"price_includes_tax": { "name": "税込価格", "note": "すべての価格に共通。偽は税抜" },
 			"is_alcohol": { "name": "酒類", "note": "税率の判定に使用" },
 			"price_note": { "name": "価格の補足", "note": "時価・応相談など" },
-			"image_path": { "name": "画像の保存先", "note": "写真の正は「品目の写真・動画」" },
 			"allergen_status": { "name": "アレルゲン確認状況", "note": "未確認・使用なし・使用あり" },
 			"allergens": { "name": "アレルゲン", "note": "使用しているもの" },
 			"may_contain": { "name": "混入可能性", "note": "使用しないが同じ厨房で扱うもの" },
 			"allergen_checked_at": { "name": "アレルゲン確認日時", "note": "未確認の場合は空" },
 			"labels": { "name": "ラベル", "note": "おすすめ・人気・新商品・限定・辛口など" },
 			"is_signature": { "name": "看板メニュー" },
-			"is_available": { "name": "提供可能", "note": "偽は、店舗が戻すまで品切れ" },
-			"sold_out_on": { "name": "当日品切れの日", "note": "その営業日のみ品切れ。翌日に自動で解除" },
-			"is_hidden": { "name": "非表示", "note": "真は一般向けに表示しない" },
-			"serve_from_minute": { "name": "提供開始時刻", "note": "0 時からの分数。空は営業中ずっと" },
+			"is_published": { "name": "公開", "note": "料理が未設定、または掲載期間外の場合は表示しない" },
+			"listed_from": { "name": "掲載開始日", "note": "空は開始の指定なし" },
+			"listed_until": { "name": "掲載終了日", "note": "空は終了の指定なし" },
+			"serving_slots": { "name": "提供の時間帯", "note": "ランチ・ディナー。空は終日" },
+			"serve_from_minute": { "name": "提供開始時刻", "note": "0 時からの分数。時刻で指定する場合だけ設定" },
 			"serve_until_minute": { "name": "提供終了時刻", "note": "0 時からの分数。翌日は 1440 を超える" },
 			"translations": { "name": "翻訳", "note": "言語ごとの文。日本語は各列が正" },
-			"dish_category_id": { "name": "料理カテゴリー ID", "note": "公開には設定が必要" },
+			"is_available": { "name": "提供可能", "note": "偽は、店舗が戻すまで品切れ" },
+			"dish_id": {
+				"name": "料理 ID",
+				"note": "店舗と料理カテゴリーの組み合わせ。複数の品目で共有できる。公開には設定が必要"
+			},
+			"lunch_price_amount": { "name": "昼の店内価格", "note": "空は店内価格と同じ" },
+			"lunch_sold_out_on": { "name": "昼の品切れの日", "note": "その営業日の昼のみ品切れ。翌日に自動で解除" },
+			"dinner_sold_out_on": { "name": "夜の品切れの日", "note": "その営業日の夜のみ品切れ。翌日に自動で解除" },
 			"sort_order": { "name": "表示順", "note": "小さい順に表示" },
 			"deleted_at": { "name": "削除日時", "note": "空は未削除。行を残す論理削除" },
 			"created_at": { "name": "作成日時" },
@@ -688,40 +686,18 @@
 	},
 	"restaurant_menu_sections": {
 		"name": "メニュー分類",
-		"description": "メニュー内の見出し（前菜・主菜など）1 件",
+		"description": "料理の一覧を区切る見出し（前菜・主菜など）1 件",
 		"reason": "品目を見出しごとにまとめて表示するため",
 		"personalData": false,
 		"columns": {
 			"id": { "name": "メニュー分類 ID" },
-			"menu_id": { "name": "メニュー ID" },
-			"name": { "name": "分類名" },
-			"translations": { "name": "翻訳", "note": "言語ごとの文。日本語は各列が正" },
-			"sort_order": { "name": "表示順", "note": "小さい順に表示" },
-			"created_at": { "name": "作成日時" }
-		}
-	},
-	"restaurant_menus": {
-		"name": "メニュー",
-		"description": "店舗が登録したメニュー 1 冊（ランチ・ディナーなど）",
-		"reason": "店舗が自らメニューを登録し、公開を管理するため",
-		"personalData": false,
-		"columns": {
-			"id": { "name": "メニュー ID" },
 			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
 			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
-			"name": { "name": "メニュー名" },
-			"kind": { "name": "メニュー区分", "note": "通常・ランチ・ディナー・飲み物・コースなど" },
-			"description": { "name": "説明" },
-			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
-			"publish_at": { "name": "公開予定日時", "note": "到来すると自動で公開" },
-			"valid_from": { "name": "提供開始日", "note": "空は開始の指定なし" },
-			"valid_until": { "name": "提供終了日", "note": "空は終了の指定なし" },
+			"name": { "name": "分類名", "note": "店舗の中で重複しない" },
 			"translations": { "name": "翻訳", "note": "言語ごとの文。日本語は各列が正" },
 			"sort_order": { "name": "表示順", "note": "小さい順に表示" },
-			"deleted_at": { "name": "削除日時", "note": "空は未削除。一定期間は復元可能" },
 			"created_at": { "name": "作成日時" },
-			"updated_at": { "name": "更新日時" },
-			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+			"updated_at": { "name": "更新日時" }
 		}
 	},
 	"restaurant_news": {
@@ -792,6 +768,7 @@
 			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
 			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
 			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
+			"paused_slots": { "name": "停止中の時間帯", "note": "昼または夜のメニュー全体の停止。品目の設定は変えない" },
 			"headline": { "name": "見出し" },
 			"description": { "name": "紹介文" },
 			"access_note": { "name": "アクセスの補足", "note": "道順など" },
@@ -811,25 +788,6 @@
 			"last_order_food_minutes": { "name": "料理の最終注文", "note": "閉店の何分前か" },
 			"last_order_drink_minutes": { "name": "飲み物の最終注文", "note": "閉店の何分前か" },
 			"updated_by": { "name": "更新者 ID", "note": "利用者または従業員の ID" },
-			"created_at": { "name": "作成日時" },
-			"updated_at": { "name": "更新日時" },
-			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
-		}
-	},
-	"restaurant_replies": {
-		"name": "店舗からの返信",
-		"description": "投稿またはレビューに対する店舗の返信 1 件",
-		"reason": "投稿・レビューに店舗として返答できるようにするため",
-		"personalData": true,
-		"columns": {
-			"id": { "name": "返信 ID" },
-			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
-			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
-			"dish_media_id": { "name": "料理メディア ID", "note": "投稿への返信の場合に設定" },
-			"dish_review_id": { "name": "料理レビュー ID", "note": "レビューへの返信の場合に設定" },
-			"body": { "name": "本文" },
-			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
-			"written_by": { "name": "作成者 ID", "note": "利用者または従業員の ID。一般には非表示" },
 			"created_at": { "name": "作成日時" },
 			"updated_at": { "name": "更新日時" },
 			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
@@ -866,26 +824,6 @@
 			},
 			"store_answered_by": { "name": "回答者 ID", "note": "利用者または従業員の ID" },
 			"store_answered_at": { "name": "回答日時" }
-		}
-	},
-	"restaurant_social_accounts": {
-		"name": "店舗の公式 SNS",
-		"description": "店舗が登録した SNS アカウント 1 件",
-		"reason": "店舗本人のアカウントかを確認し、公式と表示するため",
-		"personalData": false,
-		"columns": {
-			"id": { "name": "公式 SNS ID" },
-			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
-			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
-			"platform": { "name": "SNS の種類", "note": "Instagram・TikTok・LINE など" },
-			"handle": { "name": "アカウント名" },
-			"url": { "name": "URL" },
-			"external_account_id": { "name": "SNS 側の ID", "note": "アカウント名の変更後も照合に使用" },
-			"verified_at": { "name": "確認日時", "note": "空は未確認。公式の表示をしない" },
-			"verified_by": { "name": "確認方法", "note": "ログイン・確認用コード・運営による確認" },
-			"created_by": { "name": "登録者 ID", "note": "利用者または従業員の ID" },
-			"created_at": { "name": "作成日時" },
-			"updated_at": { "name": "更新日時" }
 		}
 	},
 	"restaurants": {

@@ -41,7 +41,7 @@ describe("見本の台帳", () => {
 	it.each([
 		["book", "delay"],
 		["delay", "book"],
-	] as const)("%s → %s の順でも動き、元に戻すと最初の席割りになる", (first, second) => {
+	] as const)("%s → %s の順でも動き、元に戻すと最初の配席になる", (first, second) => {
 		const one = apply(start, first, 1);
 		const two = apply(one.state, second, 2);
 		expect(movesBetween(two.before, two.state)).toHaveLength(1);

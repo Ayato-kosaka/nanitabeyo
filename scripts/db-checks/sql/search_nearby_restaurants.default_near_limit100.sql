@@ -13,8 +13,8 @@ WITH
         JOIN LATERAL (
           SELECT COUNT(*)::int AS post_count
           FROM dishes d
-          -- #1513 削除済みの投稿は数えない
-          JOIN dish_media dm ON dm.dish_id = d.id AND dm.deleted_at IS NULL
+          -- #1513 削除済みの投稿は数えない。#2247 店舗が登録した写真も数えない
+          JOIN dish_media dm ON dm.dish_id = d.id AND dm.deleted_at IS NULL AND dm.owner_store_id IS NULL
           WHERE d.restaurant_id = i.id
         ) pc ON pc.post_count > 0
         -- 最終 ORDER BY と同じ順序で «どの limit 件を残すか» を決める

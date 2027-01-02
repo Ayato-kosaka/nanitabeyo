@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import type { AuditExport, AuditLogEntry } from '@shared/contracts/audit';
 import type { Page } from '@shared/contracts/common';
 import type {
@@ -16,6 +17,12 @@ import type {
   StoreGroupSummary,
   StoreToday,
 } from '@shared/contracts/identity';
+import {
+  MessageRefused,
+  MessageSender,
+  type PracticeSender,
+  SendFailed,
+} from '../../src/v1/business/messaging/message-sender';
 import { startTestApi, type Caller, type TestApi } from './support/api';
 import { createTestUser, type TestUser } from './support/auth';
 import {
@@ -30,6 +37,7 @@ beforeAll(async () => {
   api = await startTestApi();
 });
 afterAll(() => api?.close());
+afterEach(() => jest.restoreAllMocks());
 
 const org = (store: TestStore, rest: string) =>
   `/v1/business/organizations/${store.organizationId}${rest}`;
@@ -77,7 +85,10 @@ describe('招待', () => {
       email: guest.email.toUpperCase(),
       roles: [{ role: 'staff', storeId: store.storeId, groupId: null }],
     });
+    // 送信の設定が無い環境では送信せず、リンクを残す記録も作らない
     expect(sent).toMatchObject({ status: 201, data: { delivery: 'practice' } });
+    const box = api.get<PracticeSender>(MessageSender);
+    expect(box.read(store.organizationId)).toEqual([]);
     const row = await api.db.invitations.findUniqueOrThrow({
       where: { id: sent.data.id },
     });
@@ -114,6 +125,55 @@ describe('招待', () => {
       'invitation.created',
       'invitation.accepted',
     ]);
+  });
+
+  it('#2267 招待メールを送信する。再発行でも、新しいリンクを送信する', async () => {
+    const store = await ready();
+    const sender = api.get(MessageSender);
+    jest.spyOn(sender, 'isPracticeTo').mockReturnValue(false);
+    const send = jest
+      .spyOn(sender, 'send')
+      .mockResolvedValue({ providerId: 'sent' });
+    const made = await invite(store, { email: 'new@example.com' });
+    expect(made.data.delivery).toBe('sent');
+    const again = await store.owner.call<InvitationSent>(
+      'post',
+      org(store, `/invitations/${made.data.id}/resend`),
+    );
+    expect(again.data.delivery).toBe('sent');
+    const mails = send.mock.calls.map(([mail]) => mail);
+    expect(mails).toHaveLength(2);
+    expect(mails[0]).toMatchObject({
+      channel: 'email',
+      to: 'new@example.com',
+      subject: '「テスト」のメンバーに招待されました',
+    });
+    expect(mails[0].body).toContain('ownerの人さん');
+    expect(mails[0].body).toContain(`/invite/${made.data.token}`);
+    expect(mails[1].body).toContain(`/invite/${again.data.token}`);
+    // 送信サービスは同じ番号の 2 回目を送信しないため、再発行では番号を変える
+    expect(mails[1].id).not.toBe(mails[0].id);
+  });
+
+  it('#2267 招待メールを送信できなくても招待は成立し、送信できなかったことを返す', async () => {
+    const store = await ready();
+    const sender = api.get(MessageSender);
+    jest.spyOn(sender, 'isPracticeTo').mockReturnValue(false);
+    const log = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    for (const error of [
+      new MessageRefused('address_unknown'),
+      new SendFailed('timeout'),
+    ]) {
+      jest.spyOn(sender, 'send').mockRejectedValueOnce(error);
+      const sent = await invite(store);
+      expect(sent).toMatchObject({ status: 201, data: { delivery: 'failed' } });
+      const preview = await api.caller()(
+        'get',
+        `/v1/business/invitations/${sent.data.token}`,
+      );
+      expect(preview.status).toBe(200);
+      expect(JSON.stringify(log.mock.calls)).not.toContain(sent.data.token);
+    }
   });
 
   it('使えない理由を分けて返す: 無い・取り消し・期限切れ', async () => {
@@ -729,11 +789,120 @@ describe('安全・端末・名簿', () => {
         groupCount: 1,
         coverCount: 3,
         upcomingCount: 1,
-        unassignedCount: 1,
+        // 受付管理の項目が無くても、未配席の予約は要対応として数える
+        openInboxCount: 1,
         webReception: 'paused',
       }),
     ]);
     expect(await read(login().call)).toEqual([]);
+  });
+
+  it('要対応の件数は、店舗の画面と同じ条件で数える', async () => {
+    const store = await createTestStore(api);
+    const read = async () => {
+      const { data } = await store.owner.call<StoreToday[]>(
+        'get',
+        '/v1/business/me/stores-today',
+      );
+      return data[0];
+    };
+    const { serviceDate } = await read();
+    const book = async (
+      status: 'confirmed' | 'seated' | 'left',
+      fromNowMs: number,
+      tableId: string,
+    ) => {
+      const [id, start] = [randomUUID(), new Date(Date.now() + fromNowMs)];
+      const end = new Date(start.getTime() + 3600_000);
+      await api.db.reservations.create({
+        data: {
+          id,
+          store_id: store.storeId,
+          code: id.slice(0, 8),
+          source: 'phone',
+          status,
+          service_date: new Date(`${serviceDate}T00:00:00Z`),
+          start_at: start,
+          end_at: end,
+          is_unassigned: false,
+          party_size: 2,
+        },
+      });
+      await api.db.reservation_tables.create({
+        data: {
+          reservation_id: id,
+          store_id: store.storeId,
+          table_id: tableId,
+          start_at: start,
+          end_at: end,
+          is_blocking: false,
+        },
+      });
+      const seat = { tableIds: [tableId], startMs: start.getTime() };
+      return { [id]: { ...seat, partySize: 2 } };
+    };
+    const review = (snapshot: object) =>
+      api.db.service_days.upsert({
+        where: {
+          store_id_service_date: {
+            store_id: store.storeId,
+            service_date: new Date(`${serviceDate}T00:00:00Z`),
+          },
+        },
+        create: {
+          store_id: store.storeId,
+          service_date: new Date(`${serviceDate}T00:00:00Z`),
+          state: 'frozen',
+          reviewed_snapshot: snapshot,
+        },
+        update: { reviewed_snapshot: snapshot },
+      });
+    const count = async () => (await read()).openInboxCount;
+    const [one, two] = store.tableIds;
+    const seated = await book('seated', -3600_000, one);
+    const later = await book('confirmed', 2 * 3600_000, two);
+    expect(await count()).toBe(0);
+    // 15 分以内に来店する予約の卓を、前の予約が使用している
+    const next = await book('confirmed', 10 * 60_000, one);
+    expect(await count()).toBe(1);
+
+    // 配席を確認したあとに変わったところは、何件あっても 1 件と数える
+    const all = { ...seated, ...later, ...next };
+    await review(all);
+    expect(await count()).toBe(1);
+    await review(seated);
+    expect(await count()).toBe(2);
+    const [laterId] = Object.keys(later);
+    await review({ ...all, [laterId]: { ...later[laterId], partySize: 5 } });
+    expect(await count()).toBe(2);
+    // 退店した予約は、変わったところに含めない
+    const gone = await book('left', -2 * 3600_000, two);
+    await review({ ...all, ...gone });
+    expect(await count()).toBe(1);
+    // 配席の確認そのものが未対応のときは、二重に数えない
+    await review(seated);
+    const item = await api.db.inbox_items.create({
+      data: { store_id: store.storeId, kind: 'freeze_confirm' },
+    });
+    expect(await count()).toBe(2);
+
+    // 本日の配席の確認は、自動配席が卓を変更する予約が残っているときだけ数える
+    await review({ ...all, ...gone });
+    await api.db.inbox_items.update({
+      where: { id: item.id },
+      data: { payload: { serviceDate } },
+    });
+    expect(await count()).toBe(1);
+    await api.db.service_days.updateMany({
+      where: { store_id: store.storeId },
+      data: { state: 'open' },
+    });
+    expect(await count()).toBe(2);
+    await api.db.reservations.updateMany({
+      where: { id: { in: Object.keys({ ...later, ...next }) } },
+      data: { lock_kind: 'table' },
+    });
+    expect(await count()).toBe(1);
   });
 });
 

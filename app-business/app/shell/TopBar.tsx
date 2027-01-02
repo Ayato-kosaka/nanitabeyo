@@ -1,15 +1,18 @@
-import { CircleUserRound } from "lucide-react";
+import { CircleUserRound, Search } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
+import { cx } from "../lib/cx";
 import { setLocale, useLocale, useT } from "../lib/i18n";
 import { signOut, useSession } from "../lib/session";
-import { useOptionalStore } from "../lib/store";
+import { useMe, useOptionalStore, useStore } from "../lib/store";
 import { setTheme, useThemeChoice, type ThemeChoice } from "../lib/theme";
-import { navMessages } from "../nav/messages";
+import { navMessages, roleMessages } from "../nav/messages";
+import { findScreen } from "../nav/screens";
 import { useLedger } from "../offline";
-import { Button, Dialog, IconButton, Menu } from "../ui";
+import { Button, Dialog, LinkButton, Menu } from "../ui";
 import { shellMessages } from "./messages";
+import { Brand } from "./Rail";
 import { ReceptionMenu } from "./ReceptionMenu";
 import { OperatorButton } from "./StaffGate";
 import { StoreSwitcher } from "./StoreSwitcher";
@@ -22,20 +25,65 @@ export function TopBarSlot({ children }: { children: ReactNode }) {
 	return slot ? createPortal(children, slot) : null;
 }
 
-export function TopBar({ children }: { children: ReactNode }) {
+/**
+ * 上部バー。左端はサービス名（左の移動と同じ幅）、続けて店舗名・顧客の検索、右に受付状況・要対応・登録・利用者。
+ * 画面ごとの差し込み（台帳の日付）は、店舗名の隣に入る。
+ */
+export function TopBar({
+	isRailOpen,
+	attention,
+	addTo,
+	children,
+}: {
+	isRailOpen: boolean;
+	/** 要対応の件数。台帳を読み込むまでは null */
+	attention: number | null;
+	/** 予約を登録する画面。画面の中に同じボタンがあるときと、権限が無いときは渡さない */
+	addTo?: string;
+	children: ReactNode;
+}) {
+	const t = useT(navMessages);
+	const { store, can } = useStore();
+	const canSeeInbox = can("reservation:read");
 	const [slot, setSlot] = useState<HTMLElement | null>(null);
+	const root = `/app/${store.id}`;
 	return (
 		<SlotContext value={slot}>
-			<header className="no-print grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-line bg-surface px-2 md:h-bar md:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]">
-				<div className="flex h-bar min-w-0 items-center">
+			<header className="group/bar no-print z-20 flex shrink-0 flex-wrap items-center border-b border-line bg-surface md:h-bar md:flex-nowrap">
+				<Link to={root} aria-label={t("home")} className="flex h-full w-rail shrink-0 items-center max-md:hidden">
+					<Brand isWide={isRailOpen} className="w-full max-xl:justify-center max-xl:px-0 max-xl:[&>:not(img)]:hidden" />
+				</Link>
+				<div className="flex h-bar min-w-0 items-center max-md:flex-1 max-md:pl-4 md:shrink md:pl-6 xl:pl-7">
 					<StoreSwitcher />
 				</div>
+				<GuestSearch to={`${root}/guests`} />
 				<div
 					ref={setSlot}
-					className="min-w-0 items-center max-md:order-last max-md:col-span-2 max-md:border-t max-md:border-line max-md:empty:hidden md:flex md:justify-center"
+					data-bar-slot
+					className="min-w-0 items-center max-md:order-last max-md:w-full max-md:border-t max-md:border-line max-md:pr-2 max-md:pl-4 max-md:empty:hidden md:flex md:pl-3"
 				/>
-				<div className="flex h-bar items-center gap-0.5">
+				<div className="ml-auto flex h-bar shrink-0 items-center gap-1.5 pr-2 md:pr-4 xl:gap-2 xl:pr-7">
 					<ReceptionMenu />
+					{canSeeInbox && (
+						<Link
+							to={`${root}/inbox`}
+							data-testid="attention-count"
+							className={cx(
+								"inline-flex min-h-tap shrink-0 items-center gap-1.5 rounded-m px-2 text-note whitespace-nowrap hover-fine:bg-surface-2 max-md:hidden",
+								// 台帳の日付と組数が入る幅では省く。左の移動の「受付管理」に同じ件数がある
+								"max-lg:group-has-[[data-bar-slot]>*]/bar:hidden",
+								attention ? "font-bold text-alert" : "text-ink-3",
+							)}>
+							{t(attention === null ? "attentionUnknown" : attention > 0 ? "attention" : "attentionNone", {
+								n: attention ?? 0,
+							})}
+						</Link>
+					)}
+					{addTo && (
+						<LinkButton to={addTo} className="max-md:hidden">
+							{t("newReservation")}
+						</LinkButton>
+					)}
 					<OperatorButton />
 					<AccountMenu />
 				</div>
@@ -45,16 +93,66 @@ export function TopBar({ children }: { children: ReactNode }) {
 	);
 }
 
+/** 顧客の検索。入力して確定すると、顧客の一覧を同じ語で開く。1280px より狭い画面では、顧客の画面へのボタンにする */
+function GuestSearch({ to }: { to: string }) {
+	const t = useT(navMessages);
+	const navigate = useNavigate();
+	const { can, isSharedDevice, isDemo } = useStore();
+	const [text, setText] = useState("");
+	const screen = findScreen(to);
+	if (screen?.permission && !can(screen.permission)) return null;
+	if (isSharedDevice && !screen?.isOnSharedDevice) return null;
+	if (isDemo && !screen?.isOnSharedDevice) return null;
+	return (
+		<>
+			<form
+				role="search"
+				className="relative mx-4 max-w-[420px] min-w-0 flex-1 max-xl:hidden"
+				onSubmit={(event) => {
+					event.preventDefault();
+					const q = text.trim();
+					void navigate(q ? `${to}?q=${encodeURIComponent(q)}` : to);
+					setText("");
+				}}>
+				<Search
+					aria-hidden
+					className="pointer-events-none absolute inset-y-0 left-3 my-auto size-[13px] text-ink-3"
+					strokeWidth={1.75}
+				/>
+				<input
+					type="text"
+					inputMode="search"
+					enterKeyHint="search"
+					autoComplete="off"
+					aria-label={t("searchGuests")}
+					placeholder={t("searchGuestsHint")}
+					value={text}
+					onChange={(event) => setText(event.target.value)}
+					className="h-tap w-full rounded-m border border-line bg-canvas pr-3 pl-8.5 text-input text-ink placeholder:text-ink-3"
+				/>
+			</form>
+			<Link
+				to={to}
+				aria-label={t("searchGuests")}
+				className="flex size-tap shrink-0 items-center justify-center rounded-m text-ink-2 hover-fine:bg-surface-2 max-md:hidden xl:hidden">
+				<Search aria-hidden className="size-5" strokeWidth={1.5} />
+			</Link>
+		</>
+	);
+}
+
 /** 自分の設定・明るさ・言語・ログアウト */
 export function AccountMenu() {
 	const t = useT(navMessages);
 	const shell = useT(shellMessages);
+	const roles = useT(roleMessages);
 	const locale = useLocale();
 	const theme = useThemeChoice();
 	const session = useSession();
 	const navigate = useNavigate();
 	const { pathname } = useLocation();
 	const store = useOptionalStore();
+	const me = useMe();
 	const [unsent, setUnsent] = useState(0);
 	const leave = async (pending: () => number, sync: () => Promise<void>) => {
 		if (pending() > 0) await sync();
@@ -118,10 +216,25 @@ export function AccountMenu() {
 			})),
 		},
 	];
+	// 担当者の名前の 1 文字目と役割。共用端末では、操作する担当者の名前が隣に出ている
+	const roleName = store?.role && !isDemo && !store.isSharedDevice ? roles(store.role) : null;
+	const initial = store?.isSharedDevice ? undefined : (me.data?.user.name ?? store?.actor.name)?.trim().charAt(0);
 	const trigger = (
-		<IconButton label={t("account")}>
-			<CircleUserRound aria-hidden className="size-6" strokeWidth={1.75} />
-		</IconButton>
+		<button
+			type="button"
+			aria-label={[t("account"), roleName].filter(Boolean).join(" ")}
+			className="flex min-h-tap min-w-tap shrink-0 items-center justify-center gap-2 rounded-m text-note text-ink-2 hover-fine:bg-surface-2">
+			{initial ? (
+				<span
+					aria-hidden
+					className="flex size-8 items-center justify-center rounded-full bg-link-tint text-note font-bold text-link">
+					{initial}
+				</span>
+			) : (
+				<CircleUserRound aria-hidden className="size-6" strokeWidth={1.5} />
+			)}
+			{roleName && <span className="pr-1.5 max-xl:hidden">{roleName}</span>}
+		</button>
 	);
 	return (
 		<>

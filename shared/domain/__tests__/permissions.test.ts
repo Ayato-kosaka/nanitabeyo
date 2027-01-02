@@ -12,6 +12,7 @@ import {
 	hasActiveOwner,
 	highestRole,
 	needsSecondFactor,
+	permissionsAfterClosing,
 	permissionsOfRole,
 	resolvePermissions,
 	type BusinessPermission,
@@ -263,4 +264,18 @@ test("共用端末は、本人の PIN・店長の PIN で 1 回・自分のロ�
 	assert.equal(deviceAccess("reservation:delete", "manager", "staff"), "deny");
 	assert.equal(deviceAccess("reservation:write", "manager", "staff"), "allow");
 	assert.equal(deviceAccess("reservation:write", "staff", "viewer"), "deny");
+});
+
+test("閉店した店舗では、台帳と店舗の設定を変更する操作を除き、閲覧・ダウンロード・会社の設定を残す", () => {
+	const left = permissionsAfterClosing(permissionsOfRole("owner"));
+	for (const kept of ["reservation:read", "guest:read_contact", "guest:export", "store_profile:write"] as const) {
+		assert.ok(left.has(kept), kept);
+	}
+	for (const kept of ["store:close", "store:create", "organization:close", "billing:write"] as const) {
+		assert.ok(left.has(kept), kept);
+	}
+	for (const gone of ["reservation:write", "reception:pause", "store:publish", "menu:write", "ads:pay"] as const) {
+		assert.ok(!left.has(gone), gone);
+	}
+	assert.ok(!permissionsAfterClosing(permissionsOfRole("viewer")).has("guest:export"));
 });

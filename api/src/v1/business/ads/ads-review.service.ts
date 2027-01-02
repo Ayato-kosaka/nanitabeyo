@@ -32,6 +32,7 @@ import {
   settlesAt,
   toSummary,
 } from './campaign-rows';
+import { RewardNoticesService } from './reward-notices.service';
 import {
   type SettledCampaign,
   SettlementsService,
@@ -68,6 +69,7 @@ export class AdsReviewService {
     private readonly audit: AuditService,
     private readonly settlements: SettlementsService,
     private readonly money: AdsMoney,
+    private readonly notices: RewardNoticesService,
   ) {}
 
   async list(
@@ -109,10 +111,12 @@ export class AdsReviewService {
       this.settlements.preview(db, row),
       readFocusItems(db, row.focus_menu_item_ids),
     ]);
-    const posts = await readPostMedia(db, [
-      ...outcomes.map(({ postId }) => postId),
-      ...result.posts.map(({ postId }) => postId),
-    ]);
+    // 確定した報酬は、投稿が削除された後も内訳を確認できるようにする
+    const posts = await readPostMedia(
+      db,
+      outcomes.map(({ postId }) => postId),
+      { isDeletedIncluded: true },
+    );
     const nameOf = (postId: string) => posts.get(postId)?.dishName ?? '';
     return {
       ...toAdmin(row),
@@ -203,19 +207,20 @@ export class AdsReviewService {
         data: { invalid_reason: isRemoved ? 'operator' : null },
         select: { id: true },
       });
-      if (isSettled) {
-        await this.settlements.reverse(tx, row, {
-          outcomeId,
-          postId: outcome.postId,
-        });
-      }
       await this.record(
         tx,
         row,
         isRemoved ? 'campaign.outcome_removed' : 'campaign.outcome_restored',
         { outcomeId },
       );
+      if (!isSettled) return;
+      const isNoticed = await this.settlements.reverse(tx, row, {
+        outcomeId,
+        postId: outcome.postId,
+      });
+      if (isNoticed) await this.record(tx, row, 'campaign.adjusted');
     });
+    this.notices.send();
     return this.read(id);
   }
 
@@ -225,6 +230,7 @@ export class AdsReviewService {
       await this.settlements.confirm(tx, row, personOf(actor));
       await this.record(tx, row, 'campaign.settled');
     });
+    this.notices.send();
     return this.read(id);
   }
 

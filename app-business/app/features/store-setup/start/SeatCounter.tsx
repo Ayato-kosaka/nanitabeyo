@@ -20,7 +20,7 @@ const messages = defineMessages(
 		result: "{tables}卓・{seats}席。隣り合う卓は、連結できる組み合わせとして登録します。",
 		none: "席数を入力してください",
 		create: "この席数で作成する",
-		later: "概数で構いません。卓の名前・配置・人数は、後で1つずつ変更できます。",
+		later: "概数で構いません。卓名・配置・人数は、後で1つずつ変更できます。",
 	},
 	{ counter: "Counter", two: "Tables for 2", four: "Tables for 4", rooms: "Private rooms", create: "Create" },
 );

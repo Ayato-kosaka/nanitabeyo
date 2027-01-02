@@ -240,6 +240,8 @@ export type WaitlistEntry = {
 	guestName: string;
 	guestPhoneE164: string | null;
 	guestEmail: string | null;
+	/** 連絡先を閲覧する権限が無い人へ返すときだけ付く。guestEmail は空にしてあるため、登録の有無をここで示す */
+	hasEmail?: boolean;
 	guestLanguage: string;
 	seatTypeId: string | null;
 	courseId: string | null;
@@ -312,6 +314,8 @@ export const INBOX_KINDS = [
 	"ai_proposal",
 ] as const;
 export type InboxKind = (typeof INBOX_KINDS)[number];
+/** 受信の通知。対応を求めないので、件数（受付管理・要対応）には含めない */
+export const INBOX_NOTICE_KINDS = ["new", "changed", "cancelled", "waitlist"] as const satisfies readonly InboxKind[];
 /** `booking.inbox_items`。payload の形は kind と payload.code で決まる */
 export type InboxItem = {
 	id: string;

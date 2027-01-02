@@ -44,6 +44,8 @@ export type LedgerContext = {
 	isReplay?: boolean;
 	/** 店の端末がすべて切れている間の、店の外からの操作 */
 	isStoreOffline?: boolean;
+	/** サーバーと通信できない端末で押した操作。配席の確定後の席の移動だけを断る（#2302） */
+	isOffline?: boolean;
 	/** batch.undo のとき: その batch の履歴（古い順） */
 	batchEvents?: readonly LedgerEvent[];
 	/** merge.ts が使う: 変えようとしている予約の、base より後の履歴（古い順） */
@@ -103,6 +105,10 @@ export class Draft {
 	}
 	get isStaff(): boolean {
 		return this.ctx.channel === "staff";
+	}
+	/** 画面で操作しているスタッフか。店舗が使う AI・POS・定期処理は、内容を見て確認することができない（#2302） */
+	get canConfirm(): boolean {
+		return this.isStaff && ["member", "staff"].includes(this.ctx.actor.kind);
 	}
 	/** 店が客ともう約束している（あとから «入りません» と言えない） */
 	get isBinding(): boolean {

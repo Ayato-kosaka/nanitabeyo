@@ -12,9 +12,9 @@ import {
   type GuestPayPage,
   type PaySession,
   paySessionInput,
-  payTokenSchema,
   testCardInput,
 } from '@shared/contracts/payments';
+import { linkKindOf } from '@shared/domain/guestLink';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import {
@@ -30,7 +30,7 @@ import { GuestPayService } from './guest-pay.service';
 const PayToken = () =>
   Param('token', {
     transform: (value: string) => {
-      if (payTokenSchema.safeParse(value).success) return value;
+      if (linkKindOf(value) === 'p') return value;
       throw notFound('NOT_FOUND');
     },
   });

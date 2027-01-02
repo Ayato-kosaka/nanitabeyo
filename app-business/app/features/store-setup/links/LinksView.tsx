@@ -35,7 +35,7 @@ export function LinksView({ links }: { links: StoreLinks }) {
 	return (
 		<>
 			{!links.isPublished && (
-				<div className="pb-5">
+				<div>
 					<Notice
 						tone="warn"
 						title={t("notPublished")}

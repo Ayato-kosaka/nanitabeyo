@@ -12,6 +12,7 @@ import type {
   ReservationChanges,
 } from '@shared/domain/ledger/commands';
 import type { InboxItem } from '@shared/domain/ledger/types';
+import { cutText } from '@shared/domain/storableText';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import {
   BusinessTransaction,
@@ -258,7 +259,7 @@ type Reservation = Awaited<
 /** 残すほうに無い情報だけを足す。アレルギーは両方を合わせる */
 function joined(keep: Reservation, drop: Reservation): ReservationChanges {
   const lines = (a: string | null, b: string | null) =>
-    a && b && !a.includes(b) ? `${a}\n${b}`.slice(0, 2000) : (a ?? b);
+    a && b && !a.includes(b) ? cutText(`${a}\n${b}`, 2000) : (a ?? b);
   const both = (a: readonly string[], b: readonly string[]) => [
     ...new Set([...a, ...b]),
   ];

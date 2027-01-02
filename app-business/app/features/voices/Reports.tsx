@@ -2,7 +2,17 @@ import type { ReportAnswer, StoreReport } from "@shared/contracts/voices";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Button, ConfirmDialog, EmptyState, ErrorState, LinkButton, Section, showToast, SkeletonRows } from "../../ui";
+import {
+	Button,
+	ConfirmDialog,
+	EmptyState,
+	ErrorState,
+	LinkButton,
+	List,
+	Section,
+	showToast,
+	SkeletonRows,
+} from "../../ui";
 import { voiceMessages } from "./messages";
 import { useDay, useReports, useVoiceActions } from "./useVoices";
 
@@ -13,29 +23,29 @@ export function Reports() {
 	if (reports.error && !reports.data)
 		return <ErrorState error={reports.error} onRetry={() => void reports.refetch()} />;
 	if (!reports.data) return <SkeletonRows />;
-	const waiting = reports.data.reports.filter((report) => report.answer === null);
+	const waiting = reports.data.reports.filter((report) => report.answer === null && report.status === "pending");
 	const answered = reports.data.reports.filter((report) => report.answer !== null);
 	return (
-		<div className="flex max-w-[860px] flex-col gap-4">
+		<div className="flex flex-col gap-4">
 			{waiting.length === 0 ? (
 				<EmptyState title={t("reportsEmptyTitle")} body={t("reportsEmptyBody")} />
 			) : (
 				<>
 					<p className="text-body text-ink-3">{t("reportsNote")}</p>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{waiting.map((report) => (
 							<Waiting key={report.id} report={report} />
 						))}
-					</ul>
+					</List>
 				</>
 			)}
 			{answered.length > 0 && (
 				<Section title={t("answeredTitle")}>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{answered.map((report) => (
 							<Answered key={report.id} report={report} />
 						))}
-					</ul>
+					</List>
 				</Section>
 			)}
 		</div>

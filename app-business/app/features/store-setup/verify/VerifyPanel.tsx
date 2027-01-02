@@ -135,8 +135,9 @@ function MethodList({
 	const t = useT(verifyMessages);
 	const label = useT(methodMessages);
 	const reason = useT(methodReasonMessages);
-	// 使える道を上に。使えない道も理由つきで残す（なぜ電話が選べないのかを聞かせない）
-	const methods = VERIFICATION_METHODS.map((key) => state.methods.find((item) => item.method === key)!).sort(
+	// 使える道を上に。この店舗で使えない道も理由つきで残す（なぜ選べないのかを聞かせない）。
+	// 動作しない道は API が返さない（電話の発信の設定が無い環境など）
+	const methods = VERIFICATION_METHODS.flatMap((key) => state.methods.find((item) => item.method === key) ?? []).sort(
 		(a, b) => Number(b.isAvailable) - Number(a.isAvailable),
 	);
 	const isUnavailable = methods.every((item) => !item.isAvailable);
@@ -145,10 +146,9 @@ function MethodList({
 	const detail = (item: Method) => {
 		if (item.reason) return reason(item.reason);
 		if (item.method === "phone_call") return t("callTo", { tail: item.phoneTail ?? "" });
-		if (item.method === "sms") return t("textTo", { tail: item.phoneTail ?? "" });
 		return item.method === "website" ? t("siteOn", { url: item.websiteUrl ?? "" }) : null;
 	};
-	const action = { phone_call: t("callStart"), sms: t("textStart"), website: t("siteStart") };
+	const action = { phone_call: t("callStart"), website: t("siteStart") };
 	return (
 		<section className="flex flex-col gap-2">
 			<h3 className="text-section font-bold">{t("choose")}</h3>
@@ -162,7 +162,7 @@ function MethodList({
 									{item.isMock && item.isAvailable && <DemoBadge />}
 								</span>
 								{detail(item) && <span className="text-note break-all text-ink-3">{detail(item)}</span>}
-								{item.isAvailable && (item.method === "phone_call" || item.method === "sms") && (
+								{item.isAvailable && item.method === "phone_call" && (
 									<span className="text-note text-ink-3">{t("left", { n: state.codeRequestsLeft })}</span>
 								)}
 							</div>
@@ -224,7 +224,7 @@ function CodeStep({
 			)}
 			<CodeForm
 				key={request.id}
-				title={request.method === "sms" ? t("codeTitleText") : t("codeTitleCall")}
+				title={t("codeTitle")}
 				hint={
 					request.codeExpiresAt
 						? t("codeUntil", {

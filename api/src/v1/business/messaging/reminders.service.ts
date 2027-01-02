@@ -30,10 +30,7 @@ export class RemindersService {
             storeId: row.store_id,
             kind: 'reminder',
             reservationId: row.id,
-            contact: {
-              email: row.guest_email,
-              phoneE164: row.guest_phone_e164,
-            },
+            contact: { email: row.guest_email },
             language: row.guest_language,
             dedupeKey: row.dedupe_key,
           }),
@@ -52,13 +49,12 @@ export class RemindersService {
         id: string;
         store_id: string;
         guest_email: string | null;
-        guest_phone_e164: string | null;
         guest_language: string;
         dedupe_key: string;
       }[]
     >`
       SELECT x.* FROM (
-        SELECT b.id, b.store_id, b.guest_email::text AS guest_email, b.guest_phone_e164, b.guest_language, b.start_at,
+        SELECT b.id, b.store_id, b.guest_email::text AS guest_email, b.guest_language, b.start_at,
           'reminder:' || b.id || ':' || extract(epoch FROM b.start_at)::bigint AS dedupe_key
         FROM business.stores t
           JOIN booking.store_settings s ON s.store_id = t.id AND s.remind_enabled
@@ -69,6 +65,7 @@ export class RemindersService {
           -- 直前に取った客には、確定の知らせが着いたばかり
           AND b.confirmed_at < b.start_at - make_interval(hours => s.remind_hours_before)
           AND b.source NOT IN ('site_controller', 'walk_in', 'import')
+          -- #2267 電話番号だけの予約にも記録する。アプリの予約にはアプリの通知を送り、ほかは「回答なし」の一覧から店舗が電話で確認する
           AND (b.guest_email IS NOT NULL OR b.guest_phone_e164 IS NOT NULL)
       ) x
       WHERE NOT EXISTS (SELECT 1 FROM booking.messages m WHERE m.dedupe_key = x.dedupe_key)

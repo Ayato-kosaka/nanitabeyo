@@ -74,6 +74,7 @@ describe('カレンダー', () => {
       date: DATE,
       groups: 1,
       covers: 3,
+      walkIns: { groups: 0, covers: 0 },
       unassigned: 0,
       tables: 3,
       periods: [
@@ -83,6 +84,7 @@ describe('カレンダー', () => {
           groups: 1,
           covers: 3,
           freeTables: 1,
+          freeSeats: 0,
         },
       ],
     });

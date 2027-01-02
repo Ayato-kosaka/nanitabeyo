@@ -78,9 +78,20 @@ JP_GATE_FEATURE_KEY = "region:country:JP"
 # ⚠️ 5 条件目の「dish の category_id が検索カテゴリと一致」だけは WHERE ではなく、
 #    usable_dish_media_select_sql() が dishes を JOIN して d.category_id を選択列に
 #    出すことで表現している（= そのカテゴリの dish に紐づく投稿だけを対象にする）。
-USABLE_CONDITIONS_SQL_PATH = (
-    Path(__file__).resolve().parent / "sql" / "usable_dish_media_conditions.sql"
-)
+SQL_DIR = Path(__file__).resolve().parent / "sql"
+USABLE_CONDITIONS_SQL_PATH = SQL_DIR / "usable_dish_media_conditions.sql"
+
+
+def read_exported_condition(path: Path) -> str:
+    """API が書き出した条件を、コメントを除いて読む。"""
+    if not path.exists():
+        raise SystemExit(
+            f"❌ {path} がない。"
+            " UPDATE_RESTAURANT_SQL_SNAPSHOT=1 pnpm --filter api exec jest "
+            "usable-dish-media-filter.spec.snapshot  で書き出すこと"
+        )
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("--")]
+    return "\n".join(lines).strip()
 
 
 def usable_dish_media_conditions_sql() -> str:
@@ -89,18 +100,7 @@ def usable_dish_media_conditions_sql() -> str:
     ⚠️ ここで条件を書き足さない・書き換えないこと。変えるなら本番側を変えて
        スナップショットを書き出し直す（ファイル先頭のコメントに手順がある）。
     """
-    if not USABLE_CONDITIONS_SQL_PATH.exists():
-        raise SystemExit(
-            f"❌ {USABLE_CONDITIONS_SQL_PATH} がない。"
-            " UPDATE_RESTAURANT_SQL_SNAPSHOT=1 pnpm --filter api exec jest "
-            "usable-dish-media-filter.spec.snapshot  で書き出すこと"
-        )
-    lines = [
-        line
-        for line in USABLE_CONDITIONS_SQL_PATH.read_text(encoding="utf-8").splitlines()
-        if not line.lstrip().startswith("--")
-    ]
-    return "\n".join(lines).strip()
+    return read_exported_condition(USABLE_CONDITIONS_SQL_PATH)
 
 
 def usable_dish_media_select_sql() -> str:

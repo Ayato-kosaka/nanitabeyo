@@ -6,8 +6,8 @@
  * 審査の進捗も、通報した対象が今どうなっているかも見せない
  * （オーナー確定仕様: 通報後は「受け付けました」と返すだけ。審査結果の通知はスコープ外）。
  *
- * ## 投稿とレビューで 1 つのコンポーネントを使い回す
- * 通報の対象は投稿（`dish_media`）とレビュー（`dish_reviews`）の 2 つあるが、
+ * ## 投稿・レビュー・コメントで 1 つのコンポーネントを使い回す
+ * 通報の対象は投稿（`dish_media`）・レビュー（`dish_reviews`）・レビューへのコメント（`dish_review_comments`）の 3 つあるが、
  * **理由の集合・送信先・重複時の見え方・受付後の文面はすべて同じ**である。
  * 対象ごとにシートを分けると、理由を 1 つ足すたびに 2 箇所を直すことになり、
  * 片方だけ古い選択肢が残る事故を招く。差分は
@@ -78,18 +78,22 @@ const TARGET_COPY: Record<ContentReportTargetType, { title: string; submitAccess
 		title: "Report.reviewTitle",
 		submitAccessibilityLabel: "Report.accessibility.submitReview",
 	},
+	dish_review_comments: {
+		title: "Report.commentTitle",
+		submitAccessibilityLabel: "Report.accessibility.submitComment",
+	},
 };
 
 interface ReportContentSheetProps {
 	/** シートを開いているか */
 	visible: boolean;
-	/** 通報対象の種別。投稿（`dish_media`）かレビュー（`dish_reviews`） */
+	/** 通報対象の種別 */
 	targetType: ContentReportTargetType;
 	/** 通報対象の ID。`targetType` が示すテーブルの主キー */
 	targetId: string;
 	/**
 	 * 通報対象が «どれか» を読み上げるための名前。
-	 * 投稿なら店舗名、レビューなら書いた人の表示名。
+	 * 投稿なら店舗名、レビューとコメントなら書いた人の表示名。
 	 */
 	targetLabel: string;
 	/** 閉じる（キャンセル・完了のいずれでも呼ばれる） */

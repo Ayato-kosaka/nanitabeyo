@@ -64,16 +64,22 @@ export type RevertPlan<R> = {
 export function planRevert<R extends object>(
 	applied: readonly AppliedRow<R>[],
 	current: readonly CurrentTarget<R>[],
+	/** 一緒に戻す項目の組。1 つでも店が直していたら、組の全部を残す（昼と夜の価格が、別の時点の値にならないように） */
+	groups: readonly (readonly string[])[] = [],
 ): RevertPlan<R> {
 	const byId = new Map(current.map((target) => [target.id, { ...target }]));
 	const removeIds: string[] = [];
 	const restore: { id: string; patch: Partial<R> }[] = [];
 	const keep: { id: string; reason: "edited" | "in_use"; fields: string[] }[] = [];
 	const summary = { remove: 0, restore: 0, keepEdited: 0, keepInUse: 0, alreadyGone: 0 };
-	const editedFields = (row: AppliedRow<R>, target: CurrentTarget<R>) =>
-		(Object.keys(row.after) as (keyof R & string)[]).filter(
+	const editedFields = (row: AppliedRow<R>, target: CurrentTarget<R>) => {
+		const fields = Object.keys(row.after) as (keyof R & string)[];
+		const edited = fields.filter(
 			(field) => field in target.record && !isSameValue(target.record[field], row.after[field]),
 		);
+		const together = groups.filter((group) => edited.some((field) => group.includes(field))).flat();
+		return fields.filter((field) => edited.includes(field) || together.includes(field));
+	};
 
 	// 同じ客へ何度も足し込んでいたら、後から書いた順に戻す
 	for (const row of [...applied].reverse()) {

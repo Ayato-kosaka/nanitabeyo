@@ -7,7 +7,7 @@ import { useStore } from "../../../lib/store";
 import { useLedger, useLedgerDay, useLedgerReads, useNow } from "../../../offline";
 import { EmptyState, ErrorState, LinkButton, Page, SkeletonRows } from "../../../ui";
 
-/** 予約 1 件。日の分からないリンク（受付箱・顧客・知らせ）から来たときは、先にどの日かを引く */
+/** 予約 1 件。日の分からないリンク（受付管理・顧客・知らせ）から来たときは、先にどの日かを引く */
 export default function ReservationScreen() {
 	const t = useT(ledgerMessages);
 	const { reservationId = "" } = useParams();

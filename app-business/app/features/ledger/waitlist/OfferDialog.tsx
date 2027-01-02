@@ -1,6 +1,7 @@
 import type { LedgerState, WaitlistEntry } from "@shared/domain/ledger/types";
 import { useMemo, useState } from "react";
 import { useT } from "../../../lib/i18n";
+import { useStore } from "../../../lib/store";
 import { formatTime } from "../../../lib/time";
 import { Button, ChipGroup, Dialog } from "../../../ui";
 import { uiMessages } from "../../../ui/messages";
@@ -8,6 +9,7 @@ import { newReservationCode } from "../booking/newReservationCode";
 import { useComputed } from "../compute/useComputed";
 import { ledgerMessages } from "../messages";
 import { useLedgerActions } from "../useLedgerActions";
+import { hasEmailOf } from "./email";
 import { waitlistMessages } from "./messages";
 
 /** キャンセル待ちのお客様へ、空いた席を期限つきで確保して案内する */
@@ -36,7 +38,7 @@ export function OfferDialog({
 	const value = slots.some((slot) => String(slot.startMs) === picked) ? picked! : String(slots[0]?.startMs ?? "");
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
 	const who = shared("nameSuffix", { name: entry.guestName });
-	const hasContact = entry.guestPhoneE164 !== null || entry.guestEmail !== null;
+	const isWithoutEmail = hasEmailOf(entry, useStore().can("guest:read_contact")) === false;
 	const submit = async () => {
 		const startMs = Number(value);
 		setIsBusy(true);
@@ -63,7 +65,7 @@ export function OfferDialog({
 				</>
 			}>
 			<div className="flex flex-col gap-4">
-				<p>{t(hasContact ? "offerLead" : "offerLeadNoContact", { n: state.settings.waitlistOfferMinutes })}</p>
+				<p>{t(isWithoutEmail ? "offerLeadNoEmail" : "offerLead", { n: state.settings.waitlistOfferMinutes })}</p>
 				{slots.length > 0 ? (
 					<ChipGroup
 						label={t("offerTimes")}

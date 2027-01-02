@@ -22,22 +22,22 @@ const START_MINUTE = 19 * 60;
 export function sampleVars(
 	kind: MessageKind,
 	language: MessageLanguage,
-	store: MessageSettings["store"] & { timeZone: string },
-	today: string,
+	{ store, sampleUrl }: Pick<MessageSettings, "store" | "sampleUrl">,
+	{ timeZone, today }: { timeZone: string; today: string },
 ): MessageVars {
-	const startMs = toInstant(addDays(today, 1), START_MINUTE, store.timeZone).getTime();
+	const startMs = toInstant(addDays(today, 1), START_MINUTE, timeZone).getTime();
 	return messageVars(
 		{
 			guestName: NAMES[language],
 			storeName: store.name,
 			storePhone: store.phone,
 			storeAddress: store.address,
-			timeZone: store.timeZone,
+			timeZone,
 			startMs,
 			partySize: 4,
 			courseNames: kind === "waitlist_open" || kind === "walk_in_ready" ? [] : [COURSES[language]],
 			code: "7K2M9P",
-			url: `${location.origin}/m/…`,
+			url: sampleUrl ?? `${location.origin}/m/…`,
 			deadlineMs: startMs - 60 * 60_000,
 		},
 		language,

@@ -5,7 +5,7 @@ import type {
 } from '@shared/v1/res';
 import type {
   AlertContactResult,
-  CalendarImpact,
+  ReservationImpact,
   ChangeRequest,
   EntryLink,
   FloorInput,
@@ -19,6 +19,7 @@ import type {
 } from '@shared/contracts/stores';
 import { japaneseHolidayName } from '@shared/domain/holidays';
 import { addDays } from '@shared/domain/serviceDate';
+import { LedgerClock } from '../../src/core/ledger';
 import { DishesRepository } from '../../src/v1/dishes/dishes.repository';
 import { RestaurantsRepository } from '../../src/v1/restaurants/restaurants.repository';
 import { startTestApi, type TestApi } from './support/api';
@@ -66,6 +67,36 @@ const slot = (open: number, close: number) => ({
 });
 
 describe('基本の情報', () => {
+  it('保存できない文字（U+0000、途中で切れた絵文字）は 400 とし、保存済みの値を変えない', async () => {
+    const store = await createVerifiedStore();
+    const { call } = store.manager;
+    const readBasic = async () =>
+      (await call<StorePage>('get', store.path('/page'))).data.basic;
+    const basic = await readBasic();
+    for (const text of ['炭火\u0000の店', '炭火の店\ud83d', '\ude00炭火の店']) {
+      for (const set of [{ headline: text }, { description: text }]) {
+        const reply = await call('put', store.path('/page'), {
+          ...basic,
+          ...set,
+        });
+        expect([reply.status, reply.code]).toEqual([400, 'VALIDATION_ERROR']);
+        // 入力した文は、返事に含めない
+        expect(JSON.stringify(reply.body)).not.toContain('炭火');
+      }
+      const section = await call('post', store.path('/menu-sections'), {
+        id: randomUUID(),
+        name: text,
+      });
+      expect([section.status, section.code]).toEqual([400, 'VALIDATION_ERROR']);
+    }
+    expect(await readBasic()).toEqual(basic);
+    const { data } = await call<StorePage>('put', store.path('/page'), {
+      ...basic,
+      headline: '炭火の店 🍗',
+    });
+    expect(data.basic.headline).toBe('炭火の店 🍗');
+  });
+
   it('店が直した電話が客に出る。見ただけで保存しても、取り込みの値は «店の値» にならない', async () => {
     const store = await createVerifiedStore();
     const { call } = store.manager;
@@ -367,7 +398,7 @@ describe('営業時間と休み', () => {
       note: '設備の点検',
       publicNote: '臨時休業',
     };
-    const impact = await store.manager.call<CalendarImpact>(
+    const impact = await store.manager.call<ReservationImpact>(
       'post',
       store.path('/special-days/impact'),
       change,
@@ -397,6 +428,32 @@ describe('営業時間と休み', () => {
       ids: saved.data.ids,
     });
     expect((await publicHours()).exceptions).toEqual([]);
+  });
+
+  it('営業時間を変える前に、営業時間外になる予約だけを数える。保存はしない', async () => {
+    // 前の確認で入れた 18 時台の 2 組。夜の営業をやめると時間外になる
+    const impact = (body: object) =>
+      store.manager.call<ReservationImpact>(
+        'post',
+        store.path('/hours/impact'),
+        body,
+      );
+    const lunchOnly = {
+      week: Array.from({ length: 7 }, () => [slot(11, 14)]),
+      holidayRule: 'as_weekday',
+    };
+    const { status, data } = await impact(lunchOnly);
+    expect([status, data.count, data.covers]).toEqual([200, 2, 4]);
+    expect(data.reservations.map(({ serviceDate }) => serviceDate)).toEqual([
+      DATE,
+      DATE,
+    ]);
+    const unchanged = {
+      ...lunchOnly,
+      week: Array.from({ length: 7 }, () => [slot(11, 14), slot(17, 25)]),
+    };
+    expect((await impact(unchanged)).data.count).toBe(0);
+    expect((await publicHours()).days[3].spans).toHaveLength(2);
   });
 
   it('特別営業と祝日の休みも、客に見える', async () => {
@@ -542,6 +599,68 @@ describe('ネット受付の規則', () => {
       ],
     });
     expect(overlapped.status).toBe(400);
+  });
+
+  it('短い滞在時間の案内は初期値では無効で、配席を確定する時刻は保存した値で動く（#2298）', async () => {
+    const store = await createTestStore(api);
+    const { call } = store.manager;
+    const { data: rules } = await call<StoreReception>(
+      'get',
+      store.path('/reception'),
+    );
+    const { webPausedUntilMs: _paused, isVerified: _is, ...input } = rules;
+    expect(input).toMatchObject({
+      durations: [],
+      freezeMinutesBeforeOpen: 120,
+    });
+    const save = (body: object) =>
+      call<StoreReception>('put', store.path('/reception'), {
+        ...input,
+        ...body,
+      });
+    const stay = { minParty: 1, maxParty: 4, durationMinutes: 120 };
+    // 短い滞在時間を送らない画面からの保存では、案内を始めない
+    const plain = await save({ durations: [stay] });
+    expect(plain.data.durations).toEqual([{ ...stay, shortMinutes: null }]);
+
+    const { revision } = plain.data;
+    const saved = await save({
+      revision,
+      durations: [{ ...stay, shortMinutes: 90 }],
+      freezeMinutesBeforeOpen: 1440,
+    });
+    expect(saved.data).toMatchObject({
+      durations: [{ shortMinutes: 90 }],
+      freezeMinutesBeforeOpen: 1440,
+    });
+    const state = await store.readLedger();
+    expect(state.settings.freezeMinutesBeforeOpen).toBe(1440);
+    expect(state.durationRules[0].shortMinutes).toBe(90);
+
+    // この項目を持たない版の画面から保存しても、いまの値を初期値へ戻さない
+    const { freezeMinutesBeforeOpen: _freeze, ...old } = input;
+    const kept = await call<StoreReception>('put', store.path('/reception'), {
+      ...old,
+      revision: saved.data.revision,
+    });
+    expect(kept.data.freezeMinutesBeforeOpen).toBe(1440);
+
+    for (const refused of [
+      { durations: [{ ...stay, shortMinutes: 120 }] },
+      { freezeMinutesBeforeOpen: 2881 },
+      { freezeMinutesBeforeOpen: -1 },
+    ]) {
+      const reply = await save({ revision: kept.data.revision, ...refused });
+      expect([reply.status, reply.code]).toEqual([400, 'VALIDATION_ERROR']);
+    }
+
+    // 開店の 1 日前になった分に、まだ来ていない翌日の配席を確定する。その前の分では確定しない
+    const clock = api.get(LedgerClock);
+    const dayBefore = store.at(17, 0) - 1440 * 60_000;
+    await clock.runAll(dayBefore - 60_000);
+    expect((await store.readLedger()).day?.state ?? 'open').toBe('open');
+    await clock.runAll(dayBefore);
+    expect((await store.readLedger()).day?.state).toBe('frozen');
   });
 });
 

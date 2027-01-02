@@ -17,6 +17,8 @@ type Seed = {
   north: number;
   posts?: number;
   deletedPosts?: number;
+  /** 店舗が登録した料理の写真（#2247） */
+  storePhotos?: number;
   closed?: boolean;
 };
 const at = (north: number, posts = 0, rest: Partial<Seed> = {}): Seed => ({
@@ -35,6 +37,8 @@ const SEEDS = {
   closedPosted: at(100, 4, { closed: true }),
   onlyDeletedPosts: at(150, 0, { deletedPosts: 3 }),
   someDeletedPosts: at(300, 1, { deletedPosts: 9 }),
+  onlyStorePhotos: at(160, 0, { storePhotos: 3 }),
+  someStorePhotos: at(200, 1, { storePhotos: 9 }),
   noPosts: at(20),
   closedNoPosts: at(30, 0, { closed: true }),
   justInside1km: at(985, 3),
@@ -65,6 +69,10 @@ beforeAll(async () => {
       INSERT INTO dish_media (dish_id, media_path, media_type, thumbnail_path, media_processing_status, thumbnail_processing_status, deleted_at)
       SELECT ${dish.id}::uuid, 'x', 'image', 'x', 'completed', 'completed', CASE WHEN n > ${seed.posts ?? 0} THEN now() END
       FROM generate_series(1, ${(seed.posts ?? 0) + (seed.deletedPosts ?? 0)}::int) n`;
+    await api.db.$executeRaw`
+      INSERT INTO dish_media (dish_id, media_path, media_type, thumbnail_path, media_processing_status, thumbnail_processing_status, owner_store_id)
+      SELECT ${dish.id}::uuid, 'x', 'image', 'x', 'completed', 'completed', gen_random_uuid()
+      FROM generate_series(1, ${seed.storePhotos ?? 0}::int)`;
   }
 });
 afterAll(() => api?.close());
@@ -94,7 +102,7 @@ const expected = async (radius: number, limit: number): Promise<string[]> => {
       ST_Distance(r.location, c.point) AS distance,
       ST_DWithin(r.location, c.point, ${radius}) AS within,
       (SELECT COUNT(*)::int FROM dishes d JOIN dish_media m ON m.dish_id = d.id
-        WHERE d.restaurant_id = r.id AND m.deleted_at IS NULL) AS posts
+        WHERE d.restaurant_id = r.id AND m.deleted_at IS NULL AND m.owner_store_id IS NULL) AS posts
     FROM restaurants r,
       (SELECT ST_SetSRID(ST_MakePoint(${CENTER.lng}, ${CENTER.lat}), 4326)::geography AS point) c`;
   const byRank = [...all].sort(
@@ -160,10 +168,12 @@ it('投稿の無い店舗は投稿がある店舗の後ろに並び、閉店し�
       .slice()
       .sort((a, b) => (ids[a] < ids[b] ? -1 : 1)),
   );
-  // 削除済みの投稿は数えない
+  // 削除済みの投稿と、店舗が登録した写真は数えない
   expect(names.slice(6)).toEqual([
+    'someStorePhotos',
     'someDeletedPosts',
     'noPosts',
     'onlyDeletedPosts',
+    'onlyStorePhotos',
   ]);
 });

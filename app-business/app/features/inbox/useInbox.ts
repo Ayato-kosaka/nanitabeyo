@@ -71,8 +71,34 @@ function usePart(
 	};
 }
 
-/** 受付箱の中身。つながっていれば日をまたいで読み、切れている間は端末にある今日の台帳から出す */
+/** 受付管理の中身。つながっていれば日をまたいで読み、切れている間は端末にある今日の台帳から出す */
 export function useInbox() {
+	const { today, isLocal, isOffline } = useInboxSource();
+	return {
+		today,
+		isOffline,
+		open: {
+			...useAttentionParts(today, isLocal),
+			news: usePart("open", SECTIONS.news, today, isLocal),
+		} satisfies Record<SectionKey, InboxPart>,
+		done: usePart("done", null, today, isLocal),
+	};
+}
+
+/** 要対応の項目だけ。ホームが、ほかの日の予約の日時とお名前を表示するために使う */
+export function useOpenEntries(): ReadonlyMap<string, InboxEntry> {
+	const { today, isLocal } = useInboxSource();
+	const { reply, check } = useAttentionParts(today, isLocal);
+	return new Map([...reply.entries, ...check.entries].map((entry) => [entry.id, entry]));
+}
+
+const useAttentionParts = (today: string, isLocal: boolean) => ({
+	reply: usePart("open", SECTIONS.reply, today, isLocal),
+	check: usePart("open", SECTIONS.check, today, isLocal),
+});
+
+/** どこから読むか。台帳が変わったら、一覧も読み直す */
+function useInboxSource() {
 	const { isDemo } = useStore();
 	const ledger = useLedger();
 	const today = useToday();
@@ -96,16 +122,5 @@ export function useInbox() {
 		return () => clearTimeout(timer);
 	}, [seq, refresh, isDemo]);
 	const isOffline = connection !== "online";
-	const isLocal = isDemo || isOffline;
-	const part = (key: SectionKey) => SECTIONS[key];
-	return {
-		today,
-		isOffline: isOffline && !isDemo,
-		open: {
-			reply: usePart("open", part("reply"), today, isLocal),
-			check: usePart("open", part("check"), today, isLocal),
-			news: usePart("open", part("news"), today, isLocal),
-		} satisfies Record<SectionKey, InboxPart>,
-		done: usePart("done", null, today, isLocal),
-	};
+	return { today, isLocal: isDemo || isOffline, isOffline: isOffline && !isDemo };
 }

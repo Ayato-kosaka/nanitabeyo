@@ -1,6 +1,6 @@
 import type { Slot } from "@shared/domain/availability";
 import type { LedgerState, WaitlistEntry } from "@shared/domain/ledger/types";
-import { Ellipsis } from "lucide-react";
+import { Ellipsis, Phone } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
@@ -11,10 +11,12 @@ import { useSyncStatus } from "../../../offline";
 import { Button, EmptyState, IconButton, List, LinkButton, Menu, Switch, Tabs, type MenuItem } from "../../../ui";
 import { useComputed } from "../compute/useComputed";
 import { minutesUntil } from "../floor";
+import { idsIn, kindOf } from "../../inbox/sections";
 import { ledgerMessages } from "../messages";
 import { useLedgerActions } from "../useLedgerActions";
 import { SeatNowSheet } from "../walkin/SeatNowSheet";
 import { cancellationsOf, closedOf, ESTIMATE_LIMIT, queueOf, type WaitEstimate } from "./estimate";
+import { hasEmailOf } from "./email";
 import { waitlistMessages } from "./messages";
 import { OfferDialog } from "./OfferDialog";
 import { WaitlistForm } from "./WaitlistForm";
@@ -166,7 +168,7 @@ function EntryRow({
 }) {
 	const t = useT(waitlistMessages);
 	const shared = useT(ledgerMessages);
-	const { can } = useStore();
+	const { can, isDemo } = useStore();
 	const { connection } = useSyncStatus();
 	const { run } = useLedgerActions(state.serviceDate);
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
@@ -175,15 +177,38 @@ function EntryRow({
 	const name = shared("nameSuffix", { name: entry.guestName });
 	const who = entry.ticketNo === null ? name : `${t("ticket", { no: String(entry.ticketNo) })} ${name}`;
 	const slots = found ?? [];
+	const canReadContact = can("guest:read_contact");
+	const hasEmail = hasEmailOf(entry, canReadContact);
+	const phone = canReadContact ? entry.guestPhoneE164 : null;
+	// 呼び出し・空席の案内をしたが、通知が届かないお客様か。空席の案内は、アプリ内通知で知らせている場合があるため、
+	// API が登録した案件で判断する（店頭の順番待ちと、通知を送信しないお試しには、案件が無い）
+	const isCallNeeded =
+		isCalled &&
+		(isWalkIn || isDemo
+			? hasEmail === false
+			: Object.values(state.inbox).some(
+					(item) =>
+						item.status === "open" &&
+						kindOf(item) === "call_guest" &&
+						idsIn(item.payload, "waitlistIds").includes(entry.id),
+				));
 	const held = entry.reservationId ? state.reservations[entry.reservationId] : undefined;
 	const waited = Math.max(0, minutesUntil(nowMs, entry.createdMs));
 	const seatType = state.seatTypes.find((seat) => seat.id === entry.seatTypeId);
-	const hasContact = entry.guestPhoneE164 !== null || entry.guestEmail !== null;
 	const call = () =>
 		void run(
 			{ type: "waitlist.notify", id: entry.id },
 			{
-				done: t(!hasContact ? "called1" : connection === "online" ? "calledSend" : "calledSendLater", { who }),
+				done: t(
+					hasEmail === null
+						? "calledMaybe"
+						: !hasEmail
+							? "called1"
+							: connection === "online"
+								? "calledSend"
+								: "calledSendLater",
+					{ who },
+				),
 			},
 		);
 	const facts = [
@@ -196,10 +221,8 @@ function EntryRow({
 				: t("desiredAny"),
 		seatType && t("seatType", { name: seatType.name }),
 	].filter(Boolean);
-	const note = noteOf();
-	const phone = can("guest:read_contact") ? entry.guestPhoneE164 : null;
 	const more: MenuItem[] = [
-		...(phone
+		...(phone && !isCallNeeded
 			? [
 					{
 						key: "phone",
@@ -217,7 +240,7 @@ function EntryRow({
 			onSelect: () => void run({ type: "waitlist.close", id: entry.id, status: "left" }, { done: t("left", { who }) }),
 		},
 	];
-	const hasStep = isWalkIn ? isToday : isCalled ? held !== undefined : slots.length > 0;
+	const hasStep = isWalkIn ? isToday : isCalled ? held !== undefined || (isCallNeeded && phone) : slots.length > 0;
 	return (
 		<li
 			data-testid="waitlist-row"
@@ -246,10 +269,23 @@ function EntryRow({
 					{isWalkIn && <span className="ml-2 whitespace-nowrap">{shared("party", { n: entry.partySize })}</span>}
 				</span>
 				<span className="block text-note text-ink-3">{facts.join("・")}</span>
-				{note}
+				{noteOf()}
+				{isCallNeeded && (
+					<span className="block text-note text-ink-2">
+						{t(isWalkIn ? "walkInNoEmail" : canReadContact && !phone ? "noEmailNoPhone" : "noEmail")}
+					</span>
+				)}
+				{isWalkIn && isCalled && hasEmail && !isDemo && (
+					<span className="block text-note text-ink-2">{t("walkInEmail")}</span>
+				)}
 			</span>
 			{canWrite && (
 				<span className={cx("flex items-center justify-end gap-2", hasStep && "max-md:col-span-2")}>
+					{isCallNeeded && phone && (
+						<Button icon={<Phone aria-hidden className="size-5" />} onClick={() => location.assign(`tel:${phone}`)}>
+							{t("phoneNow")}
+						</Button>
+					)}
 					{isWalkIn && isToday && (
 						<>
 							{!isCalled && <Button onClick={call}>{t("call")}</Button>}

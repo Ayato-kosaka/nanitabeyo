@@ -122,6 +122,12 @@ export class LedgerClock implements OnModuleDestroy {
           ((${now}::timestamptz AT TIME ZONE s.timezone) - make_interval(hours => GREATEST(t.day_end_hour - 24, 0)))::date AS today
         FROM business.stores s JOIN booking.store_settings t ON t.store_id = s.id
         WHERE s.status <> 'closed'
+      ),
+      -- #2298 配席の確定は最大 2 日前まで早められるので、2 日先の営業日まで見る。minute はその日の 0 時からの分
+      freezing AS (
+        SELECT o.id, o.freeze_minutes, o.today + ahead AS day,
+          EXTRACT(epoch FROM o.local_now - (o.today + ahead)::timestamp) / 60 AS minute
+        FROM open_stores o CROSS JOIN generate_series(0, 2) AS ahead
       )
       SELECT x.store_id AS "storeId", to_char(x.service_date, 'YYYY-MM-DD') AS "serviceDate"
       FROM booking.reservations x JOIN open_stores o ON o.id = x.store_id
@@ -133,14 +139,15 @@ export class LedgerClock implements OnModuleDestroy {
       SELECT w.store_id, to_char(w.service_date, 'YYYY-MM-DD') FROM booking.waitlist w JOIN open_stores o ON o.id = w.store_id
       WHERE w.status = 'notified' AND w.offer_expires_at <= ${now}
       UNION
-      SELECT o.id, to_char(o.today, 'YYYY-MM-DD') FROM open_stores o
+      SELECT f.id, to_char(f.day, 'YYYY-MM-DD') FROM freezing f
       WHERE (
-          EXTRACT(epoch FROM o.local_now - o.today::timestamp) / 60 >=
-            (SELECT min(p.start_minute) FROM booking.service_periods p WHERE p.store_id = o.id AND p.is_active) - o.freeze_minutes
-          OR EXISTS (SELECT 1 FROM booking.calendar_overrides v WHERE v.store_id = o.id AND v.service_date = o.today)
+          f.minute >= (SELECT min(p.start_minute) FROM booking.service_periods p WHERE p.store_id = f.id AND p.is_active) - f.freeze_minutes
+          -- 特別営業は 0 時より前には始まらないので、それより早い日は見ない
+          OR (f.minute >= -f.freeze_minutes
+            AND EXISTS (SELECT 1 FROM booking.calendar_overrides v WHERE v.store_id = f.id AND v.service_date = f.day))
         )
         AND NOT EXISTS (SELECT 1 FROM booking.service_days d
-          WHERE d.store_id = o.id AND d.service_date = o.today AND d.state <> 'open')
+          WHERE d.store_id = f.id AND d.service_date = f.day AND d.state <> 'open')
       ORDER BY 1, 2`;
   }
 }

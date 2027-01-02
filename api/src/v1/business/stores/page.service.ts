@@ -9,10 +9,12 @@ import type {
   pageBasicInput,
   PageItem,
   PaymentMethod,
+  slotVisibilityInput,
   StorePage,
 } from '@shared/contracts/stores';
+import type { ServingSlot } from '@shared/domain/menu';
 import type { z } from 'zod';
-import type { Prisma } from '../../../../../shared/prisma/client';
+import { Prisma } from '../../../../../shared/prisma/client';
 import {
   type ActorContext,
   AuditService,
@@ -23,7 +25,9 @@ import {
   type StoreContext,
   type Tx,
 } from '../../../core/business';
+import { mergeDraftLinks, removeDraftLinks } from './draft-links';
 import { profileUserId } from './store-actor';
+import { lockActiveStore, lockOperator } from './store-lock';
 import {
   LOCKED_COLUMNS,
   type LockedField,
@@ -109,6 +113,7 @@ export class PageService {
       })),
       isPublic: row.isVerified && extra.isPublished,
       isPublished: extra.isPublished,
+      pausedSlots: extra.pausedSlots,
       isVerified: row.isVerified,
       isDemo: row.isDemo,
       disputeRespondBy,
@@ -135,6 +140,7 @@ export class PageService {
       });
     }
     await this.transaction.run(async (tx) => {
+      await lockActiveStore(tx, store.storeId);
       const row = await this.publisher.readStore(tx, store.storeId);
       await tx.stores.update({
         where: { id: store.storeId },
@@ -161,13 +167,14 @@ export class PageService {
   /** 店が自分のページを出す・しばらく隠す */
   async setPublished(store: StoreContext, isPublished: boolean): Promise<void> {
     await this.transaction.run(async (tx) => {
-      const row = await this.publisher.readStore(tx, store.storeId);
-      if (!row.restaurantId || !row.isVerified) {
-        throw conflict('STORE_NOT_VERIFIED');
-      }
+      const { restaurantId } = await lockOperator(
+        tx,
+        store.storeId,
+        store.restaurantId,
+      );
       const { count } = await tx.restaurant_profiles.updateMany({
         where: {
-          restaurant_id: row.restaurantId,
+          restaurant_id: restaurantId,
           owner_store_id: store.storeId,
         },
         data: { is_published: isPublished, updated_at: new Date() },
@@ -177,6 +184,36 @@ export class PageService {
         organizationId: store.organizationId,
         storeId: store.storeId,
         action: isPublished ? 'store.page_published' : 'store.page_hidden',
+        targetType: 'store',
+        targetId: store.storeId,
+      });
+    });
+  }
+
+  /**
+   * 昼または夜のメニュー全体を停止・再開する。料理の登録は変えない。
+   * もう一方の時間帯を同時に変えた場合に備え、保存済みの値に対して変える
+   */
+  async setSlotPaused(
+    store: StoreContext,
+    { slot, isPaused }: z.output<typeof slotVisibilityInput>,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      const { restaurantId } = await lockOperator(
+        tx,
+        store.storeId,
+        store.restaurantId,
+      );
+      const others = Prisma.sql`array_remove(paused_slots, ${slot})`;
+      const count = await tx.$executeRaw`
+        UPDATE restaurant_profiles
+        SET paused_slots = ${isPaused ? Prisma.sql`array_append(${others}, ${slot})` : others}, updated_at = now()
+        WHERE restaurant_id = ${restaurantId}::uuid AND owner_store_id = ${store.storeId}::uuid`;
+      if (count === 0) throw notFound('NOT_FOUND');
+      await this.audit.record(tx, {
+        organizationId: store.organizationId,
+        storeId: store.storeId,
+        action: `store.${slot}_menu_${isPaused ? 'paused' : 'resumed'}`,
         targetType: 'store',
         targetId: store.storeId,
       });
@@ -207,13 +244,14 @@ export class PageService {
     input: z.output<typeof linkVisibilityInput>,
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
-      const row = await this.publisher.readStore(tx, store.storeId);
-      if (!row.restaurantId || !row.isVerified) {
-        throw conflict('STORE_NOT_VERIFIED');
-      }
+      const { restaurantId } = await lockOperator(
+        tx,
+        store.storeId,
+        store.restaurantId,
+      );
       const { count } = await tx.restaurant_links.updateMany({
         where: {
-          restaurant_id: row.restaurantId,
+          restaurant_id: restaurantId,
           kind: input.kind,
           value: input.value,
         },
@@ -238,10 +276,11 @@ export class PageService {
     input: ChangeInput,
   ): Promise<ChangeRequest> {
     return this.transaction.run(async (tx) => {
+      // 営業の再開の申請は、閉店中の店舗から届く
+      await lockOperator(tx, store.storeId, store.restaurantId, {
+        allowsClosed: input.kind === 'reopening',
+      });
       const row = await this.publisher.readStore(tx, store.storeId);
-      if (!row.restaurantId || !row.isVerified) {
-        throw conflict('STORE_NOT_VERIFIED');
-      }
       const pending = await tx.store_change_requests.count({
         where: { store_id: store.storeId, kind: input.kind, status: 'pending' },
       });
@@ -302,7 +341,6 @@ export class PageService {
     const store = await this.publisher.readStore(tx, storeId);
     const draft = store.draftLinks.profile as unknown as PageBasic | undefined;
     if (!store.restaurantId || !draft) return;
-    const { phone, website } = store.draftLinks;
     await tx.restaurant_profiles.upsert({
       where: profileKey(store.restaurantId, storeId),
       create: {
@@ -315,11 +353,7 @@ export class PageService {
       update: {},
       select: { restaurant_id: true },
     });
-    await tx.stores.update({
-      where: { id: storeId },
-      data: { draft_links: { phone, website } },
-      select: { id: true },
-    });
+    await removeDraftLinks(tx, storeId, ['profile']);
   }
 
   /** 書類の提出を待っている期限。本人確認の画面は普段開かないので、店舗ページにも表示する */
@@ -377,18 +411,12 @@ export class PageService {
       if ((draft?.lockNo ?? 0) !== input.lockNo) {
         throw conflict('EDITED_BY_OTHERS');
       }
-      const { phone: _phone, website: _website, ...profile } = input;
-      await this.publisher.writeLinks(
-        tx,
-        {
-          ...store,
-          draftLinks: {
-            ...store.draftLinks,
-            profile: { ...profile, lockNo: input.lockNo + 1 },
-          },
-        },
-        { phone: input.phone, website: input.website },
-      );
+      const { phone, website, ...profile } = input;
+      await mergeDraftLinks(tx, store.id, {
+        phone,
+        website,
+        profile: { ...profile, lockNo: input.lockNo + 1 },
+      });
       return;
     }
     const key = {
@@ -465,10 +493,6 @@ export class PageService {
   }
 
   private async readExtra(tx: Tx, store: StoreRow) {
-    const owned = {
-      restaurant_id: store.restaurantId ?? undefined,
-      owner_store_id: store.id,
-    };
     const [row, profile, photos, menus] = await Promise.all([
       tx.stores.findUniqueOrThrow({
         where: { id: store.id },
@@ -480,16 +504,29 @@ export class PageService {
       store.restaurantId
         ? tx.restaurant_profiles.findUnique({
             where: profileKey(store.restaurantId, store.id),
-            select: { is_published: true, updated_at: true },
+            select: {
+              is_published: true,
+              paused_slots: true,
+              updated_at: true,
+            },
           })
         : null,
-      tx.restaurant_photos.count({ where: owned }),
-      tx.restaurant_menus.count({ where: owned }),
+      tx.dish_media.count({
+        where: {
+          owner_store_id: store.id,
+          media_type: 'image',
+          deleted_at: null,
+        },
+      }),
+      tx.restaurant_menu_items.count({
+        where: { owner_store_id: store.id, deleted_at: null },
+      }),
     ]);
     return {
       infoConfirmedAt: row.info_confirmed_at,
       webEnabled: row.store_settings?.web_enabled ?? false,
       isPublished: profile?.is_published ?? false,
+      pausedSlots: (profile?.paused_slots ?? []) as ServingSlot[],
       updatedAt: profile?.updated_at ?? null,
       photos,
       menus,

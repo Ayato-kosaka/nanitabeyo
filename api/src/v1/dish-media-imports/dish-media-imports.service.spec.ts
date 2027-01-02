@@ -1153,26 +1153,33 @@ describe('DishMediaImportsService — 書き込みをしない', () => {
  */
 function createSaveTx(options?: {
   existingEmbedding?: { dish_media_id: string };
-  /** #1513 既存の dish_media が論理削除済みだったことにする */
-  existingDeletedAt?: Date;
+  /** #2377 運営が掲載を停止した投稿とする */
+  isStopped?: boolean;
   alreadySaved?: boolean;
 }) {
   const calls = {
     dishUpsert: jest.fn().mockResolvedValue({ id: 'dish-1' }),
     mediaCreate: jest.fn().mockResolvedValue({ id: 'media-1' }),
     mediaUpdate: jest.fn().mockResolvedValue({ count: 1 }),
-    // #1513 論理削除されていた既存行の復活（deleted_at を戻す）
-    mediaUndelete: jest.fn().mockResolvedValue({ id: 'media-existing' }),
+    // #1513 / #2377 外された行を表示に戻す UPDATE（showPostAgain）
+    mediaUndelete: jest.fn().mockResolvedValue(1),
     embeddingCreate: jest.fn().mockResolvedValue({}),
     // #1599 ON CONFLICT DO NOTHING。count が «新しく保存したか» になる
     reactionCreate: jest
       .fn()
       .mockResolvedValue({ count: options?.alreadySaved ? 0 : 1 }),
-    // #1599 同じ (provider, 投稿, 料理) の同時取り込みを直列化する advisory lock
+    // #1599 / #2377 同じ (店舗, 投稿) の登録・取り外し・停止を 1 件ずつ処理する advisory lock
     advisoryLock: jest.fn().mockResolvedValue(1),
+    // #2377 運営による停止の記録の照合
+    findStop: jest
+      .fn()
+      .mockResolvedValue([{ is_stopped: options?.isStopped ?? false }]),
   };
   const tx = {
-    $executeRaw: calls.advisoryLock,
+    $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) =>
+      query.join('?').includes('pg_advisory_xact_lock')
+        ? calls.advisoryLock(query, ...values)
+        : calls.mediaUndelete(query, ...values),
     /* #1629 **この $queryRaw は «素通りさせない» ためだけに置いてある。**
 
        初版は `$queryRaw: calls.advisoryLock` としており、本物の Prisma なら
@@ -1181,7 +1188,9 @@ function createSaveTx(options?: {
        という状態になった（実測: Failed to deserialize column of type 'void'）。
 
        fake は本物と同じところで落ちなければ意味が無い。 */
-    $queryRaw: jest.fn(() => {
+    $queryRaw: jest.fn((query: TemplateStringsArray, ...values: unknown[]) => {
+      if (!query.join('?').includes('pg_advisory_xact_lock'))
+        return calls.findStop(query, ...values) as unknown;
       throw new Error(
         "Failed to deserialize column of type 'void'. " +
           'advisory lock は $executeRaw で実行すること（#1629）',
@@ -1193,19 +1202,11 @@ function createSaveTx(options?: {
       // #1375 4 巡目 サムネイル複製の前提確認（'' = まだ複製していない）と据え替え
       findUnique: jest.fn().mockResolvedValue({ thumbnail_path: '' }),
       updateMany: calls.mediaUpdate,
-      update: calls.mediaUndelete,
     },
     dish_media_external_embeddings: {
-      // #1513 サービスは `select` で dish_media.deleted_at も一緒に引くので、
-      // fake も同じ形（ネストした dish_media）を返す
-      findFirst: jest.fn().mockResolvedValue(
-        options?.existingEmbedding
-          ? {
-              ...options.existingEmbedding,
-              dish_media: { deleted_at: options?.existingDeletedAt ?? null },
-            }
-          : null,
-      ),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(options?.existingEmbedding ?? null),
       create: calls.embeddingCreate,
       // #1375（3 巡目）再取り込み時のサムネイル貼り替え
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -1429,7 +1430,6 @@ describe('#1399 SNS 取り込みの保存', () => {
     });
     const { tx, calls } = createSaveTx({
       existingEmbedding: { dish_media_id: 'media-existing' },
-      existingDeletedAt: new Date('2026-08-20T00:00:00.000Z'),
     });
     (service as unknown as { prisma: { withTransaction: unknown } }).prisma = {
       withTransaction: (cb: (t: unknown) => unknown) => cb(tx),
@@ -1446,14 +1446,16 @@ describe('#1399 SNS 取り込みの保存', () => {
 
     expect(calls.mediaCreate).not.toHaveBeenCalled();
     expect(calls.mediaUndelete).toHaveBeenCalledTimes(1);
-    expect(calls.mediaUndelete.mock.calls[0][0]).toMatchObject({
-      where: { id: 'media-existing' },
-      data: { deleted_at: null },
-    });
+    const [fragments, ...values] = calls.mediaUndelete.mock.calls[0];
+    expect(fragments.join('?')).toContain('SET deleted_at = NULL');
+    expect(values).toContain('media-existing');
+    // #2377 利用者が登録したので、店舗が追加した投稿ではなくなる
+    expect(values[0]).toBeNull();
     expect(result).toMatchObject({ dishMediaId: 'media-existing' });
   });
 
-  it('削除されていない既存行には復活の update を投げない', async () => {
+  /** 表示中の行を変えないことは、DB の条件で守る。実際の動作は store-operators.int-spec.ts で確かめる */
+  it('表示に戻す update は、削除された行と、ページを公開していない店舗が追加した行だけを対象にする', async () => {
     const { service, transport } = createHarness();
     transport.route(TIKTOK_OEMBED, {
       status: 200,
@@ -1476,7 +1478,10 @@ describe('#1399 SNS 取り込みの保存', () => {
       'user-2',
     );
 
-    expect(calls.mediaUndelete).not.toHaveBeenCalled();
+    const [fragments] = calls.mediaUndelete.mock.calls[0];
+    expect(fragments.join('?')).toMatch(
+      /deleted_at IS NOT NULL\s+OR \(added_by_store_id IS NOT NULL AND NOT EXISTS[\s\S]*page\.is_published/,
+    );
   });
 
   it('対応していない URL は 400 にする（黙って空の行を作らない）', async () => {
@@ -1535,16 +1540,30 @@ describe('#1599 取り込みの競合', () => {
     // タグ付きテンプレートなので第 1 引数が文字列配列、第 2 引数以降が値
     const [fragments, ...values] = calls.advisoryLock.mock.calls[0];
     expect(fragments.join('?')).toContain('pg_advisory_xact_lock');
-    // ロックキーは (provider, 外部コンテンツ ID, dish) の自然キーで作る。
-    // ここが dish だけ／provider だけになると、別の投稿どうしまで直列化して
-    // しまうか、逆に同じ投稿の競合を取りこぼす。
-    expect(String(values[0])).toBe(
-      'dish_media_import:tiktok:6718335390845095173:dish-1',
+    // #2377 鍵は、店舗の操作・運営による停止と共通の (店舗, 外部コンテンツ ID)。
+    // 料理を含めると、別の料理への登録と、すべての料理が対象の停止を、1 件ずつ処理できない。
+    expect(values).toEqual([
+      ['sns-post:11111111-1111-1111-1111-111111111111:6718335390845095173'],
+    ]);
+    // 行（dishes を含む）を変更する前に取る。店舗の操作と互いに待ち合わないため
+    expect(calls.advisoryLock.mock.invocationCallOrder[0]).toBeLessThan(
+      calls.dishUpsert.mock.invocationCallOrder[0],
     );
     // ロックは «無ければ作る» を判定する findFirst より前でなければ意味が無い
     expect(calls.advisoryLock.mock.invocationCallOrder[0]).toBeLessThan(
       calls.mediaCreate.mock.invocationCallOrder[0],
     );
+  });
+
+  it('#2377 運営が掲載を停止した投稿は、何も書かずに拒否する', async () => {
+    const { tx, calls } = createSaveTx({ isStopped: true });
+    await expect(run(tx)).rejects.toThrow('IMPORT_UNAVAILABLE:stopped');
+    expect(calls.findStop.mock.invocationCallOrder[0]).toBeGreaterThan(
+      calls.advisoryLock.mock.invocationCallOrder[0],
+    );
+    expect(calls.dishUpsert).not.toHaveBeenCalled();
+    expect(calls.mediaCreate).not.toHaveBeenCalled();
+    expect(calls.reactionCreate).not.toHaveBeenCalled();
   });
 
   it('reactions は P2002 を投げうる create ではなく ON CONFLICT DO NOTHING で入れる', async () => {

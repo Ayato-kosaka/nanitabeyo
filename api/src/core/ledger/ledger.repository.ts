@@ -8,6 +8,7 @@ import {
   type LedgerStateInput,
 } from '@shared/domain/ledger/patch';
 import type {
+  CourseLine,
   FieldChange,
   LedgerActor,
   LedgerEvent,
@@ -310,6 +311,10 @@ export class LedgerRepository {
             ? [COLUMNS.seats, [store]]
             : [COLUMNS.courseLines, []];
         const id = Prisma.sql`${op.reservationId}::uuid`;
+        const contentOf =
+          op.table === 'reservation_courses'
+            ? await this.courseContents(tx, op.reservationId)
+            : null;
         await tx.$executeRaw`DELETE FROM ${table(op.table)} WHERE reservation_id = ${id}`;
         await this.insert(
           tx,
@@ -318,6 +323,7 @@ export class LedgerRepository {
             { name: Prisma.raw('reservation_id'), value: id },
             ...extra,
             ...toCells(columns, line),
+            ...(contentOf ? [contentOf(line as CourseLine)] : []),
           ]),
         );
       } else if (op.table === 'store_settings') {
@@ -349,6 +355,28 @@ export class LedgerRepository {
         }
       }
     }
+  }
+
+  /**
+   * 予約した時点のコースの説明文の写し。名前と値段と同じく、前からあるコースは書き換えない
+   * （店舗が後でコースの内容を変えても、受けた予約の内容は変わらない）。
+   */
+  private async courseContents(tx: Tx, reservationId: string) {
+    const kept = await tx.reservation_courses.findMany({
+      where: { reservation_id: reservationId },
+      select: { course_id: true, name: true, content: true },
+    });
+    return ({ courseId, name }: CourseLine): Cell => {
+      const line = kept.find(
+        (row) => row.course_id === courseId && row.name === name,
+      );
+      return {
+        name: Prisma.raw('content'),
+        value: line
+          ? Prisma.sql`${line.content}::text`
+          : Prisma.sql`(SELECT description FROM booking.courses WHERE id = ${courseId}::uuid)`,
+      };
+    };
   }
 
   /** 同じ項目を持つ行をまとめて足す */

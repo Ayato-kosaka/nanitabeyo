@@ -331,7 +331,11 @@ BigQuery は「分析・生成の SoT（Single Source of Truth）」であり、
   変換表を直しても `dishes` の既存行は動かないので、この差を埋めないと
   「これから保存する分は出るが、前に保存した分は永久に出ない」状態になる（#1748）
 - `--dry-run` で件数と UNIQUE (restaurant_id, category_id) の衝突を先に出せる。
-  衝突する行は子（`dish_media` / `dish_reviews`）を既存 dish へ移してから空の dish を消す
+  衝突する行は子（`dish_media` / `dish_reviews` / `restaurant_menu_items`）を既存 dish へ移してから空の dish を消す
+- カテゴリの ID を直接持つ `ads.daily_metrics` と、下書きの投稿（`business.stores.draft_links`）も付け替える
+- 1 つの店ごとに確定し、旧いカテゴリの料理が無くなるまで繰り返す。同じ SNS の投稿が両方の料理にある店は、
+  変更せずにログの `[要対応]` に出す。残す投稿を人が選んでから、もう一度実行する（残っている間は終了コード 1）
+- 試験は `check_remap_against_database.py`（手元の PostgreSQL が要る。BigQuery と GCS には接続しない）
 
 ---
 

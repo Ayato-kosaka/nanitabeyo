@@ -7,7 +7,7 @@
 //   共通     `closed`（閉店した）は値を伴わない → 入力欄を出さず、値も送らない
 //   共通     二重報告の差を UI に出さない（却下済みであることまで読めてしまう）
 //
-// ⚠️ **項目の一覧を写経しない。** 正は `RESTAURANT_REPORT_FIELDS`（shared）で、
+// ⚠️ **項目の一覧を写経しない。** 正は `RESTAURANT_REPORT_FIELDS_IN_APP`（shared）で、
 // このテストもそこから引いて全項目を回す。書き写すと項目を増やしたときに
 // «一部しか検証していない» 状態へ静かに戻る。
 import React, { act } from "react";
@@ -51,7 +51,7 @@ jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: mockC
 
 import { ReportRestaurantSheet } from "./ReportRestaurantSheet";
 import {
-	RESTAURANT_REPORT_FIELDS,
+	RESTAURANT_REPORT_FIELDS_IN_APP,
 	RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE,
 	RESTAURANT_REPORT_PROPOSED_VALUE_MAX_LENGTH,
 } from "@shared/api/v1/constants/restaurantReports";
@@ -62,7 +62,7 @@ import {
 const RESTAURANT_ID = "22222222-2222-4222-8222-222222222222";
 
 /** 値を伴う項目（`closed` 以外）。定数から引く */
-const FIELDS_WITH_VALUE = RESTAURANT_REPORT_FIELDS.filter(
+const FIELDS_WITH_VALUE = RESTAURANT_REPORT_FIELDS_IN_APP.filter(
 	(f) => !RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE.includes(f),
 );
 
@@ -123,7 +123,7 @@ describe("ReportRestaurantSheet", () => {
 		expect(isSubmitDisabled(renderer)).toBe(false);
 	});
 
-	it.each(RESTAURANT_REPORT_FIELDS)("%s の選択肢が出ている（表示順は shared の定数のまま）", (field) => {
+	it.each(RESTAURANT_REPORT_FIELDS_IN_APP)("%s の選択肢が出ている（表示順は shared の定数のまま）", (field) => {
 		const renderer = renderSheet();
 		expect(exists(renderer, `restaurant-report-field-${field}`)).toBe(true);
 	});
@@ -134,7 +134,7 @@ describe("ReportRestaurantSheet", () => {
 			.findAll((node) => typeof node.props?.testID === "string" && node.props.testID.startsWith("restaurant-report-field-"))
 			.map((node) => node.props.testID.replace("restaurant-report-field-", ""));
 		// composite と host で同じ testID が 2 回見つかるので重複を落とす
-		expect([...new Set(rendered)]).toEqual([...RESTAURANT_REPORT_FIELDS]);
+		expect([...new Set(rendered)]).toEqual([...RESTAURANT_REPORT_FIELDS_IN_APP]);
 	});
 
 	describe("値を伴わない項目（閉店した）", () => {

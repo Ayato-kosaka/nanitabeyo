@@ -29,16 +29,27 @@ const FIXED: Readonly<Record<string, string>> = {
     'http://localhost:5280,http://127.0.0.1:5280',
   BUSINESS_WEB_BASE_URL:
     process.env.BUSINESS_WEB_BASE_URL ?? 'http://localhost:5280',
+  MCP_PUBLIC_URL:
+    process.env.MCP_PUBLIC_URL ??
+    `http://localhost:${process.env.PORT ?? 3310}`,
   BOOKING_OUTBOX_DISPATCH: 'inline',
   // 模擬の POS（mock-pos）と、試験の受け口へ通知を届ける
   PARTNER_WEBHOOK_ALLOW_LOCAL: 'true',
+  BOOKING_MEMO_TRANSCRIBER: 'sample',
   STATIC_MASTER_LOCAL_DIR: writeStaticMaster(),
   // API を立て直しても、上げた写真が消えないように、DB の名前で決まる場所に置く
   BUSINESS_MEDIA_LOCAL_DIR: join(tmpdir(), `${databaseName()}-media`),
   BUSINESS_MEDIA_BASE_URL: `http://localhost:${process.env.PORT ?? 3310}/v1/store-media`,
   CORS_ORIGIN: 'http://localhost:8081',
+  // 後から行う処理（画像の縮小など）を自分で受ける。テストはポートを決めないので、届かない
+  CLOUD_RUN_URL: `http://localhost${process.env.PORT ? `:${process.env.PORT}` : ''}`,
+  // 通知は、送信サービスの鍵がある環境でも、必ず練習用の送信にする（実際の送信の試験は delivery-env.ts）
+  RESEND_API_KEY: '',
+  MESSAGE_EMAIL_FROM: '',
+  RESEND_WEBHOOK_SECRET: '',
+  MESSAGE_ALLOWED_RECIPIENTS: '',
+  GUEST_LINK_BASE_URL: '',
   // 外へは 1 つも出さない。使われたら必ず失敗する値にしておく
-  CLOUD_RUN_URL: 'http://localhost',
   GOOGLE_PLACE_API_KEY: 'unused',
   GOOGLE_API_KEY: 'unused',
   GOOGLE_API_ORIGIN: process.env.GOOGLE_API_ORIGIN ?? 'http://google.invalid',

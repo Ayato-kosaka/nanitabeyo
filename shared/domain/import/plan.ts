@@ -45,7 +45,9 @@ export type SkipReason =
 	/** 同じ予約が、もう台帳にある */
 	| "already_in_ledger"
 	/** 別の行と食い違う営業時間 */
-	| "conflicts_with_row";
+	| "conflicts_with_row"
+	/** 店舗が確認の画面で選ぶまで登録しない料理。ほかの行は登録する（planMenus.ts の MenuCheck） */
+	| "needs_choice";
 
 export type PlanAction<R> =
 	| { type: "create"; rowNo: number; key: string; record: R; mergedRowNos: readonly number[] }

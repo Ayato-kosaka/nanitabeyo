@@ -15,10 +15,16 @@ import {
   notFound,
   type Tx,
 } from '../../core/business';
+import { whereOfGuestLink } from '../../core/business/guest-links';
 import { hashSecret, humanCodeFrom } from '../../core/business/secrets';
+import {
+  hasAppNotices,
+  readWaitingUserId,
+} from '../guest-notices/notice-outbox';
 import { DeclinedRequests } from './declined-requests';
 import { GuestAvailability } from './guest-availability';
-import type { GuestCaller } from './guest-caller';
+import { type GuestCaller, userIdOf } from './guest-caller';
+import { requireNoticeAddress } from './guest-contact';
 import { GuestLedger, GuestRefusal } from './guest-ledger';
 import {
   manageTokenOf,
@@ -32,9 +38,9 @@ const MAX_WAITS_PER_CONTACT = 5;
 const DAY = 24 * 60 * 60_000;
 
 type Entry = NonNullable<Awaited<ReturnType<typeof findEntry>>>;
-const findEntry = (tx: Tx, token: string) =>
-  tx.waitlist.findUnique({
-    where: { token_hash: hashSecret(token) },
+const findEntry = async (tx: Tx, token: string) =>
+  tx.waitlist.findFirst({
+    where: await whereOfGuestLink(tx, token, 'token_hash'),
     include: {
       reservations: {
         select: { id: true, code: true, status: true, start_at: true },
@@ -58,6 +64,9 @@ export class GuestWaitlistService {
     input: z.output<typeof guestWaitInput>,
     caller: GuestCaller,
   ): Promise<GuestWait> {
+    await requireNoticeAddress(input, () =>
+      hasAppNotices(this.transaction.db, userIdOf(caller)),
+    );
     const store = await this.stores.get(key);
     const [settings, page] = await Promise.all([
       this.availability.settingsOf(store),
@@ -169,6 +178,7 @@ export class GuestWaitlistService {
       fromMs: entry.desired_from?.getTime() ?? null,
       toMs: entry.desired_to?.getTime() ?? null,
       partySize: entry.party_size,
+      hasEmail: entry.guest_email !== null,
       offer,
       reservationToken:
         status === 'booked' && entry.reservation_id
@@ -257,7 +267,7 @@ export class GuestWaitlistService {
       await this.ledger.write({
         ...target,
         command: { type: 'waitlist.accept', id: entry.id },
-        alongside: (tx) => this.noteAccepted(tx, id, caller),
+        alongside: (tx) => this.noteAccepted(tx, entry, id, caller),
       });
       return this.bookedResult(id);
     }
@@ -283,19 +293,33 @@ export class GuestWaitlistService {
           },
         },
       },
-      alongside: (tx) => this.noteAccepted(tx, input.id, caller),
+      alongside: (tx) => this.noteAccepted(tx, entry, input.id, caller),
     });
     return this.bookedResult(input.id);
   }
 
+  /**
+   * 承諾した予約を、お客様本人の予約にする。
+   *
+   * #2267 【設計】店舗が席を案内したときに作った予約は、作成者が店舗の担当者になっている。このままでは、アプリの予約の
+   * 一覧に表示されず、確定・変更・取消のアプリ内通知も届かない。空席待ちを登録した利用者を優先するのは、
+   * アプリで登録し、メールの URL（ログインしていない画面）から承諾する場合があるため
+   */
   private async noteAccepted(
     tx: Tx,
+    entry: Pick<Entry, 'id' | 'store_id'>,
     reservationId: string,
     caller: GuestCaller,
   ): Promise<void> {
+    const waitingUserId = await readWaitingUserId(tx, entry.store_id, entry.id);
+    const isByAppUser = await hasAppNotices(tx, waitingUserId);
     await tx.reservations.update({
       where: { id: reservationId },
-      data: { manage_token_hash: hashSecret(manageTokenOf(reservationId)) },
+      data: {
+        manage_token_hash: hashSecret(manageTokenOf(reservationId)),
+        created_by_kind: isByAppUser ? 'guest' : caller.actor.kind,
+        created_by_id: isByAppUser ? waitingUserId : userIdOf(caller),
+      },
       select: { id: true },
     });
     await this.declined.recover(tx, caller.visitor, reservationId);

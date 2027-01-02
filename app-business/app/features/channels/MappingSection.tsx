@@ -1,7 +1,7 @@
 import type { ChannelMapping, ChannelMappings, MappingKind } from "@shared/contracts/channels";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Badge, ErrorState, Notice, Section, Select, showToast, SkeletonRows } from "../../ui";
+import { Badge, ErrorState, List, Notice, Section, Select, showToast, SkeletonRows } from "../../ui";
 import { useRead, useSend } from "../guests/request";
 import { mappingMessages } from "./messages";
 
@@ -74,7 +74,7 @@ function Group({
 			{items.length === 0 ? (
 				<p className="text-body text-ink-3">{t(kind === "seat_type" ? "noSeatType" : "noCourse")}</p>
 			) : (
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{items.map((item) => {
 						const name = item.externalName ?? item.externalId;
 						// 提供をやめたコースは選択肢に無い。空欄に見せず、選び直しを求める
@@ -101,7 +101,7 @@ function Group({
 							</li>
 						);
 					})}
-				</ul>
+				</List>
 			)}
 		</div>
 	);

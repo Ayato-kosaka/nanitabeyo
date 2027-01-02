@@ -24,7 +24,7 @@ const two = (n: number) => String(n).padStart(2, "0");
 
 async function main(): Promise<void> {
 	const password = required("SEED_LOGIN_PASSWORD");
-	if (password.length < 12) throw new Error("SEED_LOGIN_PASSWORD は 12 文字以上にしてください");
+	if (password.length < 12) throw new Error("SEED_LOGIN_PASSWORD は12文字以上にしてください");
 	const schema = process.env.SEED_DB_SCHEMA ?? "public";
 	if (!/^[a-z_]+$/.test(schema)) throw new Error("SEED_DB_SCHEMA の形式が正しくありません");
 	const url = new URL(required("SEED_DATABASE_URL"));

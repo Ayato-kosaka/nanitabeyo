@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "liked your review"
 			},
+			"dish_review_comments": {
+				"comment": "commented on your review",
+				"store_reply": "replied to your review",
+				"reply": "replied to your comment"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "voted in your group vote"
 			}
@@ -984,6 +989,10 @@
 				"title": "Likes",
 				"description": "When someone likes your post or review"
 			},
+			"comments": {
+				"title": "Comments and replies",
+				"description": "When someone comments on your review or replies to you"
+			},
 			"saves": {
 				"title": "Saves",
 				"description": "When someone saves your post"
@@ -1047,6 +1056,12 @@
 		"account": {
 			"navigationLabel": "Account",
 			"title": "Account"
+		},
+		"sponsoredPosts": {
+			"title": "Include sponsored posts",
+			"description": "When this is off, posts marked “Sponsored” are not shown in search results or in a restaurant’s posts. The order does not change.",
+			"emptyTitle": "No posts to show",
+			"emptyDescription": "Sponsored posts are hidden by your settings. You can change this under “Device Settings” on your profile."
 		}
 	},
 	"Dialog": {
@@ -1412,6 +1427,7 @@
 		"action": "Report",
 		"title": "Report this post",
 		"reviewTitle": "Report this review",
+		"commentTitle": "Report this comment",
 		"description": "Choose a reason for reporting. Our team will review it, and the person who posted is not notified.",
 		"reasons": {
 			"spam": "Spam or advertising",
@@ -1444,7 +1460,8 @@
 			"reason": "Reason: {{reason}}",
 			"reasonSelected": "Reason: {{reason}}, selected",
 			"submit": "Submit the report for the post from {{name}}",
-			"submitReview": "Submit the report for the review from {{name}}"
+			"submitReview": "Submit the report for the review from {{name}}",
+			"submitComment": "Submit the report for the comment from {{name}}"
 		},
 		"history": {
 			"navigationLabel": "Your reports",
@@ -1455,7 +1472,8 @@
 			"error": "Couldn't load your reports",
 			"target": {
 				"dish_media": "Post",
-				"dish_reviews": "Review"
+				"dish_reviews": "Review",
+				"dish_review_comments": "Comment"
 			}
 		}
 	},
@@ -1499,7 +1517,8 @@
 		"slotFew": "Few left",
 		"slotShort": "{{n}} min max",
 		"timeHint": "We'll hold the table for you while you fill in your details.",
-		"requestNote": "The restaurant confirms each booking. You'll hear back by phone or email.",
+		"requestNote": "The restaurant confirms each booking. You'll hear back by email.",
+		"requestNoteApp": "The restaurant confirms each booking. You'll get a notification in the app.",
 		"dayFullTitle": "{{date}} is fully booked",
 		"dayClosedTitle": "The restaurant is closed on {{date}}",
 		"dayNoneTitle": "No times can be booked right now on {{date}}",
@@ -1531,7 +1550,10 @@
 		"phone": "Phone",
 		"dialCode": "Country code",
 		"email": "Email",
-		"contactEither": "Enter a phone number or an email. We use it to confirm your booking and pass on messages.",
+		"contactEither": "Enter a phone number or an email. If you add an email, we'll send updates there as well as in the app.",
+		"emailHint": "We'll email you when your booking is confirmed, changed, or cancelled.",
+		"emailHintWait": "We'll email you when a table opens up, and when your booking is confirmed, changed, or cancelled.",
+		"phoneHint": "The restaurant uses this if it needs to reach you urgently.",
 		"allergies": "Allergies",
 		"allergyOther": "Anything else you can't eat",
 		"allergyNote": "The restaurant will check and let you know what they can do.",
@@ -1553,6 +1575,7 @@
 		"submitPay": "Continue to payment",
 		"nameMissing": "Enter your name",
 		"contactMissing": "Enter a phone number or an email",
+		"emailMissing": "Enter your email address",
 		"phoneWrong": "Check the number of digits",
 		"emailWrong": "Check the email address",
 		"answerMissing": "The restaurant needs an answer to this",
@@ -1574,11 +1597,14 @@
 		"reasonOther": "We couldn't accept this. Please try again or call the restaurant.",
 		"reasonConsent": "This change needs you to agree to new cancellation terms. Please call the restaurant.",
 		"reasonLimit": "You have reached the limit for online bookings here. To book more, please call the restaurant.",
+		"reasonEmail": "Enter your email address",
 		"reasonCoupon": "This coupon can't be used for this booking. Choose another one, or book without it.",
 		"confirmedNew": "You're booked",
 		"confirmed": "Your booking",
 		"requested": "Waiting for the restaurant",
-		"requestedBody": "The restaurant will check and let you know by phone or email. You'll see it here too.",
+		"requestedBody": "The restaurant will check and let you know by email. You'll see it here too.",
+		"requestedBodyApp": "The restaurant will check, and you'll get a notification in the app. You'll see it here too.",
+		"requestedBodyNoEmail": "The restaurant will check your request. You'll see the result on this page.",
 		"hold": "One step left",
 		"holdBody": "Finish by {{time}} to confirm your booking.",
 		"holdPay": "Continue",
@@ -1700,21 +1726,40 @@
 	"Rewards": {
 		"prLabel": "Sponsored",
 		"prHint": "Explains this label",
-		"prBody": "The creator may be paid from {{store}}'s advertising budget, or may have received free items or a discount. This does not affect search results or ranking.",
-		"prBodyUnknown": "The creator may be paid by the restaurant, or may have received free items or a discount. This does not affect search results or ranking.",
+		"prReason": {
+			"campaign": "This post is part of a campaign paid for by {{store}}.",
+			"payment": "The creator received payment from {{store}}.",
+			"gift": "The creator received free items or a discount from {{store}}.",
+			"invitation": "The creator was invited by {{store}}.",
+			"instruction": "This post was made at the request of {{store}}.",
+			"operator": "The creator received something of value or a request from {{store}}."
+		},
+		"prStore": "the restaurant",
+		"prRanking": "This does not affect search results or ranking.",
+		"prSetting": "You can hide sponsored posts under “Device Settings” on your profile.",
 		"title": "Campaigns and rewards",
 		"failed": "Couldn't load this. Please try again later.",
 		"guest": "Log in to see campaigns and your rewards",
 		"demo": "This is a trial environment. Rewards are not actually paid.",
-		"moneyOff": "We're preparing to accept payouts. We'll guide you through payout setup once it opens.",
+		"moneyOff": "Coming soon. We’ll let you know about registration and payouts once they open.",
 		"suspended": "Your rewards are suspended. Please contact us from Feedback on your profile page.",
 		"unpaid": "Unpaid rewards",
+		"confirmed": "Confirmed rewards",
+		"fee": "Estimated transfer fee",
+		"net": "Expected bank deposit",
+		"about": "About {{amount}}",
 		"next": "Next payout",
+		"payable": "Payout minimum",
+		"payableFrom": "From {{amount}}",
+		"carry": "Your rewards are below {{amount}}, so there is no bank deposit this month. They carry over to next month.",
 		"nextOn": "Payout date",
-		"schedule": "Closed at the end of each month and paid at the end of the following month.",
-		"minimum": "Paid in months when unpaid rewards reach {{amount}}.",
+		"inProgress": "In progress",
+		"schedule": "Closed at the end of each month and paid on day {{day}} of the following month. Payouts start from {{amount}}.",
+		"feeNote": "The transfer fee is deducted from your rewards.",
 		"registerTitle": "Register to receive rewards",
 		"registerBody": "Earn rewards based on the results of photos and videos you post for restaurants with an open campaign. Posts made before registration are not eligible.",
+		"agreeAgain": "The reward terms have changed. Please review and agree to them again. Until you do, rewards carry over to the next month.",
+		"termsChanged": "The reward terms have changed. Please review the latest terms and agree again.",
 		"isAdult": "I am 18 or older",
 		"isResident": "I live in Japan",
 		"isAgreed": "I agree to the reward terms below",
@@ -1726,6 +1771,7 @@
 		"state_confirmed": "Confirmed reward {{amount}}",
 		"state_paid": "Paid {{amount}}",
 		"state_none": "No reward",
+		"state_reversed": "Reversed after confirmation {{amount}}",
 		"counts": "Map opens {{map}}, reservations {{reservation}}, visits {{visit}}",
 		"history": "Payout history",
 		"breakdown": "Rewards {{gross}}, fees {{fee}}, withholding tax {{tax}}",
@@ -1733,20 +1779,36 @@
 		"payout_paid": "Paid",
 		"payout_failed": "Payout failed",
 		"open": "Restaurants with open campaigns",
-		"until": "Until {{date}}",
 		"rules": "Reward terms",
-		"rulePr": "Posts in a campaign always show “Sponsored”, even after the campaign ends.",
+		"rulePr": "Photo and video posts about a restaurant during its campaign show “Sponsored”, whether or not you receive rewards, even after the campaign ends. Reviews without a new photo or video and posts imported from social media are not part of campaigns.",
 		"ruleAmount": "Rewards depend on the map opens, reservations and visits that come from your post, and are confirmed after the campaign ends. There is no reward without results.",
+		"rulePoints": "Rewards are shared in proportion to points. Each visit counts as {{visit}} points, each reservation as {{reservation}} and each map open as {{map}}.",
+		"ruleShare": "Total rewards for each campaign are up to {{rate}} of the restaurant’s ad budget. The rest covers service operation, review, fraud prevention and payout management.",
+		"ruleCap": "One person can receive up to {{cap}} of the total rewards for a campaign. Any excess is shared among the other eligible creators.",
+		"ruleRest": "Any amount that cannot be distributed is refunded to the restaurant, so the full total may not be paid out.",
 		"ruleFree": "Share your honest opinion and rating. A low rating does not change your reward.",
-		"ruleInvalid": "Results from your own actions, posts by restaurant staff and fraudulent results are not counted. Rewards may be reversed if fraud is found later.",
+		"ruleInvalid": "Results from your own actions, posts by restaurant staff, reservations that were no-shows and fraudulent results are not counted. Rewards may be reversed if fraud is found later.",
 		"ruleDelete": "Posts deleted before rewards are confirmed are not eligible.",
+		"ruleCarry": "Rewards under {{amount}} are not paid out and carry over to the next month.",
+		"ruleFee": "Transfer fees are borne by the creator and deducted from rewards. The current estimate per transfer is {{fixed}} plus {{rate}} of the amount deposited (tax included).",
 		"joinTitle": "This restaurant has an open campaign",
+		"budget": "Ad budget {{amount}} (until {{date}})",
+		"budgetNote": "The ad budget is the total the restaurant is spending on this campaign, not the reward for one post. Rewards depend on results, and there is no reward without results.",
 		"joinFocus": "Dishes to feature: {{items}}",
 		"joinBody": "This post is eligible for rewards and will show “Sponsored”. Please share your honest opinion and rating.",
-		"joinUnregistered": "To receive rewards, register under “Campaigns and rewards” on your profile page.",
+		"joinUnregistered": "This post will show “Sponsored”. To receive rewards, register under “Campaigns and rewards” on your profile page.",
+		"joinMember": "This post will show “Sponsored”. Posts by the restaurant’s own team are not eligible for rewards.",
+		"joinPausedTitle": "Posts about this restaurant show “Sponsored”",
+		"joinPaused": "The restaurant is paying for a campaign during this period, so this post will show “Sponsored”. Posts are not eligible for rewards at the moment.",
 		"joinToggle": "Receive rewards",
-		"joinOff": "Not eligible for rewards. “Sponsored” will not be shown.",
-		"declare": "I received free items or a discount from the restaurant",
-		"declareNote": "Turn this on if it applies. Your post will show “Sponsored”."
+		"joinOff": "Not eligible for rewards. “Sponsored” is still shown.",
+		"declare": "Did you receive anything from the restaurant?",
+		"declareNote": "Select all that apply. If you select any, your post will show “Sponsored”.",
+		"sponsorKind": {
+			"payment": "Payment",
+			"gift": "Free items or a discount",
+			"invitation": "An invitation",
+			"instruction": "A request or instructions to post"
+		}
 	}
 }

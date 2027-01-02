@@ -43,10 +43,13 @@ inspect() {
 api() {
   : "${DATABASE_URL:?}" "${SUPABASE_SERVICE_ROLE_KEY:?}" "${BUSINESS_TOKEN_SECRET:?}"
   bash scripts/assert-db-target.sh --environment development --schema public
-  local file names refs
+  local file names refs origin
   file="$(mktemp)"
   trap 'rm -f "$file"' RETURN
-  jq -n --arg ref "$SUPABASE_PROJECT_REF" --arg web "https://nanitabeyo-business-dev.web.app" '
+  # AI サービスとの接続（#2281）で公開する URL。API の公開 URL は Cloud Run が決めるため、API が使っている値をそのまま使う
+  origin="$(container_env | jq -r '.[] | select(.name == "CLOUD_RUN_URL") | .value // ""')"
+  [ -n "$origin" ] || echo "::warning::CLOUD_RUN_URL が未登録のため、MCP_PUBLIC_URL を登録しません（AI サービスとの接続は提供されません）" >&2
+  jq -n --arg ref "$SUPABASE_PROJECT_REF" --arg web "https://nanitabeyo-business-dev.web.app" --arg origin "$origin" '
     {
       DATABASE_URL: env.DATABASE_URL,
       DB_SCHEMA: "public",
@@ -59,10 +62,12 @@ api() {
       BUSINESS_WEB_BASE_URL: $web,
       BOOKING_OUTBOX_DISPATCH: "inline",
       PAYMENTS_PROVIDER: "fake",
+      # 予約のメモの録音は、見本の文に変換する（本番では、設定しても無効になる）
+      BOOKING_MEMO_TRANSCRIBER: "sample",
       # 設定値・権限・プロンプトは DB から読む（docs/runbooks/static-master.md）。書き出し先は本番と分ける
       STATIC_MASTER_SOURCE: "database",
       STATIC_MASTER_PUBLISH_DIR_PATH: "system/static-master/development"
-    }' > "$file"
+    } + (if $origin == "" then {} else {MCP_PUBLIC_URL: $origin} end)' > "$file"
   names="$(jq -c 'keys' "$file")"
   refs="$(container_env | jq -r --argjson names "$names" '[.[] | select(.valueFrom and (.name | IN($names[]))) | .name] | join(",")')"
   if [ -n "$refs" ]; then

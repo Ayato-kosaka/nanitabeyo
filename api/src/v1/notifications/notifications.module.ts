@@ -8,11 +8,18 @@ import { DeviceTokensController } from '../device-tokens/device-tokens.controlle
 import { NotificationPreferencesController } from '../notification-preferences/notification-preferences.controller';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { CoreModule } from '../../core/core.module';
+import { RemoteConfigModule } from '../../core/remote-config/remote-config.module';
 import { UsersModule } from '../users/users.module';
 import { DishMediaModule } from '../dish-media/dish-media.module';
 
 @Module({
-  imports: [PrismaModule, CoreModule, UsersModule, DishMediaModule],
+  imports: [
+    PrismaModule,
+    CoreModule,
+    RemoteConfigModule,
+    UsersModule,
+    DishMediaModule,
+  ],
   controllers: [
     NotificationsController,
     DeviceTokensController,

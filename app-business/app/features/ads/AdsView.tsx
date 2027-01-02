@@ -13,11 +13,7 @@ export function AdsView() {
 	const { data: list, error, refetch } = useCampaigns();
 	const createPath = link("ads/new");
 	const verifyPath = link("verify");
-	const createButton = list?.rule && createPath && (
-		<LinkButton variant="primary" to={createPath}>
-			{t("create")}
-		</LinkButton>
-	);
+	const createButton = list?.rule && createPath && <LinkButton to={createPath}>{t("create")}</LinkButton>;
 	return (
 		<Page
 			title={t("title")}
@@ -29,7 +25,7 @@ export function AdsView() {
 			) : !list ? (
 				<SkeletonRows />
 			) : (
-				<div className="flex max-w-[860px] flex-col gap-5">
+				<div className="flex flex-col gap-5">
 					{!list.isVerified && (
 						<Notice
 							tone="warn"

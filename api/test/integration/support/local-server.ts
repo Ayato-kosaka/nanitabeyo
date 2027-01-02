@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ADS_FEATURE } from '@shared/domain/ads/feature';
+import { DRINK_CATEGORY_ID } from '@shared/domain/dishCards';
 import type { BusinessRole } from '@shared/domain/permissions';
 import { AppModule } from '../../../src/app.module';
 import { APP_OPTIONS, configureApp } from '../../../src/app.setup';
@@ -16,6 +17,7 @@ import {
   SECRET_VERSION,
 } from '../../../src/core/business/secrets';
 import { PracticeStore } from '../../../src/core/ledger';
+import { DEVELOPMENT_ADS_RULE } from './ads-rule';
 import { createTestUser } from './auth';
 import { isVerbose, onlyLevels } from './quiet';
 
@@ -45,6 +47,32 @@ const DEVICE = {
   key: `${DEVICE_TOKEN_PREFIX}local-not-a-real-key`,
 };
 const PIN = { manager: '481592', staff: '4815' };
+/** 料理の種類の見本: [日本語, 英語, 検索に使うほかの表記] */
+const DISH_CATEGORIES: readonly [string, string, ...string[]][] = [
+  ['刺身', 'Sashimi', 'お造り'],
+  ['焼き鳥', 'Yakitori', 'ねぎま', 'つくね', 'せせり', 'とりかわ'],
+  ['唐揚げ', 'Karaage', 'からあげ'],
+  ['天ぷら', 'Tempura', 'てんぷら'],
+  ['焼き魚', 'Grilled fish'],
+  ['寄せ鍋', 'Hot pot', '鍋', '土手鍋'],
+  ['もつ煮込み', 'Motsunikomi'],
+  ['前菜', 'Appetizer', '冷やしトマト', 'ししとう'],
+  ['ポテトサラダ', 'Potato salad'],
+  ['だし巻き卵', 'Dashimaki', 'だし巻き玉子'],
+  ['フライドポテト', 'French fries'],
+  ['焼きおにぎり', 'Grilled rice ball'],
+  ['土鍋ごはん', 'Clay pot rice'],
+  ['パスタ', 'Pasta'],
+  ['ステーキ', 'Steak'],
+  ['定食', 'Set meal'],
+  ['クレームブリュレ', 'Crème brûlée'],
+  ['ビール', 'Beer'],
+  ['レモンサワー', 'Lemon sour'],
+  ['ハイボール', 'Highball'],
+  ['ウーロン茶', 'Oolong tea'],
+];
+/** 飲み物として扱う種類。店舗詳細の絞り込みに使う */
+const DRINKS = new Set(['ビール', 'レモンサワー', 'ハイボール', 'ウーロン茶']);
 
 async function seed(app: NestExpressApplication): Promise<void> {
   const practice = app.get(PracticeStore);
@@ -59,6 +87,23 @@ async function seed(app: NestExpressApplication): Promise<void> {
         skipDuplicates: true,
       });
       if (count === 0) return;
+      for (const [index, [ja, en, ...others]] of DISH_CATEGORIES.entries()) {
+        await tx.dish_categories.create({
+          data: {
+            id: `local-${index + 1}`,
+            label_en: en,
+            image_url: '',
+            labels: { ja, en },
+            tags: DRINKS.has(ja) ? [DRINK_CATEGORY_ID] : [],
+            dish_category_variants: {
+              create: [ja, ...others].map((surface_form) => ({
+                surface_form,
+              })),
+            },
+          },
+          select: { id: true },
+        });
+      }
       for (const { role, name, userId } of PEOPLE) {
         await tx.members.create({
           data: {
@@ -90,6 +135,17 @@ async function seed(app: NestExpressApplication): Promise<void> {
             store_sync: { create: {} },
           },
         });
+        // 本人確認が済んだ店舗は掲載中（publishAll と同じ状態）。無い場合は、料理を一般向けに表示しない
+        if (store.restaurantId) {
+          await tx.restaurant_profiles.create({
+            data: {
+              restaurant_id: store.restaurantId,
+              owner_store_id: store.id,
+              is_published: true,
+              updated_by: PEOPLE[0].userId,
+            },
+          });
+        }
         await practice.fill(tx, store.id);
         const staff = await tx.staff.findMany({
           where: { store_id: store.id },
@@ -109,7 +165,7 @@ async function seed(app: NestExpressApplication): Promise<void> {
           });
         }
       }
-      // 投稿の募集。配分と金額は、動作確認のための仮の値
+      // 投稿の募集
       await tx.feature_flags.createMany({
         data: STORES.map((store) => ({
           flag: ADS_FEATURE,
@@ -117,16 +173,7 @@ async function seed(app: NestExpressApplication): Promise<void> {
         })),
       });
       await tx.rule_versions.create({
-        data: {
-          version: 9002,
-          platform_rate_bp: 2000,
-          creator_rate_bp: 8000,
-          surcharge_bp: 1000,
-          weights: { map_open: 1, reservation: 5, visit: 10 },
-          min_budget_minor: 1000,
-          attribution_days: 14,
-          hold_days: 14,
-        },
+        data: DEVELOPMENT_ADS_RULE,
       });
       await tx.operators.create({
         data: { user_id: PEOPLE[0].userId, role: 'admin' },

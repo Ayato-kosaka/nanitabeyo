@@ -154,7 +154,7 @@ export async function redirectCall(
     {
       method: 'PUT',
       headers: {
-        authorization: `Bearer ${tokenOf(account)}`,
+        authorization: `Bearer ${accessTokenOf(account)}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify({
@@ -168,7 +168,11 @@ export async function redirectCall(
   if (!response.ok) throw new Error(`VONAGE_${response.status}`);
 }
 
-function tokenOf({ applicationId, privateKeyPem }: VonageAccount): string {
+/** API の認証に使う JWT。有効なのは 1 分間 */
+function accessTokenOf({
+  applicationId,
+  privateKeyPem,
+}: VonageAccount): string {
   const issuedAt = Math.floor(Date.now() / 1000);
   const encode = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString('base64url');

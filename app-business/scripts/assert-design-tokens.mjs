@@ -34,8 +34,8 @@ const RULES = [
 	],
 ];
 
-// 値の置き場所と、検査そのもの
-const EXCLUDED = [/tokens\.css$/, /\.test\.tsx?$/];
+// 値の置き場所と、検査そのもの。店舗向けサイトは配色・字間の規則の対象外（.claude/rules/site.md）で、値を site.css にまとめている
+const EXCLUDED = [/tokens\.css$/, /\.test\.tsx?$/, /lp[\\/]site[\\/]site\.css$/];
 const root = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, "../app"));
 
 async function* walk(directory) {

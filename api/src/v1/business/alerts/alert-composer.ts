@@ -40,7 +40,7 @@ const RESERVATION_TITLES: Partial<Record<InboxKind, string>> = {
 };
 const STORE_TEXTS: Partial<Record<AlertEvent, AlertText>> = {
   'message.failed': {
-    title: 'お客様への連絡が送信できませんでした',
+    title: 'お客様への電話での連絡が必要です',
     body: '受付箱で内容をご確認のうえ、お電話でご連絡ください。',
   },
   'device.offline': {

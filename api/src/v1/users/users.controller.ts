@@ -41,6 +41,7 @@ import {
   QueryMeSavedDishMediaDto,
   QuerySavedRestaurantsDto,
   QueryMeBlockedDishCategoriesDto,
+  QueryMeBlockedUsersDto,
   UnblockDishCategoryParamsDto,
   QueryMyDishesDto,
   QueryMeDishCategoryGroupVotesDto,
@@ -56,7 +57,9 @@ import {
   QueryMeSavedDishMediaResponse,
   QueryMeSavedRestaurantsResponse,
   QueryMeBlockedDishCategoriesResponse,
+  QueryMeBlockedUsersResponse,
   UnblockDishCategoryResponse,
+  UnblockUserResponse,
   QueryMyDishesResponse,
   QueryMeDishMapPinsResponse,
   QueryMeDishCategoryGroupVotesResponse,
@@ -487,5 +490,35 @@ export class UsersController {
       user.id,
       params.categoryId,
     );
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*          GET /v1/users/me/blocked-users (#2377)                     */
+  /* ------------------------------------------------------------------ */
+  @Get('me/blocked-users')
+  @UseGuards(AuthAnonGuard)
+  @UsePipes(new ValidationPipe({ transform: true }))
+  @ApiOperation({ summary: 'ブロック中の利用者の一覧' })
+  @ApiResponse({ status: 200, description: '取得成功' })
+  getMeBlockedUsers(
+    @Query() query: QueryMeBlockedUsersDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<QueryMeBlockedUsersResponse> {
+    return this.usersService.getMeBlockedUsers(user.id, query);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*          DELETE /v1/users/me/blocked-users/:userId (#2377)          */
+  /* ------------------------------------------------------------------ */
+  @Delete('me/blocked-users/:userId')
+  @UseGuards(AuthAnonGuard)
+  @ApiOperation({ summary: '利用者のブロック解除' })
+  @ApiParam({ name: 'userId', description: 'users.id' })
+  @ApiResponse({ status: 200, description: '解除成功' })
+  unblockUser(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentUser() user: RequestUser,
+  ): Promise<UnblockUserResponse> {
+    return this.usersService.unblockUser(user.id, userId);
   }
 }

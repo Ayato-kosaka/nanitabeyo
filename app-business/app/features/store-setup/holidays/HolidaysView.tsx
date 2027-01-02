@@ -70,7 +70,7 @@ export function HolidaysView({
 	return (
 		<>
 			<FormError text={error} />
-			<div className="grid gap-x-10 xl:grid-cols-[minmax(0,1fr)_340px]">
+			<div className="grid items-start gap-x-4 gap-y-5 xl:grid-cols-[minmax(0,1fr)_340px]">
 				<Section>
 					<Legend />
 					<div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
@@ -84,7 +84,7 @@ export function HolidaysView({
 						</Button>
 					)}
 				</Section>
-				<div>
+				<div className="flex min-w-0 flex-col gap-5">
 					<Section title={t("upcoming")}>
 						{upcoming.length === 0 ? (
 							<p className="text-body text-ink-3">{t("upcomingEmpty")}</p>

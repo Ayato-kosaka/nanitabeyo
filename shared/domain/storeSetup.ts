@@ -8,6 +8,7 @@
  */
 import type { HoursSlot } from "./storeHours";
 import { emptyWeek } from "./storeHours";
+import { TABLE_GAP, tableSizeOf } from "./tableSize";
 
 export const SETUP_STEPS = ["verify", "agreement", "hours", "seats", "reception", "contacts", "trial"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
@@ -142,8 +143,7 @@ export type FloorPlan = {
 };
 
 const WIDTH = 1200;
-const MARGIN = 60;
-const GAP = 60;
+const MARGIN = 40;
 const KIND_NAMES: Readonly<Record<SeatKind, string>> = {
 	table: "テーブル",
 	counter: "カウンター",
@@ -156,15 +156,16 @@ export function planFloor(counts: SeatCounts): FloorPlan {
 	const groups: FloorPlan["groups"] = [];
 	let y = MARGIN;
 	/** 同じ大きさの卓を、折り返しながら左から並べる */
-	const placeRow = (count: number, width: number, height: number, make: (index: number) => Omit<PlannedTable, Box>) => {
+	const placeRow = (count: number, size: Size, make: (index: number) => Omit<PlannedTable, Box>) => {
 		if (count === 0) return;
-		const perRow = Math.floor((WIDTH - 2 * MARGIN + GAP) / (width + GAP));
+		const { width, height } = size;
+		const perRow = Math.floor((WIDTH - 2 * MARGIN + TABLE_GAP) / (width + TABLE_GAP));
 		for (let index = 0; index < count; index++) {
 			const column = index % perRow;
-			if (index > 0 && column === 0) y += height + GAP;
-			tables.push({ ...make(index), posX: MARGIN + column * (width + GAP), posY: y, width, height });
+			if (index > 0 && column === 0) y += height + TABLE_GAP;
+			tables.push({ ...make(index), posX: MARGIN + column * (width + TABLE_GAP), posY: y, width, height });
 		}
-		y += height + GAP;
+		y += height + TABLE_GAP;
 	};
 	const pairUp = (from: number, count: number, size: number) => {
 		for (let index = 0; index + 1 < count; index++) {
@@ -174,7 +175,7 @@ export function planFloor(counts: SeatCounts): FloorPlan {
 			groups.push({ tableNames: pair.map((table) => table.name), minParty: size + 1, maxParty: size * 2 });
 		}
 	};
-	placeRow(counts.counterSeats > 0 ? 1 : 0, Math.min(WIDTH - 2 * MARGIN, counts.counterSeats * 60), 70, () => ({
+	placeRow(counts.counterSeats > 0 ? 1 : 0, tableSizeOf(counts.counterSeats, "counter"), () => ({
 		name: "カウンター",
 		kind: "counter",
 		minParty: 1,
@@ -183,9 +184,9 @@ export function planFloor(counts: SeatCounts): FloorPlan {
 		shape: "counter",
 		priority: 200,
 	}));
-	const tableRow = (first: number, count: number, size: number, width: number, height: number) => {
+	const tableRow = (first: number, count: number, size: number) => {
 		const from = tables.length;
-		placeRow(count, width, height, (index) => ({
+		placeRow(count, tableSizeOf(size), (index) => ({
 			name: `T${first + index}`,
 			kind: "table",
 			minParty: 1,
@@ -196,9 +197,9 @@ export function planFloor(counts: SeatCounts): FloorPlan {
 		}));
 		pairUp(from, count, size);
 	};
-	tableRow(1, counts.tablesOfTwo, 2, 110, 90);
-	tableRow(1 + counts.tablesOfTwo, counts.tablesOfFour, 4, 130, 130);
-	placeRow(counts.privateRooms, 210, 130, (index) => ({
+	tableRow(1, counts.tablesOfTwo, 2);
+	tableRow(1 + counts.tablesOfTwo, counts.tablesOfFour, 4);
+	placeRow(counts.privateRooms, tableSizeOf(counts.privateRoomSeats), (index) => ({
 		name: `個室${index + 1}`,
 		kind: "private_room",
 		minParty: 2,
@@ -217,4 +218,5 @@ export function planFloor(counts: SeatCounts): FloorPlan {
 		groups,
 	};
 }
+type Size = { width: number; height: number };
 type Box = "posX" | "posY" | "width" | "height";

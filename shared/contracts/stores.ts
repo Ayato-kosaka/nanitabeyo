@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import type { HolidayRule } from "../domain/availability";
+import { SERVING_SLOTS, type ServingSlot } from "../domain/menu";
 import {
 	BUSINESS_TYPES,
 	SEAT_LIMITS,
@@ -152,7 +153,7 @@ export const confirmCodeInput = z.object({
 
 // ==== 本人確認 ====
 
-export const VERIFICATION_METHODS = ["phone_call", "sms", "website", "document"] as const;
+export const VERIFICATION_METHODS = ["phone_call", "website", "document"] as const;
 export type VerificationMethod = (typeof VERIFICATION_METHODS)[number];
 export type VerificationRequest = {
 	id: string;
@@ -172,11 +173,11 @@ export type VerificationRequest = {
 export type VerificationState = {
 	status: "unverified" | "pending" | "verified" | "rejected";
 	verifiedAt: string | null;
-	/** 使える確かめ方。使えないものは理由つき */
+	/** 使える確かめ方。この店舗で使えないものは理由つき。送信サービスの設定が無く、動作しないものは入らない */
 	methods: readonly {
 		method: VerificationMethod;
 		isAvailable: boolean;
-		reason: "no_restaurant" | "no_phone" | "not_mobile" | "is_mobile" | "no_website" | "limit_reached" | null;
+		reason: "no_restaurant" | "no_phone" | "is_mobile" | "no_website" | "limit_reached" | null;
 		/** かける番号の下 4 桁だけ */
 		phoneTail: string | null;
 		websiteUrl: string | null;
@@ -184,7 +185,7 @@ export type VerificationState = {
 	}[];
 	/** いま進んでいるもの */
 	current: VerificationRequest | null;
-	/** 今日あと何回電話・SMS を頼めるか */
+	/** 今日あと何回電話を頼めるか */
 	codeRequestsLeft: number;
 	/** 別の事業者が先に確かめ済みで、運営が見ているとき */
 	dispute: OwnershipDispute | null;
@@ -199,7 +200,7 @@ export type OwnershipDispute = {
 	/** この件のあとに、この店舗が最後に書類を提出した日時 */
 	documentSentAt: string | null;
 };
-export const startVerificationInput = z.object({ method: z.enum(["phone_call", "sms", "website"]) });
+export const startVerificationInput = z.object({ method: z.enum(["phone_call", "website"]) });
 
 // ==== 基本の情報（店ページ） ====
 
@@ -307,6 +308,8 @@ export type StorePage = {
 	/** 客に見えているか。false は本人確認の前（下書き）・隠しているとき */
 	isPublic: boolean;
 	isPublished: boolean;
+	/** 昼・夜のメニュー全体を停止している時間帯。お客様に表示しない */
+	pausedSlots: readonly ServingSlot[];
 	isVerified: boolean;
 	/** 練習用の店舗。本人確認も公開も無いので、画面で案内しない */
 	isDemo: boolean;
@@ -320,6 +323,8 @@ export type StorePage = {
 	requests: readonly ChangeRequest[];
 };
 export const pageVisibilityInput = z.object({ isPublished: z.boolean() });
+/** `PUT .../page/slots/visibility`。昼または夜のメニュー全体を停止・再開する */
+export const slotVisibilityInput = z.object({ slot: z.enum(SERVING_SLOTS), isPaused: z.boolean() });
 /** `PUT .../page/links/visibility`。取り込んだ値を «うちの店では違う» で隠す・戻す */
 export const linkVisibilityInput = z.object({
 	kind: z.enum(["phone", "website"]),
@@ -406,6 +411,10 @@ export type StoreHours = {
 	timeZone: string;
 };
 
+/** `POST .../hours/impact`。保存する前に、変更によって営業時間外になる予約を確認する。何も書かない */
+export const hoursImpactInput = storeHoursInput.pick({ week: true, holidayRule: true });
+export type HoursImpactInput = z.input<typeof hoursImpactInput>;
+
 // ==== 休みと特別な日 ====
 
 export type CalendarEntry = {
@@ -463,7 +472,7 @@ const checkCalendarChange = (change: CalendarChange, ctx: z.RefinementCtx) => {
 		ctx.addIssue({ code: "custom", path: ["slots"], message: "時間が要ります" });
 	}
 	if (change.seatTypeId && change.kind !== "web_stop") {
-		ctx.addIssue({ code: "custom", path: ["seatTypeId"], message: "席の種類は、ネット受付の停止だけで選べます" });
+		ctx.addIssue({ code: "custom", path: ["seatTypeId"], message: "席の種類は、ネット予約の受付の停止だけで選べます" });
 	}
 	const sorted = [...change.slots].sort((a, b) => a.startMinute - b.startMinute);
 	sorted.forEach((slot, index) => {
@@ -474,7 +483,8 @@ const checkCalendarChange = (change: CalendarChange, ctx: z.RefinementCtx) => {
 };
 /** `POST .../special-days/impact`。保存する前に、その日にもう受けている予約を見る。何も書かない */
 export const calendarImpactInput = calendarChange.superRefine(checkCalendarChange);
-export type CalendarImpact = {
+/** 設定の変更によって、店舗からの連絡が必要になる予約 */
+export type ReservationImpact = {
 	count: number;
 	covers: number;
 	/** 早い順に 200 件まで */
@@ -520,6 +530,7 @@ export const receptionInput = z
 					minParty: z.number().int().min(1).max(99),
 					maxParty: z.number().int().min(1).max(99),
 					durationMinutes: z.number().int().min(15).max(720),
+					/** 満席の場合に案内する短い滞在時間（#2298）。null は案内しない */
 					shortMinutes: z.number().int().min(15).max(720).nullable().default(null),
 				}),
 			)
@@ -529,6 +540,11 @@ export const receptionInput = z
 		arrivalMaxCovers: limit(5000),
 		concurrentMaxCovers: limit(5000),
 		waitlistEnabled: z.boolean(),
+		/**
+		 * 配席を確定する時刻。その日の最初の入店時刻の何分前か（#2298）。
+		 * 【互換性】この項目を持たない版の画面からの保存では、いまの値を変えない
+		 */
+		freezeMinutesBeforeOpen: z.number().int().min(0).max(2880).optional(),
 		cancelPolicyText: optionalTextSchema(1000),
 		guestNotePrompt: optionalTextSchema(200),
 	})
@@ -542,10 +558,19 @@ export const receptionInput = z
 			if (row.minParty > row.maxParty || (at > 0 && row.minParty <= sorted[at - 1]!.maxParty)) {
 				ctx.addIssue({ code: "custom", path: ["durations", row.index], message: "人数の幅が重なっています" });
 			}
+			// 同じ長さ以上では «短い滞在» にならず、案内が一度も出ないまま設定だけが残る
+			if (row.shortMinutes !== null && row.shortMinutes >= row.durationMinutes) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["durations", row.index, "shortMinutes"],
+					message: "短い滞在時間は、滞在時間より短くしてください",
+				});
+			}
 		});
 	});
 export type ReceptionInput = z.input<typeof receptionInput>;
 export type StoreReception = z.output<typeof receptionInput> & {
+	freezeMinutesBeforeOpen: number;
 	/** «いまだけ止めている» とき、いつまでか */
 	webPausedUntilMs: number | null;
 	isVerified: boolean;
@@ -730,7 +755,7 @@ export type VerificationReview = {
 	rejectCode: string | null;
 	store: ReviewStore;
 	hasDocument: boolean;
-	/** お試しの電話・SMS で番号が合ったもの。本当の店の人かは、ここで確かめる */
+	/** お試しの電話で番号が合ったもの。本当の店の人かは、ここで確かめる */
 	isCodePassed: boolean;
 	websiteUrl: string | null;
 	/** この店の前の申請の数 */

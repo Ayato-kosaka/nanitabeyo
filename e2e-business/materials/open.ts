@@ -7,13 +7,14 @@ import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
 import { openBilling, openOpsBilling } from "../support/billing";
 import { openGuestPages } from "../support/guestPages";
-import { openGuests } from "../support/guests";
+import { ledgerWithInbox, openGuests } from "../support/guests";
 import { openOrg } from "../support/org";
 import { NEXT, openPay, openPayments, payPageOf, PAY_TOKEN } from "../support/payments";
 import { SCREENS } from "../support/screens";
 import { openStore, STORE_ID } from "../support/store";
 import { openSetup } from "../support/storeSetup";
 import { expect } from "../support/test";
+import { openSampleDishes, sampleLedger } from "./sample";
 
 /**
  * 画面の開き方。どの画面も架空のデータだけで表示し、API・データベース・認証情報を使用しない。
@@ -70,7 +71,12 @@ export const SHOP = `/app/${STORE_ID}`;
 /** 模擬の応答。画面が使用する API ごとに、試験と同じものを選ぶ */
 export const answers = {
 	setup: ({ page }: Kit) => openSetup(page, { kind: "full" }),
-	guests: ({ page }: Kit) => openGuests(page, { kind: "many" }),
+	guests: ({ page }: Kit) => openGuests(page, { kind: "many", ledger: ledgerWithInbox("many", sampleLedger()) }),
+	/** 操作動画と同じ料理。写真は料理と一致する */
+	dishes: async ({ page }: Kit) => {
+		await openStore(page, { ledger: sampleLedger() });
+		await openSampleDishes(page);
+	},
 	org: ({ page }: Kit) => openOrg(page, { kind: "many", hasStore: true }),
 	billing: ({ page }: Kit) => openBilling(page),
 	payments: ({ page }: Kit) => openPayments(page),
@@ -81,14 +87,17 @@ export const answers = {
 };
 export const PAY = `/pay/${PAY_TOKEN}?next=${NEXT}`;
 
-/** 店舗管理画面のうち、support/screens.ts にある画面。名前で指定し、確認に使う文もそのまま使用する */
-export const store = (name: string): Open => {
+/**
+ * 店舗管理画面のうち、support/screens.ts にある画面。名前で指定する。
+ * 表示の確認に使う文は、見本のデータで文が変わる画面だけ text で指定する
+ */
+export const store = (name: string, text?: string | RegExp): Open => {
 	const screen = SCREENS.find((item) => item.name === name);
 	if (!screen?.see.many) throw new Error(`support/screens.ts に、画面「${name}」の many がありません`);
 	const { path, allows, features, see } = screen;
-	return at(SHOP + path, see.many!, ({ page, allow }) => {
+	return at(SHOP + path, text ?? see.many!, ({ page, allow }) => {
 		if (allows) allow(allows);
-		return openStore(page, { ledger: "many", features });
+		return openStore(page, { ledger: sampleLedger(), features });
 	});
 };
 /** お客様の予約ページ（アプリを利用しない予約） */

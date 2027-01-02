@@ -30,6 +30,9 @@ jest.mock("../../hooks/useRestaurantDishMediaFetcher", () => ({
 	useRestaurantDishMediaFetcher: () => jest.fn(),
 }));
 
+let mockIncludesSponsored = true;
+jest.mock("@/features/settings/sponsoredPostsStore", () => ({ useIncludesSponsored: () => mockIncludesSponsored }));
+
 /** ストアが返す «この画面ぶん» の状態。各テストが差し替える */
 let mockStoreState = { ids: [] as string[], isLoading: false, hasFetchedInitial: false, error: null as unknown };
 const fetchInitialByKey = jest.fn();
@@ -72,6 +75,7 @@ const exists = (renderer: ReactTestRenderer, testID: string) =>
 
 beforeEach(() => {
 	fetchInitialByKey.mockClear();
+	mockIncludesSponsored = true;
 	mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: false, error: null };
 });
 
@@ -80,6 +84,14 @@ describe("RestaurantReviewsTab の空の面（#1264）", () => {
 		mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: true, error: null };
 		const renderer = render();
 		expect(exists(renderer, "restaurant-reviews-empty")).toBe(true);
+	});
+
+	it("#2280 「PR」の投稿を除く設定のときは «まだ投稿がありません» と出さず、設定を案内する", () => {
+		mockIncludesSponsored = false;
+		mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: true, error: null };
+		const text = JSON.stringify(render().toJSON());
+		expect(text).toContain("Settings.sponsoredPosts.emptyTitle");
+		expect(text).not.toContain("Restaurant.detail.reviews.empty.title");
 	});
 
 	it("⚠️ まだ取り終えていないうちは出さない（取れているのに «無い» と読ませない）", () => {

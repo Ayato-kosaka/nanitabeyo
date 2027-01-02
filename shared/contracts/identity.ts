@@ -26,7 +26,7 @@ export type StoreSummary = {
 	timeZone: string;
 	/** 営業日が切り替わる時刻。台帳の設定と DB と同じ 24 時を過ぎた形で、29 なら翌朝 5 時まで前の日 */
 	dayEndHour: number;
-	/** 受付箱の「まだ見ていない」件数 */
+	/** 要対応の件数。1 組の予約は 1 件と数え、受信の通知（新しい予約・変更・キャンセル）は含めない */
 	openInboxCount: number;
 };
 /** `GET /v1/business/me` */
@@ -64,13 +64,12 @@ export type StoreToday = {
 	storeId: string;
 	/** その店の「今日」（営業日） */
 	serviceDate: string;
-	/** 取り消し・来なかった組を除いた、今日の組と人数 */
+	/** 取り消し・来なかった組とウォークインを除いた、今日の予約の組数と人数 */
 	groupCount: number;
 	coverCount: number;
 	/** まだ来ていない組 */
 	upcomingCount: number;
-	/** 卓が決まっていない組 */
-	unassignedCount: number;
+	/** 要対応の件数。数え方は StoreSummary と同じ */
 	openInboxCount: number;
 	webReception: "on" | "paused" | "off";
 	webPausedUntil: string | null;
@@ -215,8 +214,8 @@ export type InvitationSent = {
 	/** `/invite/<token>` で開く。7 日で切れ、送り直すと前のものは使えなくなる */
 	token: string;
 	expiresAt: string;
-	/** practice = メールの送り先がまだつながっていない。リンクを写して渡す */
-	delivery: "sent" | "practice";
+	/** practice = メールを送信しない環境。failed = 送信できなかった。どちらも、リンクをコピーして渡す */
+	delivery: "sent" | "practice" | "failed";
 };
 /** `GET /v1/business/invitations/:token`（鍵なし）。見るだけでは受けたことにならない（メールの検査がリンクを開くため） */
 export type InvitationPreview = {

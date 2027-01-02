@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import type { CancelTier } from "@shared/domain/cancellationFee";
 import { formatMinute } from "@shared/domain/serviceDate";
 import { useT } from "../../../lib/i18n";
-import { Button, IconButton, InputWithUnit, Select } from "../../../ui";
+import { Button, IconButton, InputWithUnit, List, Select } from "../../../ui";
 import { nextTier, tierKeyOf, withTierKey } from "./draft";
 import { policyMessages } from "./messages";
 
@@ -46,7 +46,7 @@ export function TierRows({
 		onChange({ tiers: tiers.map((row, at) => (at === index ? tier : row)) });
 	return (
 		<div className="flex flex-col gap-3">
-			<ul className="divide-y divide-line border-y border-line">
+			<List>
 				<li className="flex min-h-[60px] items-center justify-between gap-3 py-2">
 					<span className="text-body font-semibold">{t("noShow")}</span>
 					<div className="flex items-center gap-1">
@@ -111,7 +111,7 @@ export function TierRows({
 						</li>
 					);
 				})}
-			</ul>
+			</List>
 			{tiers.length < MAX_TIERS && (
 				<Button className="self-start" onClick={() => onChange({ tiers: [...tiers, nextTier(tiers)] })}>
 					{t("tierAdd")}

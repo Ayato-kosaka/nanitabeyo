@@ -3,7 +3,7 @@ import { apiFetch, storePath, type ApiRequest } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { showToast } from "../../ui";
-import { failureText, isCancelled } from "./failure";
+import { failureAfter, failureText, isCancelled } from "./failure";
 import { failureMessages } from "./messages";
 
 export type Written<T> = { ok: true; data: T } | { ok: false; error: unknown };
@@ -20,6 +20,8 @@ export function useWrite() {
 			body?: unknown,
 			/** 理由を画面の中で見せるとき、知らせを出さない code */
 			quietCodes: readonly string[] = [],
+			/** できなかった操作と、その結果の文。渡すと、共通の理由の前に示し、成功の通知と見分けられる表示にする */
+			failed?: string,
 		): Promise<Written<T>> => {
 			if (!(await requireOperator())) return { ok: false, error: null };
 			setIsBusy(true);
@@ -28,7 +30,11 @@ export function useWrite() {
 			} catch (error) {
 				const code = (error as { code?: string }).code ?? "";
 				if (!isCancelled(error) && !quietCodes.includes(code))
-					showToast({ message: failureText(error, t), tone: "failed" });
+					showToast({
+						message: failed === undefined ? failureText(error, t) : failureAfter(failed, error, t),
+						tone: "failed",
+						isMarked: failed !== undefined,
+					});
 				return { ok: false, error };
 			} finally {
 				setIsBusy(false);

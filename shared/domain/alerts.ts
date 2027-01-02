@@ -51,6 +51,7 @@ export const ALERTS = {
 	// 会社とログイン（通知の一覧にも出す。停止できると、乗っ取りに気づけない）
 	"store.review": rule("account", "owners", true, "always"),
 	"campaign.reviewed": rule("account", "owners", true, "always"),
+	"campaign.settled": rule("account", "owners", true, "always"),
 	"member.changed": rule("account", "both", true, "always"),
 	"owner_transfer.changed": rule("account", "both", true, "always"),
 	"login.new_device": rule("account", "person", true, "always"),
@@ -58,7 +59,11 @@ export const ALERTS = {
 	"payout.changed": rule("account", "owners", true, "always"),
 	"data.exported": rule("account", "owners", true, "always"),
 	"organization.changed": rule("account", "owners", true, "always"),
+	/** AI サービスが店舗の予約を操作できるようになった */
+	"ai.connected": rule("account", "both", true, "always"),
 	"support.replied": rule("account", "person", true, "always"),
+	/** 運営からのお知らせ。メールは、運営が必要と判断したものだけを個別に積む */
+	"service.announced": rule("account", "owners", true, "none"),
 } as const satisfies Record<string, AlertRule>;
 export type AlertEvent = keyof typeof ALERTS;
 export const ALERT_EVENTS = Object.keys(ALERTS) as [AlertEvent, ...AlertEvent[]];
@@ -98,6 +103,8 @@ export const ALERT_OF_INBOX_CODE: Readonly<Partial<Record<string, AlertEvent | n
 	pos_webhook_failed: "channel.attention",
 	// 店舗が自分で受け付けたもの
 	guest_erase_requested: null,
+	/** メールは未達だが、アプリ内通知で知らせている。電話での連絡が要らないため、画面だけに出す（#2267） */
+	check_contact: null,
 };
 
 /** 履歴（audit）の操作のうち、知らせるもの。履歴を残す所を通れば、必ず通知も出る */
@@ -107,6 +114,8 @@ export const ALERT_OF_AUDIT: Readonly<Record<string, AlertEvent>> = {
 	"store.verification_revoked": "store.review",
 	"campaign.approved": "campaign.reviewed",
 	"campaign.rejected": "campaign.reviewed",
+	"campaign.settled": "campaign.settled",
+	"campaign.adjusted": "campaign.settled",
 	"member.role_changed": "member.changed",
 	"member.suspended": "member.changed",
 	"member.removed": "member.changed",
@@ -122,6 +131,7 @@ export const ALERT_OF_AUDIT: Readonly<Record<string, AlertEvent>> = {
 	"guest.exported": "data.exported",
 	"export.created": "data.exported",
 	"organization.closed": "organization.changed",
+	"ai_connection.created": "ai.connected",
 	"organization.restored": "organization.changed",
 	"security.updated": "organization.changed",
 };
@@ -171,6 +181,10 @@ export type AlertParams = {
 	action?: string | null;
 	device?: string | null;
 	subject?: string | null;
+	/** 運営が書いた文（お知らせの本文・掲載を停止した理由） */
+	body?: string | null;
+	/** 掲載を停止したもの、または停止を解除したもの */
+	contentKind?: "menu_photo" | "post" | "photo" | "news" | "reply";
 	/** 成立する日時（ISO） */
 	until?: string | null;
 };
@@ -184,6 +198,13 @@ const untilText = (iso: string | null | undefined) => {
 };
 const by = (name: string | null | undefined) => (name ? `${name}さんが` : "");
 const person = (params: AlertParams) => (params.personName ? `${params.personName}さん` : "メンバー");
+const CONTENT_NAMES = {
+	menu_photo: "料理の写真・動画",
+	post: "SNS の投稿",
+	photo: "店舗の写真",
+	news: "お知らせ",
+	reply: "口コミへの返信",
+} as const;
 const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> = {
 	"store.verified": (p) => ({
 		title: "店舗の確認が完了しました",
@@ -197,6 +218,14 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 		title: "店舗の確認が取り消されました",
 		body: `${p.storeName ?? "店舗"}のネット予約の受付を停止しました。`,
 	}),
+	"content.unpublished": (p) => ({
+		title: `${p.contentKind ? CONTENT_NAMES[p.contentKind] : "内容"}の掲載を停止しました`,
+		body: `${p.storeName ?? "店舗"}で公開中の内容を確認し、なに食べよ運営が掲載を停止しました。理由: ${p.body ?? "お問い合わせください"}\n内容を変更すると、再度公開できます。`,
+	}),
+	"content.stop_lifted": (p) => ({
+		title: `${p.contentKind ? CONTENT_NAMES[p.contentKind] : "内容"}の掲載の停止を解除しました`,
+		body: `なに食べよ運営が、${p.storeName ?? "店舗"}の掲載の停止を解除しました。再び掲載できます。`,
+	}),
 	"campaign.approved": (p) => ({
 		title: "投稿の募集が承認されました",
 		body: `${p.storeName ?? "店舗"}の募集の画面からお支払いいただくと、期間の初日に募集を開始します。`,
@@ -204,6 +233,18 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	"campaign.rejected": (p) => ({
 		title: "投稿の募集が差し戻されました",
 		body: `${p.storeName ?? "店舗"}の募集の画面で理由をご確認のうえ、内容を変更して再度ご提出ください。`,
+	}),
+	"campaign.settled": (p) => ({
+		title: "投稿の募集の精算が確定しました",
+		body: `${p.storeName ?? "店舗"}の募集の画面で、成果・投稿者への報酬・返金額をご確認ください。`,
+	}),
+	"campaign.adjusted": (p) => ({
+		title: "投稿の募集の返金額が変わりました",
+		body: `精算の確定後に対象外の成果が見つかったため、該当する額を追加で返金します。${p.storeName ?? "店舗"}の募集の画面で、投稿者への報酬と返金額をご確認ください。`,
+	}),
+	"ai_connection.created": (p) => ({
+		title: "AI サービスが接続されました",
+		body: `${by(p.actorName)}接続を許可しました。お心当たりがない場合は、設定の「AI サービスとの接続」で解除してください。`,
 	}),
 	"member.role_changed": (p) => ({
 		title: `${person(p)}の役割が変更されました`,
@@ -251,7 +292,7 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	}),
 	"organization.closed": (p) => ({
 		title: "解約の手続きが完了しました",
-		body: `${by(p.actorName)}手続きしました。${CLOSING_GRACE_DAYS} 日以内は、データの書き出しと利用の再開ができます。`,
+		body: `${by(p.actorName)}手続きしました。${CLOSING_GRACE_DAYS}日以内は、データのダウンロードと利用の再開ができます。`,
 	}),
 	"organization.restored": (p) => ({ title: "利用を再開しました", body: `${by(p.actorName)}再開しました。` }),
 	"security.updated": (p) => ({
@@ -260,8 +301,8 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	}),
 };
 const exported = (p: AlertParams): AlertText => ({
-	title: "データが書き出されました",
-	body: `${by(p.actorName)}ファイルに書き出しました。`,
+	title: "データがダウンロードされました",
+	body: `${by(p.actorName)}ダウンロードしました。`,
 });
 
 /** 会社とログインの通知の文。画面の一覧とメールで同じものを使う */
@@ -278,11 +319,14 @@ export function alertText(event: AlertEvent, params: AlertParams): AlertText {
 			};
 		case "support.replied":
 			return { title: "お問い合わせに返信がありました", body: params.subject ?? "" };
+		case "service.announced":
+			return { title: params.subject ?? "なに食べよ運営からのお知らせ", body: params.body ?? "" };
 		default:
 			return { title: "お知らせ", body: "" };
 	}
 }
 
+const CONTENT_PATHS = { menu_photo: "menus", post: "videos", photo: "photos", news: "news", reply: "voices" } as const;
 /** 通知を選択したときに開く画面 */
 export function alertPath(
 	event: AlertEvent,
@@ -291,12 +335,16 @@ export function alertPath(
 ): string {
 	switch (event) {
 		case "store.review":
+			if (storeId && params.contentKind) return `/app/${storeId}/${CONTENT_PATHS[params.contentKind]}`;
 			return storeId ? `/app/${storeId}/setup` : "/app/org";
 		case "campaign.reviewed":
+		case "campaign.settled":
 			return storeId ? `/app/${storeId}/ads` : "/app";
 		case "member.changed":
 		case "owner_transfer.changed":
 			return "/app/org/members";
+		case "ai.connected":
+			return storeId ? `/app/${storeId}/settings/ai` : "/app";
 		case "login.new_device":
 		case "login.protection_removed":
 			return "/app/me";
@@ -308,6 +356,8 @@ export function alertPath(
 			return params.action === "security.updated" ? "/app/org/security" : "/app";
 		case "support.replied":
 			return params.threadId ? `/app/help?thread=${params.threadId}` : "/app/help";
+		case "service.announced":
+			return "/app/notifications";
 		default:
 			return storeId ? `/app/${storeId}/inbox` : "/app";
 	}

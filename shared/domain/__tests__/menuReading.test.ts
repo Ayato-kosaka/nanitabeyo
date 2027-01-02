@@ -10,6 +10,8 @@ const item = (name: string, price: number | null, part: Partial<ReadItem> = {}):
 	description: null,
 	price,
 	priceWithTax: null,
+	lunchPrice: null,
+	servingSlots: [],
 	priceNote: null,
 	isAlcohol: false,
 	isNameUnsure: false,
@@ -22,7 +24,7 @@ const read = (items: readonly ReadItem[], isTaxIncluded: boolean | null = null) 
 };
 const issuesOf = (rows: ReturnType<typeof read>) => Object.fromEntries(rows.map((row) => [row.name, row.issues]));
 
-describe("写真から読み取った品目", () => {
+describe("写真から読み取った料理", () => {
 	it("同じ見出しの中で桁の違う価格だけに、確認を求める", () => {
 		const rows = read([
 			item("ねぎま", 190),
@@ -42,7 +44,7 @@ describe("写真から読み取った品目", () => {
 		});
 	});
 
-	it("品目の少ない見出しは、メニュー全体と比べる。瓶のワインは疑わない", () => {
+	it("料理の少ない見出しは、メニュー全体と比べる。瓶のワインは疑わない", () => {
 		const foods = [480, 520, 580, 620, 680].map((price, n) => item(`料理${n}`, price));
 		const rows = read([
 			...foods,
@@ -55,7 +57,7 @@ describe("写真から読み取った品目", () => {
 		);
 	});
 
-	it("1 円単位の価格は、ほかの品目もそうなら疑わない", () => {
+	it("1 円単位の価格は、ほかの料理も同じなら疑わない", () => {
 		const rows = (prices: readonly number[]) => prices.map((price, n) => ({ id: `${n}`, section: null, price }));
 		assert.deepEqual(findOddPrices(rows([580, 680, 480, 520, 638])), ["4"]);
 		assert.deepEqual(findOddPrices(rows([638, 748, 528, 572, 627])), []);
@@ -82,7 +84,7 @@ describe("写真から読み取った品目", () => {
 		);
 	});
 
-	it("価格の無い品目と、同じ品目の 2 回目に確認を求める。時価は求めない", () => {
+	it("価格の無い料理と、同じ料理の 2 回目に確認を求める。時価は求めない", () => {
 		const rows = read([
 			item("お造り", null, { priceNote: "時価" }),
 			item("煮魚", null),
@@ -92,6 +94,28 @@ describe("写真から読み取った品目", () => {
 		assert.deepEqual(
 			rows.map((row) => row.issues),
 			[[], ["price_missing"], [], ["name_unsure", "duplicate"]],
+		);
+	});
+});
+
+describe("昼と夜で価格の違う料理の読み取り", () => {
+	it("昼の価格と提供の時間帯を引き継ぐ。夜の価格が無い料理の昼の価格は使わず、確認を求める", () => {
+		const rows = read([
+			item("唐揚げ", 900, { lunchPrice: 800 }),
+			item("冷奴", 300, { lunchPrice: 300 }),
+			item("日替わり定食", 1000, { servingSlots: ["lunch"] }),
+			item("お造り", null, { lunchPrice: 1200, priceNote: "時価" }),
+			item("煮魚", null, { lunchPrice: 900 }),
+		]);
+		assert.deepEqual(
+			rows.map(({ price, lunchPrice, servingSlots, issues }) => [price, lunchPrice, servingSlots, issues]),
+			[
+				[900, 800, [], []],
+				[300, null, [], []],
+				[1000, null, ["lunch"], []],
+				[null, null, [], ["price_unsure"]],
+				[null, null, [], ["price_missing"]],
+			],
 		);
 	});
 });

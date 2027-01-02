@@ -394,6 +394,11 @@
 			"dish_reviews": {
 				"like": "点赞了您的评论"
 			},
+			"dish_review_comments": {
+				"comment": "评论了您的评价",
+				"store_reply": "回复了您的评价",
+				"reply": "回复了您的评论"
+			},
 			"dish_category_group_vote_sessions": {
 				"vote": "在您的小组中投票了"
 			}
@@ -984,6 +989,10 @@
 				"title": "点赞",
 				"description": "有人点赞你的帖子或评论时"
 			},
+			"comments": {
+				"title": "评论与回复",
+				"description": "有人评论您的评价或回复您时"
+			},
 			"saves": {
 				"title": "收藏",
 				"description": "有人收藏你的帖子时"
@@ -1047,6 +1056,12 @@
 		"account": {
 			"navigationLabel": "账户管理",
 			"title": "账户管理"
+		},
+		"sponsoredPosts": {
+			"title": "包含广告",
+			"description": "关闭后，带有“广告”标识的投稿不会显示在搜索结果和餐厅的投稿列表中。排列顺序不变。",
+			"emptyTitle": "没有可显示的投稿",
+			"emptyDescription": "根据您的设置，广告投稿已隐藏。您可以在个人主页的“设备设置”中更改。"
 		}
 	},
 	"Dialog": {
@@ -1412,6 +1427,7 @@
 		"action": "举报",
 		"title": "举报这条投稿",
 		"reviewTitle": "举报这条评价",
+		"commentTitle": "举报这条评论",
 		"description": "请选择举报理由。我们会进行核实，不会通知发布者。",
 		"reasons": {
 			"spam": "垃圾信息或广告",
@@ -1444,7 +1460,8 @@
 			"reason": "理由：{{reason}}",
 			"reasonSelected": "理由：{{reason}}（已选择）",
 			"submit": "提交对{{name}}投稿的举报",
-			"submitReview": "提交对{{name}}评价的举报"
+			"submitReview": "提交对{{name}}评价的举报",
+			"submitComment": "提交对{{name}}评论的举报"
 		},
 		"history": {
 			"navigationLabel": "我的举报记录",
@@ -1455,7 +1472,8 @@
 			"error": "无法加载举报记录",
 			"target": {
 				"dish_media": "帖子",
-				"dish_reviews": "评价"
+				"dish_reviews": "评价",
+				"dish_review_comments": "评论"
 			}
 		}
 	},
@@ -1499,7 +1517,8 @@
 		"slotFew": "即将订满",
 		"slotShort": "限 {{n}} 分钟",
 		"timeHint": "选择时间后，填写资料期间会为您保留座位。",
-		"requestNote": "需由餐厅确认后才生效，结果会以电话或邮件通知。",
+		"requestNote": "需由餐厅确认后才生效，结果会以邮件通知。",
+		"requestNoteApp": "需由餐厅确认后才生效，结果会通过应用通知告知您。",
 		"dayFullTitle": "{{date}} 已满",
 		"dayClosedTitle": "{{date}} 休息",
 		"dayNoneTitle": "{{date}} 目前没有可订的时间",
@@ -1531,7 +1550,10 @@
 		"phone": "电话",
 		"dialCode": "国家代码",
 		"email": "电子邮件",
-		"contactEither": "请填写电话或电子邮件其中一项，用于确认预订及餐厅联系。",
+		"contactEither": "请填写电话或电子邮件其中一项。填写电子邮件后，除应用通知外，还会以邮件通知您。",
+		"emailHint": "预订确认、更改或取消时，会发送邮件通知您。",
+		"emailHintWait": "有空位时，以及预订确认、更改或取消时，会发送邮件通知您。",
+		"phoneHint": "餐厅有急事需要联系您时使用。",
 		"allergies": "过敏",
 		"allergyOther": "其他不能吃的食物",
 		"allergyNote": "能否配合将由餐厅确认后通知您。",
@@ -1553,6 +1575,7 @@
 		"submitPay": "前往付款",
 		"nameMissing": "请填写姓名",
 		"contactMissing": "请填写电话或电子邮件其中一项",
+		"emailMissing": "请填写电子邮件",
 		"phoneWrong": "请确认电话号码的位数",
 		"emailWrong": "请确认电子邮件格式",
 		"answerMissing": "餐厅需要您回答这一题",
@@ -1574,11 +1597,14 @@
 		"reasonOther": "无法受理，请再试一次或致电餐厅。",
 		"reasonConsent": "此更改需要您重新同意取消规定，请致电餐厅。",
 		"reasonLimit": "您已达到在线预订的数量上限。如需再预订，请致电餐厅。",
+		"reasonEmail": "请填写电子邮件",
 		"reasonCoupon": "本次预订无法使用此优惠券。请改选其他优惠券，或不使用优惠券预订。",
 		"confirmedNew": "预订成功",
 		"confirmed": "您的预订",
 		"requested": "正在等待餐厅回复",
-		"requestedBody": "餐厅确认后会以电话或邮件通知，也会显示在此页面。",
+		"requestedBody": "餐厅确认后会以邮件通知，也会显示在此页面。",
+		"requestedBodyApp": "餐厅确认后会通过应用通知告知您，也会显示在此页面。",
+		"requestedBodyNoEmail": "餐厅会进行确认，结果会显示在此页面。",
 		"hold": "还有一个步骤",
 		"holdBody": "请于 {{time}} 前完成，预订才会生效。",
 		"holdPay": "继续",
@@ -1700,21 +1726,40 @@
 	"Rewards": {
 		"prLabel": "广告",
 		"prHint": "查看此标签的说明",
-		"prBody": "发布者可能从{{store}}的广告费中获得报酬，或获得了免费提供或折扣。这不会影响搜索结果和排序。",
-		"prBodyUnknown": "发布者可能从餐厅获得报酬，或获得了免费提供或折扣。这不会影响搜索结果和排序。",
+		"prReason": {
+			"campaign": "这是{{store}}支付广告费的征集活动中的投稿。",
+			"payment": "发布者从{{store}}获得了金钱。",
+			"gift": "发布者从{{store}}获得了免费提供或折扣。",
+			"invitation": "发布者受到了{{store}}的邀请。",
+			"instruction": "此投稿是应{{store}}的委托或指示发布的。",
+			"operator": "发布者从{{store}}获得了报酬或接受了委托。"
+		},
+		"prStore": "店铺",
+		"prRanking": "这不会影响搜索结果和排序。",
+		"prSetting": "您可以在个人主页的“设备设置”中隐藏广告投稿。",
 		"title": "投稿征集与报酬",
 		"failed": "无法加载，请稍后再试。",
 		"guest": "登录后可查看投稿征集和报酬",
 		"demo": "这是试用环境，不会实际支付报酬。",
-		"moneyOff": "报酬汇款正在准备中。开放后将为您介绍收款账户的登记方法。",
+		"moneyOff": "即将提供。报酬领取的登记和汇款将在开放后通知您。",
 		"suspended": "您的报酬领取已暂停。请通过个人主页的意见反馈与我们联系。",
 		"unpaid": "未支付报酬",
+		"confirmed": "已确定报酬",
+		"fee": "预计汇款手续费",
+		"net": "预计银行到账金额",
+		"about": "约{{amount}}",
 		"next": "下次预计汇款额",
+		"payable": "可支付金额",
+		"payableFrom": "{{amount}}起",
+		"carry": "未达到{{amount}}，本月不会汇款至银行。报酬将结转至下月。",
 		"nextOn": "预计汇款日",
-		"schedule": "每月月底结算，次月月底汇款。",
-		"minimum": "未支付报酬达到{{amount}}的月份进行汇款。",
+		"inProgress": "处理中",
+		"schedule": "每月月底结算，次月{{day}}日汇款。累计达到{{amount}}即可支付。",
+		"feeNote": "汇款手续费将从报酬中扣除。",
 		"registerTitle": "登记领取报酬",
 		"registerBody": "您为正在征集的餐厅发布的照片和视频，可根据成果获得报酬。登记前的投稿不在对象范围内。",
+		"agreeAgain": "报酬条件已变更。请确认内容并重新同意。在同意之前，报酬将结转至下个月。",
+		"termsChanged": "报酬条件已变更。请确认最新内容并重新同意。",
 		"isAdult": "我已年满18岁",
 		"isResident": "我居住在日本",
 		"isAgreed": "我同意下方的报酬条件",
@@ -1726,6 +1771,7 @@
 		"state_confirmed": "报酬确定额 {{amount}}",
 		"state_paid": "已支付 {{amount}}",
 		"state_none": "没有报酬",
+		"state_reversed": "确定后取消 {{amount}}",
 		"counts": "查看地图 {{map}}，预约 {{reservation}}，到店 {{visit}}",
 		"history": "汇款记录",
 		"breakdown": "报酬 {{gross}}，手续费 {{fee}}，预扣税 {{tax}}",
@@ -1733,20 +1779,36 @@
 		"payout_paid": "已汇款",
 		"payout_failed": "汇款失败",
 		"open": "正在征集的餐厅",
-		"until": "截至{{date}}",
 		"rules": "报酬条件",
-		"rulePr": "参加征集的投稿一定会显示“广告”，征集结束后仍会显示。",
+		"rulePr": "对征集期间的店铺发布的照片和视频投稿，无论是否领取报酬，都会显示“广告”。征集结束后仍会显示。未新增照片或视频的评价以及从社交媒体导入的投稿不属于征集对象。",
 		"ruleAmount": "报酬根据投稿带来的地图查看、预约和到店数量，在征集结束后确定。没有成果则没有报酬。",
+		"rulePoints": "报酬按成果的点数比例分配。每项点数为：到店 {{visit}} 点，预约 {{reservation}} 点，查看地图 {{map}} 点。",
+		"ruleShare": "每次征集的报酬总额最高为店铺广告预算的{{rate}}。其余用于服务运营、审核、防作弊及分配管理。",
+		"ruleCap": "每人可获得的报酬最高为每次征集报酬总额的{{cap}}。超出部分将分配给其他符合条件的发布者。",
+		"ruleRest": "无法分配的金额将退还给店铺，因此可能不会分配全部总额。",
 		"ruleFree": "请自由发表感想和评价。评价较低也不会影响报酬的计算。",
-		"ruleInvalid": "本人操作产生的成果、餐厅相关人员的投稿以及不正当的成果不在对象范围内。确定后如发现不正当行为，将取消报酬。",
+		"ruleInvalid": "本人操作产生的成果、餐厅相关人员的投稿、未到店的预约以及不正当的成果不在对象范围内。确定后如发现不正当行为，将取消报酬。",
 		"ruleDelete": "报酬确定前删除的投稿不在对象范围内。",
-		"joinTitle": "这家餐厅正在征集投稿",
+		"ruleCarry": "不足{{amount}}的报酬不会汇款，将结转至下个月。",
+		"ruleFee": "汇款手续费由发布者承担，并从报酬中扣除。目前预计每次汇款为{{fixed}}加上到账金额的{{rate}}（含税）。",
+		"joinTitle": "这家店正在征集投稿",
+		"budget": "广告预算{{amount}}（截至{{date}}）",
+		"budgetNote": "广告预算是店铺用于本次征集的总额，并非每条投稿的报酬。报酬根据成果确定，没有成果则没有报酬。",
 		"joinFocus": "希望介绍的菜品：{{items}}",
 		"joinBody": "此投稿可获得报酬，并会显示“广告”。请自由发表感想和评价。",
-		"joinUnregistered": "如需领取报酬，请在个人主页的“投稿征集与报酬”中登记。",
+		"joinUnregistered": "此投稿将显示“广告”。如需领取报酬，请在个人主页的“投稿征集与报酬”中登记。",
+		"joinMember": "此投稿将显示“广告”。店铺相关人员的投稿不计入报酬。",
+		"joinPausedTitle": "对这家店的投稿将显示“广告”",
+		"joinPaused": "店铺正在为投稿征集支付广告费，因此此投稿将显示“广告”。目前不接受可获得报酬的投稿。",
 		"joinToggle": "领取报酬",
-		"joinOff": "不计入报酬，也不显示“广告”",
-		"declare": "我从餐厅获得了免费提供或折扣",
-		"declareNote": "如符合请开启。投稿将显示“广告”。"
+		"joinOff": "不计入报酬，但仍会显示“广告”",
+		"declare": "申报从店铺获得的内容及委托",
+		"declareNote": "请选择所有符合的项目。只要选择其中一项，投稿就会显示“广告”。",
+		"sponsorKind": {
+			"payment": "收取金钱",
+			"gift": "免费提供、折扣",
+			"invitation": "邀请",
+			"instruction": "委托或指示发布投稿"
+		}
 	}
 }

@@ -15,6 +15,8 @@ import { MERGE_CODES } from "../domain/ledger/merge";
 export const API_ERROR_STATUS = {
 	// 入力の形
 	VALIDATION_ERROR: 400,
+	/** ログインしていないお客様の予約・キャンセル待ちに、メールアドレスが無い。加えれば受け付ける */
+	GUEST_EMAIL_REQUIRED: 400,
 	DEVICE_CODE_INVALID: 400,
 	SECOND_FACTOR_CODE_INVALID: 400,
 	// 鍵が無い・切れた・止められた
@@ -53,6 +55,9 @@ export const API_ERROR_STATUS = {
 	TIME_ZONE_NOT_FOUND: 404,
 	OWNER_TRANSFER_NOT_FOUND: 404,
 	SUPPORT_THREAD_NOT_FOUND: 404,
+	AI_CONNECTION_NOT_FOUND: 404,
+	/** 接続の要求が期限切れ・回答済み。AI サービスの画面から、接続をはじめから行う */
+	AI_REQUEST_NOT_FOUND: 404,
 	ALERT_RECIPIENT_NOT_FOUND: 404,
 	// 今の状態では受けられない
 	ALREADY_EXISTS: 409,
@@ -87,10 +92,12 @@ export const API_ERROR_STATUS = {
 	/** 同じ店の持ち主を、いま運営が確かめている */
 	OWNERSHIP_IN_DISPUTE: 409,
 	STEP_UP_NOT_APPLICABLE: 409,
-	/** 店のページと結び付いていない店（練習用・申請中）。メニューと写真を持てない */
+	/** 店舗ページと結び付いていない店舗（練習用・申請中）。料理と写真を登録できない */
 	STORE_NOT_LINKED: 409,
-	/** お客さんに出しているメニューは、消せない・種類を変えられない。先に下げる */
-	MENU_IS_PUBLISHED: 409,
+	/** 同じ名前の見出しがある */
+	SECTION_NAME_TAKEN: 409,
+	/** 投稿者がほかの料理を選択した投稿。店舗は変更できない */
+	LINKED_BY_AUTHOR: 409,
 	/** 予約に使われているコースは消せない。止めるだけにする */
 	COURSE_IN_USE: 409,
 	SECOND_FACTOR_SETUP_REQUIRED: 409,
@@ -162,22 +169,27 @@ export const API_ERROR_STATUS = {
 	PIN_LENGTH: 422,
 	PIN_TOO_SIMPLE: 422,
 	STAFF_PIN_WRONG: 422,
-	/** 出す品が 1 つも無いメニューは公開できない */
-	MENU_EMPTY: 422,
-	/** メニュー・写真などの数の上限 */
+	/** 料理の種類が未設定の料理は公開できない。details.itemIds に対象の料理 */
+	MENU_NEEDS_CATEGORY: 422,
+	/** 料理と投稿の種類が異なる場合は、関連付けできない */
+	CATEGORY_MISMATCH: 422,
+	/** 登録できない動画。details.reason に理由（MENU_VIDEO_PROBLEMS） */
+	MENU_VIDEO_INVALID: 422,
+	/** 料理・写真などの数の上限 */
 	TOO_MANY_ROWS: 422,
 	/** 画像として読めない（壊れている・画像ではない） */
 	IMAGE_UNREADABLE: 422,
 	IMAGE_TOO_LARGE: 422,
+	/** 録音として読めない・長すぎる */
+	RECORDING_UNREADABLE: 422,
+	RECORDING_TOO_LARGE: 422,
 	/** SNS のアカウント名・URL として読めない */
 	SOCIAL_ACCOUNT_INVALID: 422,
-	/** 投稿に確認用コードが無いか、投稿したアカウントが違う。details.reason に理由 */
-	SOCIAL_ACCOUNT_NOT_CONFIRMED: 422,
-	/** 取り込めない投稿。details.reason に理由 */
+	/** 取り込めない投稿。details.reason に理由（運営が掲載を停止した投稿は stopped） */
 	VIDEO_NOT_SUPPORTED: 422,
 	/** 投稿が削除されているか、非公開になっている */
 	VIDEO_UNAVAILABLE: 422,
-	/** 品目も料理の種類も選んでいない投稿。どの料理の動画として出すかが決まらない */
+	/** 料理の種類が決まっていない写真・動画。どの種類の料理として表示するかが決まらない */
 	DISH_CATEGORY_REQUIRED: 422,
 	/** 店からの質問への答えが足りない・違う。details.problems に全部入る */
 	ANSWERS_INVALID: 422,
@@ -194,6 +206,10 @@ export const API_ERROR_STATUS = {
 	/** この予約の状態では送る知らせが無い（着席した・もう過ぎた） */
 	MESSAGE_NOT_SENDABLE: 422,
 	MESSAGE_NO_CONTACT: 422,
+	/** テスト送信を、送信サービスが受け付けなかった。details.reason に理由（shared/contracts/messaging.ts の MESSAGE_ERRORS） */
+	MESSAGE_REFUSED: 422,
+	/** テスト送信の 1 日の上限 */
+	MESSAGE_TEST_LIMIT_REACHED: 429,
 	/** ほかの端末か送り直しで、通話が先へ進んでいた。いまの会話を読み直す */
 	VOICE_CALL_MOVED_ON: 409,
 	/** 音声モデルを使ってよい量（1 日の件数・1 か月の分数と費用）の上限 */
@@ -214,6 +230,10 @@ export const API_ERROR_STATUS = {
 	HOURS_INVALID: 422,
 	/** 地図の場所が無いと、新しい店を作れない */
 	LOCATION_REQUIRED: 422,
+	/** 正しい店名が書かれていない報告を認めるときは、店舗が店名を入力する */
+	REPORT_NAME_REQUIRED: 422,
+	/** 口コミと投稿は、運営の画面から削除できない */
+	CONTENT_NOT_REMOVABLE: 422,
 	/** 過ぎた日の休み・特別な日は入れられない */
 	DATE_IN_PAST: 422,
 	/** カードの決まりの書き間違い。details.problems に全部入る */

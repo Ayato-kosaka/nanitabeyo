@@ -296,10 +296,11 @@ CREATE INDEX IF NOT EXISTS idx_booking_table_blocks ON booking.table_blocks (sto
 -- ==============================================================================
 -- 4. コース（予約と一緒に選ぶ商品）
 -- ==============================================================================
+-- 品目・料理への参照は持たない。1 つのコースは複数の料理を含むため、1 件の品目には対応させられない。
+-- コースの料理は、名前と説明文を正とし、お客様が選んだ料理の記載があるかを読み取り時に判定する
 CREATE TABLE IF NOT EXISTS booking.courses (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   store_id          uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
-  menu_item_id      uuid NULL REFERENCES restaurant_menu_items(id) ON DELETE SET NULL,
   name              text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
   description       text NULL CHECK (description IS NULL OR char_length(description) <= 2000),
   price_amount      bigint NULL CHECK (price_amount IS NULL OR price_amount >= 0),
@@ -542,7 +543,9 @@ CREATE TABLE IF NOT EXISTS booking.reservation_courses (
   quantity        integer NOT NULL CHECK (quantity >= 1),
   unit_amount     bigint NULL,
   currency        char(3) NOT NULL DEFAULT 'JPY',
-  note            text NULL
+  note            text NULL,
+  -- 予約した時点のコースの説明文の写し。コースを変更・削除しても、過去の予約の表示を変えないため
+  content         text NULL CHECK (content IS NULL OR char_length(content) <= 2000)
 );
 CREATE INDEX IF NOT EXISTS idx_booking_reservation_courses ON booking.reservation_courses (reservation_id);
 
@@ -713,9 +716,15 @@ CREATE TABLE IF NOT EXISTS booking.declined_requests (
   -- 代わりに案内した時刻や系列店と、それで決まったか
   offered        jsonb NOT NULL DEFAULT '[]'::jsonb,
   recovered_reservation_id uuid NULL REFERENCES booking.reservations(id) ON DELETE SET NULL,
+  -- #2303 スタッフが記録したお断りの、対応 1 件の ID。予約の登録画面が新しい予約に付ける ID と同じ値で、
+  -- 同じ対応を 2 回数えないためと、記録の取り消しに使う。ネット予約などの自動の記録は NULL
+  request_id     uuid NULL,
   created_at     timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE booking.declined_requests ADD COLUMN IF NOT EXISTS request_id uuid NULL;
 CREATE INDEX IF NOT EXISTS idx_booking_declined_requests_store ON booking.declined_requests (store_id, service_date);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_booking_declined_requests_request
+  ON booking.declined_requests (store_id, request_id) WHERE request_id IS NOT NULL;
 
 -- 担当の卓。フロアの色分けと、だれが見るかに使う
 CREATE TABLE IF NOT EXISTS booking.staff_sections (
@@ -840,7 +849,8 @@ CREATE INDEX IF NOT EXISTS idx_booking_connection_keys_connection ON booking.con
 CREATE TABLE IF NOT EXISTS booking.channel_mappings (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   connection_id  uuid NOT NULL REFERENCES booking.channel_connections(id) ON DELETE CASCADE,
-  kind           text NOT NULL CHECK (kind IN ('table', 'seat_type', 'course', 'media')),
+  -- menu_item は、POS の商品と品目の対応
+  kind           text NOT NULL CHECK (kind IN ('table', 'seat_type', 'course', 'media', 'menu_item')),
   external_id    text NOT NULL,
   external_name  text NULL,
   internal_id    uuid NULL,

@@ -5,16 +5,17 @@ import { defineMessages } from "../../lib/i18n";
 /** 断られた理由。次に何をすればよいかまで書く */
 export const failures: Partial<Record<ApiErrorCode, string>> = {
 	PERMISSION_DENIED: "この操作を行う権限がありません。オーナーか店長に依頼してください。",
-	EDITED_BY_OTHERS: "ほかの方が先に変更しました。最新の内容を読み込んだので、確認してから再度保存してください。",
-	NOT_READY_TO_PUBLISH: "まだ公開できません。未完了の項目を先に設定してください。",
+	EDITED_BY_OTHERS: "ほかの担当者が先に変更しました。最新の内容を読み込んだので、確認してから再度保存してください。",
+	NOT_READY_TO_PUBLISH: "現在は公開できません。未完了の項目を先に設定してください。",
 	RESERVATIONS_AFFECTED: "確認している間に、この日の予約が増えました。再度確認してください。",
-	VERIFICATION_CODE_WRONG: "番号が正しくありません。再度確認してください。",
-	VERIFICATION_CODE_EXPIRED: "番号の有効期限が切れたか、入力の間違いが5回に達しました。新しい番号を発行してください。",
+	VERIFICATION_CODE_WRONG: "確認コードが正しくありません。再度確認してください。",
+	VERIFICATION_CODE_EXPIRED:
+		"確認コードの有効期限が切れたか、入力誤りが5回に達しました。新しい確認コードを発行してください。",
 	VERIFICATION_METHOD_UNAVAILABLE: "この確認方法は現在利用できません。ほかの方法を選択してください。",
 	VERIFICATION_NOT_PENDING: "この申請は、すでにほかの担当者が対応しました。一覧を更新しました。",
 	WEBSITE_MARK_NOT_FOUND: "公式サイトに確認用コードが見つかりませんでした。",
 	CHANGE_REQUEST_PENDING: "同じ内容の申請を、運営が確認しています。",
-	STORE_NOT_VERIFIED: "店舗の本人確認が完了すると使えます。",
+	STORE_NOT_VERIFIED: "店舗の本人確認が完了すると利用できます。",
 	STORE_ALREADY_VERIFIED: "この店舗の本人確認は完了しています。",
 	OUTSIDE_CALL_HOURS:
 		"電話での確認は9:00〜22:00に受け付けています。時間内に再度お試しいただくか、ほかの方法を選択してください。",
@@ -29,6 +30,12 @@ export const failures: Partial<Record<ApiErrorCode, string>> = {
 	RESTAURANT_NOT_FOUND: "この店舗が見つかりません。再度検索してください。",
 	STORE_NOT_FOUND: "この店舗は削除されています。",
 	REFERENCE_NOT_FOUND: "すでに削除されています。画面を更新しました。",
+	IMPORT_FILE_NOT_ACCEPTED: "ファイルを読み込めませんでした。CSV形式のファイルか確認してください。",
+	IMPORT_NOT_READY: "選択していない項目があります。内容を確認してください。",
+	IMPORT_PLAN_CHANGED: "確認した後に、登録済みの内容が変更されました。件数を再度確認してください。",
+	IMPORT_RUNNING: "ほかの取り込みを処理しています。終了してから、再度お試しください。",
+	IMPORT_NOT_REVERTIBLE: "取り消しの期限（14日）を過ぎているか、すでに取り消されています。",
+	STORE_IS_PRACTICE: "練習用の店舗では利用できません。",
 	TRY_AGAIN: "保存できませんでした。再度お試しください。",
 	VALIDATION_ERROR: "入力内容を確認してください。",
 };
@@ -58,17 +65,16 @@ export const sourceMessages = defineMessages<ValueSource>({
 });
 export const methodMessages = defineMessages<VerificationMethod>(
 	{
-		phone_call: "店舗の電話に、自動音声で番号を伝える",
-		sms: "店舗の携帯電話に、番号を SMS で送る",
+		phone_call: "店舗の電話に、自動音声で確認コードを通知する",
 		website: "店舗の公式サイトに確認用コードを設置する",
 		document: "営業許可証などの書類を提出する",
 	},
-	{ phone_call: "Automated call to the store", sms: "Text the store's mobile" },
+	{ phone_call: "Automated call to the store" },
 );
 export const rejectMessages = defineMessages<RejectCode>({
 	unreadable: "書類の文字を読み取れませんでした。明るい場所で、全体が入るように再度撮影してください。",
-	name_mismatch: "書類の店名と、登録した店名が違います。",
-	address_mismatch: "書類の住所と、登録した住所が違います。",
+	name_mismatch: "書類の店名と、登録した店名が一致しません。",
+	address_mismatch: "書類の住所と、登録した住所が一致しません。",
 	expired_document: "書類の有効期限が切れています。有効な書類を提出してください。",
 	not_a_restaurant: "飲食店であることを確認できませんでした。",
 	duplicate: "同じ店舗がすでに登録されています。店舗を検索して選択し直してください。",
@@ -79,14 +85,14 @@ export const commonMessages = defineMessages(
 	{
 		saved: "保存しました",
 		save: "保存する",
-		cancel: "キャンセル",
+		cancel: "戻る",
 		close: "閉じる",
-		later: "後で",
-		copy: "コピー",
+		later: "後で設定する",
+		copy: "コピーする",
 		copied: "コピーしました",
 		copyFailed: "コピーできませんでした。文字を選択してコピーしてください。",
-		remove: "削除",
-		edit: "編集",
+		remove: "削除する",
+		edit: "編集する",
 		noFetchedAt: "{source}",
 		fetched: "{source}・{date}に取得",
 		weekdaysAll: "毎日",

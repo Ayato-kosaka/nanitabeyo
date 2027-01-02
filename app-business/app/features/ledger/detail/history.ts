@@ -46,7 +46,7 @@ export function entriesOf(
 	);
 }
 
-/** 人が読む項目だけを、読む順に。時計の記録（お通しした時刻など）は «お通しした» の時刻で分かる */
+/** 人が読む項目だけを、読む順に。時計の記録（着席の時刻など）は «着席» の時刻で分かる */
 export function linesOf(
 	changes: Readonly<Record<string, FieldChange>>,
 	state: LedgerState,
@@ -90,7 +90,7 @@ export function linesOf(
 		staffNote: ["fieldNote", text],
 		tags: ["fieldTags", words],
 		seatTypeId: ["fieldSeatType", (value) => state.seatTypes.find((type) => type.id === value)?.name ?? ""],
-		lateMinutes: ["fieldLate", text],
+		lateMinutes: ["fieldLate", (value) => (value ? `${text(value)}${locale === "en" ? " min" : "分"}` : "")],
 		billAmount: ["fieldBill", text],
 		cancelReason: ["fieldReason", text],
 		overrideReason: ["fieldReason", text],

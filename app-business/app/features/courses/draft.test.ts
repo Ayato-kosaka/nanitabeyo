@@ -17,6 +17,7 @@ const course: StoreCourse = {
 	sortOrder: 0,
 	lockNo: 3,
 	upcomingCount: 0,
+	dishNames: [],
 	payment: null,
 };
 const t: Translate<keyof (typeof courseMessages)["ja"]> = (key, vars) => format(courseMessages, "ja", key, vars);

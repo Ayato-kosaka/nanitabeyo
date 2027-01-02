@@ -71,11 +71,7 @@ export function PendingTransfer({
 	when: When;
 }) {
 	const transfer = usePeopleQuery<OwnershipStatus>(orgPath(organizationId, "/ownership")).data?.transfer;
-	return transfer ? (
-		<div className="pb-6">
-			<TransferNotice transfer={transfer} canCancel={canCancel} when={when} />
-		</div>
-	) : null;
+	return transfer ? <TransferNotice transfer={transfer} canCancel={canCancel} when={when} /> : null;
 }
 
 function TransferNotice({ transfer, canCancel, when }: { transfer: OwnerTransfer; canCancel: boolean; when: When }) {
@@ -219,11 +215,7 @@ export function TransferAnswers({ when }: { when: When }) {
 							<Button isBusy={isBusy} onClick={() => void answer(transfer, false)}>
 								{t("answerDecline")}
 							</Button>
-							{!transfer.effectiveAt && (
-								<Button variant="primary" onClick={() => setAccepting(transfer)}>
-									{t("answerAccept")}
-								</Button>
-							)}
+							{!transfer.effectiveAt && <Button onClick={() => setAccepting(transfer)}>{t("answerAccept")}</Button>}
 						</div>
 					}>
 					<p>

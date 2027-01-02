@@ -4,6 +4,7 @@ import { findSameGuest } from '@shared/domain/guest';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import { reconcile } from '@shared/domain/ledger/merge';
 import { GUEST_LINK_JOB, type Reservation } from '@shared/domain/ledger/types';
+import { cutText } from '@shared/domain/storableText';
 import type { reservations } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { uuidFrom } from '../../../core/business/content-hash';
@@ -156,7 +157,7 @@ export class GuestLinkerService implements OnModuleInit {
             data: {
               id: guestId,
               organization_id: organizationId,
-              name: name!.slice(0, 100),
+              name: cutText(name!, 100),
               phone_e164: row.guest_phone_e164,
               email: row.guest_email,
               allergies: row.allergies,

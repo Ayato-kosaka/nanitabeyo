@@ -73,7 +73,8 @@ export type MessageFacts = {
 
 export function messageVars(facts: MessageFacts, language: MessageLanguage): MessageVars {
 	const labels = LABELS[language];
-	const dateTime = facts.startMs === null ? "" : formatMessageTime(facts.startMs, facts.timeZone, language);
+	const timeOf = (ms: number) => formatMessageTime(ms, facts.timeZone, language);
+	const dateTime = facts.startMs === null ? "" : timeOf(facts.startMs);
 	const party = facts.partySize === null ? "" : labels.party(facts.partySize);
 	const course = facts.courseNames.join(language === "en" ? ", " : "、");
 	const code = facts.code ?? "";
@@ -90,7 +91,7 @@ export function messageVars(facts: MessageFacts, language: MessageLanguage): Mes
 		storePhone: facts.storePhone ?? "",
 		storeAddress: facts.storeAddress ?? "",
 		url: facts.url ?? "",
-		deadline: facts.deadlineMs ? formatMessageTime(facts.deadlineMs, facts.timeZone, language) : "",
+		deadline: facts.deadlineMs ? timeOf(facts.deadlineMs) : "",
 		amount: facts.amount ?? "",
 	};
 }

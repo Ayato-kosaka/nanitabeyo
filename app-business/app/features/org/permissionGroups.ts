@@ -15,7 +15,7 @@ export const PERMISSION_GROUPS: readonly { label: string; permissions: readonly 
 		],
 	},
 	{
-		label: "お客様",
+		label: "顧客",
 		permissions: [
 			"guest:read",
 			"guest:read_contact",

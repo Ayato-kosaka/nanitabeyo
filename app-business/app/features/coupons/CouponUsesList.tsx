@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Badge, Button, ChipGroup, EmptyState, ErrorState, SkeletonRows, type BadgeTone } from "../../ui";
+import { Badge, type BadgeTone, Button, ChipGroup, EmptyState, ErrorState, List, SkeletonRows } from "../../ui";
 import { useMoment } from "../payments/money";
 import { CheckButtons } from "./CheckButtons";
 import { couponMessages } from "./messages";
@@ -47,11 +47,11 @@ export function CouponUsesList() {
 				)
 			) : (
 				<>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{rows.map((use) => (
 							<UseRow key={use.id} use={use} />
 						))}
-					</ul>
+					</List>
 					{uses.hasNextPage && (
 						<Button className="self-center" isBusy={uses.isFetchingNextPage} onClick={() => void uses.fetchNextPage()}>
 							{t("showMore")}

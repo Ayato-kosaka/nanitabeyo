@@ -8,9 +8,11 @@ import {
   type updateCourseInput,
 } from '@shared/contracts/courses';
 import type { PolicyKind } from '@shared/domain/cancellationFee';
+import { dishesInCourse, dishFinder } from '@shared/domain/courseDish';
 import { type Translations, withoutStaleDrafts } from '@shared/domain/menu';
 import { conditionsFromJson } from '@shared/domain/paymentPolicy';
 import type { StoreImage } from '@shared/domain/storeImage';
+import { cutText } from '@shared/domain/storableText';
 import type { z } from 'zod';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import {
@@ -26,7 +28,9 @@ import {
 import { LedgerWriter } from '../../../core/ledger';
 import { assertOwnImage } from '../media/image-intake';
 import { toStoreImage } from '../media/store-image-files';
-import { isRenamed } from './menus.service';
+import { readDishDictionary } from './course-dishes';
+import { isRenamed } from './menu-lock';
+import { categoryName } from './menu-reader';
 
 const MAX_COURSES = 200;
 type Row = Prisma.coursesGetPayload<object>;
@@ -79,10 +83,12 @@ export class CoursesService {
         this.countUpcoming(store.storeId),
         this.readPolicies(store.storeId),
       ]);
+    const dishNames = await this.readDishNames(store.storeId, courses);
     return {
       courses: courses.map((row) => ({
         ...toCourse(row),
         upcomingCount: upcoming.get(row.id) ?? 0,
+        dishNames: dishNames.get(row.id) ?? [],
         payment: paymentOf(policies, row.id),
       })),
       servicePeriods: servicePeriods.map((row) => ({
@@ -126,7 +132,7 @@ export class CoursesService {
           ...source,
           translations: source.translations ?? {},
           id,
-          name: `${source.name.slice(0, 90)}（写し）`,
+          name: `${cutText(source.name, 90)}（写し）`,
           // 直し終わる前に、同じ名前のコースが 2 つ客に見えないように
           is_active: false,
           sort_order: await this.nextOrder(tx, store.storeId),
@@ -298,6 +304,33 @@ export class CoursesService {
     return new Map(rows.map((row) => [row.id, row.count]));
   }
 
+  /** そのコースが先に表示される料理の名前。お客様の予約の画面と同じ判定で決める */
+  private async readDishNames(
+    storeId: string,
+    courses: readonly Row[],
+  ): Promise<Map<string, string[]>> {
+    const { db } = this.transaction;
+    const dictionary = await readDishDictionary(db, storeId, courses);
+    const find = dishFinder(dictionary);
+    const found = courses.map((row) => ({
+      id: row.id,
+      dishIds: new Set(dishesInCourse(find, dictionary, row)),
+    }));
+    const categories = await db.dish_categories.findMany({
+      where: { id: { in: found.flatMap(({ dishIds }) => [...dishIds]) } },
+      select: { id: true, labels: true, label_en: true },
+    });
+    return new Map(
+      found.map(({ id, dishIds }) => [
+        id,
+        categories
+          .filter((row) => dishIds.has(row.id))
+          .map(categoryName)
+          .sort(),
+      ]),
+    );
+  }
+
   /** いま効いている決済の規則（同じ規則は新しい版だけ） */
   private async readPolicies(storeId: string) {
     const rows = await this.transaction.db.reservation_policies.findMany({
@@ -365,7 +398,7 @@ const toDate = (date: string | null | undefined) =>
 
 const toCourse = (
   row: Row,
-): Omit<StoreCourse, 'upcomingCount' | 'payment'> => ({
+): Omit<StoreCourse, 'upcomingCount' | 'dishNames' | 'payment'> => ({
   id: row.id,
   name: row.name,
   description: row.description,

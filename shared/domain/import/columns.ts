@@ -7,6 +7,7 @@
  *   `000-0000-0000`）。見出しが無いファイルでは 1 行目が客の情報なので、列の名前も置き換える。
  * - AI の答えは下書きにすぎない。知らない項目・範囲の外の列・重なりは捨てる。
  */
+import { cutText } from "../storableText";
 import { parseCount, parseFlag, parseParty, parsePrice, readTaxMark } from "./amounts";
 import { parseDate, parseDays, parseTime, parseTimeRanges } from "./dateTime";
 import {
@@ -151,7 +152,7 @@ function isBookingDate(header: string, headers: readonly string[]): boolean {
 	return BOOKING_DATE.test(text) && !isVisit(text) && headers.some((one) => isVisit(nfkc(one).toLowerCase()));
 }
 
-const isMenuColumn = ({ field }: { field: FieldDefinition }) => field.id === "menu";
+const isMenuColumn = ({ field }: { field: FieldDefinition }) => field.id === "serving_slots";
 
 export function guessColumns(table: ImportTable, kind: ImportKind, saved?: ColumnMap | null): readonly ColumnGuess[] {
 	const reused = saved && saved.kind === kind && saved.signature === headerSignature(table.headers) ? saved : null;
@@ -218,7 +219,7 @@ export function guessColumns(table: ImportTable, kind: ImportKind, saved?: Colum
 		byColumn.set(candidate.index, candidate);
 		usedFields.add(candidate.field.id);
 	}
-	// «メニュー,価格» の 2 列だけの表。品名の列がほかに無いなら、«メニュー» は «ランチ» «ディナー» ではなく品の名前
+	// «メニュー,価格» の 2 列だけの表。料理名の列がほかに無いなら、«メニュー» は «ランチ» «ディナー» ではなく料理の名前
 	const nameField = vocabulary.find(({ definition }) => definition.id === "name")?.definition;
 	const menu = kind === "menus" && !usedFields.has("name") ? [...byColumn.values()].find(isMenuColumn) : undefined;
 	if (menu && nameField) byColumn.set(menu.index, { ...menu, field: nameField, score: Math.min(menu.score, 0.85) });
@@ -413,7 +414,7 @@ export function buildAiColumnRequest(table: ImportTable, kind: ImportKind): AiCo
 			}
 			return {
 				index,
-				header: isTrusted && !looksLikeContent(header, values) ? header.slice(0, 40) : maskValue(header),
+				header: isTrusted && !looksLikeContent(header, values) ? cutText(header, 40) : maskValue(header),
 				samples: [...shapes]
 					.sort(([, a], [, b]) => b - a)
 					.slice(0, 3)

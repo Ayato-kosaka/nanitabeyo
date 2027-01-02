@@ -85,6 +85,50 @@ export class GuestStores {
     return store;
   }
 
+  /**
+   * #2281 予約を受け付けている店を、店名・住所・位置から探す。
+   * 練習用の店は店舗マスターに無いので、ここには出ない（店の ID を知っている人だけが開ける）
+   */
+  async search(input: {
+    name?: string;
+    area?: string;
+    near?: { latitude: number; longitude: number; radiusMeters: number };
+    limit: number;
+  }): Promise<(GuestStore & { distanceMeters: number | null })[]> {
+    const { db } = this.transaction;
+    if (!(await hasBusinessStores(db))) return [];
+    const { name, area, near } = input;
+    const rows = await db.stores.findMany({
+      where: {
+        AND: OPEN_TO_GUESTS,
+        status: 'active',
+        store_settings: { web_enabled: true },
+        restaurants: {
+          ...(name ? { name: { contains: name, mode: 'insensitive' } } : {}),
+          ...(area ? { address: { contains: area, mode: 'insensitive' } } : {}),
+          ...(near ? boxAround(near) : {}),
+        },
+      },
+      select: SELECT,
+      orderBy: { created_at: 'asc' },
+      take: 200,
+    });
+    return rows
+      .map((row) => ({
+        ...toGuestStore(row, Date.now()),
+        distanceMeters:
+          near && row.restaurants
+            ? Math.round(distanceMeters(near, row.restaurants))
+            : null,
+      }))
+      .filter(
+        ({ distanceMeters: distance }) =>
+          !near || (distance !== null && distance <= near.radiusMeters),
+      )
+      .sort((a, b) => (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0))
+      .slice(0, input.limit);
+  }
+
   /** 予約・待ちが指している店。もう受けていない店でも、客は自分の予約を見られる */
   async ofReservation(tx: Tx, storeId: string): Promise<GuestStore> {
     const row = await tx.stores.findUniqueOrThrow({
@@ -121,6 +165,33 @@ export class GuestStores {
   }
 }
 
+type Point = { latitude: number; longitude: number };
+const METERS_PER_DEGREE = 111_320;
+/** 索引の効く四角で先に絞り、正しい距離は distanceMeters で決める */
+function boxAround({
+  latitude,
+  longitude,
+  radiusMeters,
+}: Point & { radiusMeters: number }) {
+  const dLat = radiusMeters / METERS_PER_DEGREE;
+  const dLng =
+    dLat / Math.max(0.01, Math.cos((Math.abs(latitude) * Math.PI) / 180));
+  return {
+    latitude: { gte: latitude - dLat, lte: latitude + dLat },
+    longitude: { gte: longitude - dLng, lte: longitude + dLng },
+  };
+}
+/** 数 km の範囲で使う近似（誤差は 0.5% 未満） */
+function distanceMeters(from: Point, to: Point): number {
+  const middle = (((from.latitude + to.latitude) / 2) * Math.PI) / 180;
+  return (
+    Math.hypot(
+      to.latitude - from.latitude,
+      (to.longitude - from.longitude) * Math.cos(middle),
+    ) * METERS_PER_DEGREE
+  );
+}
+
 const OPEN_TO_GUESTS = {
   status: { not: 'closed' },
   OR: [{ verification_status: 'verified' }, { is_demo: true }],
@@ -139,7 +210,7 @@ type Row = {
   paused_until: Date | null;
   draft_links: unknown;
   restaurants:
-    | (Parameters<typeof buildRestaurantProfile>[0] & { name: string })
+    | (Parameters<typeof buildRestaurantProfile>[0] & Point & { name: string })
     | null;
 };
 function toGuestStore(row: Row, nowMs: number): GuestStore {

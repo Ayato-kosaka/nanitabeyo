@@ -25,40 +25,73 @@ Python は**そのファイルを読む**。#1629 の SQL 写経事故と同じ�
 */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Prisma } from '../../../../shared/prisma/client';
+import { IS_ITEM_OF_DM } from './store-media';
 import { USABLE_DISH_MEDIA_CONDITIONS } from './usable-dish-media-filter';
 
-const SQL_PATH = join(
-  __dirname,
-  '../../../../scripts/db-checks/sql/usable_dish_media_conditions.sql',
+type Exported = {
+  file: string;
+  /** 正本のファイル */
+  source: string;
+  sql: Prisma.Sql;
+  /** 埋め込み先が守る前提 */
+  notes: readonly string[];
+};
+const EXPORTED: readonly Exported[] = [
+  {
+    file: 'usable_dish_media_conditions.sql',
+    source: 'usable-dish-media-filter.ts',
+    sql: USABLE_DISH_MEDIA_CONDITIONS,
+    notes: [
+      'dish_media のエイリアスは dm であることが前提（埋め込み先で必ず dm を使う）。',
+      'WHERE 句の末尾へそのまま連結できるよう、各行が AND で始まる。',
+    ],
+  },
+  {
+    // #2377 写真・投稿に品目名と価格を付ける条件。読むのは assert_store_content.py
+    file: 'menu_item_of_dish_media.sql',
+    source: 'store-media.ts（IS_ITEM_OF_DM）',
+    sql: IS_ITEM_OF_DM,
+    notes: [
+      'dish_media のエイリアスは dm、restaurant_menu_items のエイリアスは rmi であることが前提。',
+      'JOIN の ON、または WHERE の AND の後に、そのまま連結する。',
+    ],
+  },
+];
+const headerOf = ({ source, notes }: Exported) =>
+  [
+    '自動生成。手で書かない。',
+    `正本: api/src/v1/dish-media/${source}`,
+    '書き出し: UPDATE_RESTAURANT_SQL_SNAPSHOT=1 pnpm --filter api exec jest usable-dish-media-filter.spec.snapshot',
+    '',
+    ...notes,
+  ]
+    .map((line) => `-- ${line}`.trimEnd())
+    .join('\n');
+
+describe.each(EXPORTED)(
+  '#1782 $file は計測・検査のスクリプトとも 1 本を共有する',
+  (exported) => {
+    const { file, sql } = exported;
+    it('scripts/db-checks/sql へ書き出したものが本番の定義と一致する', () => {
+      const path = join(__dirname, '../../../../scripts/db-checks/sql', file);
+      const expected = `${headerOf(exported)}\n${sql.sql.trim()}\n`;
+
+      if (process.env.UPDATE_RESTAURANT_SQL_SNAPSHOT) {
+        writeFileSync(path, expected);
+      }
+
+      // ここが赤いなら、計測・検査のスクリプトは古い判定を使っている
+      expect(readFileSync(path, 'utf-8')).toBe(expected);
+    });
+
+    /*
+    ⚠️ 値を埋め込まないこと。埋め込むと Python 側がバインドできず、
+       «測るときだけ条件が変わる» 抜け道ができる。
+    */
+    it('書き出したものにバインド変数が含まれていない（そのまま埋め込める）', () => {
+      expect(sql.values).toEqual([]);
+      expect(sql.sql).not.toContain('?');
+    });
+  },
 );
-
-const HEADER = [
-  '-- 自動生成。手で書かない。',
-  '-- 正本: api/src/v1/dish-media/usable-dish-media-filter.ts',
-  '-- 書き出し: UPDATE_RESTAURANT_SQL_SNAPSHOT=1 pnpm --filter api exec jest usable-dish-media-filter.spec.snapshot',
-  '--',
-  '-- dish_media のエイリアスは dm であることが前提（埋め込み先で必ず dm を使う）。',
-  '-- WHERE 句の末尾へそのまま連結できるよう、各行が AND で始まる。',
-].join('\n');
-
-describe('#1782 usable の判定は計測スクリプトとも 1 本を共有する', () => {
-  it('scripts/db-checks/sql へ書き出したものが本番の定義と一致する', () => {
-    const expected = `${HEADER}\n${USABLE_DISH_MEDIA_CONDITIONS.sql.trim()}\n`;
-
-    if (process.env.UPDATE_RESTAURANT_SQL_SNAPSHOT) {
-      writeFileSync(SQL_PATH, expected);
-    }
-
-    // ここが赤いなら、coverage 計測は古い判定で測っている
-    expect(readFileSync(SQL_PATH, 'utf-8')).toBe(expected);
-  });
-
-  /*
-  ⚠️ 値を埋め込まないこと。埋め込むと Python 側がバインドできず、
-     «測るときだけ条件が変わる» 抜け道ができる。
-  */
-  it('書き出したものにバインド変数が含まれていない（そのまま埋め込める）', () => {
-    expect(USABLE_DISH_MEDIA_CONDITIONS.values).toEqual([]);
-    expect(USABLE_DISH_MEDIA_CONDITIONS.sql).not.toContain('?');
-  });
-});

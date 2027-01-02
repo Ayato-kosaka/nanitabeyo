@@ -22,7 +22,7 @@ export type SeedDays = { days: LedgerState[]; events: LedgerEvent[] };
 
 export function createDays(shop: Shop, guests: GuestBook, range: SeedRange): SeedDays {
 	const { today, nowMs, daysBefore, daysAfter } = range;
-	const demo = shop.demo(guests);
+	const demo = shop.demo(guests, today);
 	const events: LedgerEvent[] = [];
 	const days: LedgerState[] = [];
 	for (let offset = -daysBefore; offset <= daysAfter; offset++) {
@@ -93,7 +93,7 @@ function finish(shop: Shop, made: LedgerState, { offset, nowMs, record }: Finish
 	}
 	return state;
 
-	/** 席割りを締めたあとに変わったもの。前といまを見比べる画面に中身が出る */
+	/** 配席を締めたあとに変わったもの。前といまを見比べる画面に中身が出る */
 	function changeAfterFreeze(): void {
 		const coming = reservationsOfDay(state).filter((r) => r.status === "confirmed" && r.startMs > nowMs + HOUR);
 		const changedMs = nowMs - 30 * MINUTE;
@@ -161,7 +161,7 @@ function finish(shop: Shop, made: LedgerState, { offset, nowMs, record }: Finish
 					id: seedId(`${shop.key}:${serviceDate}:duplicate`),
 					code: "700200",
 					source: "site_controller",
-					sourceMedia: "グルメサイト",
+					sourceMedia: "お試しサイト A",
 					externalId: "seed-duplicate",
 					startMs: r.startMs + 30 * MINUTE,
 					partySize: r.partySize,

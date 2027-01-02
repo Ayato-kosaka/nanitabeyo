@@ -17,16 +17,23 @@ import type { z } from 'zod';
 import {
   BusinessTransaction,
   conflict,
+  tooManyRequests,
   type Tx,
   unprocessable,
 } from '../../core/business';
 import type { BusinessException } from '../../core/business/business-error';
+import { contentHash } from '../../core/business/content-hash';
 import { hashSecret, humanCodeFrom } from '../../core/business/secrets';
 import { CouponUsesService } from '../business/coupons/coupon-uses.service';
 import { BookingPayments } from '../business/payments/booking-payments';
+import {
+  hasAppNotices,
+  isAppReservation,
+} from '../guest-notices/notice-outbox';
 import { DeclinedRequests } from './declined-requests';
 import { GuestAvailability, receptionOf } from './guest-availability';
-import type { GuestCaller } from './guest-caller';
+import { type GuestCaller, userIdOf } from './guest-caller';
+import { requireNoticeAddress } from './guest-contact';
 import { GuestLedger, GuestRefusal } from './guest-ledger';
 import {
   type GuestReservationRow,
@@ -49,8 +56,15 @@ type Party = Pick<
 
 /** 同じ相手が 1 つの店で同時に押さえておける数。店の Wi-Fi のように、何人かが同じ相手に見えることがある */
 const MAX_HOLDS_PER_VISITOR = 5;
+/**
+ * #2281 AI サービスから同時に押さえておける、1 つの店の合計。
+ * AI サービスからは相手の IP が分からず、連絡先を変えれば «別の相手» になれるため、店の側で上限を持つ
+ */
+const MAX_AI_HOLDS_PER_STORE = 10;
 /** 同じ電話番号・メールで、1 つの店に入れておける «これからの予約» */
 const MAX_UPCOMING_PER_CONTACT = 5;
+/** 予約の画面に表示する、お知らせの受信の同意文の版。app-business/app/features/guest/messages.ts の marketing* を変更したら上げる */
+const MARKETING_CONSENT_VERSION = '1';
 
 /**
  * #2194 客が予約を作る（仮押さえ → 連絡先 → 確定）。客の画面・AI・電話が同じものを呼ぶ。
@@ -88,7 +102,7 @@ export class GuestBookingService {
     caller: GuestCaller,
   ): Promise<GuestReservationRow> {
     const settings = await this.requireOpen(store, caller, input);
-    await this.checkVisitor(this.transaction.db, store, caller);
+    await this.checkVisitor(this.transaction.db, store, caller, input.id);
     const { courses, seatTypeId } = input;
     const [origin] = await Promise.all([
       this.originOf(store, input),
@@ -118,7 +132,7 @@ export class GuestBookingService {
         },
         alongside: async (tx) => {
           // 同時に送られた分も数える（店の行を押さえてあるので、ここで見た数は動かない）
-          await this.checkVisitor(tx, store, caller);
+          await this.checkVisitor(tx, store, caller, input.id);
           await tx.reservations.update({
             where: { id: input.id },
             data: {
@@ -221,6 +235,10 @@ export class GuestBookingService {
       return this.resultOf(row, null);
     }
     if (status !== 'hold') throw conflict('HOLD_EXPIRED');
+    // メールアドレスを加えれば通る。押さえた席は返さない
+    await requireNoticeAddress(input, () =>
+      isAppReservation(this.transaction.db, row.id),
+    );
     const store = await this.stores.ofReservation(
       this.transaction.db,
       row.store_id,
@@ -237,12 +255,48 @@ export class GuestBookingService {
     return this.finish(store, row, input, caller);
   }
 
+  /**
+   * #2281 予約に、この内容が保存されているか。確定済みの予約への confirm は、内容が違っても 1 回目の結果を返すため、
+   * 内容の修正を «確定した» と伝える前に、呼び出し元が確かめる
+   */
+  async isSaved(token: string, input: ContactInput): Promise<boolean> {
+    const { db } = this.transaction;
+    const { id } = await openByToken(db, token);
+    const saved = await db.reservations.findUniqueOrThrow({
+      where: { id },
+      select: {
+        guest_name: true,
+        guest_phone_e164: true,
+        guest_email: true,
+        guest_request: true,
+        allergies: true,
+        occasion: true,
+        answers: true,
+      },
+    });
+    return (
+      contentHash(saved) ===
+      contentHash({
+        guest_name: input.name,
+        guest_phone_e164: input.phoneE164 ?? null,
+        guest_email: input.email ?? null,
+        guest_request: input.request ?? null,
+        allergies: input.allergies,
+        occasion: input.occasion ?? null,
+        answers: input.answers,
+      })
+    );
+  }
+
   /** 1 回で作る。AI・電話・«簡単な予約» */
   async create(
     key: string,
     input: CreateInput,
     caller: GuestCaller,
   ): Promise<GuestCreateResult> {
+    await requireNoticeAddress(input, () =>
+      hasAppNotices(this.transaction.db, userIdOf(caller)),
+    );
     const store = await this.stores.get(key);
     // 押さえる前に分かることは、先に全部確かめる（押さえてから断ると、その間ほかの客が取れない）
     await this.checkContact(store, input, caller);
@@ -296,7 +350,7 @@ export class GuestBookingService {
         reservationId: row.id,
         serviceDate: target.serviceDate,
         couponId: input.couponId ?? null,
-        userId: 'userId' in caller.actor ? caller.actor.userId : null,
+        userId: userIdOf(caller),
         phoneE164: input.phoneE164 ?? null,
         email: input.email ?? null,
       });
@@ -321,7 +375,16 @@ export class GuestBookingService {
       return this.resultOf(await openById(this.transaction.db, row.id), null);
     }
     // 決済のある予約は、確定が決済のあとになる。使えないクーポンは、カードの手続きの前に断る
-    await this.ledger.write({ ...target, command: contact, alongside: claim });
+    // お知らせの受信の同意は、連絡先と同時に記録する（決済が済むと、確定はこの処理を通らない）
+    await this.ledger.write({
+      ...target,
+      command: contact,
+      isAlongsideAlways: true,
+      alongside: async (tx) => {
+        await claim(tx);
+        await this.noteMarketing(tx, store, row.id, input, caller);
+      },
+    });
     const payment = await this.payments.begin({
       storeId: store.storeId,
       reservationId: row.id,
@@ -345,21 +408,47 @@ export class GuestBookingService {
     caller: GuestCaller,
   ): Promise<void> {
     await this.declined.recover(tx, caller.visitor, reservationId);
-    const consents = [
-      ...(input.agreedPolicyId
-        ? [{ kind: 'cancel_policy', version: input.agreedPolicyId }]
-        : []),
-      ...(input.marketingOptIn ? [{ kind: 'marketing', version: '1' }] : []),
-    ];
-    if (consents.length === 0) return;
-    await tx.guest_consents.createMany({
-      data: consents.map((consent) => ({
-        ...consent,
+    await this.noteMarketing(tx, store, reservationId, input, caller);
+    if (!input.agreedPolicyId) return;
+    await tx.guest_consents.create({
+      data: {
+        kind: 'cancel_policy',
+        version: input.agreedPolicyId,
         store_id: store.storeId,
         reservation_id: reservationId,
         is_granted: true,
         channel: this.sourceOf(caller, {}),
-      })),
+      },
+      select: { id: true },
+    });
+  }
+
+  /** 決済の途中で入力をやり直した場合に、前の回答を残さない。顧客に結び付いた後の同意は変更しない */
+  private async noteMarketing(
+    tx: Tx,
+    store: GuestStore,
+    reservationId: string,
+    input: ContactInput,
+    caller: GuestCaller,
+  ): Promise<void> {
+    await tx.guest_consents.deleteMany({
+      where: {
+        reservation_id: reservationId,
+        kind: 'marketing',
+        guest_id: null,
+      },
+    });
+    if (!input.marketingOptIn) return;
+    await tx.guest_consents.create({
+      data: {
+        kind: 'marketing',
+        version: MARKETING_CONSENT_VERSION,
+        store_id: store.storeId,
+        reservation_id: reservationId,
+        is_granted: true,
+        channel: this.sourceOf(caller, {}),
+      },
+      select: { id: true },
     });
   }
 
@@ -403,6 +492,7 @@ export class GuestBookingService {
     db: Tx,
     store: GuestStore,
     caller: GuestCaller,
+    reservationId: string,
   ): Promise<void> {
     const holds = await db.reservations.count({
       where: {
@@ -413,6 +503,19 @@ export class GuestBookingService {
       },
     });
     if (holds >= MAX_HOLDS_PER_VISITOR) throw conflict('GUEST_LIMIT_REACHED');
+    if (caller.actor.kind !== 'guest_ai') return;
+    const aiHolds = await db.reservations.count({
+      where: {
+        store_id: store.storeId,
+        status: 'hold',
+        hold_expires_at: { gt: new Date() },
+        created_by_kind: 'guest_ai',
+        id: { not: reservationId },
+      },
+    });
+    if (aiHolds >= MAX_AI_HOLDS_PER_STORE) {
+      throw tooManyRequests('TOO_MANY_REQUESTS');
+    }
   }
 
   /** ネットに出していないコース・席は、ID を知っていても選べない */

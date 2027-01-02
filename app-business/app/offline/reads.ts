@@ -20,13 +20,14 @@ export type LedgerReads = {
 	/** 予約 1 件の «どの日か» と名簿の客。ほかの画面から日の分からないまま開いたときと、来店の回数を出すのに使う */
 	detailOf: (reservationId: string, signal?: AbortSignal) => Promise<ReservationLookup | null>;
 };
-/** 予約の入力に写す分だけ。連絡先を見る権限が無い人には、電話が下 4 桁だけで返る */
+/** 予約の入力に写す分だけ。連絡先を見る権限が無い人には、電話が下 4 桁だけで返り、メールアドレスは返らない */
 export type GuestMatch = Pick<
 	GuestLookupMatch,
 	| "id"
 	| "name"
 	| "phoneE164"
 	| "phoneLast4"
+	| "email"
 	| "visitCount"
 	| "noShowCount"
 	| "lastVisitMs"

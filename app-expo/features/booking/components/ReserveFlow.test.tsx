@@ -18,7 +18,9 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("@/components/SkeletonShimmer", () => ({ SkeletonShimmer: () => null }));
-jest.mock("@/contexts/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", email: "guest@example.com" } }) }));
+const mockMember = { id: "u1", email: "guest@example.com", is_anonymous: false };
+let mockUser: { id: string; email?: string; is_anonymous: boolean } = mockMember;
+jest.mock("@/contexts/AuthProvider", () => ({ useAuth: () => ({ user: mockUser }) }));
 jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
 jest.mock("@/hooks/useLogger", () => {
 	const logFrontendEvent = jest.fn();
@@ -150,6 +152,7 @@ beforeAll(() => {
 	(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 beforeEach(() => {
+	mockUser = mockMember;
 	jest.useFakeTimers({ now: NOW });
 });
 afterEach(() => {
@@ -175,6 +178,58 @@ it("店のページで押した時刻は、そのまま押さえて連絡先か�
 	await flow.press("booking-submit");
 	expect(flow.calls.confirm).toHaveBeenCalledWith("hold-token", expect.objectContaining({ name: "見本 花子" }));
 	expect(flow.onBooked).toHaveBeenCalledWith(expect.objectContaining({ id: "b1" }));
+});
+
+it("#2267 ログインしていない利用者は、メールアドレスを入力するまで予約が確定しない", async () => {
+	mockUser = { id: "u2", is_anonymous: true };
+	flow = setUp(PICKED);
+	await flow.start();
+	flow.fill("booking-name", "見本 花子");
+	flow.fill("booking-phone", "090-0000-0000");
+	await flow.press("booking-submit");
+	expect(flow.calls.confirm).not.toHaveBeenCalled();
+	flow.fill("booking-email", "hanako@example.com");
+	await flow.press("booking-submit");
+	expect(flow.calls.confirm).toHaveBeenCalledWith(
+		"hold-token",
+		expect.objectContaining({ email: "hanako@example.com" }),
+	);
+});
+
+it("#2267 ログインしている利用者は、電話番号だけでも予約できる", async () => {
+	flow = setUp(PICKED);
+	await flow.start();
+	flow.fill("booking-name", "見本 花子");
+	flow.fill("booking-email", "");
+	flow.fill("booking-phone", "090-0000-0000");
+	await flow.press("booking-submit");
+	expect(flow.calls.confirm).toHaveBeenCalledWith(
+		"hold-token",
+		expect.objectContaining({ email: null, phoneE164: expect.stringMatching(/90?00000000$/) }),
+	);
+});
+
+it("#2267 API がメールアドレスを求めたら、席を確保したままメール欄を必須にし、入力すると確定する", async () => {
+	const confirm = jest
+		.fn()
+		.mockRejectedValueOnce(refusal("GUEST_EMAIL_REQUIRED", 400))
+		.mockResolvedValue({ id: "b1", code: "A1B2C3", status: "confirmed", token: "guest-token" });
+	flow = setUp(PICKED, { api: { confirm } });
+	await flow.start();
+	flow.fill("booking-name", "見本 花子");
+	flow.fill("booking-email", "");
+	flow.fill("booking-phone", "090-0000-0000");
+	await flow.press("booking-submit");
+	expect(confirm).toHaveBeenCalledTimes(1);
+	// 理由を表示し、同じ内容ではもう一度送らない
+	expect(flow.has("booking-problem")).toBe(true);
+	await flow.press("booking-submit");
+	expect(confirm).toHaveBeenCalledTimes(1);
+	flow.fill("booking-email", "hanako@example.com");
+	await flow.press("booking-submit");
+	expect(confirm).toHaveBeenLastCalledWith("hold-token", expect.objectContaining({ email: "hanako@example.com" }));
+	expect(flow.calls.hold).toHaveBeenCalledTimes(1);
+	expect(flow.onBooked).toHaveBeenCalledTimes(1);
 });
 
 it("URL を開いただけの人の席は押さえない。時刻を押したところで押さえる", async () => {

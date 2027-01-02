@@ -9,6 +9,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '../../../../shared/prisma/client';
 
@@ -24,20 +25,29 @@ import { DishMediaRepository } from './dish-media.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { TranscoderService } from '../../core/transcoder/transcoder.service';
-import { env } from '../../core/config/env';
 import { convertPrismaToSupabase_DishMedia } from '../../../../shared/converters/convert_dish_media';
 import { convertPrismaToSupabase_DishReviews } from '../../../../shared/converters/convert_dish_reviews';
 import { CloudTasksService } from '../../core/cloud-tasks/cloud-tasks.service';
-import {
-  buildTranscodedPath,
-  isValidUserUploadedPath,
-} from 'src/core/storage/storage.utils';
+import { isValidUserUploadedPath } from 'src/core/storage/storage.utils';
+import { dishMediaResizeOf } from './dish-media-resize';
+import { dishMediaTranscodeOf } from './dish-media-transcode';
+import { findMenuItemsOf, linkByAuthor } from './menu-item-links';
+import type { PostMenuItem } from '@shared/contracts/dishes';
 import { DishMediaAssembler } from './dish-media.assembler';
 import { PostDisclosures } from '../business/ads/post-disclosures';
-import { DeleteDishMediaResponse, DishMediaEntry } from '@shared/v1/res';
+import { enqueueDraftPosts } from '../business/content/store-post-jobs';
+import { OutboxDispatcher } from '../../core/ledger';
+import {
+  DeleteDishMediaResponse,
+  DishMediaEntry,
+  ErrorCode,
+} from '@shared/v1/res';
 import { ClsService } from 'nestjs-cls';
 import { CLS_KEY_APP_LANGUAGE } from '../../core/cls/cls.constants';
 import { normalizePreferredLanguageCodes } from '../../../../shared/utils/languageCode';
+
+/** «PR» の投稿を除いて探し直す回数の上限。超えた分は補わずに返す */
+const SPONSORED_SEARCH_ROUNDS = 5;
 
 @Injectable()
 export class DishMediaService {
@@ -50,6 +60,7 @@ export class DishMediaService {
     private readonly cloudTasks: CloudTasksService,
     private readonly cls: ClsService,
     private readonly disclosures: PostDisclosures,
+    private readonly dispatcher: OutboxDispatcher,
   ) {}
 
   /* ------------------------------------------------------------------ */
@@ -65,20 +76,55 @@ export class DishMediaService {
       userId,
     });
 
-    const dishMediaIds = await this.prisma.withTransaction(
-      (tx: Prisma.TransactionClient) =>
-        this.repo.findDishMediaIds(tx, dto, userId),
-    );
+    const find = (excludedIds: string[] = []) =>
+      this.prisma.withTransaction((tx: Prisma.TransactionClient) =>
+        this.repo.findDishMediaIds(tx, dto, userId, excludedIds),
+      );
+    const dishMediaIds = dto.excludesSponsored
+      ? await this.findWithoutSponsored(find)
+      : await find();
 
     const result = await this.fetchDishMediaEntryItems(dishMediaIds, {
       userId,
       preferredLanguageCodes: dto.preferredLanguageCodes,
     });
 
+    // #2246 店舗提案にだけ料理名を加える。ほかの応答は、公開済みのアプリのために変更しない
+    const menuItems = await findMenuItemsOf(
+      this.prisma.prisma,
+      result.items.map((item) => item.dish_media.id),
+      this.resolveViewerLanguageCodes(),
+    );
+    for (const { dish_media: media } of result.items)
+      media.menuItem = menuItems.get(media.id) ?? null;
+
     this.logger.debug('FindByCriteriaResult', 'findByCriteria', {
       count: result.items.length,
     });
     return result;
+  }
+
+  /**
+   * #2280 「PR」の表示がある投稿を除いて探す。
+   *
+   * 【設計】検索の SQL に広告の表を読ませない（順位が広告と無関係であることを、
+   * ads-isolation.spec.ts の検査で守っている）。結果に含まれた «PR» の投稿を候補から外して探し直し、
+   * 除いた店舗の別の投稿や、次の店舗で補う。
+   */
+  private async findWithoutSponsored(
+    find: (excludedIds: string[]) => Promise<string[]>,
+  ): Promise<string[]> {
+    const excluded = new Set<string>();
+    let ids = await find([]);
+    for (let round = 1; ; round++) {
+      const sponsored = await this.disclosures.of(ids);
+      if (sponsored.size === 0) return ids;
+      if (round === SPONSORED_SEARCH_ROUNDS) {
+        return ids.filter((id) => !sponsored.has(id));
+      }
+      for (const id of sponsored.keys()) excluded.add(id);
+      ids = await find([...excluded]);
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -200,7 +246,11 @@ export class DishMediaService {
        してはいけない。それらはコミット後に行う（下）。ロールバックされた行に対して
        ジョブだけが走ると、実体の無い record_id をずっと参照し続ける。
     */
-    const { media: result, review } = await this.prisma.withTransaction(
+    const {
+      media: result,
+      review,
+      sponsorship,
+    } = await this.prisma.withTransaction(
       async (tx: Prisma.TransactionClient) => {
         const media = await this.repo.createDishMedia(tx, dto, {
           user_id: creatorId,
@@ -216,12 +266,21 @@ export class DishMediaService {
               creatorId,
             )
           : null;
-        await this.disclosures.attach(
+        const pr = await this.disclosures.attach(
           tx,
           { id: media.id, dishId: media.dish_id, creatorUserId: creatorId },
-          { campaign: dto.campaign, isSponsored: dto.isSponsored },
+          { campaign: dto.campaign, sponsorKinds: dto.sponsorKinds },
         );
-        return { media, review: dishReview };
+        const problem = dto.menuItemId
+          ? await linkByAuthor(tx, media.id, creatorId, dto.menuItemId)
+          : null;
+        if (problem)
+          this.logger.warn('PostMenuItemIgnored', 'createDishMedia', {
+            mediaId: media.id,
+            menuItemId: dto.menuItemId,
+            problem,
+          });
+        return { media, review: dishReview, sponsorship: pr };
       },
     );
 
@@ -236,58 +295,81 @@ export class DishMediaService {
 
     if (dto.mediaType === 'video') {
       // video の場合、トランスコードジョブを直接作成
-      const inputUri = `gs://${env.GCS_BUCKET_NAME}/${dto.mediaPath}`;
-      const outputUri = `gs://${env.GCS_BUCKET_NAME}/${buildTranscodedPath({
-        table: 'dish_media',
-        column: 'media_path',
-        recordId: result.id,
-        originalPath: dto.mediaPath,
-      }).replace(/\/master\.m3u8$/, '/')}`; // ディレクトリパスにするため末尾の master.m3u8 を削除
-
-      await this.transcoder.createTranscodeJob({
-        inputUri,
-        outputUri,
-        labels: {
-          table_name: 'dish_media',
-          column_name: 'media_path',
-          record_id: result.id,
-        },
-      });
+      const job = dishMediaTranscodeOf(result.id, dto.mediaPath);
+      await this.transcoder.createTranscodeJob(job);
 
       this.logger.log('TranscodeJobCreated', 'createDishMedia', {
         mediaId: result.id,
         inputUri: dto.mediaPath,
-        outputUri,
+        outputUri: job.outputUri,
       });
     } else {
-      // 画像のリサイズと保存を実行（投稿メディアのフルスクリーン表示用）
-      await this.cloudTasks.enqueueResizeImage({
-        table: 'dish_media',
-        column: 'media_path',
-        recordId: result.id,
-        size: 1024,
-        aspectRatio: 9 / 16,
-        originalPath: dto.mediaPath,
-      });
+      await this.cloudTasks.enqueueResizeImage(
+        dishMediaResizeOf(result.id, 'media_path', dto.mediaPath),
+      );
     }
 
-    // 画像のリサイズと保存を実行（サムネイル用）
-    await this.cloudTasks.enqueueResizeImage({
-      table: 'dish_media',
-      column: 'thumbnail_path',
-      recordId: result.id,
-      size: 256,
-      aspectRatio: 9 / 16,
-      originalPath: dto.thumbnailPath,
-    });
+    await this.cloudTasks.enqueueResizeImage(
+      dishMediaResizeOf(result.id, 'thumbnail_path', dto.thumbnailPath),
+    );
 
+    const { owner_store_id: _ownerStoreId, ...created } =
+      convertPrismaToSupabase_DishMedia(result);
     return {
-      ...convertPrismaToSupabase_DishMedia(result),
+      ...created,
+      sponsorship,
+      ...(dto.menuItemId ? await this.menuItemOf(result.id) : {}),
       // #1560 レビューを一緒に作ったときだけ返す。送らなかった従来の呼び出しでは undefined
       ...(review
         ? { dishReview: convertPrismaToSupabase_DishReviews(review) }
         : {}),
     };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*        PUT /v1/dish-media/:id/menu-item (店舗の料理の選択) #2246     */
+  /* ------------------------------------------------------------------ */
+  /** 投稿者が、自身の投稿の料理を選択する。null は取り消し */
+  async selectMenuItem(
+    dishMediaId: string,
+    userId: string,
+    menuItemId: string | null,
+  ): Promise<PostMenuItem> {
+    const media = await this.repo.findDishMediaForMutation(dishMediaId);
+    if (!media || media.deleted_at)
+      throw new NotFoundException('Dish media not found');
+    if (media.user_id !== userId)
+      throw new ForbiddenException('Not the owner of this dish media');
+    const { problem, hasDrafts } = await this.prisma.withTransaction(
+      async (tx: Prisma.TransactionClient) => {
+        const problem = await linkByAuthor(tx, dishMediaId, userId, menuItemId);
+        // #2377 投稿者の選択のために店舗の下書きに残っていた投稿を、確定の後に登録する
+        const hasDrafts =
+          !problem && (await enqueueDraftPosts(tx, dishMediaId, userId));
+        return { problem, hasDrafts };
+      },
+    );
+    if (hasDrafts) this.dispatcher.kick();
+    if (problem === 'category_mismatch')
+      throw new UnprocessableEntityException({
+        code: ErrorCode.CATEGORY_MISMATCH,
+        message: 'The dish category differs from the post',
+      });
+    if (problem)
+      throw new NotFoundException({
+        code: ErrorCode.NOT_FOUND,
+        message: 'Menu item not found',
+      });
+    return this.menuItemOf(dishMediaId);
+  }
+
+  private async menuItemOf(dishMediaId: string): Promise<PostMenuItem> {
+    const found = await findMenuItemsOf(
+      this.prisma.prisma,
+      [dishMediaId],
+      this.resolveViewerLanguageCodes(),
+    );
+    return { menuItem: found.get(dishMediaId) ?? null };
   }
 
   /* ------------------------------------------------------------------ */

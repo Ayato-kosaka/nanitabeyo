@@ -12,6 +12,7 @@ import { Platform } from "react-native";
 import TestRenderer from "react-test-renderer";
 import { BookingDetail } from "@/features/booking/components/BookingDetail";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
+import i18n from "@/lib/i18n";
 
 const mockOpenBrowser = jest.fn(() => Promise.resolve({ type: "dismiss" }));
 jest.mock("expo-web-browser", () => ({
@@ -24,6 +25,10 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("@/components/SkeletonShimmer", () => ({ SkeletonShimmer: () => null }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
+let mockIsAnonymous = false;
+jest.mock("@/contexts/AuthProvider", () => ({
+	useAuth: () => ({ user: { id: "u1", is_anonymous: mockIsAnonymous } }),
+}));
 jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
 jest.mock("@/hooks/useLogger", () => {
 	const logFrontendEvent = jest.fn();
@@ -69,6 +74,7 @@ const bookingOf = (extra: Partial<GuestReservation> = {}): GuestReservation => (
 	seatType: null,
 	courses: [],
 	guestName: "見本 花子",
+	hasEmail: true,
 	request: null,
 	allergies: [],
 	occasion: null,
@@ -121,6 +127,24 @@ const open = async (booking: GuestReservation, options: { reply?: ReminderReply;
 const has = (testID: string) => screen!.root.findAllByProps({ testID }).length > 0;
 beforeEach(() => jest.clearAllMocks());
 afterEach(close);
+
+describe("#2267 お店の確認を待つ予約の案内", () => {
+	afterEach(() => {
+		mockIsAnonymous = false;
+	});
+	const texts = () => JSON.stringify(screen!.toJSON());
+	const waiting = (hasEmail: boolean) => bookingOf({ status: "requested", hasEmail });
+
+	it.each([
+		["ログインしている利用者", false, false, "requestedBodyApp"],
+		["ログインしていない利用者", true, true, "requestedBody"],
+		["ログインしておらず、メールアドレスも無い利用者", true, false, "requestedBodyNoEmail"],
+	])("%sには、実際に送る手段を案内する", async (_, isAnonymous, hasEmail, key) => {
+		mockIsAnonymous = isAnonymous;
+		await open(waiting(hasEmail));
+		expect(texts()).toContain(i18n.t(`Booking.${key}`));
+	});
+});
 
 describe("来店の予定の確認", () => {
 	it("来店が近い予約で尋ねる。開いただけではお店へ送らない", async () => {

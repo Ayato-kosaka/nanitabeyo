@@ -550,3 +550,73 @@ describe('SafeFetchService.fetchJson（衛生層 / oEmbed 経路）', () => {
     expect(error).toBeInstanceOf(SafeFetchError);
   });
 });
+
+describe('SafeFetchService.fetchUntrustedJson（#2281 相手が指定した URL の文書）', () => {
+  const URL_OF_CLIENT = 'https://service.example/oauth/client.json';
+  const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
+  let transport: FakeSafeFetchTransport;
+  let service: SafeFetchService;
+  const read = (url = URL_OF_CLIENT) =>
+    service.fetchUntrustedJson(url, {
+      apiName: 'test',
+      functionName: 'test',
+      maxResponseBytes: 100,
+    });
+  beforeEach(() => {
+    transport = new FakeSafeFetchTransport();
+    service = new SafeFetchService(transport, createLogger());
+  });
+
+  it('JSON を読む', async () => {
+    transport.route(URL_OF_CLIENT, {
+      status: 200,
+      headers: JSON_HEADERS,
+      body: '{"a":1}',
+    });
+    await expect(read()).resolves.toEqual({ a: 1 });
+  });
+
+  it.each(['127.0.0.1', '10.0.0.5', '169.254.169.254'])(
+    '内部のアドレス %s を指すドメインへは接続しない',
+    async (address) => {
+      transport.route(URL_OF_CLIENT, {
+        status: 200,
+        headers: JSON_HEADERS,
+        body: '{}',
+      });
+      transport.resolveHost('service.example', [{ address, family: 4 }]);
+      await expect(read()).rejects.toBeInstanceOf(SafeFetchError);
+      expect(transport.requests).toHaveLength(0);
+    },
+  );
+
+  it('転送・JSON 以外・大きすぎる文書・https 以外を断る', async () => {
+    const refused = async (
+      route: Parameters<FakeSafeFetchTransport['route']>[1],
+    ) => {
+      transport.route(URL_OF_CLIENT, route);
+      await expect(read()).rejects.toBeInstanceOf(SafeFetchError);
+    };
+    await refused({
+      status: 302,
+      headers: { location: 'https://other.example/client.json' },
+    });
+    await refused({
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+      body: '{}',
+    });
+    await refused({ status: 200, headers: JSON_HEADERS, body: 'not json' });
+    await refused({
+      status: 200,
+      headers: JSON_HEADERS,
+      body: JSON.stringify('x'.repeat(200)),
+    });
+    await expect(read('http://service.example/a')).rejects.toBeInstanceOf(
+      SafeFetchError,
+    );
+    expect(transport.requests.map(({ url }) => String(url))).not.toContain(
+      'https://other.example/client.json',
+    );
+  });
+});

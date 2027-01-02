@@ -25,6 +25,7 @@ import {
   unprocessable,
 } from '../../../core/business';
 import { MetricsRollup } from '../analytics/metrics-rollup.service';
+import { MENU_ORDER, unsectionedFirst } from '../menus/menu-reader';
 import { readDailyFigures } from './daily-figures';
 import {
   MENU_COLUMNS,
@@ -179,9 +180,9 @@ export class ExportsService {
       await this.transaction.db.restaurant_menu_items.findMany({
         where: {
           deleted_at: null,
-          restaurant_menus: { owner_store_id: store.storeId, deleted_at: null },
+          owner_store_id: store.storeId,
         },
-        orderBy: [{ menu_id: 'asc' }, { sort_order: 'asc' }, { id: 'asc' }],
+        orderBy: MENU_ORDER,
         take: MAX_EXPORT_ROWS.menus + 1,
         include: MENU_COLUMNS,
       }),
@@ -189,7 +190,7 @@ export class ExportsService {
     return this.finish(store, userId, reason, {
       kind: 'menus',
       action: 'report.exported',
-      sheet: menuSheet(rows.map(toMenuRow)),
+      sheet: menuSheet(unsectionedFirst(rows).map(toMenuRow)),
       rowCount: rows.length,
     });
   }

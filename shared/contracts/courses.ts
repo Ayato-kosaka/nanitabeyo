@@ -50,6 +50,8 @@ export type StoreCourse = {
 	lockNo: number;
 	/** これから来る予約のうち、このコースが入っている組数 */
 	upcomingCount: number;
+	/** このコースが先に表示される料理の名前。コースの名前と説明文から判定する（店舗の入力は無い） */
+	dishNames: readonly string[];
 	/** このコースの予約に当たる決済の規則。無ければ null */
 	payment: { name: string; kind: PolicyKind; isConditional: boolean } | null;
 };

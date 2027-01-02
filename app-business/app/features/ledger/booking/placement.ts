@@ -1,5 +1,5 @@
-import { judgePlacement, slotsOf, type LedgerJudgement } from "@shared/domain/ledger/select";
-import type { Slot } from "@shared/domain/availability";
+import { judgePlacement, overlapsRange, slotsOf, type LedgerJudgement } from "@shared/domain/ledger/select";
+import type { MoveProposal, Slot } from "@shared/domain/availability";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import type { PreviewResult } from "../../../offline";
 import { tableSetFor } from "../tableSet";
@@ -8,12 +8,21 @@ import { startMsOf, type BookingDraft } from "./draft";
 type SeatDraft = Pick<BookingDraft, "partySize" | "minute" | "durationMinutes" | "tableId" | "seatTypeId" | "courses">;
 type SlotDraft = Omit<SeatDraft, "minute" | "tableId">;
 
-/** «入る / 短い時間なら入る / 入らない» */
-export type SlotFit = "open" | "short" | "full";
-export const fitOf = (slot: Pick<Slot, "isAvailable" | "shortStay">): SlotFit =>
-	slot.isAvailable ? "open" : slot.shortStay ? "short" : "full";
+/**
+ * «入る / ほかの予約の席を移せば入る / 短い時間なら入る / 入らない»。
+ * 席の移動はお客様の滞在時間を変えないので、短い滞在より先に示す（#2302）
+ */
+export type SlotFit = "open" | "move" | "short" | "full";
+export const fitOf = (slot: Pick<Slot, "isAvailable" | "shortStay" | "moveProposal">): SlotFit =>
+	slot.isAvailable ? "open" : slot.moveProposal ? "move" : slot.shortStay ? "short" : "full";
 
-export const queryOf = (draft: SlotDraft, nowMs: number, exceptId?: string) => ({
+export type AskOptions = {
+	/** 変更している予約。自分の席を «使用中» と数えない */
+	exceptId?: string;
+	/** 配席の確定後に、ほかの予約の席を移す案も調べるか。新しい予約の登録で、通信できている間だけ（#2302） */
+	proposesMoves?: boolean;
+};
+export const queryOf = (draft: SlotDraft, nowMs: number, { exceptId, proposesMoves }: AskOptions = {}) => ({
 	nowMs,
 	channel: "staff" as const,
 	partySize: draft.partySize,
@@ -21,6 +30,7 @@ export const queryOf = (draft: SlotDraft, nowMs: number, exceptId?: string) => (
 	courses: draft.courses,
 	durationMinutes: draft.durationMinutes,
 	exceptId,
+	proposesMoves,
 });
 
 type Slots = ReturnType<typeof slotsOf>;
@@ -62,11 +72,14 @@ export type Placement = {
 	/** 店の人が卓を選んだときだけ。null は «おまかせ» */
 	chosen: readonly string[] | null;
 	alternatives: readonly Alternative[];
+	/** 入らない理由が、卓の決まっていない予約のために取っている席だけのとき、その組数。ほかの理由なら 0 */
+	looseHeld: number;
 };
 
 /** 人数・時刻・席から «どこに入るか・入らないなら何なら入るか» を 1 回で出す */
-export function placementOf(state: LedgerState, draft: SeatDraft, nowMs: number, exceptId?: string): Placement {
-	const query = queryOf(draft, nowMs, exceptId);
+export function placementOf(state: LedgerState, draft: SeatDraft, nowMs: number, options: AskOptions = {}): Placement {
+	const { exceptId } = options;
+	const query = queryOf(draft, nowMs, options);
 	const { slots } = daySlots(state, query);
 	const startMs = startMsOf(state, draft.minute);
 	const judged = judgePlacement(state, startMs, query);
@@ -79,7 +92,22 @@ export function placementOf(state: LedgerState, draft: SeatDraft, nowMs: number,
 		endMs: judged.endMs,
 		chosen,
 		alternatives: judged.isAvailable ? [] : alternativesOf(state, draft, slots, judged, startMs, nowMs, exceptId),
+		looseHeld: judged.isAvailable ? 0 : looseHeldOf(state, judged, startMs, query),
 	};
+}
+
+/**
+ * 卓の決まっていない予約があると、画面の卓には空きが見えるのに «満席» と答える（その予約のために席を取っておくため）。
+ * それだけが理由かどうかは、その予約が無い場合を判定して確かめる
+ */
+function looseHeldOf(state: LedgerState, judged: LedgerJudgement, startMs: number, query: SlotQuery): number {
+	const gapMs = state.settings.turnoverMinutes * 60_000;
+	const held = [...judged.virtualIds].filter((id) =>
+		overlapsRange(state.reservations[id]!, { startMs: startMs - gapMs, endMs: judged.endMs + gapMs }),
+	);
+	if (held.length === 0) return 0;
+	const reservations = Object.fromEntries(Object.entries(state.reservations).filter(([id]) => !held.includes(id)));
+	return judgePlacement({ ...state, reservations }, startMs, query).isAvailable ? held.length : 0;
 }
 
 function alternativesOf(
@@ -106,7 +134,7 @@ function alternativesOf(
 				.filter((type) => type.id !== draft.seatTypeId)
 				.filter(
 					(type) =>
-						judgePlacement(state, startMs, queryOf({ ...draft, seatTypeId: type.id }, nowMs, exceptId)).isAvailable,
+						judgePlacement(state, startMs, queryOf({ ...draft, seatTypeId: type.id }, nowMs, { exceptId })).isAvailable,
 				)
 				.map((type): Alternative => ({ kind: "seat", seatTypeId: type.id }))
 		: [];
@@ -116,6 +144,10 @@ function alternativesOf(
 /** 送ったあとに使う卓。空なら卓未定 */
 export const seatsAfter = (preview: PreviewResult, id: string): readonly string[] =>
 	preview.ok ? (preview.after.seats[id] ?? []).map((seat) => seat.tableId) : [];
+
+/** 配席の確定後で、スタッフが確認すれば受けられる席の移動（#2302）。確認が要らないとき・移しても入らないときは null */
+export const proposalOf = (preview: PreviewResult): MoveProposal | null =>
+	!preview.ok && preview.reason.code === "moves_unconfirmed" ? preview.reason.details.moveProposal : null;
 
 /** 席を空けるために動く、ほかの予約 */
 export function othersMoved(

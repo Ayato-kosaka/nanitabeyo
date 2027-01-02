@@ -7,7 +7,7 @@ import { useT } from "../../lib/i18n";
 import { formatPhone } from "../../lib/phone";
 import { useStore } from "../../lib/store";
 import { formatTime } from "../../lib/time";
-import { Badge, type BadgeTone } from "../../ui";
+import { Badge, type BadgeTone, List } from "../../ui";
 import { correctionMessages, doubtMessages, messageKindMessages, outcomeMessages, voiceMessages } from "./messages";
 import { useCallTime } from "./useCallTime";
 
@@ -116,7 +116,7 @@ export function CallResults({ call }: { call: VoiceCall }) {
 	} as const;
 	if (call.written.length + call.messages.length === 0) return null;
 	return (
-		<ul className="divide-y divide-line border-y border-line">
+		<List>
 			{call.written.map((item, index) => (
 				<li
 					key={`${item.reservationId}-${index}`}
@@ -124,7 +124,7 @@ export function CallResults({ call }: { call: VoiceCall }) {
 					<span className="text-body font-semibold">{t(done[item.kind][item.isRequest ? 1 : 0])}</span>
 					<Link
 						to={`/app/${store.id}/reservations/${item.reservationId}?date=${item.serviceDate}`}
-						className="inline-flex min-h-tap items-center gap-1 text-body font-semibold underline underline-offset-4">
+						className="inline-flex min-h-tap items-center gap-1 text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 						{t("openReservation", { code: item.code })}
 						<ArrowRight aria-hidden className="size-4" />
 					</Link>
@@ -139,7 +139,7 @@ export function CallResults({ call }: { call: VoiceCall }) {
 					<p className="text-body whitespace-pre-wrap text-ink-2 wrap-anywhere">{message.body}</p>
 				</li>
 			))}
-		</ul>
+		</List>
 	);
 }
 
@@ -180,7 +180,7 @@ export function Corrections({ call: { corrections } }: { call: VoiceCall }) {
 		return correction.field === "guestPhone" ? formatPhone(String(value)) : String(value);
 	};
 	return (
-		<ul className="divide-y divide-line border-y border-line">
+		<List>
 			{corrections.map((correction) => {
 				const { reservationId, from, to, byName, atMs } = correction;
 				const isHidden = from === null && to === null;
@@ -211,6 +211,6 @@ export function Corrections({ call: { corrections } }: { call: VoiceCall }) {
 					</li>
 				);
 			})}
-		</ul>
+		</List>
 	);
 }

@@ -1,6 +1,6 @@
 import { toServiceTime } from "@shared/domain/serviceDate";
 import { useLocale } from "../../lib/i18n";
-import { formatDate, formatDateShort, formatTime } from "../../lib/time";
+import { formatDate, formatDateShort, formatTime, joinDateTime } from "../../lib/time";
 
 const DEFAULT_TIME_ZONE = "Asia/Tokyo";
 /** 会社の画面で日付を出すときの時計。店ごとの画面では、その店のものを渡す */
@@ -18,7 +18,7 @@ export function useWhen(timeZone: string) {
 		/** 12/24（木） */
 		short: (iso: string) => formatDateShort(dateOf(iso, timeZone), locale),
 		/** 12/24（木） 19:05 */
-		dateTime: (iso: string) => `${formatDateShort(dateOf(iso, timeZone), locale)} ${clockOf(iso, timeZone)}`,
+		dateTime: (iso: string) => joinDateTime(formatDateShort(dateOf(iso, timeZone), locale), clockOf(iso, timeZone)),
 		clock: (iso: string) => clockOf(iso, timeZone),
 	};
 }

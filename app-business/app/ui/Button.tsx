@@ -2,22 +2,31 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
 import { cx } from "../lib/cx";
 
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
-export type ButtonSize = "m" | "l";
+export type ButtonVariant = "primary" | "action" | "secondary" | "quiet" | "danger";
+export type ButtonSize = "s" | "m" | "l";
 
-/** 主（primary）は 1 画面に 1 つ。同じ見た目の主を 2 つ並べない */
+/**
+ * 主（primary）は 1 画面に 1 つ。ホームと台帳の «予約を登録する» と、その画面の確定の操作（保存・送信・公開）だけに使う。
+ * 入力の画面を開くだけのボタン（«◯◯を追加する»）は secondary にし、開いた先の確定を primary にする。
+ * action は、提案の面と、画面の中の補助の操作に使う。
+ */
 const VARIANTS: Record<ButtonVariant, string> = {
 	primary: "bg-cta text-on-cta font-bold hover-fine:bg-cta-press active:bg-cta-press",
-	secondary: "bg-surface text-ink font-semibold border border-line-input hover-fine:bg-surface-2 active:bg-surface-2",
+	action: "bg-link text-on-link font-bold hover-fine:bg-link-press active:bg-link-press",
+	secondary:
+		"bg-surface text-ink font-semibold border border-line-btn hover-fine:border-line-input hover-fine:bg-quiet active:bg-surface-2",
 	quiet: "text-ink font-semibold hover-fine:bg-surface-2 active:bg-surface-2",
 	danger: "bg-danger text-on-danger font-bold hover-fine:bg-danger-press active:bg-danger-press",
 };
 const SIZES: Record<ButtonSize, string> = {
-	m: "min-h-tap px-4 text-body",
-	l: "min-h-[52px] px-5 text-section",
+	s: "min-h-control-s px-2.5 text-sub",
+	m: "min-h-tap px-3.5 text-button",
+	l: "min-h-control-l px-5 text-section",
 };
 const BASE =
 	"inline-flex items-center justify-center gap-2 rounded-m whitespace-nowrap select-none transition-colors duration-(--t-fast)";
+/** 主ボタンの白文字は、地との明るさの比が 3.47。14px の太字より小さくしない */
+const MAIN = "text-section!";
 const DISABLED = "!bg-surface-2 !text-ink-3 !border-line !border";
 
 type Shared = { variant?: ButtonVariant; size?: ButtonSize; isFullWidth?: boolean; icon?: ReactNode };
@@ -54,6 +63,7 @@ export function Button({
 		<button
 			{...rest}
 			type={type}
+			data-cta={variant === "primary" || undefined}
 			// disabled にすると、フォーカスが当たらず «なぜ押せないか» を読み上げで聞けない
 			aria-disabled={isDisabled || undefined}
 			aria-busy={isBusy || undefined}
@@ -69,6 +79,7 @@ export function Button({
 				BASE,
 				VARIANTS[variant],
 				SIZES[size],
+				variant === "primary" && MAIN,
 				isFullWidth && "w-full",
 				disabledReason && DISABLED,
 				isBusy && "opacity-70",
@@ -79,12 +90,24 @@ export function Button({
 		</button>
 	);
 	if (!disabledReason) return button;
+	const reason = (
+		<span id={reasonId} className={hideReason ? "sr-only" : "text-sub text-ink-3"}>
+			{disabledReason}
+		</span>
+	);
+	// 理由を画面に出さないときは包まない。包むと、押せるようになったときにボタンの幅が変わる
+	if (hideReason) {
+		return (
+			<>
+				{button}
+				{reason}
+			</>
+		);
+	}
 	return (
 		<span className={cx("inline-flex flex-col gap-1", isFullWidth && "w-full")}>
 			{button}
-			<span id={reasonId} className={hideReason ? "sr-only" : "text-sub text-ink-3"}>
-				{disabledReason}
-			</span>
+			{reason}
 		</span>
 	);
 }
@@ -101,7 +124,16 @@ export function LinkButton({
 	return (
 		<Link
 			{...rest}
-			className={cx(BASE, VARIANTS[variant], SIZES[size], isFullWidth && "w-full", "no-underline", className)}>
+			data-cta={variant === "primary" || undefined}
+			className={cx(
+				BASE,
+				VARIANTS[variant],
+				SIZES[size],
+				variant === "primary" && MAIN,
+				isFullWidth && "w-full",
+				"no-underline",
+				className,
+			)}>
 			{icon}
 			{children}
 		</Link>
@@ -125,7 +157,7 @@ export function IconButton({
 			className={cx(
 				"inline-flex size-tap shrink-0 items-center justify-center rounded-m text-ink-2",
 				"hover-fine:bg-surface-2 active:bg-surface-2 disabled:text-ink-disabled disabled:hover-fine:bg-transparent",
-				isBordered && "border border-line-input bg-surface",
+				isBordered && "border border-line-btn bg-surface",
 				className,
 			)}>
 			{children}

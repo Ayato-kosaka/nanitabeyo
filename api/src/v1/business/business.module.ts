@@ -5,6 +5,7 @@ import { AdsModule } from './ads/ads.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuditModule } from './audit/audit.module';
 import { BillingModule } from './billing/billing.module';
+import { BookingMemoModule } from './booking-memo/booking-memo.module';
 import { BookingModule } from './booking/booking.module';
 import { GuestsModule } from './guests/guests.module';
 import { CompanyModule } from './company/company.module';
@@ -38,6 +39,7 @@ import { VoiceModule } from './voice/voice.module';
     AuditModule,
     LedgerModule,
     BookingModule,
+    BookingMemoModule,
     SeatingModule,
     GuestsModule,
     MessagingModule,

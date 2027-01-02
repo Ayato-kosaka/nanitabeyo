@@ -93,7 +93,7 @@ export function FindStore({ unfinished }: { unfinished: readonly StoreSummary[] 
 					</div>
 				)}
 			</Section>
-			<Section className="border-t border-line pt-5">
+			<Section>
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<p className="flex-1 basis-60 text-note text-ink-3">{t("practiceHint")}</p>
 					<Button variant="quiet" onClick={() => setChosen({ kind: "practice" })}>

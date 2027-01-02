@@ -451,6 +451,7 @@ export type Database = {
       }
       dish_media: {
         Row: {
+          added_by_store_id: string | null
           created_at: string
           deleted_at: string | null
           dish_id: string
@@ -459,6 +460,7 @@ export type Database = {
           media_path: string | null
           media_processing_status: string
           media_type: string
+          owner_store_id: string | null
           render_type: string
           thumbnail_path: string
           thumbnail_processing_status: string
@@ -467,6 +469,7 @@ export type Database = {
           video_duration_ms: number | null
         }
         Insert: {
+          added_by_store_id?: string | null
           created_at?: string
           deleted_at?: string | null
           dish_id: string
@@ -475,6 +478,7 @@ export type Database = {
           media_path?: string | null
           media_processing_status: string
           media_type: string
+          owner_store_id?: string | null
           render_type?: string
           thumbnail_path: string
           thumbnail_processing_status: string
@@ -483,6 +487,7 @@ export type Database = {
           video_duration_ms?: number | null
         }
         Update: {
+          added_by_store_id?: string | null
           created_at?: string
           deleted_at?: string | null
           dish_id?: string
@@ -491,6 +496,7 @@ export type Database = {
           media_path?: string | null
           media_processing_status?: string
           media_type?: string
+          owner_store_id?: string | null
           render_type?: string
           thumbnail_path?: string
           thumbnail_processing_status?: string
@@ -1390,61 +1396,6 @@ export type Database = {
           },
         ]
       }
-      restaurant_featured_media: {
-        Row: {
-          added_by: string
-          created_at: string
-          dish_media_id: string
-          is_published: boolean
-          owner_store_id: string
-          pinned_order: number | null
-          restaurant_id: string
-          social_account_id: string | null
-        }
-        Insert: {
-          added_by: string
-          created_at?: string
-          dish_media_id: string
-          is_published?: boolean
-          owner_store_id: string
-          pinned_order?: number | null
-          restaurant_id: string
-          social_account_id?: string | null
-        }
-        Update: {
-          added_by?: string
-          created_at?: string
-          dish_media_id?: string
-          is_published?: boolean
-          owner_store_id?: string
-          pinned_order?: number | null
-          restaurant_id?: string
-          social_account_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "restaurant_featured_media_dish_media_id_fkey"
-            columns: ["dish_media_id"]
-            isOneToOne: false
-            referencedRelation: "dish_media"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "restaurant_featured_media_restaurant_id_fkey"
-            columns: ["restaurant_id"]
-            isOneToOne: false
-            referencedRelation: "restaurants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "restaurant_featured_media_social_account_id_fkey"
-            columns: ["social_account_id"]
-            isOneToOne: false
-            referencedRelation: "restaurant_social_accounts"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       restaurant_hours_exceptions: {
         Row: {
           closes_at: string | null
@@ -1578,6 +1529,7 @@ export type Database = {
         Row: {
           created_at: string
           dish_media_id: string
+          kind: string
           linked_by: string
           menu_item_id: string
           sort_order: number
@@ -1585,6 +1537,7 @@ export type Database = {
         Insert: {
           created_at?: string
           dish_media_id: string
+          kind: string
           linked_by: string
           menu_item_id: string
           sort_order?: number
@@ -1592,6 +1545,7 @@ export type Database = {
         Update: {
           created_at?: string
           dish_media_id?: string
+          kind?: string
           linked_by?: string
           menu_item_id?: string
           sort_order?: number
@@ -1621,6 +1575,7 @@ export type Database = {
           menu_item_id: string
           name: string
           price_delta_amount: number
+          serving_slot: string | null
           sort_order: number
           translations: Json
         }
@@ -1631,6 +1586,7 @@ export type Database = {
           menu_item_id: string
           name: string
           price_delta_amount?: number
+          serving_slot?: string | null
           sort_order?: number
           translations?: Json
         }
@@ -1641,6 +1597,7 @@ export type Database = {
           menu_item_id?: string
           name?: string
           price_delta_amount?: number
+          serving_slot?: string | null
           sort_order?: number
           translations?: Json
         }
@@ -1663,18 +1620,22 @@ export type Database = {
           deleted_at: string | null
           delivery_price_amount: number | null
           description: string | null
-          dish_category_id: string | null
+          dinner_sold_out_on: string | null
+          dish_id: string | null
           id: string
-          image_path: string | null
           is_alcohol: boolean
           is_available: boolean
-          is_hidden: boolean
+          is_published: boolean
           is_signature: boolean
           labels: string[]
+          listed_from: string | null
+          listed_until: string | null
           lock_no: number
+          lunch_price_amount: number | null
+          lunch_sold_out_on: string | null
           may_contain: string[]
-          menu_id: string
           name: string
+          owner_store_id: string
           price_amount: number | null
           price_currency: string
           price_includes_tax: boolean
@@ -1683,7 +1644,7 @@ export type Database = {
           section_id: string | null
           serve_from_minute: number | null
           serve_until_minute: number | null
-          sold_out_on: string | null
+          serving_slots: string[]
           sort_order: number
           takeout_price_amount: number | null
           translations: Json
@@ -1697,18 +1658,22 @@ export type Database = {
           deleted_at?: string | null
           delivery_price_amount?: number | null
           description?: string | null
-          dish_category_id?: string | null
+          dinner_sold_out_on?: string | null
+          dish_id?: string | null
           id?: string
-          image_path?: string | null
           is_alcohol?: boolean
           is_available?: boolean
-          is_hidden?: boolean
+          is_published?: boolean
           is_signature?: boolean
           labels?: string[]
+          listed_from?: string | null
+          listed_until?: string | null
           lock_no?: number
+          lunch_price_amount?: number | null
+          lunch_sold_out_on?: string | null
           may_contain?: string[]
-          menu_id: string
           name: string
+          owner_store_id: string
           price_amount?: number | null
           price_currency?: string
           price_includes_tax?: boolean
@@ -1717,7 +1682,7 @@ export type Database = {
           section_id?: string | null
           serve_from_minute?: number | null
           serve_until_minute?: number | null
-          sold_out_on?: string | null
+          serving_slots?: string[]
           sort_order?: number
           takeout_price_amount?: number | null
           translations?: Json
@@ -1731,18 +1696,22 @@ export type Database = {
           deleted_at?: string | null
           delivery_price_amount?: number | null
           description?: string | null
-          dish_category_id?: string | null
+          dinner_sold_out_on?: string | null
+          dish_id?: string | null
           id?: string
-          image_path?: string | null
           is_alcohol?: boolean
           is_available?: boolean
-          is_hidden?: boolean
+          is_published?: boolean
           is_signature?: boolean
           labels?: string[]
+          listed_from?: string | null
+          listed_until?: string | null
           lock_no?: number
+          lunch_price_amount?: number | null
+          lunch_sold_out_on?: string | null
           may_contain?: string[]
-          menu_id?: string
           name?: string
+          owner_store_id?: string
           price_amount?: number | null
           price_currency?: string
           price_includes_tax?: boolean
@@ -1751,7 +1720,7 @@ export type Database = {
           section_id?: string | null
           serve_from_minute?: number | null
           serve_until_minute?: number | null
-          sold_out_on?: string | null
+          serving_slots?: string[]
           sort_order?: number
           takeout_price_amount?: number | null
           translations?: Json
@@ -1759,18 +1728,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "restaurant_menu_items_dish_category_id_fkey"
-            columns: ["dish_category_id"]
+            foreignKeyName: "restaurant_menu_items_dish_fk"
+            columns: ["dish_id", "restaurant_id"]
             isOneToOne: false
-            referencedRelation: "dish_categories"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "restaurant_menu_items_menu_id_fkey"
-            columns: ["menu_id"]
-            isOneToOne: false
-            referencedRelation: "restaurant_menus"
-            referencedColumns: ["id"]
+            referencedRelation: "dishes"
+            referencedColumns: ["id", "restaurant_id"]
           },
           {
             foreignKeyName: "restaurant_menu_items_restaurant_id_fkey"
@@ -1780,11 +1742,11 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "restaurant_menu_items_section_id_fkey"
-            columns: ["section_id"]
+            foreignKeyName: "restaurant_menu_items_section_fk"
+            columns: ["section_id", "owner_store_id"]
             isOneToOne: false
             referencedRelation: "restaurant_menu_sections"
-            referencedColumns: ["id"]
+            referencedColumns: ["id", "owner_store_id"]
           },
         ]
       }
@@ -1792,95 +1754,36 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          menu_id: string
-          name: string
-          sort_order: number
-          translations: Json
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          menu_id: string
-          name: string
-          sort_order?: number
-          translations?: Json
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          menu_id?: string
-          name?: string
-          sort_order?: number
-          translations?: Json
-        }
-        Relationships: [
-          {
-            foreignKeyName: "restaurant_menu_sections_menu_id_fkey"
-            columns: ["menu_id"]
-            isOneToOne: false
-            referencedRelation: "restaurant_menus"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      restaurant_menus: {
-        Row: {
-          created_at: string
-          deleted_at: string | null
-          description: string | null
-          id: string
-          is_published: boolean
-          kind: string
-          lock_no: number
           name: string
           owner_store_id: string
-          publish_at: string | null
           restaurant_id: string
           sort_order: number
           translations: Json
           updated_at: string
-          valid_from: string | null
-          valid_until: string | null
         }
         Insert: {
           created_at?: string
-          deleted_at?: string | null
-          description?: string | null
           id?: string
-          is_published?: boolean
-          kind?: string
-          lock_no?: number
           name: string
           owner_store_id: string
-          publish_at?: string | null
           restaurant_id: string
           sort_order?: number
           translations?: Json
           updated_at?: string
-          valid_from?: string | null
-          valid_until?: string | null
         }
         Update: {
           created_at?: string
-          deleted_at?: string | null
-          description?: string | null
           id?: string
-          is_published?: boolean
-          kind?: string
-          lock_no?: number
           name?: string
           owner_store_id?: string
-          publish_at?: string | null
           restaurant_id?: string
           sort_order?: number
           translations?: Json
           updated_at?: string
-          valid_from?: string | null
-          valid_until?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "restaurant_menus_restaurant_id_fkey"
+            foreignKeyName: "restaurant_menu_sections_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "restaurants"
@@ -2063,6 +1966,7 @@ export type Database = {
           lock_no: number
           name_kana: string | null
           owner_store_id: string
+          paused_slots: string[]
           payment_methods: string[]
           restaurant_id: string
           short_name: string | null
@@ -2090,6 +1994,7 @@ export type Database = {
           lock_no?: number
           name_kana?: string | null
           owner_store_id: string
+          paused_slots?: string[]
           payment_methods?: string[]
           restaurant_id: string
           short_name?: string | null
@@ -2117,6 +2022,7 @@ export type Database = {
           lock_no?: number
           name_kana?: string | null
           owner_store_id?: string
+          paused_slots?: string[]
           payment_methods?: string[]
           restaurant_id?: string
           short_name?: string | null
@@ -2129,70 +2035,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "restaurant_profiles_restaurant_id_fkey"
-            columns: ["restaurant_id"]
-            isOneToOne: false
-            referencedRelation: "restaurants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      restaurant_replies: {
-        Row: {
-          body: string
-          created_at: string
-          dish_media_id: string | null
-          dish_review_id: string | null
-          id: string
-          is_published: boolean
-          lock_no: number
-          owner_store_id: string
-          restaurant_id: string
-          updated_at: string
-          written_by: string
-        }
-        Insert: {
-          body: string
-          created_at?: string
-          dish_media_id?: string | null
-          dish_review_id?: string | null
-          id?: string
-          is_published?: boolean
-          lock_no?: number
-          owner_store_id: string
-          restaurant_id: string
-          updated_at?: string
-          written_by: string
-        }
-        Update: {
-          body?: string
-          created_at?: string
-          dish_media_id?: string | null
-          dish_review_id?: string | null
-          id?: string
-          is_published?: boolean
-          lock_no?: number
-          owner_store_id?: string
-          restaurant_id?: string
-          updated_at?: string
-          written_by?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "restaurant_replies_dish_media_id_fkey"
-            columns: ["dish_media_id"]
-            isOneToOne: false
-            referencedRelation: "dish_media"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "restaurant_replies_dish_review_id_fkey"
-            columns: ["dish_review_id"]
-            isOneToOne: false
-            referencedRelation: "dish_reviews"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "restaurant_replies_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "restaurants"
@@ -2267,59 +2109,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "restaurant_reports_restaurant_id_fkey"
-            columns: ["restaurant_id"]
-            isOneToOne: false
-            referencedRelation: "restaurants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      restaurant_social_accounts: {
-        Row: {
-          created_at: string
-          created_by: string
-          external_account_id: string | null
-          handle: string
-          id: string
-          owner_store_id: string
-          platform: string
-          restaurant_id: string
-          updated_at: string
-          url: string
-          verified_at: string | null
-          verified_by: string | null
-        }
-        Insert: {
-          created_at?: string
-          created_by: string
-          external_account_id?: string | null
-          handle: string
-          id?: string
-          owner_store_id: string
-          platform: string
-          restaurant_id: string
-          updated_at?: string
-          url: string
-          verified_at?: string | null
-          verified_by?: string | null
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          external_account_id?: string | null
-          handle?: string
-          id?: string
-          owner_store_id?: string
-          platform?: string
-          restaurant_id?: string
-          updated_at?: string
-          url?: string
-          verified_at?: string | null
-          verified_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "restaurant_social_accounts_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "restaurants"

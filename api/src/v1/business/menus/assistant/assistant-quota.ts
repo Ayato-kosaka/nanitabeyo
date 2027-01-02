@@ -9,7 +9,7 @@ import {
 const DAY_MS = 86_400_000;
 
 /**
- * #2197 1 店が 24 時間に、読み取りと翻訳を呼べる回数。
+ * #2197 1 店舗が 24 時間に、読み取り・翻訳・録音の変換を呼べる回数。
  *
  * 【設計】呼ぶ前に 1 行を残し、その行数を数える。呼んだ後に数えると、画面を何枚も開いて同時に
  * 送ったときに上限を超える。失敗した分も数えるのは、費用が掛かっているため。
@@ -23,9 +23,10 @@ export class AssistantQuota {
 
   async take(
     store: StoreContext,
-    action: 'menu.photo_read' | 'menu.translated',
+    action:
+      | `menu_item.${'photo_read' | 'translated'}`
+      | `booking_memo.${'transcribed' | 'completed'}`,
     max: number,
-    targetId: string | null = null,
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${action}:${store.storeId}`}))`;
@@ -42,8 +43,7 @@ export class AssistantQuota {
         organizationId: store.organizationId,
         storeId: store.storeId,
         action,
-        targetType: 'menu',
-        targetId,
+        targetType: action.split('.')[0],
       });
     });
   }

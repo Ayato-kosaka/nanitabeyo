@@ -36,7 +36,8 @@ test("どの種・どの日でも辻褄が合い、40 組前後の混んだ店�
 			const overlapped = Object.values(state.seats)
 				.flat()
 				.filter((seat) => seat.allowOverlap).length;
-			assert.ok(overlapped <= 4, `${serviceDate} ${seed}: 重なり ${overlapped}`);
+			// カウンターの予約をテーブル席へ移して受けるため（#2298）、長居した客と次の客が重なる席がある
+			assert.ok(overlapped <= 6, `${serviceDate} ${seed}: 重なり ${overlapped}`);
 		}
 	}
 });

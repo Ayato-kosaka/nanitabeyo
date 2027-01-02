@@ -65,6 +65,7 @@ let phone = 0;
 const contact = () => ({
   name: '佐藤 一郎',
   phoneE164: `+8180${String(++phone).padStart(8, '0')}`,
+  email: `guest${phone}@example.com`,
 });
 const book = (extra: object = {}, caller = newGuest(), key?: string) =>
   caller<GuestCreateResult>('post', at('/reservations', key), {

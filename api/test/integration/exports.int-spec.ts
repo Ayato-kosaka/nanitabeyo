@@ -5,6 +5,7 @@ import type {
   ExportHistory,
   ExportKind,
 } from '@shared/contracts/exports';
+import { FACT_METRICS, totalFacts } from '@shared/domain/analytics';
 import { addDays } from '@shared/domain/serviceDate';
 import { readStoreDay } from '../../src/v1/business/analytics/store-day';
 import { startTestApi, type TestApi } from './support/api';
@@ -213,23 +214,23 @@ describe('データの書き出し', () => {
       'get',
       store.path(`/analytics/reservations?from=${daysAgo(7)}&to=${today}`),
     );
-    const { totals, sales } = report;
+    const totals = totalFacts(report.days);
     expect({
-      booked: sum('受け付けた組数'),
-      visited: sum('来店の組数'),
-      people: sum('来店の人数'),
+      booked: sum('予約数'),
+      visited: sum('来店組数'),
+      people: sum('来店人数'),
       cancelled: sum('キャンセル'),
       noShow: sum('無断キャンセル'),
       due: sum('来店日を迎えた予約'),
       sales: sum('売上'),
     }).toEqual({
-      booked: totals.booked.groups,
-      visited: totals.visited.groups,
-      people: totals.visited.people,
+      booked: FACT_METRICS.booked(totals),
+      visited: totals.groups,
+      people: totals.people,
       cancelled: totals.cancelled,
       noShow: totals.noShow,
       due: totals.noShowBase,
-      sales: sales?.amount,
+      sales: totals.sales,
     });
   });
 

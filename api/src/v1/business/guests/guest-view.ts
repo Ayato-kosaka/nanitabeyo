@@ -6,11 +6,7 @@ import type {
 } from '@shared/contracts/guests';
 import { autoTagsOf } from '@shared/domain/guest';
 import type { BusinessPermission } from '@shared/domain/permissions';
-import {
-  isTextable,
-  lastDigits,
-  maskRecipient,
-} from '@shared/domain/messaging';
+import { lastDigits, maskRecipient } from '@shared/domain/messaging';
 import type { guests } from '../../../../../shared/prisma/client';
 
 /**
@@ -102,8 +98,7 @@ export function toMaskedContact(group: GuestGroup): MaskedContact {
   const email = firstOf(group, 'email');
   return {
     phoneLast4: lastDigits(phone),
-    emailMasked: email ? maskRecipient('email', email) : null,
-    isTextable: isTextable(phone),
+    emailMasked: email ? maskRecipient(email) : null,
   };
 }
 

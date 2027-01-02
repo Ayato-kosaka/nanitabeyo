@@ -4,28 +4,23 @@ import type {
   MenuReading,
   TranslateMenuResult,
 } from '@shared/contracts/menuReading';
-import type { ItemsResult, MenuDetail } from '@shared/contracts/menus';
 import type { StoreCourse } from '@shared/contracts/courses';
 import sharp = require('sharp');
 import { MenuAssistant } from '../../src/v1/business/menus/assistant/menu-assistant';
 import { startTestApi, type TestApi } from './support/api';
 import {
-  createTestRestaurant,
-  createTestStore,
-  type TestStore,
-} from './support/store';
+  addSection,
+  changeDish,
+  newDishes,
+  openShop,
+  readCatalog,
+} from './support/menu';
+import type { TestStore } from './support/store';
 
 let api: TestApi;
 let store: TestStore;
 
-const linkedStore = async () => {
-  const created = await createTestStore(api);
-  await api.db.stores.update({
-    where: { id: created.storeId },
-    data: { restaurant_id: await createTestRestaurant(api, '読み取りの店') },
-  });
-  return created;
-};
+const linkedStore = async () => (await openShop(api)).store;
 const read = async (target: TestStore, body: Buffer, page = 0) =>
   api.caller({
     authorization: `Bearer ${target.manager.token}`,
@@ -37,40 +32,26 @@ const paper = () =>
   })
     .jpeg()
     .toBuffer();
-const newMenu = async (target: TestStore, count: number) => {
-  const menuId = randomUUID();
-  await target.manager.call('post', target.path('/menus'), {
-    id: menuId,
-    name: 'ディナー',
-    kind: 'dinner',
-    sections: ['揚げ物'],
-  });
-  const reply = await target.manager.call<ItemsResult>(
-    'post',
-    target.path(`/menus/${menuId}/items`),
-    {
-      items: Array.from({ length: count }, (_, index) => ({
-        id: randomUUID(),
-        name: `料理${index + 1}`,
-        description: index === 0 ? '自家製のたれ' : null,
-        priceAmount: 500,
-      })),
-    },
+/** 見出し 1 件と、その中の料理 count 件を登録した店舗 */
+const shopWithDishes = async (count: number) => {
+  const target = await linkedStore();
+  const sectionId = await addSection(target, '揚げ物');
+  const items = await newDishes(
+    target,
+    Array.from({ length: count }, (_, index) => ({
+      sectionId,
+      name: `料理${index + 1}`,
+      description: index === 0 ? '自家製のたれ' : null,
+      dishCategoryId: null,
+      isPublished: false,
+    })),
   );
-  expect(reply.status).toBe(201);
-  return { menuId, items: reply.data.items };
+  return { store: target, items };
 };
-const detail = async (target: TestStore, menuId: string) =>
-  (
-    await target.manager.call<MenuDetail>(
-      'get',
-      target.path(`/menus/${menuId}`),
-    )
-  ).data;
-const translate = (target: TestStore, menuId: string, languages = ['en']) =>
+const translate = (target: TestStore, languages = ['en']) =>
   target.manager.call<TranslateMenuResult>(
     'post',
-    target.path(`/menus/${menuId}/translations`),
+    target.path('/menu-items/translations'),
     { languages },
   );
 
@@ -81,7 +62,7 @@ beforeAll(async () => {
 afterAll(() => api.close());
 
 describe('メニュー表の写真を読み取る', () => {
-  it('見本の結果を «見本» と分かる形で返し、写真も品目も保存しない', async () => {
+  it('見本の結果を «見本» と分かる形で返し、写真も料理も保存しない', async () => {
     const before = await api.db.restaurant_menu_items.count();
     const reply = await read(store, await paper());
     expect(reply.status).toBe(200);
@@ -110,8 +91,8 @@ describe('メニュー表の写真を読み取る', () => {
         organization_id: other.organizationId,
         store_id: other.storeId,
         actor_kind: 'system',
-        action: 'menu.photo_read',
-        target_type: 'menu',
+        action: 'menu_item.photo_read',
+        target_type: 'menu_item',
       })),
     });
     const called = jest.spyOn(api.get(MenuAssistant), 'readMenu');
@@ -132,17 +113,14 @@ describe('メニュー表の写真を読み取る', () => {
 });
 
 describe('自動翻訳', () => {
-  it('空いている所だけを埋め、店舗が入力した訳は変えない', async () => {
-    const { menuId, items } = await newMenu(store, 3);
-    await store.manager.call('patch', store.path('/menu-items'), {
-      items: [
-        { id: items[1].id, set: { translations: { en: { name: 'My dish' } } } },
-      ],
+  it('翻訳の無い項目だけを自動で翻訳し、店舗が入力した翻訳は変更しない', async () => {
+    const { store, items } = await shopWithDishes(3);
+    await changeDish(store, items[1].id, {
+      translations: { en: { name: 'My dish' } },
     });
-    const reply = await translate(store, menuId, ['en', 'ko']);
-    expect(reply.data).toEqual({ translated: 5, remaining: 0, isSample: true });
-    const { menu, sections, items: after } = await detail(store, menuId);
-    expect(menu.translations.en).toMatchObject({ isDraft: true });
+    const reply = await translate(store, ['en', 'ko']);
+    expect(reply.data).toEqual({ translated: 4, remaining: 0, isSample: true });
+    const { sections, items: after } = await readCatalog(store);
     expect(sections[0].translations.ko?.isDraft).toBe(true);
     expect(after[0].translations.en).toEqual({
       name: '[EN] 料理1',
@@ -151,47 +129,36 @@ describe('自動翻訳', () => {
     });
     expect(after[1].translations.en).toEqual({ name: 'My dish' });
     expect(after[1].translations.ko?.isDraft).toBe(true);
-    // 入力中の保存を断らせない
+    // 編集中の保存を拒否しない
     expect(after[0].lockNo).toBe(items[0].lockNo);
-    expect((await translate(store, menuId, ['en', 'ko'])).data.translated).toBe(
-      0,
-    );
+    expect((await translate(store, ['en', 'ko'])).data.translated).toBe(0);
   });
 
-  it('品目が多いメニューは、残りの数を返しながら進む', async () => {
-    const { menuId } = await newMenu(store, 25);
-    const first = await translate(store, menuId);
-    expect(first.data).toMatchObject({ translated: 20, remaining: 7 });
-    expect((await translate(store, menuId)).data).toMatchObject({
-      translated: 7,
+  it('料理が多い店舗では、残りの数を返しながら進む', async () => {
+    const { store } = await shopWithDishes(25);
+    const first = await translate(store);
+    expect(first.data).toMatchObject({ translated: 20, remaining: 6 });
+    expect((await translate(store)).data).toMatchObject({
+      translated: 6,
       remaining: 0,
     });
   });
 
-  it('日本語を変えたら、自動翻訳だけを取り除く', async () => {
-    const { menuId, items } = await newMenu(store, 2);
-    await translate(store, menuId, ['en', 'fr']);
-    await store.manager.call('patch', store.path('/menu-items'), {
-      items: [
-        {
-          id: items[0].id,
-          set: { translations: { en: { name: 'Checked by us' } } },
-        },
-      ],
+  it('日本語を変更すると、自動翻訳だけを取り除く', async () => {
+    const { store, items } = await shopWithDishes(2);
+    await translate(store, ['en', 'fr']);
+    await changeDish(store, items[0].id, {
+      translations: { en: { name: 'Checked by us' } },
     });
-    await store.manager.call('patch', store.path('/menu-items'), {
-      items: [
-        { id: items[0].id, set: { name: '新しい料理' } },
-        { id: items[1].id, set: { name: '別の料理' } },
-      ],
-    });
-    const after = (await detail(store, menuId)).items;
+    await changeDish(store, items[0].id, { name: '新しい料理' });
+    await changeDish(store, items[1].id, { name: '別の料理' });
+    const after = (await readCatalog(store)).items;
     expect(after[0].translations).toEqual({ en: { name: 'Checked by us' } });
     expect(after[1].translations).toEqual({});
   });
 
-  it('翻訳している間に名前が変わった品目には、古い名前の訳を入れない', async () => {
-    const { menuId, items } = await newMenu(store, 1);
+  it('翻訳している間に名前が変わった料理には、古い名前の翻訳を登録しない', async () => {
+    const { store, items } = await shopWithDishes(1);
     const assistant = api.get(MenuAssistant);
     const original = assistant.translate.bind(assistant);
     const spy = jest
@@ -203,10 +170,10 @@ describe('自動翻訳', () => {
         });
         return original(texts, languages);
       });
-    const reply = await translate(store, menuId);
+    const reply = await translate(store);
     spy.mockRestore();
-    expect(reply.data).toMatchObject({ translated: 2, remaining: 1 });
-    expect((await detail(store, menuId)).items[0].translations).toEqual({});
+    expect(reply.data).toMatchObject({ translated: 1, remaining: 1 });
+    expect((await readCatalog(store)).items[0].translations).toEqual({});
   });
 
   it('入力中の文の下書きだけを返す。コースは日本語を変えると下書きが消える', async () => {
@@ -239,9 +206,15 @@ describe('自動翻訳', () => {
     expect(renamed.data.translations).toEqual({});
   });
 
-  it('ほかの店舗のメニューは翻訳できない', async () => {
-    const other = await linkedStore();
-    const { menuId } = await newMenu(other, 1);
-    expect((await translate(store, menuId)).status).toBe(404);
+  it('ほかの店舗の料理は翻訳しない', async () => {
+    const other = await shopWithDishes(1);
+    await translate(store);
+    const { items } = await readCatalog(other.store);
+    expect(items[0].translations).toEqual({});
+    const path = other.store.path('/menu-items/translations');
+    const refused = await store.manager.call('post', path, {
+      languages: ['en'],
+    });
+    expect(refused.status).toBe(404);
   });
 });

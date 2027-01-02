@@ -2,10 +2,10 @@ import { Controller, Delete, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import {
   addAccountInput,
   addVideoInput,
-  confirmAccountInput,
   type GuestPostPage,
   guestPostsInput,
   previewVideoInput,
+  removeAccountInput,
   type SocialAccount,
   type StoreVideo,
   updateVideoInput,
@@ -75,7 +75,7 @@ export class VideosController {
     @CurrentActor() actor: ActorContext,
     @IdParam('videoId') videoId: string,
     @ZodBody(updateVideoInput) input: z.output<typeof updateVideoInput>,
-  ): Promise<StoreVideo> {
+  ): Promise<StoreVideo | null> {
     return this.videos.update(store, actor, videoId, input);
   }
 
@@ -93,30 +93,19 @@ export class VideosController {
   @RequireBusinessPermission('menu:write')
   addAccount(
     @CurrentStore() store: StoreContext,
-    @CurrentActor() actor: ActorContext,
     @ZodBody(addAccountInput) input: z.output<typeof addAccountInput>,
   ): Promise<SocialAccount> {
-    return this.accounts.add(store, actor, input);
+    return this.accounts.add(store, input);
   }
 
-  @Post('social-accounts/:accountId/confirm')
-  @HttpCode(200)
-  @RequireBusinessPermission('menu:write')
-  confirmAccount(
-    @CurrentStore() store: StoreContext,
-    @IdParam('accountId') accountId: string,
-    @ZodBody(confirmAccountInput) { url }: z.output<typeof confirmAccountInput>,
-  ): Promise<SocialAccount> {
-    return this.accounts.confirm(store, accountId, url);
-  }
-
-  @Delete('social-accounts/:accountId')
+  /** 公開データの SNS も外せるため、行の ID ではなく、サービスと URL で指定する */
+  @Delete('social-accounts')
   @HttpCode(204)
   @RequireBusinessPermission('menu:write')
   removeAccount(
     @CurrentStore() store: StoreContext,
-    @IdParam('accountId') accountId: string,
+    @ZodQuery(removeAccountInput) input: z.output<typeof removeAccountInput>,
   ): Promise<void> {
-    return this.accounts.remove(store, accountId);
+    return this.accounts.remove(store, input);
   }
 }

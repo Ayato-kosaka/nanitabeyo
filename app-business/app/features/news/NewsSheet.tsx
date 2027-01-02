@@ -1,5 +1,6 @@
 import { NEWS_BODY_MAX, NEWS_MAX_DAYS, NEWS_TITLE_MAX, type StoreNews } from "@shared/contracts/storeNews";
 import { useState } from "react";
+import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import {
@@ -52,7 +53,7 @@ export function NewsSheet({ news, api, onClose }: { news: StoreNews | null; api:
 
 	const save = async () => {
 		setHasTried(true);
-		if (isTitleMissing || period) return;
+		if (isTitleMissing || period) return focusFirstInvalid("[role=dialog]");
 		const body = toBody(draft, zone);
 		const result = news
 			? await api.send("PATCH", `/news/${id}`, { ...body, lockNo: news.lockNo })
@@ -125,7 +126,12 @@ export function NewsSheet({ news, api, onClose }: { news: StoreNews | null; api:
 					/>
 				</Field>
 				<ImageField label={t("image")} image={draft.image} onChange={(image) => set({ image })} />
-				<div role="group" aria-label={t("periodTitle")} className="flex flex-col gap-1.5">
+				<div
+					role="group"
+					aria-label={t("periodTitle")}
+					tabIndex={-1}
+					data-invalid={Boolean(period)}
+					className="flex flex-col gap-1.5 outline-none">
 					<span className="text-body font-semibold">{t("periodTitle")}</span>
 					<p className="text-note text-ink-3">{t("periodHint")}</p>
 					{moment("starts")}

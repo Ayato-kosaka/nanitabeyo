@@ -67,7 +67,7 @@ type Evidence = {
 type Contacts = { phone: string | null; website: string | null };
 type Row = Prisma.store_verificationsGetPayload<object>;
 
-/** #2194 «この店の人» だと確かめる。電話・SMS・公式サイト・書類の 4 つの道 */
+/** #2194 «この店の人» だと確かめる。電話・公式サイト・書類の 3 つの道。電話は、送信サービスの設定がある環境だけ */
 @Injectable()
 export class VerificationService {
   constructor(
@@ -133,7 +133,7 @@ export class VerificationService {
     return {
       status: state.verification_status as VerificationState['status'],
       verifiedAt: state.verified_at?.toISOString() ?? null,
-      methods: methodsOf(row, contacts, codeRequestsLeft, this.gateway.isMock),
+      methods: methodsOf(row, contacts, codeRequestsLeft, this.gateway),
       current:
         latest && !row.isVerified
           ? toRequest(latest, this.gateway.isMock)
@@ -175,7 +175,7 @@ export class VerificationService {
         row,
         contacts,
         REQUESTS_PER_DAY - used,
-        this.gateway.isMock,
+        this.gateway,
       ).find((item) => item.method === method);
       if (option?.reason === 'limit_reached') {
         throw tooManyRequests('TOO_MANY_REQUESTS');
@@ -214,8 +214,6 @@ export class VerificationService {
     // 外への電話は、行が確定してから。先にかけると、保存に失敗した番号が読み上げられる
     if (method === 'phone_call') {
       await this.gateway.callCode(target.phone!, code);
-    } else if (method === 'sms') {
-      await this.gateway.textCode(target.phone!, code);
     }
   }
 
@@ -361,7 +359,7 @@ export class VerificationService {
     actor: ActorContext,
     id: string,
   ): Promise<void> {
-    await this.transaction.run(async (tx) => {
+    const changes = await this.transaction.run(async (tx) => {
       const { count } = await tx.store_verifications.updateMany({
         where: { id, store_id: store.storeId, status: 'pending' },
         data: { updated_at: new Date() },
@@ -389,13 +387,14 @@ export class VerificationService {
         },
         select: { id: true },
       });
-      if (needsReview) return;
-      await this.ownership.grant(tx, store.storeId, {
+      if (needsReview) return [];
+      return this.ownership.grant(tx, store.storeId, {
         method: row.method,
         actor,
         userId: profileUserId(actor),
       });
     });
+    this.ownership.announce(changes);
   }
 
   /** この申請より前から、第三者の出どころにあった番号とサイトだけを返す */
@@ -456,7 +455,7 @@ export class VerificationService {
     const stores = await tx.store_verifications.findMany({
       where: {
         requested_by: userId,
-        method: { in: ['phone_call', 'sms'] },
+        method: 'phone_call',
         created_at: { gt: new Date(Date.now() - DAY_MS) },
         store_id: { not: store.storeId },
       },
@@ -472,7 +471,7 @@ export class VerificationService {
     return tx.store_verifications.count({
       where: {
         store_id: storeId,
-        method: { in: ['phone_call', 'sms'] },
+        method: 'phone_call',
         created_at: { gt: new Date(Date.now() - DAY_MS) },
       },
     });
@@ -519,7 +518,7 @@ function methodsOf(
   store: StoreRow,
   contacts: Contacts,
   codeRequestsLeft: number,
-  isMock: boolean,
+  { isReady, isMock }: ContactGateway,
 ): VerificationState['methods'] {
   const phoneTail = contacts.phone?.slice(-4) ?? null;
   const isMobile = MOBILE.test(contacts.phone ?? '');
@@ -530,9 +529,9 @@ function methodsOf(
     method,
     isAvailable: reason === null,
     reason,
-    phoneTail: method === 'phone_call' || method === 'sms' ? phoneTail : null,
+    phoneTail: method === 'phone_call' ? phoneTail : null,
     websiteUrl: method === 'website' ? contacts.website : null,
-    isMock: isMock && (method === 'phone_call' || method === 'sms'),
+    isMock: isMock && method === 'phone_call',
   });
   const noRestaurant =
     store.isDemo || !store.restaurantId ? ('no_restaurant' as const) : null;
@@ -544,8 +543,9 @@ function methodsOf(
         ? 'limit_reached'
         : null);
   return [
-    option('phone_call', phoneReason ?? (isMobile ? 'is_mobile' : null)),
-    option('sms', phoneReason ?? (isMobile ? null : 'not_mobile')),
+    ...(isReady
+      ? [option('phone_call', phoneReason ?? (isMobile ? 'is_mobile' : null))]
+      : []),
     option('website', noRestaurant ?? (contacts.website ? null : 'no_website')),
     // 店舗マスターにまだ無い店でも、書類だけは先に出せる
     option('document', store.isDemo ? 'no_restaurant' : null),
@@ -554,7 +554,8 @@ function methodsOf(
 
 function toRequest(row: Row, isMock: boolean): VerificationRequest {
   const evidence = row.evidence as Evidence;
-  const isCode = row.method === 'phone_call' || row.method === 'sms';
+  // コードの入力を待っている申請。過去の方法の申請も、期限を過ぎていれば同じく期限切れになる
+  const isWaitingCode = row.status === 'pending' && row.code_hash !== null;
   const isOver =
     row.attempts >= MAX_ATTEMPTS ||
     (row.code_expires_at !== null && row.code_expires_at < new Date());
@@ -562,9 +563,7 @@ function toRequest(row: Row, isMock: boolean): VerificationRequest {
     if (row.status !== 'pending') {
       return row.status as 'approved' | 'rejected' | 'expired';
     }
-    if (isCode && !evidence.codePassed) {
-      return isOver ? 'expired' : 'waiting_code';
-    }
+    if (isWaitingCode) return isOver ? 'expired' : 'waiting_code';
     return row.method === 'website' ? 'waiting_code' : 'in_review';
   })();
   return {
@@ -574,14 +573,14 @@ function toRequest(row: Row, isMock: boolean): VerificationRequest {
     createdAt: row.created_at.toISOString(),
     codeExpiresAt: row.code_expires_at?.toISOString() ?? null,
     attemptsLeft:
-      status === 'waiting_code' && isCode
+      status === 'waiting_code' && isWaitingCode
         ? Math.max(0, MAX_ATTEMPTS - row.attempts)
         : null,
     rejectCode: row.reject_code,
     websiteMark: evidence.mark ?? null,
     websiteUrl: evidence.websiteUrl ?? null,
     mockCode:
-      status === 'waiting_code' && isCode && isMock
+      status === 'waiting_code' && isWaitingCode && isMock
         ? verificationCodeOf(row.id)
         : null,
   };

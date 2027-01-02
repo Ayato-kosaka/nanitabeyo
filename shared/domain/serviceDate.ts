@@ -50,6 +50,10 @@ export function addDays(date: string, days: number): string {
 	return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days)).toISOString().slice(0, 10);
 }
 
+/** 暦にある日付か。形だけが合う値（2026-13-45 など）は、計算の途中で別の日付に変わるため受け付けない */
+export const isServiceDate = (value: string | null | undefined): value is string =>
+	!!value && DATE_PATTERN.test(value) && addDays(value, 0) === value;
+
 /** 0 = 日曜 … 6 = 土曜 */
 export function dayOfWeek(date: string): number {
 	const m = DATE_PATTERN.exec(date);

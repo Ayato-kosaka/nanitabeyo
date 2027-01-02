@@ -10,10 +10,10 @@ import { z } from "zod";
 import type { GuestAutoTag } from "../domain/guest";
 import type { CancelledBy, ReservationSource } from "../domain/ledger/types";
 import type { ReservationStatus } from "../domain/reservationStatus";
-import { dateSchema, idSchema, optionalTextSchema, pageInput, textSchema, type Page } from "./common";
+import { dateSchema, guestEmailSchema, idSchema, optionalTextSchema, pageInput, textSchema, type Page } from "./common";
 
 const phone = z.string().regex(/^\+[1-9]\d{6,14}$/);
-const email = z.string().trim().toLowerCase().email().max(254);
+const email = z.string().trim().toLowerCase().pipe(guestEmailSchema);
 const words = (max: number) =>
 	z
 		.array(textSchema(max))
@@ -89,7 +89,7 @@ export type GuestMatch = GuestCard & {
 };
 export type GuestLookup = { items: readonly GuestMatch[] };
 
-export type MaskedContact = { phoneLast4: string | null; emailMasked: string | null; isTextable: boolean };
+export type MaskedContact = { phoneLast4: string | null; emailMasked: string | null };
 export type GuestDuplicate = GuestCard & { reason: "phone" | "email" | "name" };
 
 /**

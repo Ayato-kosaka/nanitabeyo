@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { LedgerCommand } from "@shared/domain/ledger/commands";
-import { hm, phone, play, tableId } from "../testing";
+import { dueCommands } from "@shared/domain/ledger/clock";
+import type { LedgerCommand, ReservationCreate } from "@shared/domain/ledger/commands";
+import { demoLedger } from "../../../offline/demo/seed";
+import { findMoveProposal } from "../../../offline/demo/testing";
+import { DAY, hm, phone, play, tableId } from "../testing";
 import { changesOfDay, labelOf, revertOf, splitsOf, unchangedCount, whyOf } from "./changes";
 
 const start = play([phone("a", "18:00"), phone("b", "19:00"), phone("c", "19:00"), phone("d", "20:00", 4)]);
@@ -20,7 +23,7 @@ const changed = play(
 	reviewed,
 ).state;
 
-describe("締めの見比べ", () => {
+describe("配席の変更点", () => {
 	it("変わった予約だけを、理由つきで時刻の順に並べる", () => {
 		const changes = changesOfDay(changed);
 		expect(changes.map((change) => [change.reservationId, change.kind, whyOf(change)])).toEqual([
@@ -49,11 +52,49 @@ describe("締めの見比べ", () => {
 		expect(labelOf(moved!.kind, moved!.row)).toBe("other_day");
 	});
 
+	it("配席の確定後に席を空けるための移動は、移した者を断定しない（#2302）", () => {
+		const { state } = play(
+			[{ type: "day.freeze", override: "確認済み" }],
+			demoLedger("standard", { serviceDate: DAY, nowMs: hm("12:00") }),
+		);
+		const { startMs, partySize, proposal } = findMoveProposal(state, hm("12:00"));
+		const command = { ...(phone("new", "19:00", partySize) as ReservationCreate), startMs, confirmedMoves: proposal };
+		const moved = changesOfDay(play([command], state).state).filter((change) => change.kind === "moved");
+		expect(moved.map((change) => [change.reservationId, whyOf(change)])).toEqual(
+			proposal.moves.map((move) => [move.reservationId, "whyMadeRoom"]),
+		);
+	});
+
+	it("配席の確定後に、来店中の組の滞在が延びて自動で移った次の予約も、変更点に出す（#2302）", () => {
+		const day = play([phone("now", "18:00"), phone("next", "20:00")]).state;
+		const seat = seatsOf(day, "now");
+		const frozen = play(
+			[
+				...(seatsOf(day, "next").join() === seat.join()
+					? []
+					: [{ type: "seating.assign", reservationId: "next", tableIds: seat } as const]),
+				{ type: "seating.lock", reservationId: "next", lock: "none" },
+				{ type: "day.freeze" },
+				{ type: "reservation.action", id: "now", action: "seat" },
+			],
+			day,
+			hm("18:00"),
+		).state;
+		expect(seatsOf(frozen, "next")).toEqual(seat);
+		// 退店の予定を過ぎても帰っていない組の帯を、定時の処理が延ばす
+		const [late] = dueCommands(frozen, hm("20:00")).filter(({ command }) => command.type === "reservation.extend");
+		const { state } = play([late!.command], frozen, hm("20:00"));
+		expect(seatsOf(state, "next")).not.toEqual(seat);
+		expect(changesOfDay(state).map((change) => [change.reservationId, change.kind, whyOf(change)])).toEqual([
+			["next", "moved", "whyMadeRoom"],
+		]);
+	});
+
 	it("まだ確かめていない日は、全部を «足された» と言わない", () => {
 		expect(changesOfDay(start.state)).toEqual([]);
 	});
 
-	it("1 件ずつ戻すと、前に確かめた席割りに戻る", () => {
+	it("1 件ずつ戻すと、前に確かめた配席に戻る", () => {
 		const undo = changesOfDay(changed).flatMap((change): LedgerCommand[] => revertOf(change));
 		const back = play(undo, changed).state;
 		expect(changesOfDay(back).map((change) => change.reservationId)).toEqual(["e"]);

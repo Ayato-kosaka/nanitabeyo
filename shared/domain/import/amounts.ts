@@ -4,6 +4,7 @@
  * 【設計】値段の税込 / 税抜は、書いてあれば読む。書いていなければ «分からない» のまま返し、
  * ファイル全体で 1 回だけ店に選んでもらう。行ごとに当てると、同じ表の中で税の扱いがずれる。
  */
+import { cutText } from "../storableText";
 import type { NoteCode } from "./notes";
 import {
 	collapseSpaces,
@@ -188,7 +189,7 @@ export function parsePrice(raw: string): PriceResult {
 	}));
 	if (amounts.length === 0) {
 		if (/^(?:無料|サービス|free|0円)$/i.test(text)) return { ...none, amount: 0 };
-		if (ON_REQUEST.test(text)) return { ...none, note: text.slice(0, 50), issue: "price_on_request" };
+		if (ON_REQUEST.test(text)) return { ...none, note: cutText(text, 50), issue: "price_on_request" };
 		return { ...none, issue: "price_invalid" };
 	}
 	if (/^\s*[-▲△−]/.test(text)) return { ...none, issue: "price_invalid" };
@@ -221,7 +222,7 @@ export function parsePrice(raw: string): PriceResult {
 	return {
 		...none,
 		tax,
-		note: text.slice(0, 50),
+		note: cutText(text, 50),
 		issue: /[~〜]/.test(text) && amounts.length === 2 ? "price_range" : "price_multiple",
 	};
 }

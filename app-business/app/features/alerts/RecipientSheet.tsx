@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { AlertRecipient, AlertRecipientResult } from "@shared/contracts/alerts";
 import { STORE_ALERT_EVENTS, type AlertEvent } from "@shared/domain/alerts";
+import { isEmailLike } from "@shared/domain/guestBooking";
 import { storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import {
@@ -46,7 +47,7 @@ export function RecipientSheet({
 	const [hasTried, setHasTried] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [isRemoving, setIsRemoving] = useState(false);
-	const isBadEmail = !recipient && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+	const isBadEmail = !recipient && !isEmailLike(email);
 	const isEmpty = mode === "some" && events.length === 0;
 	const save = async () => {
 		setHasTried(true);
@@ -87,7 +88,7 @@ export function RecipientSheet({
 		<Sheet
 			isOpen
 			onClose={onClose}
-			title={recipient ? recipient.email : t("addRecipient")}
+			title={recipient ? recipient.email : t("addRecipientTitle")}
 			description={recipient?.memberName ? t("memberOf", { name: recipient.memberName }) : undefined}
 			footer={
 				<Button variant="primary" isBusy={isBusy && !isRemoving} onClick={() => void save()}>

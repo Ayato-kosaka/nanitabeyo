@@ -43,6 +43,8 @@ export enum ErrorCode {
 	EXTERNAL_QUOTA_EXCEEDED = "EXTERNAL_QUOTA_EXCEEDED",
 	/** 指定された場所はレストランや飲食店ではない */
 	PLACE_NOT_FOOD_AND_DRINK = "PLACE_NOT_FOOD_AND_DRINK",
+	/** 選択した店舗の料理と、投稿の料理の種類が一致しない（#2246） */
+	CATEGORY_MISMATCH = "CATEGORY_MISMATCH",
 	/**
 	 * 計画メンテナンス中（#1642）。`MaintenanceGuard` が Remote Config の
 	 * `is_maintenance === "true"` を読んだときだけ返す 503 である。

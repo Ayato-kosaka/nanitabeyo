@@ -96,6 +96,7 @@ API を出す前の «DB に足りない表・列が無いか» の検査は、`
 | `SUPABASE_PROJECT_REF_PRODUCTION` | リポジトリ共通     | 本番のプロジェクト。開発の workflow が本番を指していないかの確認に使う                                                    |
 | `DB_SCHEMA`                       | 環境 `development` | 一般向けの表があるスキーマ。分けたあとは `public`                                                                         |
 | `DB_SNAPSHOT_ENVIRONMENT`         | リポジトリ共通     | `db-instance-snapshot.yml` がどの環境の DB を記録するか。分けたあとは `production-readonly`                               |
+| `SEED_MEDIA_BASE_URL`             | 環境 `development` | 店舗が登録した写真の配信元（`https://<CDN_PUBLIC_HOST>`）。見本の投稿に写真を付けるために使う。未設定なら写真なし         |
 | `BUSINESS_HOSTING_SITE`           | 環境 `production`  | 店向けの web を置く Firebase Hosting のサイト名。未設定の間、本番へは出せない                                             |
 | `BUSINESS_WEB_URL`                | 環境 `production`  | 独自ドメインを付けたあとの店向け web の URL。未設定なら `https://<サイト名>.web.app`                                      |
 | `BUSINESS_EMBED_ANCESTORS`        | 環境ごと           | 店向けの画面（`/embed/**`）を埋め込んでよい親ページのオリジン（空白区切り）。未設定ならどこにも埋め込めない               |
@@ -104,7 +105,7 @@ API を出す前の «DB に足りない表・列が無いか» の検査は、`
 
 > 🤖 この節は `node ./scripts/assert-env-store-map.mjs --write` が生成する。**手で編集しない**（CI が落ちる）。
 
-## ① API が起動時に読む 81 個（`api/src/core/config/env.ts`）
+## ① API が起動時に読む 88 個（`api/src/core/config/env.ts`）
 
 GitHub 側に登録しても、下の «置き場» が Cloud Run のものは **届かない**。
 `api-deploy.yml` が橋渡ししているのは 2 個だけである。
@@ -177,6 +178,7 @@ GitHub 側に登録しても、下の «置き場» が Cloud Run のものは *
 | `BILLING_ISSUER_ADDRESS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `BILLING_REGISTRATION_NUMBER` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `BUSINESS_WEB_BASE_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `MCP_PUBLIC_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `GEMINI_API_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `OPENAI_API_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `VOICE_GEMINI_MODEL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
@@ -189,9 +191,15 @@ GitHub 側に登録しても、下の «置き場» が Cloud Run のものは *
 | `VOICE_LIVE_COST_PER_MONTH` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `VOICE_LIVE_ORIGIN` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `VONAGE_APPLICATION_ID` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `VONAGE_PRIVATE_KEY_BASE64` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `VONAGE_PRIVATE_KEY_BASE64` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `VONAGE_SIGNATURE_SECRET` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `RESEND_API_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `MESSAGE_EMAIL_FROM` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `RESEND_WEBHOOK_SECRET` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `MESSAGE_ALLOWED_RECIPIENTS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `GUEST_LINK_BASE_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `PARTNER_WEBHOOK_ALLOW_LOCAL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BOOKING_MEMO_TRANSCRIBER` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 
 ## ② GitHub Actions だけが使う 25 個（API は読まない）
 

@@ -13,6 +13,11 @@ import { NotificationsService } from '../../v1/notifications/notifications.servi
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { UsersService } from 'src/v1/users/users.service';
+import {
+  COMMENT_NOTICE,
+  COMMENT_NOTICE_TEXTS,
+} from '@shared/domain/reviewComment';
+import { findCommentRecipients } from '../../v1/review-comments/comment-recipients';
 
 @Injectable()
 export class NotificationJobService {
@@ -40,7 +45,11 @@ export class NotificationJobService {
     });
 
     // 1. recipient を解決（対象の作者ID）
-    const recipient = await this.resolveRecipient(targetTable, targetId);
+    const recipient = await this.resolveRecipient(
+      targetTable,
+      targetId,
+      actionType,
+    );
     if (!recipient) {
       throw new Error(
         `RecipientNotFound: Could not resolve recipient for targetTable=${targetTable}, targetId=${targetId}`,
@@ -191,6 +200,7 @@ export class NotificationJobService {
   private async resolveRecipient(
     targetTable: string,
     targetId: string,
+    actionType: string,
   ): Promise<{ user_id: string | null } | null> {
     // #1513 削除済みの投稿・レビューへの通知は作らない。「消したはずの投稿」への
     // いいね通知が届くと、通知タブから本文を開けない行が積まれる
@@ -214,6 +224,14 @@ export class NotificationJobService {
           select: { host_user_id: true },
         });
       return session ? { user_id: session.host_user_id } : null;
+    } else if (targetTable === COMMENT_NOTICE) {
+      // #2377 削除・ブロックなどで知らせる相手がいなくなった場合は、失敗とせずに終わる
+      const recipients = await findCommentRecipients(
+        this.prisma.prisma,
+        targetId,
+      );
+      const recipient = recipients.find(({ kind }) => kind === actionType);
+      return { user_id: recipient?.userId ?? null };
     }
 
     return null;
@@ -329,6 +347,7 @@ export class NotificationJobService {
           zh: '在你的小组中投票了',
         },
       },
+      [COMMENT_NOTICE]: COMMENT_NOTICE_TEXTS,
       default: {
         default: {
           ar: 'إشعار جديد',

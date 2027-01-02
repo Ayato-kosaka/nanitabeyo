@@ -41,7 +41,7 @@ for (const theme of ["light", "dark"] as const) {
 			"href",
 			`/app/${STORE_ID}/settings/pos`,
 		);
-		await expect(page.getByText("あと 1 組で上限に達します。")).toBeVisible();
+		await expect(page.getByText("残り 1組で上限に達します。")).toBeVisible();
 		await inspect(page, info.project.name, `one${theme === "dark" ? "-dark" : ""}`);
 	});
 }
@@ -49,7 +49,7 @@ for (const theme of ["light", "dark"] as const) {
 test("契約と請求 / 複数店舗: 一覧から 1 店舗の割引と来店を開く", async ({ page }, info) => {
 	await openBilling(page, { overview: overviewOf({ stores: manyStores() }) });
 	await page.goto(BILLING_PATH);
-	await expect(page.getByText("店舗情報の掲載割引: 適用中（あと 12 日）")).toBeVisible();
+	await expect(page.getByText("店舗情報の掲載割引: 適用中（残り 12日）")).toBeVisible();
 	// 店舗が多い会社では、明細を閉じておく
 	await expect(page.getByRole("cell", { name: "予約台帳" })).toHaveCount(0);
 	await inspect(page, info.project.name, "many");
@@ -57,7 +57,7 @@ test("契約と請求 / 複数店舗: 一覧から 1 店舗の割引と来店を
 	await expect(page.getByRole("cell", { name: "予約台帳" })).toHaveCount(3);
 	await press(page, /灯り 梅田/);
 	const sheet = page.getByRole("dialog", { name: "灯り 梅田" });
-	await expect(sheet.getByText(/12 日以内に改善されない場合/)).toBeVisible();
+	await expect(sheet.getByText(/12日以内に改善されない場合/)).toBeVisible();
 	await expect(sheet.getByText("2027年2月1日に解約")).toBeVisible();
 	await inspect(page, info.project.name, "store-sheet");
 	await sheet.getByRole("button", { name: "来店ごとの内訳を表示する" }).click();
@@ -71,7 +71,7 @@ const STATES = {
 	offline: "インターネットに接続されていません",
 	forbidden: /権限/,
 	"read-only": "お支払い方法と請求書の宛名の変更は、オーナーのみ行えます。",
-	hold: "請求の内容を運営で確認しています。確認が終わるまで、請求は確定しません。",
+	hold: "請求の内容を運営が確認しています。確認が完了するまで、請求は確定しません。",
 	free: "現時点の見込みは 0円です。0円の月は請求しません。",
 } as const;
 for (const [state, see] of Object.entries(STATES)) {
@@ -124,7 +124,7 @@ test("未払い: 理由と期限を示し、カードを変更すると帯が消
 	await press(page, "再度支払う");
 	await expect(page.getByText("お支払いを完了できませんでした。カードを確認してください。").first()).toBeVisible();
 	await press(page, "カードを変更する");
-	await expect(page.getByRole("dialog", { name: "お支払い用のカードを登録" })).toBeVisible();
+	await expect(page.getByRole("dialog", { name: "お支払い用カードの登録" })).toBeVisible();
 	await inspect(page, info.project.name, "card");
 	await press(page, "このカードを登録する");
 	await expect(page.getByText("カードを登録しました").first()).toBeVisible();
@@ -184,7 +184,7 @@ test("請求書: 適格請求書に必要な記載がそろい、印刷では画
 	}
 	await inspect(page, info.project.name, "invoice");
 	await page.emulateMedia({ media: "print" });
-	await expect(page.getByRole("button", { name: "印刷・PDF で保存する" })).toBeHidden();
+	await expect(page.getByRole("button", { name: "印刷または PDF で保存する" })).toBeHidden();
 	await expect(page.getByRole("link", { name: "メンバー" })).toBeHidden();
 	await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
 	await expect(invoice).toBeVisible();
@@ -207,7 +207,7 @@ test("運営: 保留中の還元を判定し、完了していない請求を確
 	const { sent } = await openOpsBilling(page);
 	await page.goto("/ops/billing");
 	await expect(page.getByText(/単価が設定されていない従量項目があります/)).toBeVisible();
-	await expect(page.getByText(/確定から 17 日が経過しました/)).toBeVisible();
+	await expect(page.getByText(/確定から 17日が経過しました/)).toBeVisible();
 	await inspect(page, info.project.name, "ops");
 	await press(page, "対象外にする");
 	await page.getByRole("alertdialog").getByRole("button", { name: "対象外にする" }).click();
@@ -253,7 +253,7 @@ for (const state of ["empty", "error"] as const) {
 		if (state === "error") guard.allow(NETWORK_NOISE);
 		await openOpsBilling(page, { isEmpty: state === "empty", isBroken: state === "error" });
 		await page.goto("/ops/billing");
-		const see = state === "empty" ? "対応が必要な請求はありません" : "表示できませんでした";
+		const see = state === "empty" ? "要対応の請求はありません" : "表示できませんでした";
 		await expect(page.getByText(see)).toBeVisible({ timeout: 20_000 });
 		await inspect(page, info.project.name, `ops-${state}`);
 	});

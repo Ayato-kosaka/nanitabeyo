@@ -47,7 +47,7 @@ import { toErrorLogMessage } from "@/lib/errorMessage";
 import type { CreateRestaurantReportDto } from "@shared/api/v1/dto";
 import type { CreateRestaurantReportResponse } from "@shared/api/v1/res";
 import {
-	RESTAURANT_REPORT_FIELDS,
+	RESTAURANT_REPORT_FIELDS_IN_APP,
 	RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE,
 	RESTAURANT_REPORT_PROPOSED_VALUE_MAX_LENGTH,
 	type RestaurantReportField,
@@ -103,7 +103,7 @@ export function ReportRestaurantSheet({
 
 	// 表示順は shared の定数がそのまま。画面側で並べ替えると API・DB・UI の 3 箇所で
 	// 順番の解釈が割れる
-	const fields = useMemo(() => RESTAURANT_REPORT_FIELDS, []);
+	const fields = useMemo(() => RESTAURANT_REPORT_FIELDS_IN_APP, []);
 
 	const needsValue = field !== null && requiresValue(field);
 	const trimmedValue = proposedValue.trim();

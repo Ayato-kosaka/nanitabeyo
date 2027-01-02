@@ -172,6 +172,13 @@ export class ContentReportsRepository {
         });
         return found !== null;
       }
+      case 'dish_review_comments': {
+        const found = await this.prisma.dish_review_comments.findUnique({
+          where: { id: targetId },
+          select: { id: true },
+        });
+        return found !== null;
+      }
       default: {
         // CONTENT_REPORT_TARGET_TYPES を増やしたのにここを足し忘れた場合、
         // TypeScript が never 代入でコンパイルエラーにする（黙って true を返さない）

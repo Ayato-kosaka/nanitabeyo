@@ -76,21 +76,33 @@ export class OutboxRetryError extends Error {
  *
  *   outbox.plan((written) => [{ topic: 'message.confirm', payload: { reservationId } }]);
  *   outbox.handle('message.confirm', async ({ payload }) => { ... });
+ *
+ * 店舗とお客様への連絡ではなく、応答の遅い相手から読むだけの処理は、`isSlow` を付けて別の列で行う
  */
 @Injectable()
 export class OutboxRegistry {
   private readonly planners: OutboxPlanner[] = [];
   private readonly handlers = new Map<string, OutboxHandler>();
+  private readonly slow = new Set<string>();
 
   plan(planner: OutboxPlanner): void {
     this.planners.push(planner);
   }
 
-  handle(topic: string, handler: OutboxHandler): void {
+  handle(
+    topic: string,
+    handler: OutboxHandler,
+    { isSlow = false }: { isSlow?: boolean } = {},
+  ): void {
     if (this.handlers.has(topic)) {
       throw new Error(`OUTBOX_HANDLER_DUPLICATED:${topic}`);
     }
     this.handlers.set(topic, handler);
+    if (isSlow) this.slow.add(topic);
+  }
+
+  slowTopics(): string[] {
+    return [...this.slow];
   }
 
   findHandler(topic: string): OutboxHandler | undefined {
@@ -124,22 +136,37 @@ export async function enqueueOutbox(
   }
 }
 
-const BATCH = 20;
 /** 送っている途中で台が落ちたとき、この時間のあと別の台が拾い直す */
 const LEASE = Prisma.sql`interval '2 minutes'`;
 const HANDLER_TIMEOUT_MS = 30_000;
 const MAX_ATTEMPTS = 10;
+
+/** 1 件ずつ順に送る列。`batch` は、1 回に取り出す件数 */
+type Lane = {
+  isSlow: boolean;
+  batch: number;
+  running: Promise<number> | null;
+  isRequestedAgain: boolean;
+};
+const newLane = (isSlow: boolean, batch: number): Lane => ({
+  isSlow,
+  batch,
+  running: null,
+  isRequestedAgain: false,
+});
 
 /**
  * #2194 積まれたものを外へ送る係。何台で同時に動いても、1 件を同時に 2 度は送らない。
  *
  * 【設計】«送った» を記録する前に落ちれば、もう一度送る（少なくとも 1 回）。ちょうど 1 回にはできないので、
  * 送り先が見分けられるように id を渡す。失敗は 30 秒から倍々に空けて 10 回まで。
+ *
+ * 遅い処理（`isSlow`）は別の列で行い、予約の確認などを待たせない。取り出すのは 1 件ずつとする。まとめて取り出すと、
+ * 後ろの処理が、始まる前に上の LEASE を過ぎ、別の台でも行われるため。
  */
 @Injectable()
 export class OutboxDispatcher implements OnModuleDestroy {
-  private running: Promise<number> | null = null;
-  private isRequestedAgain = false;
+  private readonly lanes = [newLane(false, 20), newLane(true, 1)];
   private readonly timers = new Set<NodeJS.Timeout>();
   private isClosing = false;
 
@@ -176,37 +203,46 @@ export class OutboxDispatcher implements OnModuleDestroy {
   }
 
   /** 送る時刻が来ているものを、無くなるまで送る。送った件数を返す */
-  drain(): Promise<number> {
-    if (this.running) {
-      this.isRequestedAgain = true;
-      return this.running;
+  async drain(): Promise<number> {
+    const counts = await Promise.all(
+      this.lanes.map((lane) => this.drainLane(lane)),
+    );
+    return counts.reduce((sum, count) => sum + count, 0);
+  }
+
+  private drainLane(lane: Lane): Promise<number> {
+    if (lane.running) {
+      lane.isRequestedAgain = true;
+      return lane.running;
     }
-    this.running = this.drainAll().finally(() => {
-      this.running = null;
+    lane.running = this.drainAll(lane).finally(() => {
+      lane.running = null;
     });
-    return this.running;
+    return lane.running;
   }
 
   /** 送りかけのものを終えてから止める。止めたあとに残りを送るのは、次に動いた台 */
   async onModuleDestroy(): Promise<void> {
     this.isClosing = true;
     for (const timer of this.timers) clearTimeout(timer);
-    await this.running?.catch(() => undefined);
+    await Promise.allSettled(this.lanes.map(async (lane) => lane.running));
   }
 
-  private async drainAll(): Promise<number> {
+  private async drainAll(lane: Lane): Promise<number> {
     let sent = 0;
     for (;;) {
-      this.isRequestedAgain = false;
-      const messages = await this.claim();
+      lane.isRequestedAgain = false;
+      const messages = await this.claim(lane);
       for (const message of messages) {
         if (await this.deliver(message)) sent += 1;
       }
-      if (messages.length < BATCH && !this.isRequestedAgain) return sent;
+      if (messages.length < lane.batch && !lane.isRequestedAgain) return sent;
     }
   }
 
-  private async claim(): Promise<OutboxMessage[]> {
+  private async claim({ isSlow, batch }: Lane): Promise<OutboxMessage[]> {
+    const slowTopics = this.registry.slowTopics();
+    if (isSlow && slowTopics.length === 0) return [];
     const rows = await this.transaction.db.$queryRaw<
       {
         id: bigint;
@@ -222,7 +258,8 @@ export class OutboxDispatcher implements OnModuleDestroy {
       WHERE o.id IN (
         SELECT id FROM booking.outbox
         WHERE status IN ('pending', 'sending') AND next_attempt_at <= now()
-        ORDER BY id LIMIT ${BATCH} FOR UPDATE SKIP LOCKED)
+          AND (topic = ANY(${slowTopics})) = ${isSlow}
+        ORDER BY id LIMIT ${batch} FOR UPDATE SKIP LOCKED)
       RETURNING o.id, o.store_id, o.connection_id, o.topic, o.payload, o.attempts`;
     return rows
       .sort((a, b) => Number(a.id - b.id))

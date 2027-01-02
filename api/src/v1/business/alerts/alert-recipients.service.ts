@@ -16,7 +16,7 @@ import {
   isSameText,
   verificationCodeOf,
 } from '../../../core/business/secrets';
-import { MessageSender } from '../messaging/message-sender';
+import { MessageSender, sendForScreen } from '../messaging/message-sender';
 import { profileUserId } from '../stores/store-actor';
 
 const CODE_MINUTES = 30;
@@ -163,13 +163,13 @@ export class AlertRecipientsService {
     return { ...result, mockCode };
   }
 
-  /** 番号を送る。お試しのときは、画面に出すための番号を返す */
+  /** 番号を送る。実際には送信しない宛先のときは、画面に表示するための番号を返す */
   private async sendCode(
     store: StoreContext,
     code: string,
     email: string,
   ): Promise<string | null> {
-    await this.sender.send({
+    await sendForScreen(this.sender, {
       id: randomUUID(),
       storeId: store.storeId,
       channel: 'email',
@@ -183,8 +183,9 @@ export class AlertRecipientsService {
         `${CODE_MINUTES}分以内に、設定の画面で入力してください。`,
         'お心当たりがない場合は、このメールを破棄してください。通知は送信されません。',
       ].join('\n\n'),
+      isDemo: store.isDemo,
     });
-    return this.sender.isPractice ? code : null;
+    return this.sender.isPracticeTo(email, store.isDemo) ? code : null;
   }
 
   async confirm(store: StoreContext, id: string, code: string): Promise<void> {

@@ -113,7 +113,7 @@ args:         --schema public
 - **承認を得た 1 件だけを実行する。** 承認は、別の通報や後日の同種の事案には使わない。
 - 削除の前に、影響の範囲を確認する。`dish_media` と `dish_reviews` では、同時に削除される対象が異なる。現在の仕様は [#1513](https://github.com/Ayato-kosaka/nanitabeyo/issues/1513) と [PR #1531](https://github.com/Ayato-kosaka/nanitabeyo/pull/1531) の表にある。
 - 削除には `DELETE /v1/dish-media/:id`・`DELETE /v1/dish-reviews/:id` を使う。DB を直接更新しない（論理削除の手順、`lock_no`、影響の範囲の判定が実行されないため）。
-- 実行後に、`content_reports.status` を `actioned` または `rejected` とし、`resolved_at` と `resolution_note` を記入する。`resolution_note` に `reason_text` を転記しない。
+- 運営用の画面の「掲載内容」で完了できる通報は、画面で完了する（対応した担当者が自動で記録される）。画面を使えない場合は、`content_reports.status` を `actioned` または `rejected` とし、`resolved_at`・`resolved_by`（対応した運営の担当者の ID）・`resolution_note` を記入する。`resolution_note` に `reason_text` を転記しない。
 
 ## 7. チケットへの記載
 

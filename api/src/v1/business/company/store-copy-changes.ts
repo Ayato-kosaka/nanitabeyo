@@ -2,6 +2,7 @@ import type { StoreCopyChange } from '@shared/contracts/company';
 import type { StoreHours, StoreReception } from '@shared/contracts/stores';
 import { formatMinute } from '@shared/domain/serviceDate';
 import type { HoursSlot } from '@shared/domain/storeHours';
+import { cutText } from '@shared/domain/storableText';
 
 /** #2194 店舗のコピーの前に見せる「何が変わるか」。項目の名前は、それぞれの設定の画面と同じにする */
 type Column<T> = readonly [label: string, value: (row: T) => string];
@@ -23,7 +24,7 @@ const onOff = (value: boolean) => (value ? 'あり' : 'なし');
 const shorten = (value: string | null) => {
   if (!value) return NONE;
   const text = value.replace(/\s+/g, ' ');
-  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+  return text.length > 80 ? `${cutText(text, 80)}…` : text;
 };
 
 function compare<T>(
@@ -86,6 +87,13 @@ const RECEPTION: readonly Column<StoreReception>[] = [
   ['同じ時刻に来店する人数', (r) => limitText(r.arrivalMaxCovers, '名')],
   ['同時に店内にいる人数', (r) => limitText(r.concurrentMaxCovers, '名')],
   ['キャンセル待ちの受付', (r) => onOff(r.waitlistEnabled)],
+  [
+    '配席を確定する時刻',
+    (r) =>
+      r.freezeMinutesBeforeOpen === 0
+        ? '開店の時刻'
+        : `開店の${minutesText(r.freezeMinutesBeforeOpen)}前`,
+  ],
   ['予約時の確認事項', (r) => shorten(r.guestNotePrompt)],
   ['キャンセルについて', (r) => shorten(r.cancelPolicyText)],
 ];
@@ -186,8 +194,7 @@ const LANGUAGES: Readonly<Record<string, string>> = {
   ko: '韓国語',
   zh: '中国語',
 };
-const keyOf = (row: TemplateRow) =>
-  `${row.kind}:${row.channel}:${row.language}`;
+const keyOf = (row: TemplateRow) => `${row.kind}:${row.language}`;
 
 export function messageChanges(
   source: Messages,
@@ -211,7 +218,7 @@ export function messageChanges(
         next?.is_enabled === current?.is_enabled;
       return {
         part: 'messages',
-        label: `${KINDS[row.kind] ?? row.kind}（${row.channel === 'sms' ? 'SMS' : 'メール'}・${LANGUAGES[row.language] ?? row.language}）`,
+        label: `${KINDS[row.kind] ?? row.kind}（メール・${LANGUAGES[row.language] ?? row.language}）`,
         kind: isSame ? 'same' : 'replace',
         before: text(current),
         after: text(next),

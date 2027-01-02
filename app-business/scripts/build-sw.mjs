@@ -38,6 +38,8 @@ self.addEventListener("activate",(event)=>event.waitUntil((async()=>{
 const { count, size, warnings } = await generateSW({
 	globDirectory: out,
 	globPatterns: ["__spa-fallback.html", "assets/**/*.{js,css,woff2}", "icons/*.png", "manifest.webmanifest"],
+	// PDF を読む部品は大きく（約 0.5MB）、メニューの PDF を選択した時だけ使う。その時に取得する
+	globIgnores: ["assets/pdf-*.js"],
 	swDest: path.join(out, "sw.js"),
 	navigateFallback: "/__spa-fallback.html",
 	navigateFallbackAllowlist: [/^\/app(\/|$)/],

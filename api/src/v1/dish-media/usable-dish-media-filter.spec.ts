@@ -12,8 +12,23 @@
 // 参照を消す**とここが赤くなる（このテストを一時的に無効化して確認した結果は
 // PR 本文に貼ってある）。
 
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  IS_ITEM_OF_DM,
+  IS_LISTED_OR_POST_OF_DM,
+  IS_LISTED_RMI,
+  LISTED_MENU_ITEM_OF_DM,
+  ORDERABLE_MENU_ITEM_OF_DM,
+  STORE_ORDER_OF_DM,
+} from './store-media';
+import {
+  USABLE_DISH_MEDIA_CONDITIONS,
+  VISIBLE_DISH_MEDIA_CONDITIONS,
+} from './usable-dish-media-filter';
+
+const SOURCE_ROOT = join(__dirname, '../../');
 
 const REPOSITORY_SOURCE = readFileSync(
   join(__dirname, 'dish-media.repository.ts'),
@@ -25,7 +40,7 @@ const FILTER_SOURCE = readFileSync(
 );
 
 describe('#1798 usable-dish-media-filter の定義そのもの', () => {
-  it('4条件（論理削除 / 退会 / 実体到達 / 再生可否）を全て含む', () => {
+  it('論理削除 / 退会 / 実体到達 / 再生可否 / 店舗の写真の掲載状態 / 店舗が追加した投稿の掲載状態、を全て含む', () => {
     expect(FILTER_SOURCE).toContain('dm.deleted_at IS NULL');
     expect(FILTER_SOURCE).toMatch(
       /NOT EXISTS \(\s*SELECT 1 FROM users u\s*WHERE u\.id = dm\.user_id\s*AND u\.deleted_at IS NOT NULL/,
@@ -34,6 +49,53 @@ describe('#1798 usable-dish-media-filter の定義そのもの', () => {
     expect(FILTER_SOURCE).toMatch(
       /NOT EXISTS \(\s*SELECT 1 FROM dish_media_external_embeddings dmee\s*WHERE dmee\.dish_media_id = dm\.id\s*AND dmee\.playback_status = 'not_playable'/,
     );
+    expect(FILTER_SOURCE).toMatch(
+      /dm\.owner_store_id IS NULL\s*OR EXISTS \(\s*SELECT 1\s*\$\{ORDERABLE_MENU_ITEM_OF_DM\}/,
+    );
+    expect(FILTER_SOURCE).toContain('AND ${IS_SHOWN_IF_ADDED_DM}`;');
+  });
+
+  it('#2246 店舗詳細の料理と店舗提案は、売り切れの扱いのほかは同じ条件を使う', () => {
+    const definitionOf = (name: string) =>
+      FILTER_SOURCE.split(`export const ${name} = `)[1].split('`;')[0];
+    const [visible, usable] = [
+      definitionOf('VISIBLE_DISH_MEDIA_CONDITIONS'),
+      definitionOf('USABLE_DISH_MEDIA_CONDITIONS'),
+    ];
+    for (const definition of [visible, usable])
+      expect(definition).toContain('Prisma.sql`${PLAYABLE_CONDITIONS}');
+    expect(usable).toContain('${ORDERABLE_MENU_ITEM_OF_DM}');
+    expect(visible).toContain('${IS_LISTED_OR_POST_OF_DM}');
+  });
+
+  it('#2377 店舗の料理の条件は、写真・料理名・売り切れのすべてで、料理の一致を含む 1 つの条件から作る', () => {
+    for (const { sql, values } of [
+      IS_LISTED_OR_POST_OF_DM,
+      LISTED_MENU_ITEM_OF_DM,
+      ORDERABLE_MENU_ITEM_OF_DM,
+      STORE_ORDER_OF_DM,
+      USABLE_DISH_MEDIA_CONDITIONS,
+      VISIBLE_DISH_MEDIA_CONDITIONS,
+    ]) {
+      expect(sql).toContain(IS_ITEM_OF_DM.sql);
+      expect(values).toEqual([]);
+    }
+    expect(IS_ITEM_OF_DM.sql).toContain('rmi.dish_id = dm.dish_id');
+    expect(IS_ITEM_OF_DM.sql).toContain(IS_LISTED_RMI.sql);
+    // 対応の表を、共通の条件を使わずに結合する読み取りを残さない
+    const joined =
+      /JOIN restaurant_menu_items rmi ON rmi\.id = rmim\.menu_item_id/;
+    const own = execFileSync('grep', ['-rlE', joined.source, SOURCE_ROOT])
+      .toString()
+      .trim()
+      .split('\n')
+      .filter((file) => !file.endsWith('.spec.ts'));
+    // 店舗管理画面の集計は、この店舗の料理だけに限る条件を先に付ける
+    const condition =
+      /^\s*(AND rmi\.owner_store_id = \$\{storeId\}::uuid\s*)?AND \$\{IS_ITEM_OF_DM\}/;
+    for (const file of own.filter((path) => !path.endsWith('/store-media.ts')))
+      for (const after of readFileSync(file, 'utf8').split(joined).slice(1))
+        expect([file, condition.test(after)]).toEqual([file, true]);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   ZodBody,
 } from '../../core/business';
 import { env } from '../../core/config/env';
+import { AcceptsUnstorableText } from '../../core/interceptors/storable-text.interceptor';
 import { AppLoggerService } from '../../core/logger/logger.service';
 
 /** 検索エンジンと、リンクの紹介を作る機械。人の閲覧数に含めない */
@@ -27,6 +28,7 @@ export class LpEventsController {
   @HttpCode(204)
   @ThrottleGuest()
   @PublicBusinessRoute('紹介サイトの閲覧者が、ログインせずに送る')
+  @AcceptsUnstorableText('決めた文字だけを項目ごとに受け取る（lpEventsInput）')
   async receive(
     @ZodBody(lpEventsInput) input: z.output<typeof lpEventsInput>,
     @Headers('user-agent') agent = '',

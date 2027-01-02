@@ -19,7 +19,6 @@
 	"features/dishMedia/components/ExternalEmbedPlayer.tsx": 1,
 	"features/dishMedia/hooks/useMediaTracking.ts": 2,
 	"features/map/components/ReviewForm.tsx": 2,
-	"features/map/components/tabs/RestaurantBidsTab.tsx": 2,
 	"features/mapMarkers/hooks/useMarkerBitmap.ts": 1,
 	"features/myDishes/components/MyDishesCalendarView.tsx": 1,
 	"features/profile/hooks/useProfile.ts": 1,

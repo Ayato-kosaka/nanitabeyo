@@ -206,7 +206,10 @@ gh api repos/{owner}/{repo}/actions/workflows/db-migrate.yml/runs
 > - `20261231T0000`〜`T0600` は、`public` と開発用の新しいプロジェクトの両方に適用済み（2026-12-31。
 >   実行の一覧は [#2375](https://github.com/Ayato-kosaka/nanitabeyo/issues/2375)、`T0600` は [#2387](https://github.com/Ayato-kosaka/nanitabeyo/issues/2387)）
 > - run のログは 90 日で消える。ログが無いときは、その run の commit にある最後のファイルを見る
-> - `20261224T*` は、`public` には当たっていない（だから規則 5 のとおり直接直してよい）。開発用の新しいプロジェクトには、2026-12-24 に適用した
+> - `20261224T*`: `public` には適用していない（規則 5 のとおり直接直してよい）。開発用の新しいプロジェクトには、
+>   2026-12-24 に `T0000`〜`T0600` を適用した（[最初の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51655395775)・
+>   [最後の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51674771573)）。その後に表の形を改めたため、
+>   `20261231T1200` で新しい形にそろえる（未適用。表・列を削除するため、承認が要る）
 > - 店の機能を本番へ出すときの順番は
 >   [release-store-features.md](../../../docs/runbooks/release-store-features.md)
 >

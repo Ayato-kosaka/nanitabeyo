@@ -23,6 +23,7 @@ import {
   UpdateUserProfileDto,
   QuerySavedRestaurantsDto,
   QueryMeBlockedDishCategoriesDto,
+  QueryMeBlockedUsersDto,
   QueryMyDishesDto,
   MyDishSort,
   MyDishStatus,
@@ -49,9 +50,11 @@ import { UsersAssembler } from './users.assembler';
 import {
   DishMediaEntry,
   MyDishItem,
+  QueryMeBlockedUsersResponse,
   QueryMeDishMapPinsResponse,
   QueryMyDishesResponse,
   MeDishCategoryGroupVoteListItem,
+  UnblockUserResponse,
 } from '@shared/v1/res';
 import { convertPrismaToSupabase_DishReviews } from '../../../../shared/converters/convert_dish_reviews';
 import { convertPrismaToSupabase_Dishes } from '../../../../shared/converters/convert_dishes';
@@ -933,6 +936,35 @@ export class UsersService {
     return {
       data: orderedRecords,
       nextCursor,
+    };
+  }
+
+  /** GET /v1/users/me/blocked-users (#2377) */
+  async getMeBlockedUsers(
+    userId: string,
+    { cursor }: QueryMeBlockedUsersDto,
+  ): Promise<QueryMeBlockedUsersResponse> {
+    const { users, nextCursor } = await this.repo.findBlockedUsers(
+      userId,
+      cursor,
+    );
+    return {
+      data: users.map((user) => {
+        const { id, display_name, avatarUrls } =
+          this.assembler.enrichUserProfileWithAvatarUrls(user);
+        return { id, display_name, avatarUrls };
+      }),
+      nextCursor,
+    };
+  }
+
+  /** DELETE /v1/users/me/blocked-users/:userId (#2377) */
+  async unblockUser(
+    userId: string,
+    blockedUserId: string,
+  ): Promise<UnblockUserResponse> {
+    return {
+      isUnblocked: await this.repo.unblockUser(userId, blockedUserId),
     };
   }
 
