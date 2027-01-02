@@ -184,7 +184,8 @@ export const readingMessages = defineMessages(
 		resultLead: "ランチとディナーの行を 1品にまとめます（{price}）",
 		resultNew: "別の料理として追加します",
 		resultSkip: "登録しません",
-		sizesUnclear: "同じ名前のサイズの件数が異なり、どの時間帯のサイズかを決められません。サイズは料理の編集で変更してください",
+		sizesUnclear:
+			"同じ名前のサイズの件数が異なり、どの時間帯のサイズかを決められません。サイズは料理の編集で変更してください",
 		sizesOf: "{name}のサイズの扱い",
 		sizesKeep: "サイズを変更せずに進める",
 		// 登録の設定
@@ -213,6 +214,7 @@ export const readingMessages = defineMessages(
 		applyTooMany: "登録できる料理は {max}品までです。現在 {n}品を登録しています",
 		applied: "{n}品を登録しました",
 		appliedPublished: "{n}品を登録し、うち {published}品を公開しました",
+		alreadyAdded: "{n}品は登録済みのため、内容を更新していません",
 		sentenceEnd: "。",
 		updated: "{n}品を更新しました",
 		stillHeld: "。確認が必要な {n}品が残っています。",
@@ -428,6 +430,7 @@ export const readingMessages = defineMessages(
 		applyTooMany: "A store can have up to {max} dishes. {n} are already registered",
 		applied: "Added {n} dishes",
 		appliedPublished: "Added {n} dishes and published {published}",
+		alreadyAdded: "{n} were already added, so they weren't changed",
 		sentenceEnd: ". ",
 		updated: "Updated {n} dishes",
 		stillHeld: ". {n} still need checking.",

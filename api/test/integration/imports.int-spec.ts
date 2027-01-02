@@ -1535,11 +1535,11 @@ describe('料理の取り込み', () => {
         '一品,刺身,夜,1200',
         '定食,冷奴,昼,300',
       ),
+      { 5: 'new' },
     );
     expect(summary).toMatchObject({ create: 3, updated: 1, intoRow: 1 });
     expect(checks).toEqual([
       [3, 'section_differs', false],
-      [5, 'same_name', false],
       [6, 'section_differs', false],
     ]);
     expect(job).toMatchObject({ status: 'done', failures: [] });
@@ -1552,6 +1552,30 @@ describe('料理の取り込み', () => {
     ]);
     await revert(store, id);
     expect(await pricesOf(store)).toEqual([['冷奴', null, 680, ['dinner']]]);
+  });
+
+  it('同じ料理名で価格が違う行は、店舗が選ぶまで登録せず、ほかの行は登録する (#2397)', async () => {
+    const { store } = await openShop(api);
+    await passSecondFactor(api, store.owner);
+    const text = csv(
+      '料理名,価格',
+      '赤ワイン,800',
+      '赤ワイン,4500',
+      '枝豆,350',
+    );
+    const first = await load(store, text);
+    expect(first.checks).toEqual([[3, 'same_name', true]]);
+    expect(first.summary.skippedBy).toEqual({ needs_choice: 1 });
+    expect(first.job).toMatchObject({ status: 'done', failures: [] });
+    const shown = async () =>
+      (await itemsOf(store)).map(([name, price]) => `${name} ${price}`).sort();
+    expect(await shown()).toEqual(['枝豆 350', '赤ワイン 800']);
+    await load(store, text, { 3: 'new' });
+    expect(await shown()).toEqual([
+      '枝豆 350',
+      '赤ワイン 4500',
+      '赤ワイン 800',
+    ]);
   });
 
   it('同じ表を 2 人が同時に取り込んでも、料理は 2 倍にならない。後の人は確認し直し、登録済みになる (番号 270)', async () => {
@@ -1638,6 +1662,13 @@ describe('料理の取り込み', () => {
     expect(job).toMatchObject({ status: 'done', failures: [] });
     expect(await sizesOf()).toEqual([size(120, 'lunch'), size(220, 'dinner')]);
     await revert(store, id);
+    expect(await sizesOf()).toEqual(sizes);
+    // #2397 取り込みで無くなったサイズも、取り消すと、取り込みの前の時間帯で戻る
+    const replaced = await load(store, sheet('小盛り 700円'));
+    expect(await sizesOf()).toMatchObject([
+      { name: '小盛り', servingSlot: null },
+    ]);
+    await revert(store, replaced.id);
     expect(await sizesOf()).toEqual(sizes);
     const unclear = await load(store, sheet('大盛り 920円'));
     expect(unclear.summary).toMatchObject({ updated: 0, keptFields: 1 });

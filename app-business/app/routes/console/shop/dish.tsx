@@ -333,6 +333,14 @@ function DishForm({
 			markFailed(result.error);
 			return showVideoProblem(result.error);
 		}
+		// 前回の登録は完了していて、その後に変更または削除されている
+		if (result.data.registeredIds) {
+			const isRemoved = result.data.items.length === 0;
+			if (isRemoved) newId.current = crypto.randomUUID();
+			setFailed({ draft, posts });
+			const message = t(isRemoved ? "alreadyRemoved" : "alreadyAdded", { name: row.name });
+			return showToast({ message, tone: "failed", isMarked: true });
+		}
 		showToast({ message: t(draft.isPublished ? "added" : "addedDraft", { name: row.name }) });
 		await addPosts(newId.current, t("snsFailedAdded", { name: row.name }));
 		if (after === "next") return onNext(draft);

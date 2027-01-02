@@ -19,6 +19,7 @@ const BY_CODE: Partial<Record<string, FailureKey>> = {
 	MENU_NEEDS_CATEGORY: "needsCategory",
 	DISH_CATEGORY_REQUIRED: "needsCategory",
 	COURSE_IN_USE: "courseInUse",
+	ALREADY_REGISTERED: "alreadyRegistered",
 	PERMISSION_DENIED: "denied",
 };
 const BY_KIND: Partial<Record<string, FailureKey>> = {

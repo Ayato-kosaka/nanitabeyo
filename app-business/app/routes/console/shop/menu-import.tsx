@@ -140,16 +140,23 @@ function Review({ reading, catalog }: { reading: Reading; catalog: MenuCatalog }
 			for (const { item, set } of part) undo.push({ item: saved.get(item.id) ?? item, set: previousValues(item, set) });
 		}
 		const items = toNewItems(creates, sectionIds, isPublishing);
+		/** 前回の登録が完了していて、その後に変更された料理 */
+		const registered = new Set<string>();
 		for (let from = 0; from < items.length; from += MAX_ITEMS_PER_REQUEST) {
-			if (!(await editor.addItems(items.slice(from, from + MAX_ITEMS_PER_REQUEST))).ok) return false;
+			const result = await editor.addItems(items.slice(from, from + MAX_ITEMS_PER_REQUEST));
+			if (!result.ok) return false;
+			result.data.registeredIds?.forEach((id) => registered.add(id));
 		}
-		const published = items.filter((item) => item.isPublished).length;
-		const added =
-			published > 0 ? t("appliedPublished", { n: items.length, published }) : t("applied", { n: items.length });
-		const done = items.length === 0 ? "" : undo.length === 0 ? added : `${added}${t("sentenceEnd")}`;
-		const changed = undo.length === 0 ? "" : t("updated", { n: undo.length });
+		const added = items.filter((item) => !registered.has(item.id));
+		const published = added.filter((item) => item.isPublished).length;
+		const results = [
+			added.length > 0 &&
+				(published > 0 ? t("appliedPublished", { n: added.length, published }) : t("applied", { n: added.length })),
+			undo.length > 0 && t("updated", { n: undo.length }),
+			registered.size > 0 && t("alreadyAdded", { n: registered.size }),
+		].filter(Boolean);
 		showToast({
-			message: `${done}${changed}${held > 0 ? t("stillHeld", { n: held }) : ""}`,
+			message: `${results.join(t("sentenceEnd"))}${held > 0 ? t("stillHeld", { n: held }) : ""}`,
 			action:
 				undo.length === 0
 					? undefined

@@ -37,6 +37,10 @@ import {
 type Action = WriteAction<ImportedMenuItem>;
 type ItemColumns = Prisma.restaurant_menu_itemsUncheckedUpdateInput;
 type SectionOf = (name: string | null) => string | null;
+/** 取り消しのために残したサイズには、取り込みの前の時間帯が付く。取り込む表のサイズには付かない */
+type RestoredSize = ImportedMenuItem['sizes'][number] & {
+  servingSlot?: ServingSlot | null;
+};
 /** 昼と夜の価格。片方だけを変えると、もう片方の意味が変わるため、必ず一緒に扱う */
 const PRICE_PAIR = ['priceAmount', 'lunchPriceAmount'] as const;
 
@@ -252,6 +256,12 @@ export class MenuImport implements ImportWriter {
         patch[field] = value;
         before[field] = action.before[key];
       }
+      // #2397 取り込みで無くなるサイズの時間帯は、ここでしか残せない（表に時間帯の列が無い）
+      if (now && patch.sizes)
+        before.sizes = now.sizes.map((size, index) => ({
+          ...size,
+          servingSlot: now.sizeSlots?.[index] ?? null,
+        }));
       if (now && Object.keys(patch).some(isPriceField))
         for (const key of PRICE_PAIR) {
           patch[key] ??= key in patch ? null : now[key];
@@ -319,7 +329,7 @@ export class MenuImport implements ImportWriter {
         select: { name: true, serving_slot: true },
       });
       // 表に無い項目（選べる時間帯）は、登録済みのサイズから引き継ぐ
-      const slots = inheritSizeSlots(
+      const inherited = inheritSizeSlots(
         patch.sizes,
         sizes.map((row) => ({
           name: row.name,
@@ -327,7 +337,12 @@ export class MenuImport implements ImportWriter {
         })),
       );
       // 確認した後に画面で変更され、引き継ぎ先を決められない場合は、登録済みのサイズを残す
-      if (!slots) return;
+      if (!inherited) return;
+      // 取り消しで戻すサイズのうち、登録されていないものは、取り込みの前の時間帯に戻す
+      const names = new Set(sizes.map((row) => row.name));
+      const slots = patch.sizes.map((size: RestoredSize, index) =>
+        names.has(size.name) ? inherited[index] : (size.servingSlot ?? null),
+      );
       await tx.restaurant_menu_item_options.deleteMany({ where });
       await writeSizes(tx, [{ id, sizes: patch.sizes, slots }]);
     }

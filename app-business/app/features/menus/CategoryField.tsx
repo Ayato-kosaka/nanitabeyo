@@ -10,8 +10,8 @@ import { useStore } from "../../lib/store";
 import { Badge, Button, Combobox, Field, useDebounced } from "../../ui";
 import { menuMessages } from "./messages";
 
-/** 一般向けの投稿画面と同じく、2 文字目から検索する */
-const MIN_SEARCH = 2;
+/** 2 文字目から検索する。漢字は、鮨・鍋などの 1 文字の種類があるため、1 文字から検索する (#2397) */
+const isSearchable = (text: string) => text.length >= 2 || /^\p{Script=Han}$/u.test(text);
 const MAX_CANDIDATES = 4;
 /** 種類が見つからないときに示す例。登録されている種類の名前だけを使う */
 const EXAMPLES = ["categoryExample_1", "categoryExample_2", "categoryExample_3"] as const;
@@ -20,7 +20,7 @@ const useChoices = (query: string, isEnabled: boolean) => {
 	const { store } = useStore();
 	return useQuery({
 		queryKey: ["dish-categories", store.id, query],
-		enabled: isEnabled && query.length >= MIN_SEARCH,
+		enabled: isEnabled && isSearchable(query),
 		placeholderData: keepPreviousData,
 		queryFn: ({ signal }) =>
 			apiFetch<DishCategoryChoice[]>(storePath(store.id, "/dish-categories"), { query: { q: query }, signal }),
@@ -29,7 +29,7 @@ const useChoices = (query: string, isEnabled: boolean) => {
 /** 料理名からの候補。推定した 1 件を先頭に、名前で検索した種類を続ける */
 function useCandidates(name: string, isEnabled: boolean) {
 	const { store } = useStore();
-	const isReady = isEnabled && name.length >= MIN_SEARCH;
+	const isReady = isEnabled && isSearchable(name);
 	const suggestion = useQuery({
 		queryKey: ["dish-categories", store.id, "suggestion", name],
 		enabled: isReady,
@@ -90,16 +90,15 @@ export function CategoryField({
 	const itemName = useDebounced(name.trim(), 400);
 	const choices = useChoices(query, isOpen);
 	/** 検索の欄の下に示す状態。候補がある場合は、一覧で示す */
-	const searchState =
-		text.trim().length < MIN_SEARCH
-			? null
-			: query !== text.trim() || choices.isFetching
-				? "searching"
-				: choices.isError
-					? "failed"
-					: choices.data?.length === 0
-						? "empty"
-						: null;
+	const searchState = !isSearchable(text.trim())
+		? null
+		: query !== text.trim() || choices.isFetching
+			? "searching"
+			: choices.isError
+				? "failed"
+				: choices.data?.length === 0
+					? "empty"
+					: null;
 	const examples = EXAMPLES.map((key) => t(key))
 		.filter((example) => example !== value?.name && example !== query)
 		.slice(0, 2);
@@ -162,7 +161,7 @@ export function CategoryField({
 							onTextChange={setText}
 							placeholder={t(candidates.length > 0 ? "categorySearchMore" : "categorySearch")}
 							// 候補が無い間は、一覧を開かず、欄の下に状態と次の操作を示す
-							isLoading={query.length < MIN_SEARCH || !choices.data?.length}
+							isLoading={!isSearchable(query) || !choices.data?.length}
 							items={(choices.data ?? []).map((choice) => ({ value: choice.id, label: choice.name }))}
 							onSelect={(choice) => {
 								choose({ id: choice.value, name: choice.label });

@@ -117,9 +117,11 @@ export const navMessages = defineMessages(
 		demoResetDone: "初期状態に戻しました",
 		demoLeave: "店舗を登録する",
 		notInDemo: "デモでは表示できない画面です",
-		notOnSharedDevice: "この端末では表示できない画面です",
+		notOnSharedDevice: "「{screen}」は、店舗の共用端末では利用できません",
 		notOnSharedDeviceBody:
-			"決済・請求や会社の設定は、店舗の共用端末には表示されません。個人のアカウントで、別の端末からログインしてください。",
+			"ご自身のスマートフォンまたはパソコンで、個人のアカウントにログインし、{place}を開いてください。アカウントが無い場合は、店長に登録を依頼してください。",
+		placeOfSection: "「{section}」",
+		placeOfScreen: "「{section}」の「{screen}」",
 		needsConnection: "オフラインでは利用できません",
 		needsConnectionBody:
 			"この画面の表示には、インターネットへの接続が必要です。予約台帳と受付管理は、オフラインでも利用できます。",
@@ -199,6 +201,11 @@ export const navMessages = defineMessages(
 		demoReset: "Start over",
 		demoResetDone: "Reset to the starting state",
 		demoLeave: "Register your store",
+		notOnSharedDevice: "{screen} isn't available on the shared store device",
+		notOnSharedDeviceBody:
+			"On your own phone or computer, sign in with your account and open {place}. If you don't have an account, ask your manager to add you.",
+		placeOfSection: "{section}",
+		placeOfScreen: "{section} > {screen}",
 		needsConnection: "Available when you're back online",
 		goToLedger: "Open bookings",
 		updateReady: "A new version is ready.",

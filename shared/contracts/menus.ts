@@ -256,6 +256,8 @@ export type ItemsResult = {
 	 * 移す先に、非表示になった同じ投稿がある場合に残る
 	 */
 	keptPostCount?: number;
+	/** `POST menu-items` で、登録済みで、その後に変更または削除されていたため、送られた内容を反映しなかった料理。無ければ省略する */
+	registeredIds?: readonly string[];
 };
 /** `GET menu-items/deleted`。30 日以内に削除した料理。`PATCH menu-items` の `isDeleted: false` で復元する */
 export type DeletedItem = { id: string; name: string; deletedMs: number };
