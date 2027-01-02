@@ -44,6 +44,8 @@ export const failureMessages = defineMessages(
 		PAYMENT_IN_PROGRESS: "ほかの方が先に操作したか、決済会社に確認中です。最新の内容を表示しました。",
 		PAYMENT_ACCOUNT_NOT_READY:
 			"受取口座を利用できないため、処理できません。会社の「受取口座と入金」で、不足している項目を入力してください。",
+		PAYMENT_ACCOUNT_DISCONNECTED:
+			"決済会社との接続が解除されているため、処理できません。会社の「受取口座と入金」で、接続の状態を確認してください。",
 		AMOUNT_OUT_OF_RANGE: "金額が範囲を超えています。金額を修正してください。",
 		FEE_CLAIM_EXPIRED: "来店予定日から 30日を過ぎたため、請求できません。お客様が同意した期限です。",
 		SERVICE_UNAVAILABLE: "決済会社に接続できません。しばらくしてから、再度お試しください。",
@@ -62,6 +64,8 @@ export const failureMessages = defineMessages(
 		PAYMENT_STATE_CHANGED: "The payment changed. The latest is shown, so please check again.",
 		PAYMENT_IN_PROGRESS: "Someone else pressed first, or we're still checking with the payment company.",
 		PAYMENT_ACCOUNT_NOT_READY: "The payout account can't be used. Open “Payouts” and add what's missing.",
+		PAYMENT_ACCOUNT_DISCONNECTED:
+			"The payout account is disconnected from the payment company. Open “Payouts” and check the connection.",
 		AMOUNT_OUT_OF_RANGE: "The amount is out of range.",
 		FEE_CLAIM_EXPIRED: "More than 30 days have passed since the reservation date, so it can't be charged.",
 		SERVICE_UNAVAILABLE: "We can't reach the payment company. Wait a moment and try again.",

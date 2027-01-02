@@ -5,9 +5,11 @@ import {
   BusinessTransaction,
 } from '../../../core/business';
 import { AppLoggerService } from '../../../core/logger/logger.service';
+import { GatewayAccountHiddenError } from './gateway/payment-gateway';
 import { PaymentAccounts } from './payment-accounts';
 import { PaymentNotices } from './payment-notices';
 import {
+  type PaymentRecord,
   PaymentsStore,
   type ReservationMoney,
   RETRY_AFTER_MS,
@@ -20,7 +22,7 @@ import {
   NO_SHOW_REFUND_AFTER_MS,
   RELEASE_AFTER_LEAVE_MS,
 } from './settlement';
-import { Settlement } from './settlement.service';
+import { REJECTED_RETRY_MS, Settlement } from './settlement.service';
 
 const HOUR = 3_600_000;
 const BATCH = 200;
@@ -28,6 +30,15 @@ const BATCH = 200;
 const REMIND_AFTER_MS = 12 * HOUR;
 /** 終わっていない支払いを、決済会社に聞き直す間隔 */
 const RECHECK_MS = HOUR;
+
+/** まだ動くかもしれない支払い */
+const WAITING: readonly string[] = [
+  'pending',
+  'requires_action',
+  'processing',
+  'authorized',
+  'succeeded',
+] satisfies PaymentRecord['status'][];
 
 const seconds = (ms: number) =>
   Prisma.sql`make_interval(secs => ${ms / 1000}::float8)`;
@@ -112,34 +123,60 @@ export class PaymentJobs {
   }
 
   private async recheck(reservationId: string): Promise<boolean> {
+    let money: ReservationMoney | null = null;
     try {
-      const money = await this.store.load(reservationId);
+      money = await this.store.load(reservationId);
       for (const payment of money?.payments ?? []) {
         await this.settlement.resumeRefunds(payment);
       }
-      const waiting = [money?.main, money?.fee].find(
-        (row) =>
-          row?.intentId &&
-          [
-            'pending',
-            'requires_action',
-            'processing',
-            'authorized',
-            'succeeded',
-          ].includes(row.status) &&
-          Date.now() - row.updatedMs > RECHECK_MS / 2,
-      );
-      if (waiting) await this.settlement.sync(waiting.id);
-      else await this.settlement.settle(reservationId);
+      for (const id of await this.findStale(money)) {
+        await this.settlement.refresh(id);
+      }
+      await this.settlement.settle(reservationId);
       return true;
     } catch (error) {
-      this.logger.error('PaymentRecheckFailed', 'PaymentJobs', {
-        reservationId,
-        name: (error as Error).name,
-        code: (error as { reason?: string }).reason ?? null,
-      });
+      this.logFailure('PaymentRecheckFailed', reservationId, error);
+      if (money && error instanceof GatewayAccountHiddenError) {
+        await this.askToReconnect(money);
+      }
       return false;
     }
+  }
+
+  /** 知らせを置けなくても、ほかの予約の見回りを止めない。次の見回りでもう一度置く */
+  private async askToReconnect(money: ReservationMoney): Promise<void> {
+    try {
+      await this.settlement.askToReconnect(money);
+    } catch (error) {
+      this.logFailure(
+        'PaymentReconnectNoticeFailed',
+        money.reservationId,
+        error,
+      );
+    }
+  }
+
+  private logFailure(event: string, reservationId: string, error: unknown) {
+    this.logger.error(event, 'PaymentJobs', {
+      reservationId,
+      name: (error as Error).name,
+      code: (error as { reason?: string }).reason ?? null,
+    });
+  }
+
+  /** «いまの姿» を取り直す支払い。いま効いているものに加えて、返金の結果を待っている前の支払いも見る */
+  private async findStale(money: ReservationMoney | null): Promise<string[]> {
+    if (!money) return [];
+    const { main, fee, payments } = money;
+    const isOld = (row: PaymentRecord) =>
+      row.intentId !== null && Date.now() - row.updatedMs > RECHECK_MS / 2;
+    const waiting = [main, fee].find(
+      (row) => row && isOld(row) && WAITING.includes(row.status),
+    );
+    const refunding = await this.store.withPendingRefunds(
+      payments.filter(isOld).map((row) => row.id),
+    );
+    return [...new Set([...(waiting ? [waiting.id] : []), ...refunding])];
   }
 
   private async findDue(): Promise<string[]> {
@@ -154,10 +191,19 @@ export class PaymentJobs {
         OR (p.status = 'card_saved' AND r.status = 'left' AND r.left_at <= ${now} - ${seconds(RELEASE_AFTER_LEAVE_MS)})
         OR (p.status = 'card_saved' AND r.status IN ('cancelled', 'deleted'))
         OR (p.status = 'card_saved' AND r.status = 'no_show')
+        -- 受け付けられた返金が、客に戻ったか・後から断られたか（#2399）
+        OR (p.updated_at <= ${now} - ${seconds(RECHECK_MS)}
+          AND EXISTS (SELECT 1 FROM payments.refunds f WHERE f.payment_id = p.id AND f.status = 'pending'))
+        -- 前払いの返金。取り消した予約は、来店の日を待たずに頼み直す
         OR (p.status = 'succeeded' AND p.purpose <> 'cancellation_fee' AND p.captured_minor > p.refunded_minor
-          AND r.status IN ('no_show', 'cancelled')
-          AND r.start_at <= ${now} - ${seconds(NO_SHOW_REFUND_AFTER_MS)}
-          AND r.start_at > ${now} - ${seconds(FEE_CLAIM_MS)}))
+          AND ((r.status = 'no_show' AND r.start_at <= ${now} - ${seconds(NO_SHOW_REFUND_AFTER_MS)})
+            OR (r.status IN ('cancelled', 'deleted') AND p.updated_at <= ${now} - ${seconds(REJECTED_RETRY_MS)}))
+          AND r.start_at > ${now} - ${seconds(FEE_CLAIM_MS)})
+        -- 戻した予約に、カードの登録をまだ頼めていない（口座が使えなかった）
+        OR (p.purpose <> 'cancellation_fee' AND r.status IN ('confirmed', 'requested') AND r.start_at > ${now}
+          AND (p.status = 'released' OR (p.status = 'succeeded' AND p.refunded_minor >= p.captured_minor))
+          AND NOT EXISTS (SELECT 1 FROM payments.payments n WHERE n.ref_id = p.ref_id
+            AND n.purpose NOT IN ('cancellation_fee', 'invoice', 'ad_campaign') AND n.created_at > p.created_at)))
       LIMIT 2000`;
     return rows.map((row) => row.id);
   }

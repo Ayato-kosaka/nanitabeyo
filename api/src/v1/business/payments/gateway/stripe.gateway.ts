@@ -146,6 +146,25 @@ export class StripeGateway implements PaymentGateway {
           ),
     );
 
+  requireAuthentication: PaymentGateway['requireAuthentication'] = (ref) =>
+    guard(async () => {
+      try {
+        const intent = await this.stripe.paymentIntents.update(
+          ref.id,
+          {
+            payment_method_options: { card: { request_three_d_secure: 'any' } },
+            expand: EXPAND_PAYMENT,
+          },
+          on(ref.accountId),
+        );
+        return readPayment(intent);
+      } catch (error) {
+        // 先に終わっていた（ほかの画面で払われた・取り消した）
+        if (codeOf(error)?.endsWith('_unexpected_state') !== true) throw error;
+        return this.retrieve(ref);
+      }
+    });
+
   capture: PaymentGateway['capture'] = (input) =>
     guard(async () => {
       await this.stripe.paymentIntents.capture(
@@ -337,9 +356,14 @@ const isGone = (error: unknown) =>
 
 /** 当社の鍵では、その口座に触れない。頼んだことが前に実行されていても、同じ答えになる */
 const isHidden = (error: InstanceType<typeof Stripe.errors.StripeError>) =>
-  error.statusCode === 401 ||
-  error.statusCode === 403 ||
-  error.code === 'account_invalid';
+  error.statusCode === 403 || error.code === 'account_invalid';
+
+/**
+ * 実行されたかどうかが分からない・時間をおけば通る失敗。401 は当社の鍵の誤りで、口座の接続は切れていない。
+ * 鍵を直した後に続きをする。424 は決済会社の先の相手の失敗
+ */
+const TEMPORARY_STATUS = [0, 401, 409, 424, 429];
+const TEMPORARY_CODE = ['lock_timeout', 'rate_limit'];
 
 /** 例外を «結果が分からない»（届かない・口座が見えない）と «実行しないと断られた» に分ける。文は捨てる */
 export async function guard<T>(work: () => Promise<T>): Promise<T> {
@@ -352,11 +376,9 @@ export async function guard<T>(work: () => Promise<T>): Promise<T> {
     const status = error.statusCode ?? 0;
     const isTemporary =
       error instanceof Stripe.errors.StripeConnectionError ||
-      status === 0 ||
-      status === 409 ||
-      status === 429 ||
+      TEMPORARY_STATUS.includes(status) ||
       status >= 500 ||
-      code === 'lock_timeout';
+      TEMPORARY_CODE.includes(code);
     throw isTemporary
       ? new GatewayUnavailableError(code)
       : new GatewayRejectedError(code);

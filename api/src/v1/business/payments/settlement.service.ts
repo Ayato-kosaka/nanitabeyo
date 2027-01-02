@@ -57,7 +57,9 @@ const RETRY_DAYS = [1, 3, 7];
 const CAPTURE_MARGIN_MS = DAY;
 const MAX_STEPS = 12;
 /** 店の残高が足りないなど、断られたことをもう一度頼むまでの間 */
-const REJECTED_RETRY_MS = 6 * 3_600_000;
+export const REJECTED_RETRY_MS = 6 * 3_600_000;
+/** 口座の接続が切れ、結果が分からないままこれだけたったら、店に接続の確認を頼む */
+const ASK_TO_RECONNECT_MS = DAY;
 const PAYMENT_ACTOR: ActorContext = { kind: 'system', job: 'payment' };
 /** 請求の返事。intent が null なのは、請求を受け付けてもらえなかったとき */
 type ChargeAnswer = { intent: GatewayIntent | null; code: string | null };
@@ -118,7 +120,36 @@ export class Settlement {
   private async askRefund(tx: Tx, id: string): Promise<Announce[]> {
     const money = await this.store.load(id, tx);
     if (!money?.fee || !isRefundUndecided(money)) return [];
-    return [await this.notices.askRefund(tx, money, money.fee.id)];
+    return [
+      await this.notices.askStoreOnce(tx, money, 'refund_decision', {
+        paymentId: money.fee.id,
+      }),
+    ];
+  }
+
+  /**
+   * #2399 口座の接続が切れていて、請求・返金の結果を確かめられない。見回りが «つながらない» たびに呼ぶ。
+   * 1 日たっても分からなければ、頼んだこと 1 つにつき 1 回だけ、店に接続の確認を頼む
+   */
+  async askToReconnect({
+    storeId,
+    reservationId,
+  }: Pick<ReservationMoney, 'storeId' | 'reservationId'>): Promise<void> {
+    await this.commit(storeId, async (tx) => {
+      const unknown = await this.store.unknownOperations(reservationId, tx);
+      const late = unknown.find(
+        (row) => Date.now() >= sentSinceMs(row) + ASK_TO_RECONNECT_MS,
+      );
+      if (!late) return null;
+      return [
+        await this.notices.askStoreOnce(
+          tx,
+          { storeId, reservationId },
+          'payment_account_disconnected',
+          { operationId: late.id },
+        ),
+      ];
+    });
   }
 
   /** 決まったことの «人が決めること» を受信箱から下ろす */
@@ -158,8 +189,12 @@ export class Settlement {
       settled.push('refund_failed');
     }
     if (!isRefundUndecided(money)) settled.push('refund_decision');
-    // 決着した申し立てに、«期限までに回答してください» を残さない
-    if (!money.isDisputed) settled.push('disputed');
+    // 店が答えた・決着した申し立てに、«期限までに回答してください» を残さない
+    if (!(await this.store.hasDisputeToAnswer(money.reservationId, tx))) {
+      settled.push('disputed');
+    }
+    const unknown = await this.store.unknownOperations(money.reservationId, tx);
+    if (unknown.length === 0) settled.push('payment_account_disconnected');
     return settled;
   }
 
@@ -307,7 +342,7 @@ export class Settlement {
           attempts,
         );
         const announces = intent
-          ? await this.writeIntent(tx, fee, intent, next.set)
+          ? await this.writeIntent(tx, fee, intent, { set: next.set })
           : (await this.store.update(tx, fee, next.set))
             ? []
             : null;
@@ -789,7 +824,10 @@ export class Settlement {
       await this.noteRefusal(payment, refund, error.reason, isWatched);
       return;
     }
-    if (!(await this.apply(latest, intent))) await this.refresh(latest.id);
+    const watchedRefundId = isWatched ? refund.id : null;
+    if (!(await this.apply(latest, intent, watchedRefundId))) {
+      await this.refresh(latest.id);
+    }
     await this.store.finishOperation(key, { status: 'done' });
   }
 
@@ -1010,11 +1048,15 @@ export class Settlement {
 
   /**
    * 決済会社の «いまの姿» を行に写す。その結果で要る連絡も、同じトランザクションで積む。
-   * 読んだときから誰かが直していたら false
+   * 読んだときから誰かが直していたら false。`watchedRefundId` は、店の人が画面で結果を見ている返金
    */
-  apply(record: PaymentRecord, intent: GatewayIntent): Promise<boolean> {
+  apply(
+    record: PaymentRecord,
+    intent: GatewayIntent,
+    watchedRefundId: string | null = null,
+  ): Promise<boolean> {
     return this.commit(record.storeId, (tx) =>
-      this.writeIntent(tx, record, intent),
+      this.writeIntent(tx, record, intent, { watchedRefundId }),
     );
   }
 
@@ -1022,7 +1064,13 @@ export class Settlement {
     tx: Tx,
     record: PaymentRecord,
     intent: GatewayIntent,
-    set?: Parameters<PaymentsStore['applyIntent']>[3],
+    {
+      set,
+      watchedRefundId = null,
+    }: {
+      set?: Parameters<PaymentsStore['applyIntent']>[3];
+      watchedRefundId?: string | null;
+    },
   ): Promise<Announce[] | null> {
     const closing = await this.closingOf(tx, record, intent);
     const isExpired = closing === LINK_EXPIRED;
@@ -1047,8 +1095,8 @@ export class Settlement {
         tx,
       );
     }
-    // 受け付けられた返金が、後から断られた。客にはまだ戻っていないので、店に伝える
-    if (applied.isRefundRefused) {
+    // 頼んだ返金が断られた。客にはまだ戻っていないので、店に伝える
+    if (applied.refusedRefundIds.some((id) => id !== watchedRefundId)) {
       announces.push(await this.notices.askStore(tx, record, 'refund_failed'));
     }
     // 行が «払われた» に変わるのは 1 回だけなので、連絡も支払いごとに 1 回だけになる。通知が先に写したときも同じ
@@ -1131,6 +1179,9 @@ const isRefundUndecided = ({ reservation, fee }: ReservationMoney) =>
   fee.refundedMinor === 0 &&
   reservation.status === 'cancelled' &&
   (reservation.cancelledBy ?? 'store') === 'store';
+/** いまの頼みを初めに送った時刻。キャンセル料は、初めの請求から決まった日数をあけて、同じ控えで試し直す */
+const sentSinceMs = (row: { createdMs: number; attempts: number | null }) =>
+  row.createdMs + (RETRY_DAYS[(row.attempts ?? 1) - 2] ?? 0) * DAY;
 const answerOf = (intent: GatewayIntent): ChargeAnswer => ({
   intent,
   code: intent.failureCode,

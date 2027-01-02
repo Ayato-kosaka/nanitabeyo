@@ -31,6 +31,8 @@ export const PAYMENT_INBOX_CODES = [
   'refund_decision',
   /** 不審請求の申し立て。期限までに店が答える */
   'disputed',
+  /** #2399 口座の接続が切れ、請求・返金の結果を確かめられない */
+  'payment_account_disconnected',
 ] as const;
 export type PaymentInboxCode = (typeof PAYMENT_INBOX_CODES)[number];
 
@@ -79,11 +81,12 @@ export class PaymentNotices {
     return this.tell(tx, 'message.fee_charged', fee, fee.id, null);
   }
 
-  /** #2393 受け取ったキャンセル料を返金するかを、1 回だけ尋ねる。«返金しない» と決めて片付けた後は、もう尋ねない */
-  async askRefund(
+  /** 同じこと（`about` が同じ）を、1 回だけ尋ねる。店が片付けた後は、もう尋ねない（#2393・#2399） */
+  async askStoreOnce(
     tx: Tx,
     target: Target,
-    paymentId: string,
+    code: PaymentInboxCode,
+    about: { paymentId: string } | { operationId: string },
   ): Promise<Announce> {
     await this.ledger.lockStore(tx, target.storeId);
     const asked = await tx.inbox_items.count({
@@ -92,14 +95,14 @@ export class PaymentNotices {
         reservation_id: target.reservationId,
         kind: 'payment',
         AND: [
-          { payload: { path: ['code'], equals: 'refund_decision' } },
-          { payload: { path: ['paymentId'], equals: paymentId } },
+          { payload: { path: ['code'], equals: code } },
+          ...Object.entries(about).map(([key, value]) => ({
+            payload: { path: [key], equals: value },
+          })),
         ],
       },
     });
-    return asked > 0
-      ? NOTHING
-      : this.askStore(tx, target, 'refund_decision', { paymentId });
+    return asked > 0 ? NOTHING : this.askStore(tx, target, code, { ...about });
   }
 
   /** 受信箱に «人が決めること» を置く。同じことが残っていれば足さない */

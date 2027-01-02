@@ -129,10 +129,13 @@ export class GuestPayService {
   private async intentOf(payment: PaymentRecord): Promise<GatewayIntent> {
     const gateway = this.gateways.of(payment.provider);
     const ref = { accountId: payment.accountId, kind: kindOf(payment) };
-    if (payment.intentId) {
-      return gateway.retrieve({ ...ref, id: payment.intentId });
-    }
     const isFee = payment.purpose === 'cancellation_fee';
+    // 預かったカードへの請求として作った支払いには、本人認証の指定が無い。客が払う前に付ける
+    const reopen = (id: string) =>
+      isFee
+        ? gateway.requireAuthentication({ ...ref, id })
+        : gateway.retrieve({ ...ref, id });
+    if (payment.intentId) return reopen(payment.intentId);
     const common = {
       accountId: payment.accountId,
       tags: tagsOf(payment),
@@ -156,9 +159,7 @@ export class GuestPayService {
       throw conflict('PAYMENT_STATE_CHANGED');
     }
     // 客に渡すのは、行に書いた番号の入力欄だけ。ほかの番号で払われると、受け取ったことが残らない
-    return latest.intentId === intent.id
-      ? intent
-      : gateway.retrieve({ ...ref, id: latest.intentId! });
+    return latest.intentId === intent.id ? intent : reopen(latest.intentId!);
   }
 
   private async agree(
