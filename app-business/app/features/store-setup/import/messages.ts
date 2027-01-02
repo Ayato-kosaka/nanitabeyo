@@ -211,7 +211,7 @@ export const skipMessages = defineMessages<SkipReason>({
 	cancelled: "キャンセル済みの予約",
 	already_in_ledger: "台帳に登録済みの予約",
 	conflicts_with_row: "ほかの行と内容が異なる行",
-	needs_choice: "登録済みの料理と価格が異なるため、確認が必要な行",
+	needs_choice: "同じ料理名の料理と価格が異なるため、確認が必要な行",
 });
 
 /** 営業時間は取り込みの対象に含めない */

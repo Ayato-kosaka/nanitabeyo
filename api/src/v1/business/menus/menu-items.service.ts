@@ -40,7 +40,7 @@ import {
   publishDraftPosts,
 } from '../content/store-posts';
 import { linkedRestaurant, personOf } from '../media/photos.service';
-import { lockActiveStore } from '../stores/store-lock';
+import { lockActiveStore, type LockedStore } from '../stores/store-lock';
 import { isRenamed, lockMenu } from './menu-lock';
 import {
   type CheckedVideos,
@@ -68,6 +68,33 @@ type LockedItem = {
   is_deleted: boolean;
 };
 type DishIds = ReadonlyMap<string, string>;
+/** 項目を省いて登録した料理の内容（表の既定値と同じ） */
+const BLANK = {
+  sectionId: null,
+  description: null,
+  priceAmount: null,
+  lunchPriceAmount: null,
+  takeoutPriceAmount: null,
+  deliveryPriceAmount: null,
+  priceIncludesTax: true,
+  isAlcohol: false,
+  priceNote: null,
+  media: [],
+  allergenStatus: 'unchecked',
+  allergens: [],
+  mayContain: [],
+  labels: [],
+  isSignature: false,
+  isPublished: false,
+  listedFrom: null,
+  listedUntil: null,
+  servingSlots: [],
+  serveFromMinute: null,
+  serveUntilMinute: null,
+  translations: {},
+  dishCategoryId: null,
+  options: [],
+} satisfies Omit<Required<NewItem>, 'id' | 'name'>;
 /** 料理が 500 品でも、1 回の保存で終える */
 const LONG = { timeoutMs: 15_000 };
 
@@ -99,6 +126,10 @@ export class MenuItemsService {
     };
   }
 
+  /**
+   * #2397 応答を受信できなかった画面は、同じ ID で、内容を修正して送信し直すことがある。登録した後に変更されていなければ、
+   * 送られてきた内容にする。変更・削除されていれば、上書きせずに `registeredIds` で知らせる
+   */
   async create(
     store: StoreContext,
     actor: ActorContext,
@@ -112,51 +143,117 @@ export class MenuItemsService {
       store,
       items.flatMap((item) => item.media ?? []),
     );
-    const written = await this.transaction.run(async (tx) => {
-      const locked = await lockActiveStore(tx, store.storeId);
-      await lockMenu(tx, store.storeId);
-      await assertSections(
-        tx,
-        store.storeId,
-        items.map((item) => item.sectionId),
-      );
-      const first = await this.nextOrder(tx, store.storeId, items);
-      const dishIds = await findOrCreateDishes(
-        tx,
-        restaurantId,
-        items.flatMap((item) => item.dishCategoryId ?? []),
-      );
-      const inserted = await tx.restaurant_menu_items.createManyAndReturn({
-        data: items.map((item, index) => ({
-          ...toColumns(item, dishIds),
-          id: item.id,
-          name: item.name,
-          restaurant_id: restaurantId,
-          owner_store_id: store.storeId,
-          sort_order: first + index,
-        })),
-        skipDuplicates: true,
-        select: { id: true },
-      });
-      const isNew = new Set(inserted.map((row) => row.id));
-      const created = items.filter((item) => isNew.has(item.id));
-      if (created.length === 0) return [];
-      await writeOptions(tx, created);
-      await this.record(tx, store, 'menu_item.created', [...isNew]);
-      return this.media.sync(
-        tx,
-        locked,
-        personOf(actor),
-        created.flatMap(({ id, media }) =>
-          media?.length ? { itemId: id, media } : [],
-        ),
-        videos,
-      );
-    }, LONG);
+    const { written, hasRegistered, registeredIds } =
+      await this.transaction.run(async (tx) => {
+        const locked = await lockActiveStore(tx, store.storeId);
+        await lockMenu(tx, store.storeId);
+        await assertSections(
+          tx,
+          store.storeId,
+          items.map((item) => item.sectionId),
+        );
+        // 応答を受信できなかった登録の送信し直しでは、登録済みの行がある
+        const known = new Map(
+          (
+            await tx.restaurant_menu_items.findMany({
+              where: {
+                id: { in: items.map((item) => item.id) },
+                owner_store_id: store.storeId,
+              },
+              select: { id: true, lock_no: true, deleted_at: true },
+            })
+          ).map((row) => [row.id, row]),
+        );
+        const sentAgain = items.filter(({ id }) => known.has(id));
+        const isUntouched = ({ id }: NewItem) =>
+          known.get(id)?.lock_no === 0 && known.get(id)?.deleted_at === null;
+        const corrected = sentAgain.filter(isUntouched);
+        const { written, hasRegistered } =
+          corrected.length > 0
+            ? await this.write(
+                tx,
+                store,
+                personOf(actor),
+                corrected.map(({ id, ...item }) => ({
+                  id,
+                  lockNo: 0,
+                  // 省いた項目は、入力を消したもの。登録のときと同じく、指定なしにする
+                  set: { ...BLANK, ...item },
+                })),
+                videos,
+              )
+            : { written: [], hasRegistered: false };
+        const fresh = items.filter(({ id }) => !known.has(id));
+        const added = await this.insert(
+          tx,
+          store,
+          restaurantId,
+          locked,
+          personOf(actor),
+          fresh,
+          videos,
+        );
+        return {
+          hasRegistered,
+          written: [...written, ...added],
+          registeredIds: sentAgain
+            .filter((item) => !isUntouched(item))
+            .map(({ id }) => id),
+        };
+      }, LONG);
+    if (hasRegistered) this.dispatcher.kick();
     await this.media.process(written);
-    return this.read(
-      store,
-      items.map((item) => item.id),
+    return {
+      ...(await this.read(
+        store,
+        items.map((item) => item.id),
+      )),
+      ...(registeredIds.length > 0 && { registeredIds }),
+    };
+  }
+
+  /** 料理の行・サイズ・写真と動画を加える。店舗とメニューの鍵を取った後に呼ぶ */
+  private async insert(
+    tx: Tx,
+    store: StoreContext,
+    restaurantId: string,
+    locked: LockedStore,
+    personId: string,
+    items: readonly NewItem[],
+    videos: CheckedVideos,
+  ): Promise<Written[]> {
+    if (items.length === 0) return [];
+    const first = await this.nextOrder(tx, store.storeId, items);
+    const dishIds = await findOrCreateDishes(
+      tx,
+      restaurantId,
+      items.flatMap((item) => item.dishCategoryId ?? []),
+    );
+    const inserted = await tx.restaurant_menu_items.createManyAndReturn({
+      data: items.map((item, index) => ({
+        ...toColumns(item, dishIds),
+        id: item.id,
+        name: item.name,
+        restaurant_id: restaurantId,
+        owner_store_id: store.storeId,
+        sort_order: first + index,
+      })),
+      skipDuplicates: true,
+      select: { id: true },
+    });
+    const isNew = new Set(inserted.map((row) => row.id));
+    const created = items.filter((item) => isNew.has(item.id));
+    if (created.length === 0) return [];
+    await writeOptions(tx, created);
+    await this.record(tx, store, 'menu_item.created', [...isNew]);
+    return this.media.sync(
+      tx,
+      locked,
+      personId,
+      created.flatMap(({ id, media }) =>
+        media?.length ? { itemId: id, media } : [],
+      ),
+      videos,
     );
   }
 

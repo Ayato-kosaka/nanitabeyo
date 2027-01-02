@@ -98,6 +98,8 @@ export const API_ERROR_STATUS = {
 	SECTION_NAME_TAKEN: 409,
 	/** 投稿者がほかの料理を選択した投稿。店舗は変更できない */
 	LINKED_BY_AUTHOR: 409,
+	/** 同じ ID のコースが登録済みで、その後に変更されている（応答を受信できなかった登録の送信し直し） */
+	ALREADY_REGISTERED: 409,
 	/** 予約に使われているコースは消せない。止めるだけにする */
 	COURSE_IN_USE: 409,
 	SECOND_FACTOR_SETUP_REQUIRED: 409,

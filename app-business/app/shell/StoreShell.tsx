@@ -9,6 +9,7 @@ import {
 	isClosedFeature,
 	isClosedOnDevice,
 	screenPath,
+	SECTIONS,
 	tabsOf,
 	visibleSections,
 	type Access,
@@ -19,6 +20,8 @@ import { EmptyState, LinkButton, LinkTabs, NoPermission, PageFrameContext, type 
 import { StoreFrame } from "./StoreFrame";
 import { useDeviceHeartbeat } from "./useDeviceHeartbeat";
 import { useSettledDown } from "./useSettledDown";
+
+type NavText = Translate<keyof (typeof navMessages)["ja"]>;
 
 /** 店舗の画面。枠（上部バーと左の移動）の中に、権限と通信の状態で出してよい中身だけを出す */
 export function StoreShell({ children }: { children: ReactNode }) {
@@ -38,6 +41,15 @@ function stripOf(screen: Screen, access: Access): Screen[] {
 	if (screen.hasOwnFrame || screen.isHiddenFromTabs) return [];
 	const tabs = tabsOf(screen.section, access);
 	return tabs.length > 1 ? tabs : [];
+}
+
+/** 画面を開く場所。上のタブに無い画面（詳細・作成など）は、左の移動の項目だけを示す */
+function placeOf(screen: Screen, t: NavText): string {
+	const section = t(SECTIONS.find(({ key }) => key === screen.section)!.label);
+	const label = t(screen.label);
+	return screen.isHiddenFromTabs || section === label
+		? t("placeOfSection", { section })
+		: t("placeOfScreen", { section, screen: label });
 }
 
 /** 分析の画面の間で引き継ぐ条件。指標や内訳の選択は、画面ごとに違うので引き継がない */
@@ -67,15 +79,20 @@ function ScreenGuard({ children }: { children: ReactNode }) {
 	if (!screen) return children;
 	const access: Access = { can, isSharedDevice, isDemo, features: store.features };
 	if (isClosedFeature(screen, access)) return <EmptyState title={t("notFoundTitle")} body={t("notFoundBody")} />;
-	if (screen.permission && !can(screen.permission)) {
-		return <NoPermission permissionLabel={permission(screen.permission)} />;
-	}
+	// 共用の端末では、権限を付けても開けない。権限の付与を依頼する案内より先に、操作する端末を示す (#2397)
 	if (isClosedOnDevice(screen, access)) {
 		return isDemo ? (
 			<EmptyState title={t("notInDemo")} action={<LinkButton to="/login?mode=signup">{t("demoLeave")}</LinkButton>} />
 		) : (
-			<EmptyState title={t("notOnSharedDevice")} body={t("notOnSharedDeviceBody")} />
+			<EmptyState
+				title={t("notOnSharedDevice", { screen: t(screen.label) })}
+				body={t("notOnSharedDeviceBody", { place: placeOf(screen, t) })}
+				action={<LinkButton to={`/app/${store.id}/ledger`}>{t("goToLedger")}</LinkButton>}
+			/>
 		);
+	}
+	if (screen.permission && !can(screen.permission)) {
+		return <NoPermission permissionLabel={permission(screen.permission)} />;
 	}
 	const isOpened = openedPath === pathname;
 	const isUnavailable = isLineDown && !screen.worksOffline && (isDown || !isOpened);
@@ -108,7 +125,7 @@ export function frameOf({
 }: {
 	screen: Screen;
 	access: Access;
-	t: Translate<keyof (typeof navMessages)["ja"]>;
+	t: NavText;
 	/** ホームの URL */
 	root: string;
 	storeId: string;

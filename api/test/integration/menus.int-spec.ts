@@ -493,6 +493,72 @@ describe('料理の変更', () => {
     ]);
   });
 
+  // #2397 登録は完了したが、応答を受信できなかった画面が、内容を修正して同じ ID で送信し直す
+  describe('登録の送信し直し', () => {
+    const resend = (items: readonly object[]) =>
+      store.manager.call<ItemsResult>('post', store.path('/menu-items'), {
+        items,
+      });
+    const FIRST = {
+      name: '天丼',
+      priceAmount: 1200,
+      lunchPriceAmount: 900,
+      description: '海老 2 本',
+      dishCategoryId: 'Q1',
+      options: [{ kind: 'size', name: '大盛', priceDelta: 200 }],
+    };
+
+    it('修正した内容が保存され、入力を消した項目は指定なしになる。料理は増えない', async () => {
+      const [first, second] = [randomUUID(), randomUUID()];
+      expect((await resend([{ ...FIRST, id: first }])).status).toBe(201);
+      const corrected = {
+        id: first,
+        name: '特製天丼',
+        priceAmount: 1300,
+        dishCategoryId: 'Q3',
+        isPublished: true,
+      };
+      const reply = await resend([
+        corrected,
+        { ...FIRST, id: second, name: 'かき揚げ丼' },
+      ]);
+      expect([reply.status, reply.data.registeredIds]).toEqual([
+        201,
+        undefined,
+      ]);
+      const saved = {
+        name: '特製天丼',
+        priceAmount: 1300,
+        lunchPriceAmount: null,
+        description: null,
+        isPublished: true,
+        dishCategory: { id: 'Q3' },
+        options: [],
+      };
+      expect(reply.data.items).toMatchObject([saved, { name: 'かき揚げ丼' }]);
+      const { items } = await readCatalog(store);
+      expect(items.filter(({ id }) => id === first)).toMatchObject([saved]);
+    });
+
+    it('登録した後に変更または削除された料理は、上書きせずに、登録済みであることを返す', async () => {
+      const [changed, deleted] = [randomUUID(), randomUUID()];
+      const items = [changed, deleted].map((id) => ({ ...FIRST, id }));
+      expect((await resend(items)).status).toBe(201);
+      await changeDish(store, changed, { priceAmount: 1500 });
+      await changeDish(store, deleted, { isDeleted: true });
+      const reply = await resend(
+        items.map((item) => ({ ...item, name: '特製天丼' })),
+      );
+      expect(reply.status).toBe(201);
+      expect([...(reply.data.registeredIds ?? [])].sort()).toEqual(
+        [changed, deleted].sort(),
+      );
+      expect(reply.data.items).toMatchObject([
+        { id: changed, name: '天丼', priceAmount: 1500 },
+      ]);
+    });
+  });
+
   it('ほかの店舗の料理と見出しは変更できない', async () => {
     const other = await openShop(api);
     const { id } = await newDish(other.store, { name: 'ほかの店舗の料理' });
@@ -628,6 +694,34 @@ describe('店舗ページの API', () => {
 });
 
 describe('コース', () => {
+  // #2397 登録は完了したが、応答を受信できなかった画面が、内容を修正して同じ ID で送信し直す
+  it('登録を送信し直すと、修正した内容が保存される。登録した後に変更されていれば、上書きせずに断る', async () => {
+    const id = randomUUID();
+    const send = (name: string, priceAmount: number) =>
+      store.manager.call<StoreCourse>('post', store.path('/courses'), {
+        id,
+        name,
+        priceAmount,
+      });
+    expect((await send('冬のコース', 5000)).status).toBe(201);
+    const again = await send('冬の会席コース', 5500);
+    expect(again.status).toBe(201);
+    expect(again.data).toMatchObject({
+      name: '冬の会席コース',
+      priceAmount: 5500,
+    });
+    const refused = await send('別の名前', 1);
+    expect([refused.status, refused.code]).toEqual([409, 'ALREADY_REGISTERED']);
+    const list = await store.manager.call<CourseList>(
+      'get',
+      store.path('/courses'),
+    );
+    expect(list.data.courses.find((course) => course.id === id)).toMatchObject({
+      name: '冬の会席コース',
+      priceAmount: 5500,
+    });
+  });
+
   it('作る・直す・止めるが台帳の端末に伝わり、予約に使われたものは消せない', async () => {
     // 予約する日（今日 + 7）がどの曜日でも通るように
     const days = [0, 1, 2]

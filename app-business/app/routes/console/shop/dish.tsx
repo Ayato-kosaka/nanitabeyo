@@ -333,6 +333,11 @@ function DishForm({
 			markFailed(result.error);
 			return showVideoProblem(result.error);
 		}
+		// 前回の登録は完了していて、その後に変更されている
+		if (result.data.registeredIds) {
+			setFailed({ draft, posts });
+			return showToast({ message: t("alreadyAdded", { name: row.name }), tone: "failed", isMarked: true });
+		}
 		showToast({ message: t(draft.isPublished ? "added" : "addedDraft", { name: row.name }) });
 		await addPosts(newId.current, t("snsFailedAdded", { name: row.name }));
 		if (after === "next") return onNext(draft);

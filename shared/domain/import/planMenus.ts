@@ -61,7 +61,7 @@ export type MenuChoice = (typeof MENU_CHOICES)[number];
  * one_slot_without_price: 更新すると、昼と夜の一方だけが価格なし（時価など）になる。1 件の料理では表せないため、
  *   画面は、登録済みの料理の提供の時間帯を一方にする変更（PATCH menu-items）の後に、もう一度確認する手順を示す
  * ambiguous: 同じ時間帯に、同じ名前の行、または登録済みの料理が 2 件以上あり、対象を決められない
- * same_name: 同じ名前の料理があり、説明か価格の有無が違うため、別の料理として登録する
+ * same_name: 同じ名前の料理がある。説明も同じ場合は、別の料理かどうかを店舗が選ぶまで登録しない。説明が違う場合は、別の料理として登録する
  * section_differs: 昼と夜で見出しが違う料理を、夜の見出しで 1 件にまとめる
  */
 export type MenuCheckReason =
@@ -536,8 +536,12 @@ class MenuPlanner {
 	private create(row: Row): void {
 		const { rowNo, key, record } = row;
 		const same = this.sameName.get(nameKey(record.name));
-		if (same && this.input.choices?.[rowNo] !== "new")
+		if (same && this.input.choices?.[rowNo] !== "new") {
+			// #2397 価格だけが違う行は、グラスとボトルのような別の料理か、価格の変更・書き誤りかを決められない
+			if (this.identityOf(same.item) === this.identityOf(record))
+				return this.hold(row, "same_name", ["new", "skip"], same.item);
 			this.check(row, "same_name", { isHeld: false, choices: ["new", "skip"] }, same.item);
+		}
 		const action: Action<"create"> = { type: "create", rowNo, key, record, mergedRowNos: [] };
 		this.actions.push(action);
 		this.creates.set(rowNo, action);

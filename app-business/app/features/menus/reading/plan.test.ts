@@ -233,7 +233,10 @@ describe("同じ名前のサイズを、ランチとディナーに分けて登�
 		priceDelta,
 		servingSlot,
 	});
-	const sized = dish({ priceAmount: 580, options: [size(100, "lunch"), size(200, "dinner"), size(-50, null, "小盛り")] });
+	const sized = dish({
+		priceAmount: 580,
+		options: [size(100, "lunch"), size(200, "dinner"), size(-50, null, "小盛り")],
+	});
 	const sheet = (price: number, sizes: string) =>
 		`商品番号,料理名,価格,サイズ別の価格\nkaraage,鶏の唐揚げ,${price},"${sizes}"`;
 

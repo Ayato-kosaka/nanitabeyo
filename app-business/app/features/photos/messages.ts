@@ -17,6 +17,7 @@ export const failureMessages = defineMessages(
 		photoStopped: "運営が掲載を停止した写真のため、公開できません",
 		courseInUse:
 			"予約に使用されているコースは削除できません。「受付を停止する」を選択すると、新しい予約のみ停止できます",
+		alreadyRegistered: "登録済みです。一覧から開いて、内容を確認してください",
 		denied: "現在の役割では操作できません。店長またはオーナーに依頼してください",
 		gone: "見つかりませんでした。ほかの担当者が削除した可能性があります",
 		offline: "インターネットに接続されていません。接続を確認してから、再度お試しください",
@@ -43,6 +44,7 @@ export const failureMessages = defineMessages(
 		postStopped: "We stopped showing this post, so it can't be added",
 		photoStopped: "We stopped showing this photo, so it can't be published",
 		courseInUse: "This course has reservations, so it can't be deleted. Pause it to stop new ones",
+		alreadyRegistered: "This has already been added. Open it from the list to check it",
 		denied: "Your role can't do this. Ask a manager or the owner",
 		gone: "This no longer exists. Someone may have deleted it",
 		offline: "You're offline. Try again once connected",

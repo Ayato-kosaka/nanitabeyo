@@ -243,8 +243,7 @@ function joinedWith(action: Action, row: DraftRow, lead: DraftRow | undefined, i
  * 料理名と説明が同じで、価格だけが違う行。同じ料理の価格の違い（ランチとディナーなど）か、別の料理かを区別できない。
  * 別の料理として登録すると、同じ料理がお客様に 2 件表示されるため、店舗が選択するまで登録しない
  */
-export const isNamesake = ({ reason, incoming, current }: RowCheck): boolean =>
-	reason === "same_name" && incoming.description === current.description;
+export const isNamesake = ({ reason, isHeld }: RowCheck): boolean => reason === "same_name" && isHeld;
 
 /** 店舗が選択しない場合の扱い */
 const DEFAULTS: Partial<Record<RowCheck["reason"], RowChoice>> = {
@@ -290,22 +289,9 @@ export function planReading(rows: readonly DraftRow[], catalog: Catalog): Readin
 		return found;
 	};
 	const firstChecks = checksOf(before);
-	/** 価格だけが違う同じ名前の行のうち、店舗が扱いを選択していないもの */
-	const namesakes = new Map<string, RowCheck>();
 	// 確認が残っている行は登録しないため、ほかの行とまとめる対象からも除く
-	const runChosen = () =>
-		runPlan(named, existing, registered, (row) => (isReady(row) && !namesakes.has(row.id) ? row.choice : "skip"));
-	let plan = runChosen();
-	let checks = checksOf(plan);
-	for (;;) {
-		const found = [...checks].filter(
-			([rowNo, check]) => named[rowNo - 1].choice === null && !check.isHeld && isNamesake(check),
-		);
-		if (found.length === 0) break;
-		for (const [rowNo, check] of found) namesakes.set(named[rowNo - 1].id, check);
-		plan = runChosen();
-		checks = checksOf(plan);
-	}
+	const plan = runPlan(named, existing, registered, (row) => (isReady(row) ? row.choice : "skip"));
+	const checks = checksOf(plan);
 
 	const creates: NewDish[] = [];
 	const updates: DishUpdate[] = [];
@@ -322,12 +308,10 @@ export function planReading(rows: readonly DraftRow[], catalog: Catalog): Readin
 	named.forEach((row, index) => {
 		const rowNo = index + 1;
 		const action = actionOf.get(rowNo)!;
-		const namesake = namesakes.get(row.id);
-		const isHeldByRow = !isReady(row) || namesake !== undefined;
-		const found =
-			namesake ?? checks.get(rowNo) ?? (row.choice !== null || isHeldByRow ? firstChecks.get(rowNo) : undefined);
+		const isHeldByRow = !isReady(row);
+		const found = checks.get(rowNo) ?? (row.choice !== null || isHeldByRow ? firstChecks.get(rowNo) : undefined);
 		const check = found
-			? { ...found, value: row.choice ?? (isHeldByRow ? null : (DEFAULTS[found.reason] ?? null)) }
+			? { ...found, value: row.choice ?? (isHeldByRow || found.isHeld ? null : (DEFAULTS[found.reason] ?? null)) }
 			: null;
 		const base = {
 			check,

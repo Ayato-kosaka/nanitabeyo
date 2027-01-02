@@ -1019,6 +1019,27 @@ test.describe("料理の編集", () => {
 		expect((await sending).postDataJSON()).toMatchObject({ screen: "/app/:id/menus/:id" });
 	});
 
+	test("漢字は 1 文字から種類を検索する。かなと英字の 1 文字では検索しない (#2397)", async ({ page }) => {
+		await openKaraage(page);
+		await page.getByRole("button", { name: "変更する", exact: true }).click();
+		const search = page.getByPlaceholder(/種類を検索/);
+		const asked: string[] = [];
+		page.on("request", (request) => {
+			const url = new URL(request.url());
+			if (url.pathname.endsWith("/dish-categories")) asked.push(url.searchParams.get("q") ?? "");
+		});
+		await search.fill("や");
+		await page.waitForTimeout(800);
+		expect(asked).toEqual([]);
+		await search.fill("鳥");
+		await expect(page.getByRole("option", { name: "焼き鳥" })).toBeVisible();
+		if (process.env.SHOTS)
+			await page.screenshot({
+				path: `shots/menus/${test.info().project.name}-category-one.png`,
+				animations: "disabled",
+			});
+	});
+
 	test("種類を検索できなかった場合は、候補が無いと示さず、再度入力するように案内する", async ({ page, guard }) => {
 		guard.allow(NETWORK_NOISE);
 		await openKaraage(page);
@@ -1790,6 +1811,24 @@ test.describe("料理の一覧", () => {
 		await expect(page.getByRole("button", { name: "料理を登録する" })).toHaveCount(0);
 		await expect(page.getByRole("button", { name: /を編集する$/ })).toHaveCount(0);
 		await expect(page.getByRole("button", { name: "選択する", exact: true })).toHaveCount(0);
+	});
+
+	test("共用の端末で開けない画面は、操作する端末と、次に開く画面を示す (#2397)", async ({ page }) => {
+		const { go } = await openShop(page, 12, { isSharedDevice: true });
+		for (const [path, screen, place] of [
+			["/courses", "コース", "「メニュー」の「コース」"],
+			["/settings/floor", "卓とフロア", "「店舗の設定」の「卓とフロア」"],
+		] as const) {
+			await go(path);
+			await expect(page.getByText(`「${screen}」は、店舗の共用端末では利用できません`)).toBeVisible();
+			await expect(page.getByText(new RegExp(`スマートフォンまたはパソコン.+${place}`))).toBeVisible();
+		}
+		if (process.env.SHOTS)
+			await page.screenshot({ path: `shots/menus/${test.info().project.name}-shared.png`, animations: "disabled" });
+		await expectTidy(page);
+		await expectAccessible(page);
+		await page.getByRole("link", { name: "予約台帳を開く" }).click();
+		await expect(page).toHaveURL(/\/ledger$/);
 	});
 
 	test("料理を変更する権限が無い場合は、内容と売り切れの切り替えだけを表示する", async ({ page }) => {
