@@ -127,6 +127,8 @@ export class LedgerStore {
 	private readonly awaited = new Set<string>();
 	private clockOffsetMs = 0;
 	private failures = 0;
+	/** 通信が切れたと分かった回数。問い合わせの前後で変わっていれば、その答えは切れる前のものとみなす */
+	private cuts = 0;
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private movesTimer: ReturnType<typeof setTimeout> | undefined;
 	/** いま重ね直しているのが、どの予約を押したためか */
@@ -213,7 +215,7 @@ export class LedgerStore {
 		return work;
 	}
 	private async fetchDayOnce(serviceDate: string): Promise<void> {
-		const { failures } = this;
+		const { cuts } = this;
 		try {
 			const { state, serverTimeMs } = await this.options.transport.snapshot(serviceDate);
 			this.learnClock(serverTimeMs);
@@ -221,7 +223,7 @@ export class LedgerStore {
 			// 取りに行っている間に、続きの取り込みが先へ進んでいたら戻さない
 			if (!current || current.seq <= state.seq) this.setBase(state);
 			// #2398 読み込みの途中で通信が切れていたら、切れる前の答えだけでは «接続中» に戻さず、もう一度確かめる
-			if (this.failures !== failures) void this.requestSync();
+			if (this.cuts !== cuts) void this.requestSync();
 			else {
 				this.setConnection("online");
 				this.markSynced();
@@ -236,6 +238,7 @@ export class LedgerStore {
 				error: failure,
 			});
 			await this.noteFailure(failure);
+			if (!this.running) this.schedule(this.nextDelay());
 		}
 	}
 
@@ -431,6 +434,7 @@ export class LedgerStore {
 
 	private async syncOnce(): Promise<void> {
 		await this.opening;
+		const { cuts } = this;
 		// 押した直後の操作を端末に残し終えてから送る（順番の番号がここで決まる）
 		while (this.writes.size > 0) await Promise.allSettled([...this.writes]);
 		if (this.isClosed) return;
@@ -478,8 +482,9 @@ export class LedgerStore {
 		}
 		// #2398 最初の読み込みの途中は、問い合わせる日が無い。答えを受け取らずに «接続中» とせず、読み込みが終わってから確かめ直す
 		if (!hasAsked) {
-			if (this.fetching.size > 0) void Promise.allSettled([...this.fetching.values()]).then(this.requestSync);
-			return;
+			if (this.fetching.size > 0) return void Promise.allSettled([...this.fetching.values()]).then(this.requestSync);
+			// 台帳の日を使わない画面では、問い合わせる日がいつも無い。端末の回線の有無だけで決める
+			if (!navigator.onLine) return;
 		}
 		// 続きを取り込んだあとで外す。先に外すと、動かした札が一瞬だけ元の場所へ戻る
 		const done = this.queue.filter((item) => item.status === "acked").map((item) => item.mutationId);
@@ -489,9 +494,11 @@ export class LedgerStore {
 		}
 		this.noteReturned(expected, conflicted, wasCut);
 		const wasDown = this.status.get().connection !== "online";
-		this.failures = 0;
-		this.setConnection("online");
-		this.markSynced();
+		if (this.cuts === cuts) {
+			this.failures = 0;
+			this.setConnection("online");
+			this.markSynced();
+		} else void this.requestSync();
 		this.channel?.postMessage("changed");
 		if (wasDown && sent > 0) this.notify({ kind: "sent", count: sent });
 		if (conflicts.length > 0) this.notify({ kind: "conflict", outcomes: conflicts });
@@ -762,6 +769,7 @@ export class LedgerStore {
 		});
 	}
 	private setConnection(connection: ConnectionStatus): void {
+		if (connection !== "online") this.cuts++;
 		if (this.status.get().connection !== connection) this.patchStatus({ connection, sinceMs: Date.now() });
 	}
 

@@ -80,6 +80,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
 	setDemoCut(false);
+	vi.restoreAllMocks();
 	for (const store of stores.splice(0)) {
 		await store.settled();
 		store.close();
@@ -264,6 +265,77 @@ describe("通信が切れたとき", () => {
 		stop();
 		expect(store.read(other).state).not.toBeNull();
 		expect(seen).not.toContain("online");
+	});
+
+	/** 端末の回線が切れた・戻ったことを、ブラウザーの合図で伝える */
+	const setLine = (isUp: boolean) => {
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(isUp);
+		dispatchEvent(new Event(isUp ? "online" : "offline"));
+	};
+
+	it("読み込みの途中で端末の回線が切れたら、切れる前の答えが届いても、接続中に戻さない", async () => {
+		const { transport, answered, arrive } = holdBack(server.today());
+		const store = openStore({ transport });
+		const loading = store.load(server.today());
+		await answered;
+		setDemoCut(true);
+		setLine(false);
+		const seen: string[] = [];
+		const stop = store.status.subscribe(() => seen.push(store.status.get().connection));
+		arrive();
+		await loading;
+		await store.settled();
+		stop();
+		expect(seen).not.toContain("online");
+		expect(store.status.get().connection).toBe("line_down");
+	});
+
+	it("続きを取り込む途中で端末の回線が切れたら、切れる前の答えが届いても、接続中に戻さない", async () => {
+		const [answered, arrived] = [deferred(), deferred()];
+		const changes: LedgerTransport["changes"] = async (since) => {
+			const answer = await server.transport.changes(since);
+			answered.resolve();
+			await arrived.promise;
+			return answer;
+		};
+		const store = openStore({ transport: { ...server.transport, changes } });
+		await store.load(server.today());
+		const syncing = store.requestSync();
+		await answered.promise;
+		setDemoCut(true);
+		setLine(false);
+		const seen: string[] = [];
+		const stop = store.status.subscribe(() => seen.push(store.status.get().connection));
+		arrived.resolve();
+		await syncing;
+		await store.settled();
+		stop();
+		expect(seen).not.toContain("online");
+	});
+
+	it("台帳の日を使わない画面でも、端末の回線が戻ったら、接続中に戻る", async () => {
+		const store = openStore();
+		await store.settled();
+		setLine(false);
+		await store.requestSync();
+		expect(store.status.get().connection).toBe("line_down");
+		setLine(true);
+		await store.settled();
+		expect(store.status.get().connection).toBe("online");
+	});
+
+	it("読み込みだけが通信の失敗で終わった場合も、数秒のうちに読み込み直す", async () => {
+		// 台帳の変更の合図が来ない間も、読み込み直すこと
+		const store = openStore({ transport: { ...server.transport, onSignal: () => () => {} } });
+		await store.load(server.today());
+		await online(store);
+		setDemoCut(true);
+		const other = addDays(server.today(), 1);
+		await store.load(other);
+		expect(store.status.get().connection).toBe("line_down");
+		setDemoCut(false);
+		await vi.waitFor(() => expect(store.read(other).state).not.toBeNull(), { timeout: 4_000 });
+		expect(store.status.get().connection).toBe("online");
 	});
 
 	it("配席の確定後の席の移動は、つながっている間だけ受け付ける", async () => {
