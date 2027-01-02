@@ -149,6 +149,14 @@ const guestsOf = (store: TestStore) =>
     orderBy: { name: 'asc' },
   });
 
+/** 顧客の自動の結び付けと整理が終わった後に、一覧に残る顧客 */
+const shownGuests = async (store: TestStore) => {
+  for (let i = 0; i < 5; i++) {
+    if ((await api.get(OutboxDispatcher).drain()) === 0) break;
+  }
+  return (await guestsOf(store)).filter((row) => row.anonymized_at === null);
+};
+
 const GUESTS = csv(
   '氏名,フリガナ,電話番号,アレルギー,来店回数,最終来店日',
   '青木 花,アオキ ハナ,090-1111-0001,えび,12,2026-11-02',
@@ -652,11 +660,10 @@ describe('取り込みの実行中に、店舗が予約を変更する', () => {
           },
         ],
       });
-      // 結び付けなかった顧客を、予約の無いまま一覧に残さない
-      expect((await guestsOf(store)).map(({ name }) => name)).toEqual([
+      // 取り込みが登録した顧客は、予約が別の顧客に結び付いた後に、予約の無いまま一覧に残さない
+      expect((await shownGuests(store)).map(({ name }) => name)).toEqual([
         '江口 実',
         '石田 進',
-        '青木 花',
       ]);
     },
   );
@@ -805,12 +812,7 @@ describe('取り込みの実行中に、店舗が予約を変更する', () => {
         changes: { guestPhoneE164 },
       });
     }
-    for (let i = 0; i < 5; i++) {
-      if ((await api.get(OutboxDispatcher).drain()) === 0) break;
-    }
-    const shown = (await guestsOf(store)).filter(
-      ({ anonymized_at }) => anonymized_at === null,
-    );
+    const shown = await shownGuests(store);
     expect(
       shown.map(({ name, phone_e164 }) => `${name} ${phone_e164}`).sort(),
     ).toEqual([
@@ -848,10 +850,9 @@ describe('取り込みの実行中に、店舗が予約を変更する', () => {
       guest_id: chosen.id,
       guest_name: '青木 花子',
     });
-    expect((await guestsOf(store)).map(({ name }) => name)).toEqual([
+    expect((await shownGuests(store)).map(({ name }) => name)).toEqual([
       '江口 実',
       '石田 進',
-      '青木 花',
     ]);
     expect(job).toMatchObject({
       failures: [{ rowNo: 2, code: 'table_occupied' }],
