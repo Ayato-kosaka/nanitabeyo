@@ -27,7 +27,8 @@ import {
 import { decide, decideWith, type Decision, type LedgerContext } from "./decide";
 import { AUTO_ASSIGN_ACTOR, isSame, type Draft } from "./draft";
 import { assignTables } from "./floor";
-import type { LedgerReasonCode } from "./reasons";
+import { keptOf } from "./merged";
+import { reject, type LedgerReasonCode } from "./reasons";
 import { DETAIL_FIELDS, actOnReservation, updateReservation } from "./reservation";
 import { tableIdsOf } from "./select";
 import {
@@ -111,6 +112,8 @@ export function reconcile(state: LedgerState, command: LedgerCommand, ctx: Ledge
 	const isStale = ctx.isReplay === true || (!!r && !!base && base.lockNo !== r.lockNo);
 	// 店の外で起きたことは、こちらの都合で «無かった» にできない
 	const isOutside = ctx.channel !== "staff";
+	const refused = r && refuseMerged(state, r, command, ctx);
+	if (refused) return refused;
 
 	switch (command.type) {
 		case "reservation.update":
@@ -133,15 +136,41 @@ export function reconcile(state: LedgerState, command: LedgerCommand, ctx: Ledge
 }
 
 /**
+ * #2405 重複した予約の統合でキャンセルした予約に、担当者がその後の変更を保存しようとした。保存すると、残した予約に
+ * 反映されないまま «保存した» と見えるので断り、残した予約を案内する。来店は «現実が勝つ» のでこれまでどおり受け、
+ * 復元と誤登録の削除は、この予約そのものへの操作なので受ける
+ */
+function refuseMerged(
+	state: LedgerState,
+	r: Reservation,
+	command: LedgerCommand,
+	ctx: LedgerContext,
+): Reconciled | null {
+	const isPerson = ctx.channel === "staff" && ctx.actor.kind !== "system" && ctx.actor.kind !== AUTO_ASSIGN_ACTOR.kind;
+	const kept = isPerson ? keptOf(state, r) : null;
+	if (!kept) return null;
+	if (command.type === "reservation.action" && OWN_ACTIONS.has(command.action)) return null;
+	const { id, code } = kept;
+	return settle(decideWith(state, ctx, () => reject("merged_away", { reservationIds: id === null ? [] : [id], code })));
+}
+const OWN_ACTIONS: ReadonlySet<ReservationAction> = new Set(["seat", "pay", "leave", "restore", "delete"]);
+
+/**
  * 続きの操作を、まとめて 1 回で当てる（連絡先を書いて、そのまま確定する）。
  * どれかが断られたら全部を断る。人に確かめることが出たら、そこで止める。
+ * 操作の形に無い書き込みは、台帳の下書きを受け取る関数で渡す。
  */
-export function reconcileAll(state: LedgerState, commands: readonly LedgerCommand[], ctx: LedgerContext): Reconciled {
+export function reconcileAll(
+	state: LedgerState,
+	steps: readonly (LedgerCommand | ((draft: Draft) => void))[],
+	ctx: LedgerContext,
+): Reconciled {
 	let done = nothing(state, ctx, "ok");
-	for (const command of commands) {
+	for (const step of steps) {
 		if (!done.decision.ok || done.outcome === "conflict") break;
 		const before = done.decision;
-		const next = reconcile(before.state, command, ctx);
+		const next =
+			typeof step === "function" ? settle(decideWith(before.state, ctx, step)) : reconcile(before.state, step, ctx);
 		if (!next.decision.ok) return next;
 		done = {
 			outcome: next.outcome === "applied" ? done.outcome : next.outcome,

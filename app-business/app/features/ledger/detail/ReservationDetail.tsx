@@ -1,4 +1,5 @@
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
+import { readMerged } from "@shared/domain/ledger/merged";
 import { isFromMedia } from "@shared/domain/ledger/select";
 import { isOccupying } from "@shared/domain/reservationStatus";
 import { useQuery } from "@tanstack/react-query";
@@ -132,7 +133,7 @@ export function ReservationDetail({
 }
 
 /** システムが取り消したときに、理由の欄へ記録されるコード。店舗の担当者には文で表示する */
-const CANCEL_CODES = ["merged_duplicate", "hold_expired", "released", "offer_closed"] as const;
+const CANCEL_CODES = ["hold_expired", "released", "offer_closed"] as const;
 
 function CancelNote({ row }: { row: Reservation }) {
 	const t = useT(detailMessages);
@@ -150,10 +151,15 @@ function CancelNote({ row }: { row: Reservation }) {
 		system: "cancelledBySystem",
 	} as const;
 	const code = CANCEL_CODES.find((known) => known === row.cancelReason);
+	const merged = readMerged(row.cancelReason);
 	return (
 		<div className="pb-6">
 			<Notice title={row.cancelledBy ? t(by[row.cancelledBy]) : t("cancelReason")}>
-				{code ? t(`cancelCode_${code}`) : row.cancelReason}
+				{merged
+					? t(merged.code ? "cancelMergedInto" : "cancelMerged", { code: merged.code ?? "" })
+					: code
+						? t(`cancelCode_${code}`)
+						: row.cancelReason}
 			</Notice>
 		</div>
 	);

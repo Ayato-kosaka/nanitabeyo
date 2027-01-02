@@ -1,4 +1,4 @@
-import type { ImportJob, ImportJobDetail, ImportRevertPreview, ImportTarget } from "@shared/contracts/imports";
+import type { ImportJob, ImportJobDetail, ImportRevertPreview, ImportTarget, KeptRow } from "@shared/contracts/imports";
 import { useState } from "react";
 import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
@@ -8,6 +8,7 @@ import {
 	type BadgeTone,
 	Button,
 	ConfirmDialog,
+	Dialog,
 	EmptyState,
 	LinkButton,
 	List,
@@ -101,11 +102,7 @@ export function JobResult({ id }: { id: string }) {
 			{unpublishedItems > 0 && <Notice tone="warn">{t("unpublishedItems", { count: unpublishedItems })}</Notice>}
 			{keptRows > 0 && (
 				<Notice tone="warn" title={t("keptRows", { count: keptRows })}>
-					<ul className="flex flex-col gap-0.5">
-						{kept.map((row) => (
-							<KeptRow key={row.rowNo} kind={kind} row={row} />
-						))}
-					</ul>
+					<KeptRows kind={kind} rows={kept} />
 				</Notice>
 			)}
 			{failedRows > 0 && (
@@ -118,20 +115,33 @@ export function JobResult({ id }: { id: string }) {
 		</div>
 	);
 }
-/** 店舗の変更を残した予約。どの予約の、どの項目を更新しなかったか */
-function KeptRow({ kind, row }: { kind: ImportTarget; row: ImportJobDetail["kept"][number] }) {
+/** 店舗の変更を残した行。だれの・どの予約や料理の、どの項目を残したか */
+function KeptRows({ kind, rows }: { kind: ImportTarget; rows: readonly KeptRow[] }) {
 	const t = useT(importMessages);
 	const locale = useLocale();
 	const { store } = useStore();
-	const when = joinDateTime(
-		formatDateShort(row.serviceDate, locale),
-		formatTime(row.startMs, store.timeZone, store.dayEndHour),
-	);
-	const labels = row.fields.flatMap((field) => (field === "guestId" ? t("keptGuest") : keptLabelOf(kind, field)) ?? []);
+	const titleOf = ({ rowNo, name, booking }: KeptRow) =>
+		[
+			t("rowNo", { no: rowNo }),
+			name || t("noName"),
+			booking &&
+				joinDateTime(
+					formatDateShort(booking.serviceDate, locale),
+					formatTime(booking.startMs, store.timeZone, store.dayEndHour),
+				),
+		]
+			.filter(Boolean)
+			.join(" ");
+	const labelsOf = ({ fields }: KeptRow) =>
+		fields.flatMap((field) => (field === "guestId" ? t("keptGuest") : keptLabelOf(kind, field)) ?? []);
 	return (
-		<li className="break-words">
-			{t("rowNo", { no: row.rowNo })} {row.guestName || t("noName")} {when}: {[...new Set(labels)].join("、")}
-		</li>
+		<ul className="flex flex-col gap-0.5">
+			{rows.map((row) => (
+				<li key={row.rowNo} className="break-words">
+					{titleOf(row)}: {row.fields.length === 0 ? t("revertKeptInUse") : [...new Set(labelsOf(row))].join("、")}
+				</li>
+			))}
+		</ul>
 	);
 }
 const countsOf = ({ create, updated, skip }: NonNullable<ImportJob["summary"]>) => ({ create, updated, skip });
@@ -144,6 +154,7 @@ export function ImportHistory({ jobs }: { jobs: readonly ImportJob[] }) {
 	const { store } = useStore();
 	const { send, isBusy } = useStoreSend(store.id);
 	const [reverting, setReverting] = useState<ImportJob | null>(null);
+	const [shown, setShown] = useState<ImportJob | null>(null);
 	const listed = jobs.filter(({ status }) => status !== "running" && status !== "failed");
 	const discard = async (id: string) => {
 		const result = await send("DELETE", `/imports/${id}`);
@@ -175,6 +186,7 @@ export function ImportHistory({ jobs }: { jobs: readonly ImportJob[] }) {
 											<span>{t("resultCounts", { ...countsOf(job.summary) })}</span>
 										)}
 										{canRevert && <span>{t("untilRevert", { date: day(job.revertUntilMs!) })}</span>}
+										{job.revertKeptRows > 0 && <span>{t("revertKeptRows", { count: job.revertKeptRows })}</span>}
 									</span>
 								}
 								trailing={
@@ -184,6 +196,10 @@ export function ImportHistory({ jobs }: { jobs: readonly ImportJob[] }) {
 										<Button variant="quiet" isBusy={isBusy} onClick={() => void discard(job.id)}>
 											{t("discard")}
 										</Button>
+									) : job.revertKeptRows > 0 ? (
+										<Button variant="quiet" onClick={() => setShown(job)}>
+											{t("revertKeptShow")}
+										</Button>
 									) : undefined
 								}
 							/>
@@ -192,7 +208,20 @@ export function ImportHistory({ jobs }: { jobs: readonly ImportJob[] }) {
 				</List>
 			)}
 			{reverting && <RevertDialog job={reverting} onClose={() => setReverting(null)} />}
+			{shown && <RevertKeptDialog job={shown} onClose={() => setShown(null)} />}
 		</Section>
+	);
+}
+
+/** 取り消しで元に戻さなかったもの */
+function RevertKeptDialog({ job, onClose }: { job: ImportJob; onClose: () => void }) {
+	const t = useT(importMessages);
+	const { store } = useStore();
+	const detail = useSettingsQuery<ImportJobDetail>(store.id, `/imports/${job.id}`);
+	return (
+		<Dialog isOpen onClose={onClose} title={t("revertKeptShow")}>
+			<Loaded query={detail}>{({ kind, revertKept }) => <KeptRows kind={kind} rows={revertKept} />}</Loaded>
+		</Dialog>
 	);
 }
 

@@ -17,6 +17,7 @@ import { applyMoves, placeOn, suggestMoves } from "./placement";
 import { reject } from "./reasons";
 import { checkOwnDay, reschedule } from "./reservation";
 import { conflictsAt, isAutoMovable, isReleasable, occupiedRange, overlapsRange, seatsOf, tableIdsOf } from "./select";
+import { closeReseated } from "./settled";
 import type { Reservation, TableBlock } from "./types";
 
 const sameTables = (a: readonly string[], b: readonly string[]) => [...a].sort().join("|") === [...b].sort().join("|");
@@ -73,7 +74,7 @@ export function assignTables(draft: Draft, command: SeatingAssign): void {
 	const shouldLock = command.lock ?? isManual(draft);
 	if (shouldLock) draft.update("reservations", r.id, { lockKind: "table", lockReason: "moved_by_staff" });
 	else if (r.lockKind === "table") draft.update("reservations", r.id, { lockKind: "none", lockReason: null });
-	draft.resolveInbox(r.id, ["overlap"]);
+	closeReseated(draft, r.id);
 }
 
 export function swapTables(draft: Draft, command: SeatingSwap): void {
@@ -166,7 +167,7 @@ export function applyPlan(draft: Draft, command: SeatingApplyPlan): void {
 		}
 		draft.setSeats(r.id, move.to, range);
 		draft.mark("reservation", r.id, move.from.length === 0 ? "table_assigned" : "table_moved", AUTO_ASSIGN_ACTOR);
-		draft.resolveInbox(r.id, ["overlap"]);
+		closeReseated(draft, r.id);
 	}
 }
 

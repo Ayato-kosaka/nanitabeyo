@@ -204,7 +204,7 @@ export function guestSettlement(
   return answer('due', isCharging ? fee.amountMinor : dueMinor);
 }
 
-const LIVE: ReadonlySet<ReservationStatus> = new Set([
+export const LIVE: ReadonlySet<ReservationStatus> = new Set([
   'requested',
   'confirmed',
   'seated',

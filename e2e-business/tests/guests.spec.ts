@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expectAccessible, expectTidy } from "../support/checks";
-import { GUEST_ID, LONG_NAME, openGuests, refundCase, type GuestKind } from "../support/guests";
+import { duplicateCase, GUEST_ID, LONG_NAME, openGuests, refundCase, type GuestKind } from "../support/guests";
 import { detailOf as paymentOf } from "../support/payments";
 import { STORE_ID } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
@@ -329,6 +329,49 @@ test("受付管理: 重複した予約をまとめる前にほかの担当者が
 	expect(sent.filter(({ path }) => path.endsWith("/merge"))).toHaveLength(2);
 });
 
+test("受付管理: 重複した予約の統合で、両方の予約のコースと、残すコースを確認できる（#2405）", async ({
+	page,
+}, info) => {
+	const both = duplicateCase("季節のおまかせコース", "記念日のコース（乾杯のお飲み物・デザートのプレート付き）");
+	const { sent } = await openGuests(page, { kind: "many", ...both });
+	await page.goto(`${root}/inbox`);
+	await press(page, "1件に統合する");
+	const dialog = page.getByRole("dialog");
+	const web = dialog.getByRole("radio", { name: /WEB01/ });
+	const phone = dialog.getByRole("radio", { name: /PHN01/ });
+	await expect(web).toBeChecked();
+	await expect(dialog).toContainText("コース: 季節のおまかせコース");
+	await expect(dialog).toContainText("コース: 記念日のコース（乾杯のお飲み物・デザートのプレート付き）");
+	await expect(dialog).toContainText(
+		"コースは、残す予約の「記念日のコース（乾杯のお飲み物・デザートのプレート付き）」を使用します。もう一方の予約の「季節のおまかせコース」は引き継ぎません。",
+	);
+	await inspect(page, info.project.name, "inbox-merge-courses");
+	await phone.click();
+	await expect(dialog).toContainText("コースは、残す予約の「季節のおまかせコース」を使用します。");
+	await dialog.getByRole("button", { name: "統合する" }).click();
+	await expect(dialog).toHaveCount(0);
+	// 画面に表示していた版を一緒に送る
+	expect(sent.find(({ path }) => path.endsWith("/merge"))?.body).toMatchObject({
+		keepId: both.phone.id,
+		keepLockNo: both.phone.lockNo,
+		dropId: both.web.id,
+		dropLockNo: both.web.lockNo,
+	});
+});
+
+test("受付管理: 残す予約にコースが無ければ、もう一方のコースを引き継ぐと伝える（#2405）", async ({ page }, info) => {
+	await openGuests(page, { kind: "many", ...duplicateCase("季節のおまかせコース", null) });
+	await page.goto(`${root}/inbox`);
+	await press(page, "1件に統合する");
+	const dialog = page.getByRole("dialog");
+	const moved = "残す予約にコースの登録がないため、もう一方の予約の「季節のおまかせコース」を引き継ぎます。";
+	await expect(dialog).toContainText(moved);
+	await inspect(page, info.project.name, "inbox-merge-course-moved");
+	// コースのある予約を残すときは、引き継ぐものが無い
+	await dialog.getByRole("radio", { name: /PHN01/ }).click();
+	await expect(dialog).not.toContainText(moved);
+});
+
 test("受付管理: 店舗の都合でキャンセルになった予約の、キャンセル料の返金の要否を案内し、予約の返金を開ける（#2393）", async ({
 	page,
 }, info) => {
@@ -353,9 +396,10 @@ test("受付管理: 店舗の都合でキャンセルになった予約の、キ
 	await page.goto(`${root}/inbox`);
 	const row = page.getByRole("listitem").filter({ hasText: "キャンセル料を受け取った予約" });
 	await expect(row).toContainText(
-		"キャンセル料を受け取った予約が、店舗の都合でキャンセルになっています。予約の詳細で、返金の要否を判断してください。",
+		"キャンセル料を受け取った予約が、店舗の都合のキャンセル、または確定に変更されています。予約の詳細で、返金の要否を判断してください。",
 	);
-	await row.getByRole("button", { name: "確認済みにする" }).scrollIntoViewIfNeeded();
+	// 一覧の読み直しと重なると、移動する先の行が作り直される
+	await expect(() => row.getByRole("button", { name: "確認済みにする" }).scrollIntoViewIfNeeded()).toPass();
 	await inspect(page, info.project.name, "inbox-refund");
 	await row.getByRole("link", { name: "予約を開く" }).click();
 	const refund = page.getByRole("button", { name: "返金する" });

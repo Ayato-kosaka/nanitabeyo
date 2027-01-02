@@ -39,6 +39,8 @@ export type LedgerReasonDetails = Record<RejectReason, AvailabilityDetails> & {
 	/** 提携サイトが原本の予約 */
 	media_owned: Record<string, never>;
 	not_editable: { status: ReservationStatus; field: string | null };
+	/** 重複した予約の統合でキャンセルした予約。reservationIds は残した予約（分からなければ空）、code はその予約番号（#2405） */
+	merged_away: { reservationIds: readonly string[]; code: string | null };
 	change_deadline_passed: { deadlineMs: number };
 	/** お金が動いている予約は消せない */
 	payment_open: { paymentStatus: ReservationPaymentStatus };
@@ -113,6 +115,7 @@ export const LEDGER_REASON_CODES = [
 	"before_start",
 	"media_owned",
 	"not_editable",
+	"merged_away",
 	"change_deadline_passed",
 	"payment_open",
 	"payment_settled",

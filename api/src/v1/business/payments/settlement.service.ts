@@ -41,6 +41,7 @@ import {
 } from './payments.store';
 import {
   dueFee,
+  LIVE,
   FEE_CLAIM_MS,
   OPEN_STATUSES,
   planSettlement,
@@ -116,13 +117,20 @@ export class Settlement {
     return this.store.load(reservationId);
   }
 
-  /** #2393 キャンセル料を受け取った後に店舗都合のキャンセルになった。返金するかは店の人が決める */
+  /** #2393 キャンセル料を受け取った後に、対象の予約ではなくなった。返金するかは店の人が決める */
   private async askRefund(tx: Tx, id: string): Promise<Announce[]> {
     const money = await this.store.load(id, tx);
     if (!money?.fee || !isRefundUndecided(money)) return [];
+    // 来店を登録したときの案内が、同じ返金の要否を尋ねている。その後に店舗都合でキャンセルしたら、答えが変わるので、もう一度尋ねる
+    const { status, cancelledMs } = money.reservation;
+    const sinceMs = status === 'cancelled' ? cancelledMs : null;
+    if (await this.notices.hasAsked(tx, money, 'fee_after_arrival', sinceMs))
+      return [];
     return [
+      // 確定のまま «返金しない» と決めた後に店舗都合でキャンセルしたら、もう一度尋ねる
       await this.notices.askStoreOnce(tx, money, 'refund_decision', {
         paymentId: money.fee.id,
+        isCancelled: money.reservation.status === 'cancelled',
       }),
     ];
   }
@@ -1181,12 +1189,16 @@ const planOf = (money: ReservationMoney) =>
 /** いまの予約の姿で、請求できるキャンセル料があるか */
 const isOwed = (money: ReservationMoney) =>
   (dueFee(toFacts(money, Date.now()))?.feeMinor ?? 0) > 0;
-/** 受け取ったキャンセル料があるのに、いまは店舗都合のキャンセルで、店がまだ 1 円も返していない */
+/**
+ * 受け取ったキャンセル料があるのに、いまの予約はキャンセル料の対象ではなく、店がまだ 1 円も返していない。
+ * 店舗都合のキャンセルのほかに、#2405 請求の途中で無断キャンセルを取り消した予約も当たる
+ */
 const isRefundUndecided = ({ reservation, fee }: ReservationMoney) =>
   fee?.status === 'succeeded' &&
   fee.refundedMinor === 0 &&
-  reservation.status === 'cancelled' &&
-  (reservation.cancelledBy ?? 'store') === 'store';
+  (reservation.status === 'cancelled'
+    ? (reservation.cancelledBy ?? 'store') === 'store'
+    : LIVE.has(reservation.status));
 /** いまの頼みを初めに送った時刻。キャンセル料は、初めの請求から決まった日数をあけて、同じ控えで試し直す */
 const sentSinceMs = (row: { createdMs: number; attempts: number | null }) =>
   row.createdMs + (RETRY_DAYS[(row.attempts ?? 1) - 2] ?? 0) * DAY;

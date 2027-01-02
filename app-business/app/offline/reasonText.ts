@@ -42,6 +42,8 @@ export const reasonMessages = defineMessages<
 		before_start: "{time} 以降に操作できます",
 		media_owned: "グルメサイトの予約内容には反映されません",
 		not_editable: "終了した予約は変更できません",
+		merged_away:
+			"重複した予約の統合でキャンセルした予約のため、変更を保存していません。統合で残した{others}を開いて変更してください",
 		change_deadline_passed: "変更の締切を過ぎています",
 		payment_open: "お支払いの処理が完了していないため、削除できません",
 		payment_settled: "キャンセル料を受領済みです。先に返金してください",
@@ -91,10 +93,17 @@ const guestWords = defineMessages(
 		unnamed: "{time} の予約",
 		and: "と",
 		noteOf: "（{note}）",
+		coded: "予約（予約番号 {code}）",
 		mediaRefused:
 			"グルメサイトから登録された予約のため、この操作はできません。キャンセルする場合は「予約をキャンセルする」を選択してください",
 	},
-	{ guest: "{name} ({time})", unnamed: "the {time} booking", and: " and ", noteOf: " ({note})" },
+	{
+		guest: "{name} ({time})",
+		unnamed: "the {time} booking",
+		and: " and ",
+		noteOf: " ({note})",
+		coded: "booking {code}",
+	},
 );
 
 type AnyReason = LedgerReason | LedgerWarning | { code: string; details?: object };
@@ -146,7 +155,8 @@ export function useReasonText(): (reason: AnyReason, state: LedgerState | null, 
 				count: others.length,
 				time: time(details.startMs),
 				tables: omitsTables ? "" : tables,
-				others: named || t("not_found"),
+				// 統合で残した予約は、別の日の予約のことがある。台帳に無くても、予約番号で探せるようにする
+				others: named || (details.code ? words("coded", { code: String(details.code) }) : t("not_found")),
 				note: note ? words("noteOf", { note }) : "",
 			});
 			return omitsTables ? text.replace(/^\s*(は\s*)?/, "") : text;

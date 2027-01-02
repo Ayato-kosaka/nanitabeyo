@@ -5,7 +5,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { IMPORT_TARGETS, type ImportTarget } from '@shared/contracts/imports';
-import { IMPORT_REVERT_DAYS, planRevert } from '@shared/domain/import';
+import { type AppliedRow, IMPORT_REVERT_DAYS } from '@shared/domain/import';
 import { Prisma } from '../../../../../../shared/prisma/client';
 import {
   AuditService,
@@ -24,16 +24,21 @@ import { ImportFiles } from './import-files';
 import {
   isWrite,
   type JobSummary,
-  KEPT_ROW,
   newGuestIdOf,
   readApplied,
+  REVERT_KEPT_ROW,
   type RunningJob,
   type StoredPlan,
   toFailedRow,
   toSettledRow,
   type WriteAction,
 } from './import-rows';
-import type { ImportWriter, RevertingJob } from './import-target';
+import {
+  type ImportWriter,
+  planRevertOf,
+  type RevertingJob,
+  type RevertKept,
+} from './import-target';
 import { MenuImport } from './menu-import';
 import { PastImport } from './past-import';
 
@@ -184,7 +189,8 @@ export class ImportRunner implements OnModuleInit {
       at += chunk.length;
     }
     if (at < left.length) return false;
-    await this.removeUnlinkedGuests(job);
+    // #2393・#2405 予約に結び付けなかった新しい顧客を、予約の無いまま一覧に残さない
+    await this.removeNewGuests(job, job.plan.newGuests.length);
     await writer.finish?.(job);
     await this.transaction.run(async (tx) => {
       const failed = await tx.import_rows.count({
@@ -205,21 +211,6 @@ export class ImportRunner implements OnModuleInit {
     this.cached = null;
     await this.files.remove(planPath(found.filePath));
     return true;
-  }
-
-  /** #2393 店舗の変更を残して結び付けなかった顧客を、予約の無いまま一覧に残さない */
-  private async removeUnlinkedGuests(job: RunningJob): Promise<void> {
-    const kept = await this.transaction.db.import_rows.findMany({
-      where: { job_id: job.id, issues: { array_contains: KEPT_ROW } },
-      select: { row_no: true },
-    });
-    const ids = kept.flatMap(({ row_no: rowNo }) => {
-      const link = job.plan.guestLinks[rowNo];
-      return link && 'newGuest' in link
-        ? [newGuestIdOf(job.id, link.newGuest)]
-        : [];
-    });
-    if (ids.length > 0) await this.guests.remove(job, ids);
   }
 
   /** 予約と一緒に登録する顧客と、登録しない行の結果。すでに結果のある行番号を返す */
@@ -306,60 +297,63 @@ export class ImportRunner implements OnModuleInit {
   async planRevert(job: RevertingJob) {
     const { db } = this.transaction;
     const applied = await readApplied<object>(db, job.id);
-    const idsOf = (type: 'created' | 'updated') =>
-      applied.filter((row) => row.type === type).map((row) => row.targetId);
-    const writer = this.writers[job.kind];
-    const current = await writer.readCurrent(
-      db,
-      job.store,
-      idsOf('created'),
-      idsOf('updated'),
-    );
-    return { applied, ...planRevert(applied, current, writer.revertTogether) };
+    const plan = await planRevertOf(db, this.writers[job.kind], job, applied);
+    return { applied, ...plan };
   }
 
   private async revertSome(job: Job): Promise<boolean> {
     const writer = this.writers[job.kind];
     const plan = await this.planRevert(job);
     const until = Date.now() + SLICE_MS;
-    const rowNosOf = new Map<string, number[]>();
+    const rowsOf = new Map<string, AppliedRow<object>[]>();
     for (const row of plan.applied)
-      rowNosOf.set(row.targetId, [
-        ...(rowNosOf.get(row.targetId) ?? []),
-        row.rowNo,
-      ]);
-    // 戻した行には取り消し済みの記録を付け、次の回の計画に入れない。1 つの相手に 2 行ぶんの変更があれば一緒に戻す
-    const settle = (ids: readonly string[]) =>
-      this.transaction.db.import_rows.updateMany({
+      rowsOf.set(row.targetId, [...(rowsOf.get(row.targetId) ?? []), row]);
+    // 終えた行には取り消し済みの記録を付け、次の回の計画に入れない。1 つの相手に 2 行ぶんの変更があれば一緒に戻す
+    const settle = async (
+      tx: Tx,
+      ids: readonly string[],
+      kept: readonly RevertKept[],
+    ) => {
+      await tx.import_rows.updateMany({
         where: {
           job_id: job.id,
-          row_no: { in: ids.flatMap((id) => rowNosOf.get(id) ?? []) },
+          row_no: {
+            in: ids.flatMap((id) => rowsOf.get(id)!.map((row) => row.rowNo)),
+          },
         },
         data: { reverted_at: new Date() },
       });
-    const restoreIds = new Set(plan.restore.map((item) => item.id));
-    const kept = plan.keep
-      .map((item) => item.id)
-      .filter((id) => !restoreIds.has(id));
-    for (let at = 0; at < plan.removeIds.length; at += REVERT_CHUNK) {
-      if (Date.now() > until) return false;
-      const ids = plan.removeIds.slice(at, at + REVERT_CHUNK);
-      await writer.remove(job, ids);
-      await settle(ids);
-    }
-    const targets = [...restoreIds];
+      for (const { id, fields } of kept) {
+        const issue = [{ ...REVERT_KEPT_ROW[0], fields }];
+        await tx.$executeRaw`
+          UPDATE booking.import_rows SET issues = issues || ${JSON.stringify(issue)}::jsonb
+          WHERE job_id = ${job.id}::uuid AND row_no = ${rowsOf.get(id)![0].rowNo}`;
+      }
+    };
+    const targets = [
+      ...new Set([...plan.removeIds, ...plan.restore.map(({ id }) => id)]),
+    ];
     for (let at = 0; at < targets.length; at += REVERT_CHUNK) {
       if (Date.now() > until) return false;
-      const ids = new Set(targets.slice(at, at + REVERT_CHUNK));
-      await writer.restore(
+      const ids = targets.slice(at, at + REVERT_CHUNK);
+      await writer.revert(
         job,
-        plan.restore.filter((item) => ids.has(item.id)),
+        ids.flatMap((id) => rowsOf.get(id)!),
+        settle,
       );
-      await settle([...ids]);
     }
     await writer.finishRevert?.(job);
-    await this.removeNewGuests(job);
+    await this.removeNewGuests(job, job.summary.newGuests ?? 0);
+    const reverting = new Set(targets);
     await this.transaction.run(async (tx) => {
+      await settle(
+        tx,
+        [],
+        plan.keep.filter(({ id }) => !reverting.has(id)),
+      );
+      const keep = await tx.import_rows.count({
+        where: { job_id: job.id, issues: { array_contains: REVERT_KEPT_ROW } },
+      });
       await tx.import_jobs.update({
         where: { id: job.id },
         data: {
@@ -370,7 +364,7 @@ export class ImportRunner implements OnModuleInit {
             ...job.summary,
             revert: {
               total: job.summary.revert?.total ?? 0,
-              keep: kept.length,
+              keep,
             },
           },
         },
@@ -384,12 +378,14 @@ export class ImportRunner implements OnModuleInit {
     return true;
   }
 
-  /** 予約と一緒に登録した顧客。ほかの予約がある顧客は残す */
-  private async removeNewGuests(job: Job): Promise<void> {
-    const count = job.summary.newGuests ?? 0;
+  /** 予約と一緒に登録した顧客のうち、予約の無いもの。店舗が編集した顧客は残す */
+  private async removeNewGuests(
+    job: RevertingJob,
+    count: number,
+  ): Promise<void> {
     for (let at = 0; at < count; at += REVERT_CHUNK)
-      await this.guests.remove(
-        job,
+      await this.guests.removeUnused(
+        job.store.organizationId,
         Array.from({ length: Math.min(REVERT_CHUNK, count - at) }, (_, index) =>
           newGuestIdOf(job.id, at + index),
         ),

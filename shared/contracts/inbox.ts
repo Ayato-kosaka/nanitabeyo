@@ -67,6 +67,15 @@ export type InboxList = Page<InboxEntry> & {
 /** `PUT .../inbox/:id/assignee` */
 export const assignInboxInput = z.object({ staffId: idSchema.nullable() });
 
-/** `POST .../inbox/:id/merge`。二重に入った予約を 1 件にする。残すほうに要望・アレルギー・連絡先を足す */
-export const mergeReservationsInput = z.object({ keepId: idSchema, dropId: idSchema, requestId: idSchema });
+/**
+ * `POST .../inbox/:id/merge`。二重に入った予約を 1 件にする。残すほうに要望・アレルギー・連絡先を足し、コースが無ければ
+ * もう一方のコースを引き継ぐ。画面に表示した版（lockNo）の後に店舗が変更していたら、`EDITED_BY_OTHERS`（#2405）
+ */
+export const mergeReservationsInput = z.object({
+	keepId: idSchema,
+	keepLockNo: z.number().int().min(0),
+	dropId: idSchema,
+	dropLockNo: z.number().int().min(0),
+	requestId: idSchema,
+});
 export type MergeReservationsInput = z.output<typeof mergeReservationsInput>;

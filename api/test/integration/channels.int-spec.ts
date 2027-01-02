@@ -258,10 +258,9 @@ describe('サイトから届いた予約', () => {
     for (let i = 0; i < 2; i++) await book({ partySize: 4 });
     const startMs = store.at(18, 0, nextDay(DATE));
     for (let i = 0; i < 2; i++)
-      await submit(
-        store.newReservation({ startMs, partySize: 4 }),
-        { serviceDate: nextDay(DATE) },
-      );
+      await submit(store.newReservation({ startMs, partySize: 4 }), {
+        serviceDate: nextDay(DATE),
+      });
     const visit_at = new Date(startMs).toISOString();
     await inbound.receive(id, wire({ version: 3, adults: 4, visit_at }));
     const moved = (await reservations(nextDay(DATE))).find(
@@ -792,6 +791,32 @@ describe('店の修正とサイトの変更が重なる', () => {
         select: { status: true },
       }),
     ).toEqual([{ status: 'ignored' }]);
+    await settle();
+    expect(await find()).toMatchObject({ status: 'confirmed', party_size: 3 });
+  });
+
+  it('別のサイトに切り替えた後でも、取り消しを戻すと、前のサイトから取り消しの間に届いた人数が入る (#2405)', async () => {
+    await receive({ version: 1, adults: 2 });
+    await press('cancel');
+    await receive({ version: 2, adults: 3 });
+    await api.db.channel_connections.update({
+      where: { id },
+      data: { adapter: 'other', status: 'disconnected' },
+    });
+    await api.db.channel_connections.create({
+      data: {
+        store_id: store.storeId,
+        kind: 'site_controller',
+        adapter: 'practice',
+        mode: 'mock',
+        status: 'active',
+        created_at: new Date(Date.now() + 60_000),
+      },
+    });
+    jest
+      .spyOn(api.get(ChannelLinks), 'adapterOf')
+      .mockReturnValue(api.get(PracticeSiteAdapter));
+    await press('restore');
     await settle();
     expect(await find()).toMatchObject({ status: 'confirmed', party_size: 3 });
   });

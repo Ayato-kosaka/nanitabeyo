@@ -1,4 +1,5 @@
 import type { ReservationHistoryItem } from "@shared/contracts/booking";
+import { readMerged } from "@shared/domain/ledger/merged";
 import type { CourseLine, FieldChange, LedgerEvent, LedgerState, SeatAssignment } from "@shared/domain/ledger/types";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import { formatPhone } from "../../../lib/phone";
@@ -92,7 +93,8 @@ export function linesOf(
 		seatTypeId: ["fieldSeatType", (value) => state.seatTypes.find((type) => type.id === value)?.name ?? ""],
 		lateMinutes: ["fieldLate", (value) => (value ? `${text(value)}${locale === "en" ? " min" : "分"}` : "")],
 		billAmount: ["fieldBill", text],
-		cancelReason: ["fieldReason", text],
+		// 統合の記録（残した予約の ID と番号）は、予約の詳細の上部に文で表示している
+		cancelReason: ["fieldReason", (value) => (readMerged(text(value)) ? "" : text(value))],
 		overrideReason: ["fieldReason", text],
 	};
 	const start = changes.startMs;

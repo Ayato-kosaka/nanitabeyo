@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AppliedRow,
   CurrentTarget,
   ExistingMenuItem,
   ImportedMenuItem,
-  RevertPlan,
 } from '@shared/domain/import';
 import { isSameValue } from '@shared/domain/import/merge';
 import { inheritSizeSlots } from '@shared/domain/import/sizes';
@@ -27,7 +27,12 @@ import {
   uuids,
   type WriteAction,
 } from './import-rows';
-import type { ImportWriter, RevertingJob } from './import-target';
+import {
+  type ImportWriter,
+  planRevertOf,
+  type RevertingJob,
+  type SettleReverted,
+} from './import-target';
 
 type Action = WriteAction<ImportedMenuItem>;
 type ItemColumns = Prisma.restaurant_menu_itemsUncheckedUpdateInput;
@@ -228,6 +233,7 @@ export class MenuImport implements ImportWriter {
         now?.isPublished === false && uncategorized.has(action.targetId);
       const patch: Partial<Record<string, unknown>> = {};
       const before: Partial<Record<string, unknown>> = {};
+      const kept: string[] = [];
       const isEdited = (key: string) =>
         !now ||
         (key in action.patch &&
@@ -239,8 +245,10 @@ export class MenuImport implements ImportWriter {
       for (const [field, value] of Object.entries(action.patch)) {
         const key = field as keyof ImportedMenuItem;
         if (key === 'isPublished' && isKeptUnpublished) continue;
-        if (!now || isEdited(key)) continue;
-        if (isPriceEdited && isPriceField(key)) continue;
+        if (isEdited(key) || (isPriceEdited && isPriceField(key))) {
+          kept.push(field);
+          continue;
+        }
         patch[field] = value;
         before[field] = action.before[key];
       }
@@ -249,7 +257,7 @@ export class MenuImport implements ImportWriter {
           patch[key] ??= key in patch ? null : now[key];
           before[key] = now[key];
         }
-      applied.set(action.rowNo, { patch, before, isKeptUnpublished });
+      applied.set(action.rowNo, { patch, before, isKeptUnpublished, kept });
       if (now) await this.write(tx, action.targetId, patch, sectionOf);
     }
     return applied;
@@ -354,50 +362,71 @@ export class MenuImport implements ImportWriter {
     );
   }
 
-  /** 削除した料理は必ず非公開にする（表の CHECK 制約）。画面からの削除と同じ順に鍵を取り、付いている投稿を外す */
-  async remove(job: RevertingJob, ids: readonly string[]): Promise<void> {
-    const { storeId } = job.store;
-    await this.transaction.run(async (tx) => {
-      const store = await lockActiveStore(tx, storeId);
-      await lockMenu(tx, storeId);
-      await lockPostsOfItems(tx, store, ids);
-      await tx.restaurant_menu_items.updateMany({
-        where: { id: { in: [...ids] }, deleted_at: null },
-        data: {
-          deleted_at: new Date(),
-          is_published: false,
-          lock_no: { increment: 1 },
-        },
-      });
-      await hidePostsOfDeletedItems(tx, storeId, ids);
-    });
-  }
-
-  async restore(
+  async revert(
     job: RevertingJob,
-    items: RevertPlan<ImportedMenuItem>['restore'],
+    rows: readonly AppliedRow<object>[],
+    settle: SettleReverted,
   ): Promise<void> {
+    const { storeId } = job.store;
+    const ids = [...new Set(rows.map((row) => row.targetId))];
+    const created = rows.flatMap((row) =>
+      row.type === 'created' ? row.targetId : [],
+    );
     await this.transaction.run(
       async (tx) => {
-        await lockMenu(tx, job.store.storeId);
-        const uncategorized = await this.findUncategorized(tx, items);
-        const sectionOf = await this.ensureSections(
-          tx,
-          job,
-          items.map(({ patch }) => patch.sectionName),
-        );
-        for (const { id, patch } of items)
-          await this.write(
-            tx,
-            id,
-            uncategorized.has(id)
-              ? { ...patch, isPublished: undefined }
-              : patch,
-            sectionOf,
-          );
+        // 画面からの削除と同じ順に鍵を取る。店舗の編集は、この鍵を待つ
+        const store =
+          created.length > 0 ? await lockActiveStore(tx, storeId) : null;
+        await lockMenu(tx, storeId);
+        if (store) await lockPostsOfItems(tx, store, created);
+        await tx.$queryRaw`
+          SELECT id FROM restaurant_menu_items WHERE id = ANY(${uuids(ids)}) ORDER BY id FOR UPDATE`;
+        const plan = await planRevertOf(tx, this, job, rows);
+        await this.remove(tx, storeId, plan.removeIds);
+        await this.restore(tx, job, plan.restore);
+        await settle(tx, ids, plan.keep);
       },
       { timeoutMs: 30_000 },
     );
+  }
+
+  /** 削除した料理は必ず非公開にする（表の CHECK 制約）。付いている投稿も外す */
+  private async remove(
+    tx: Tx,
+    storeId: string,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    await tx.restaurant_menu_items.updateMany({
+      where: { id: { in: [...ids] }, deleted_at: null },
+      data: {
+        deleted_at: new Date(),
+        is_published: false,
+        lock_no: { increment: 1 },
+      },
+    });
+    await hidePostsOfDeletedItems(tx, storeId, ids);
+  }
+
+  private async restore(
+    tx: Tx,
+    job: RevertingJob,
+    items: readonly { id: string; patch: Partial<ImportedMenuItem> }[],
+  ): Promise<void> {
+    if (items.length === 0) return;
+    const uncategorized = await this.findUncategorized(tx, items);
+    const sectionOf = await this.ensureSections(
+      tx,
+      job,
+      items.map(({ patch }) => patch.sectionName),
+    );
+    for (const { id, patch } of items)
+      await this.write(
+        tx,
+        id,
+        uncategorized.has(id) ? { ...patch, isPublished: undefined } : patch,
+        sectionOf,
+      );
   }
 
   /** この取り込みで作成し、料理が無くなった見出しを削除する */

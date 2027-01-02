@@ -1,3 +1,4 @@
+import { readMerged } from '@shared/domain/ledger/merged';
 import type { MessageKind } from '@shared/domain/messaging';
 import { contentHash } from '../../../core/business/content-hash';
 import type { Contents } from './message-composer';
@@ -20,8 +21,6 @@ export const STATE_KINDS = [
 ] as const satisfies readonly MessageKind[];
 export type StateKind = (typeof STATE_KINDS)[number];
 
-/** 二重の予約を 1 件にまとめて片付けたことを表す値。客には «残したほう» だけが見えればよい */
-export const MERGED_REASON = 'merged_duplicate';
 /** 作ってすぐの取り消しは、店の押し間違い */
 const MISTAKE_MS = 10 * 60_000;
 
@@ -35,11 +34,12 @@ export const digestOf = (row: Contents) =>
 
 /**
  * サイトから来た予約の連絡はサイトがする。店に直接来た客には送るものが無い。
+ * 二重の予約を 1 件にまとめて片付けた予約も送らない（客には «残したほう» だけが見えればよい）。
  * ほかの予約台帳から取り込んだ予約は、確定の連絡が済んでいるため送らない（同じ内容が 2 回届く）
  */
 export const isOurGuest = (row: Pick<Contents, 'source' | 'cancel_reason'>) =>
   !['site_controller', 'walk_in', 'import'].includes(row.source) &&
-  row.cancel_reason !== MERGED_REASON;
+  readMerged(row.cancel_reason) === null;
 
 /** お客様が店舗ページ・アプリ・AI サービスから、自分で入れた予約。電話と店頭で受けた予約は含まない */
 export const isBookedOnline = ({ source }: Pick<Contents, 'source'>) =>

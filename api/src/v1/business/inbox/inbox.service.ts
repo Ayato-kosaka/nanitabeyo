@@ -11,8 +11,9 @@ import type {
   LedgerCommand,
   ReservationChanges,
 } from '@shared/domain/ledger/commands';
-import { isSame } from '@shared/domain/ledger/draft';
+import { type Draft, isSame } from '@shared/domain/ledger/draft';
 import { reconcileAll } from '@shared/domain/ledger/merge';
+import { mergedReason, readMerged } from '@shared/domain/ledger/merged';
 import type {
   CourseLine,
   InboxItem,
@@ -34,7 +35,6 @@ import {
   LedgerWriter,
   type LedgerWriteInput,
 } from '../../../core/ledger';
-import { MERGED_REASON } from '../messaging/message-choice';
 
 const RESERVATION = {
   id: true,
@@ -208,13 +208,15 @@ export class InboxService {
    *
    * #2393 読んだ後に店舗が変更した予約には書かず、`EDITED_BY_OTHERS` で再確認を求める。確かめるのは、店の行のロックの
    * 中とする。書き込みの鍵には読んだ版を入れる（確認した後の送り直しが、前の内容と食い違わないように）。
+   * #2405 画面に表示してから «統合する» を押すまでの間の変更も同じ。表示した版を受け取り、その後の履歴から確かめる。
    */
   async merge(
     { storeId }: StoreContext,
     itemId: string,
-    { keepId, dropId, requestId }: MergeReservationsInput,
+    input: MergeReservationsInput,
   ): Promise<void> {
     const { db } = this.transaction;
+    const { keepId, dropId, requestId } = input;
     const [item, rows] = await Promise.all([
       db.inbox_items.findFirst({ where: { id: itemId, store_id: storeId } }),
       this.readBookings(storeId, [keepId, dropId]),
@@ -226,7 +228,7 @@ export class InboxService {
     }
     const isActive = ({ status }: typeof keep) =>
       ['requested', 'confirmed'].includes(status);
-    const isDone = drop.cancelReason === MERGED_REASON;
+    const isDone = readMerged(drop.cancelReason) !== null;
     if (!isActive(keep) || (!isActive(drop) && !isDone)) {
       throw conflict('RESERVATION_NOT_MERGEABLE');
     }
@@ -254,13 +256,22 @@ export class InboxService {
       }
     };
     if (!isDone) {
+      const isStale =
+        (await this.isEditedSince(keep, input.keepLockNo)) ||
+        (await this.isEditedSince(drop, input.dropLockNo));
+      if (isStale) throw conflict('EDITED_BY_OTHERS');
       const changes = joined(keep, drop);
+      // コースの名前と料金は、予約を受けたときのまま引き継ぐ。コースから組み立て直すと、受付の締切などで断られる
+      const inherit =
+        keep.courseLines.length === 0 && drop.courseLines.length > 0
+          ? [(draft: Draft) => draft.setCourseLines(keepId, drop.courseLines)]
+          : [];
       const cancel: LedgerCommand = {
         type: 'reservation.action',
         id: dropId,
         action: 'cancel',
         cancelledBy: 'system',
-        cancelReason: MERGED_REASON,
+        cancelReason: mergedReason(keep),
       };
       // 空いた席を «空きを待つ客» に案内するので、取り消すほうの日の台帳で行う
       await write(drop.serviceDate, cancel, {
@@ -273,9 +284,13 @@ export class InboxService {
           }
           const done = reconcileAll(
             state,
-            Object.keys(changes).length > 0
-              ? [{ type: 'reservation.update', id: keepId, changes }, cancel]
-              : [cancel],
+            [
+              ...inherit,
+              ...(Object.keys(changes).length > 0
+                ? [{ type: 'reservation.update', id: keepId, changes } as const]
+                : []),
+              cancel,
+            ],
             ctx,
           );
           if (!done.decision.ok) return done;
@@ -311,6 +326,29 @@ export class InboxService {
       op.table === 'reservations' && op.op === 'insert'
         ? [{ ...op.row, courseLines: courses.get(op.row.id) ?? [] }]
         : [],
+    );
+  }
+
+  /** 画面に表示した版の後に、店舗が内容を変えたか。版が 1 つ進むたびに、履歴が 1 件増える */
+  private async isEditedSince(
+    { id, lockNo }: Booking,
+    shownLockNo: number,
+  ): Promise<boolean> {
+    if (lockNo === shownLockNo) return false;
+    const changes = Math.max(0, lockNo - shownLockNo);
+    const events = await this.ledger.readHistory(this.transaction.db, id, {
+      changes,
+    });
+    return (
+      events.length !== changes ||
+      events.some(({ actor, changes: fields }) =>
+        Object.keys(fields).some((field) =>
+          // 顧客の自動の結び付けは、店舗の変更に数えない
+          field === 'guestId'
+            ? actor.kind !== 'system'
+            : field !== 'seats' && !NOT_CONTENT.has(field),
+        ),
+      )
     );
   }
 

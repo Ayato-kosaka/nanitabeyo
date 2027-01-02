@@ -69,10 +69,25 @@ const json = (value: object) => value as Prisma.InputJsonObject;
 export const UNPUBLISHED_ROW = [{ code: 'UNPUBLISHED' }];
 /** #2393 確認の画面を開いた後に店舗が変更したため、更新しなかった項目がある行。項目の名前は `fields` に残す */
 export const KEPT_ROW = [{ code: 'STORE_EDITED' }];
+/** #2405 登録できなかった行のうち、一部の項目は更新した行。取り消しで元に戻す */
+const PARTLY_ROW = [{ code: 'PARTLY_UPDATED' }];
+/** #2405 取り込みの後に店舗が変更した・使用しているため、取り消しで元に戻さなかった行 */
+export const REVERT_KEPT_ROW = [{ code: 'REVERT_KEPT' }];
 /** `targetId` は、失敗した行だけに残す（失敗した行の `target_id` は、表の制約で空にする） */
-type KeptIssue = { code: string; fields?: string[]; targetId?: string };
-export const keptIssueOf = (issues: Prisma.JsonValue): KeptIssue | undefined =>
-  (issues as KeptIssue[]).find(({ code }) => code === KEPT_ROW[0].code);
+type RowIssue = { code: string; fields?: string[]; targetId?: string };
+export const issueOf = (
+  issues: Prisma.JsonValue,
+  [{ code }]: readonly { code: string }[],
+): RowIssue | undefined =>
+  (issues as RowIssue[]).find((issue) => issue.code === code);
+/** 行が指す相手。失敗した行は、控えに残した番号を使う */
+export const targetIdOf = (row: {
+  target_id: string | null;
+  issues: Prisma.JsonValue;
+}): string | null =>
+  row.target_id ??
+  (row.issues as RowIssue[]).find(({ targetId }) => targetId)?.targetId ??
+  null;
 /** 実際に書いた内容。`record` はファイルの内容のまま残し、次に取り込むときの比較に使う */
 export type Applied = {
   patch: object;
@@ -112,31 +127,39 @@ export function toRowData(
     ...(action.type === 'update'
       ? { applied: json(written.patch), previous: json(written.before) }
       : {}),
-    ...(applied?.isKeptUnpublished ? { issues: UNPUBLISHED_ROW } : {}),
-    ...(applied?.kept?.length
-      ? { issues: [{ ...KEPT_ROW[0], fields: [...applied.kept] }] }
-      : {}),
+    issues: [
+      ...(applied?.isKeptUnpublished ? UNPUBLISHED_ROW : []),
+      ...(applied?.kept?.length
+        ? [{ ...KEPT_ROW[0], fields: [...applied.kept] }]
+        : []),
+    ],
   };
 }
 
-/** 登録できなかった行。店舗の変更を残した項目（`kept`）は、失敗の理由と別に残す */
-export const toFailedRow = (
+/** 登録できなかった行。店舗の変更を残した項目と、更新した一部の項目は、失敗の理由と別に残す */
+export function toFailedRow(
   jobId: string,
   action: WriteAction,
   code: string,
-  kept: readonly string[] = [],
-): Prisma.import_rowsCreateManyInput => ({
-  job_id: jobId,
-  row_no: action.rowNo,
-  row_key: action.key,
-  outcome: 'error',
-  issues: [
-    { code },
-    ...(action.type === 'update' && kept.length > 0
-      ? [{ ...KEPT_ROW[0], fields: [...kept], targetId: action.targetId }]
-      : []),
-  ],
-});
+  { patch, before, kept = [] }: Applied = { patch: {}, before: {} },
+): Prisma.import_rowsCreateManyInput {
+  const targetId = action.type === 'update' ? action.targetId : undefined;
+  const isPartly = targetId !== undefined && Object.keys(patch).length > 0;
+  return {
+    job_id: jobId,
+    row_no: action.rowNo,
+    row_key: action.key,
+    outcome: 'error',
+    issues: [
+      { code },
+      ...(targetId && kept.length > 0
+        ? [{ ...KEPT_ROW[0], fields: [...kept], targetId }]
+        : []),
+      ...(isPartly ? [{ ...PARTLY_ROW[0], targetId }] : []),
+    ],
+    ...(isPartly ? { applied: json(patch), previous: json(before) } : {}),
+  };
+}
 
 /** 登録しない行（前の行とまとめた・取り込まない）の結果 */
 export function toSettledRow(
@@ -196,7 +219,10 @@ export async function readApplied<R>(
     where: {
       job_id: jobId,
       reverted_at: null,
-      outcome: { in: ['created', 'updated'] },
+      OR: [
+        { outcome: { in: ['created', 'updated'] } },
+        { outcome: 'error', issues: { array_contains: PARTLY_ROW } },
+      ],
     },
     orderBy: { row_no: 'asc' },
     select: {
@@ -205,12 +231,13 @@ export async function readApplied<R>(
       outcome: true,
       applied: true,
       previous: true,
+      issues: true,
     },
   });
   return rows.map((row) => ({
     rowNo: row.row_no,
-    targetId: row.target_id!,
-    type: row.outcome as 'created' | 'updated',
+    targetId: targetIdOf(row)!,
+    type: row.outcome === 'created' ? 'created' : 'updated',
     after: (row.applied ?? {}) as Partial<R>,
     before: (row.previous ?? {}) as Partial<R>,
   }));

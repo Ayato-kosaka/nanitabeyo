@@ -2738,7 +2738,7 @@ describe('処理が重なったとき・途中で止まったとき', () => {
           await undo(id);
           held.release();
           await charging;
-          expect(await openInbox(id)).toEqual([]);
+          expect(await openInbox(id)).toEqual(['refund_decision']);
           await byStore(id);
         },
       };
@@ -2823,6 +2823,109 @@ describe('処理が重なったとき・途中で止まったとき', () => {
           payment_status: 'fee_paid',
         });
         expect(await openInbox(booking.id)).toEqual(['refund_decision']);
+      });
+
+      const reinstated = async () => {
+        const booking = await book(shop);
+        await noShow(shop, booking.id);
+        const held = holdReply('chargeSaved');
+        const charging = charge(shop, booking.id);
+        await held.reached();
+        return {
+          id: booking.id,
+          finish: async () => {
+            held.release();
+            await charging;
+            await drain();
+          },
+        };
+      };
+      const resolve = async (id: string) => {
+        const item = await api.db.inbox_items.findFirstOrThrow({
+          where: { reservation_id: id, status: 'open', kind: 'payment' },
+        });
+        const command = { type: 'inbox.resolve', id: item.id } as const;
+        const reply = await shop.manager.call(
+          'post',
+          shop.path('/mutations'),
+          shop.mutation(command),
+        );
+        expect(reply).toMatchObject({
+          data: { results: [{ outcome: 'applied' }] },
+        });
+      };
+
+      it('無断キャンセルを取り消した後に成立したら、確定のままでも 1 回だけ尋ね、返金すると閉じる (#2405)', async () => {
+        const { id, finish } = await reinstated();
+        await undo(id);
+        await finish();
+        expect(await reservation(id)).toMatchObject({
+          status: 'confirmed',
+          payment_status: 'fee_paid',
+        });
+        expect(await openInbox(id)).toEqual(['refund_decision']);
+        await settleAgain();
+        expect(await openInbox(id)).toEqual(['refund_decision']);
+        await refund(id, 2000);
+        expect(await openInbox(id)).toEqual([]);
+      });
+
+      it('確定のまま返金しないと決めた後に、店舗都合でキャンセルしたら、もう一度尋ねる (#2405)', async () => {
+        const { id, finish } = await reinstated();
+        await undo(id);
+        await finish();
+        await resolve(id);
+        expect(await openInbox(id)).toEqual([]);
+        await settleAgain();
+        expect(await openInbox(id)).toEqual([]);
+        await byStore(id);
+        expect(await openInbox(id)).toEqual(['refund_decision']);
+      });
+
+      it('もう一度無断キャンセルにしたら、案内を閉じる (#2405)', async () => {
+        const { id, finish } = await reinstated();
+        await undo(id);
+        await finish();
+        travelTo(shop.at(19));
+        await act(shop, id, 'no_show');
+        await drain();
+        expect(await openInbox(id)).toEqual([]);
+      });
+
+      it('請求の途中に来店を登録したら、来店の案内だけを表示する (#2405)', async () => {
+        const { id, finish } = await reinstated();
+        // 無断キャンセルの登録を受け取る前の端末が、来店を登録する
+        const { lockNo } = (await shop.readLedger()).reservations[id];
+        travelTo(shop.at(19));
+        const arrived = await api.get(LedgerWriter).write({
+          storeId: shop.storeId,
+          serviceDate: DATE,
+          mutationId: randomUUID(),
+          command: {
+            type: 'reservation.action',
+            id,
+            action: 'seat',
+            base: { lockNo: lockNo - 1 },
+          },
+          channel: 'staff',
+          actor: { kind: 'guest', userId: null },
+        });
+        expect(arrived.code).toBe('fee_after_arrival');
+        jest.restoreAllMocks();
+        await drain();
+        await finish();
+        await settleAgain();
+        expect(await openInbox(id)).toEqual(['fee_after_arrival']);
+        // 案内を確認済みにした後に来店を取り消し、店舗の都合でキャンセルしたら、返金の要否をもう一度尋ねる
+        await resolve(id);
+        await settleAgain();
+        expect(await openInbox(id)).toEqual([]);
+        await act(shop, id, 'undo_seat');
+        await byStore(id);
+        expect(await openInbox(id)).toEqual(['refund_decision']);
+        await resolve(id);
+        await settleAgain();
+        expect(await openInbox(id)).toEqual([]);
       });
 
       it('お客様の都合のキャンセルで受け取った場合は尋ねない', async () => {

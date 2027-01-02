@@ -27,6 +27,25 @@ const KEPT_FIELDS: Readonly<Record<string, string>> = {
 	tableIds: "table",
 	billAmount: "bill",
 	sourceMedia: "source",
+	// 顧客
+	firstVisitOn: "first_visit_on",
+	marketingOptIn: "marketing_opt_in",
+	// 料理
+	sectionName: "section",
+	nameEn: "name_en",
+	descriptionEn: "description_en",
+	priceAmount: "price",
+	lunchPriceAmount: "lunch_price",
+	takeoutPriceAmount: "takeout_price",
+	deliveryPriceAmount: "delivery_price",
+	priceIncludesTax: "tax",
+	priceNote: "price_note",
+	isAlcohol: "is_alcohol",
+	allergenStatus: "allergen_status",
+	mayContain: "may_contain",
+	isSignature: "is_signature",
+	servingSlots: "serving_slots",
+	isPublished: "is_hidden",
 };
 const find = (target: ImportTarget, id: string) =>
 	IMPORT_FIELDS[target].find((definition) => definition.id === id)?.label ?? null;

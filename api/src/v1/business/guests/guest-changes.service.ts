@@ -19,7 +19,7 @@ import {
   type StoreContext,
   type Tx,
 } from '../../../core/business';
-import { FILLED } from './guest-origin';
+import { CONTACTS, FILLED } from './guest-origin';
 import { firstOf, type GuestGroup, groupIds, groupRows } from './guest-view';
 import { GuestsRepository } from './guests.repository';
 
@@ -76,6 +76,9 @@ export class GuestChangesService {
         const filled = input.allergies.length > 0 ? ['allergies'] : [];
         return this.record(tx, store, 'guest.created', input.id, {
           [FILLED]: filled,
+          [CONTACTS]: (['phoneE164', 'email'] as const).filter(
+            (field) => input[field],
+          ),
         });
       }
       // 送り直しなら済んでいる。ほかの会社の ID を当てられても、あることは教えない

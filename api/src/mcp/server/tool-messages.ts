@@ -57,6 +57,8 @@ export const REASON_TEXT: Readonly<
   media_owned:
     'グルメサイトが管理している予約のため、この操作はできません。グルメサイト側で操作してください。',
   not_editable: '終了した予約は変更できません。',
+  merged_away:
+    '重複した予約の統合でキャンセルした予約のため、変更できません。統合で残した予約を変更してください。',
   change_deadline_passed: '変更の締切を過ぎています。店舗へ電話してください。',
   payment_open: 'お支払いの処理が完了していないため、操作できません。',
   payment_settled:

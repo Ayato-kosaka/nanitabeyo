@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AppliedRow,
   CurrentTarget,
   ExistingGuest,
   GuestRecord,
   ImportedGuest,
-  RevertPlan,
 } from '@shared/domain/import';
 import { isSameValue } from '@shared/domain/import/merge';
 import type { guests, Prisma } from '../../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../../core/business';
 import {
+  type Applied,
   createdIdOf,
   type ImportStore,
   isoDate,
@@ -19,7 +20,12 @@ import {
   uuids,
   type WriteAction,
 } from './import-rows';
-import type { ImportWriter, RevertingJob } from './import-target';
+import {
+  type ImportWriter,
+  planRevertOf,
+  type RevertingJob,
+  type SettleReverted,
+} from './import-target';
 
 type Columns = Prisma.guestsUncheckedUpdateInput;
 const date = (value: string | null | undefined) =>
@@ -159,7 +165,9 @@ export class GuestImport implements ImportWriter {
         });
         const applied = await this.update(tx, rows);
         await tx.guest_consents.createMany({
-          data: rows.flatMap((action) => toConsent(job, action)),
+          data: rows.flatMap((action) =>
+            toConsent(job, action, applied.get(action.rowNo)?.patch),
+          ),
         });
         await tx.import_rows.createMany({
           data: rows.map((action) =>
@@ -175,9 +183,9 @@ export class GuestImport implements ImportWriter {
   private async update(
     tx: Tx,
     actions: readonly WriteAction<ImportedGuest>[],
-  ): Promise<Map<number, { patch: object; before: object }>> {
+  ): Promise<Map<number, Applied>> {
     const updates = actions.filter((action) => action.type === 'update');
-    const applied = new Map<number, { patch: object; before: object }>();
+    const applied = new Map<number, Applied>();
     if (updates.length === 0) return applied;
     const ids = [...new Set(updates.map((action) => action.targetId))];
     await tx.$queryRaw`
@@ -188,14 +196,19 @@ export class GuestImport implements ImportWriter {
       const now = current.get(action.targetId);
       const patch: Record<string, unknown> = {};
       const before: Record<string, unknown> = {};
+      const kept: string[] = [];
       for (const [field, value] of Object.entries(action.patch)) {
         const key = field as keyof GuestRecord;
-        if (!now || !(key in now) || !isSameValue(now[key], action.before[key]))
+        // 顧客の列に無い項目（同意の日付など）
+        if (now && !(key in now)) continue;
+        if (!now || !isSameValue(now[key], action.before[key])) {
+          kept.push(field);
           continue;
+        }
         patch[field] = value;
         before[field] = action.before[key];
       }
-      applied.set(action.rowNo, { patch, before });
+      applied.set(action.rowNo, { patch, before, kept });
       if (!now || Object.keys(patch).length === 0) continue;
       await tx.guests.update({
         where: { id: action.targetId },
@@ -240,29 +253,63 @@ export class GuestImport implements ImportWriter {
     return new Set(rows.map((row) => row.id));
   }
 
-  async remove(_job: RevertingJob, ids: readonly string[]): Promise<void> {
-    await this.transaction.run((tx) => this.removeIn(tx, ids), {
-      timeoutMs: 30_000,
-    });
+  /** 予約と一緒に登録した顧客のうち、予約が無く、店舗が編集していないものを削除する */
+  async removeUnused(
+    organizationId: string,
+    ids: readonly string[],
+  ): Promise<void> {
+    await this.transaction.run(
+      async (tx) => {
+        const { _min: first } = await tx.guests.aggregate({
+          where: { id: { in: [...ids] } },
+          _min: { created_at: true },
+        });
+        if (!first.created_at) return;
+        const edited = await tx.audit_logs.findMany({
+          where: {
+            organization_id: organizationId,
+            created_at: { gte: first.created_at },
+            target_type: 'guest',
+            target_id: { in: [...ids] },
+            action: { notIn: ['guest.contact_viewed', 'guest.notes_viewed'] },
+          },
+          select: { target_id: true },
+        });
+        const isEdited = new Set(edited.map((row) => row.target_id));
+        await this.removeIn(
+          tx,
+          ids.filter((id) => !isEdited.has(id)),
+        );
+      },
+      { timeoutMs: 30_000 },
+    );
   }
 
   /** 計画の後に予約が入った顧客は残す */
-  async removeIn(tx: Tx, ids: readonly string[]): Promise<void> {
+  private async removeIn(tx: Tx, ids: readonly string[]): Promise<void> {
     const used = await this.findUsed(tx, ids);
     const free = ids.filter((id) => !used.has(id));
+    if (free.length === 0) return;
     // 削除した予約からの参照だけを外す（履歴の行は残す）
     await tx.$executeRaw`
       UPDATE booking.reservations SET guest_id = NULL WHERE guest_id = ANY(${uuids(free)}) AND status = 'deleted'`;
     await tx.guests.deleteMany({ where: { id: { in: free } } });
   }
 
-  async restore(
+  async revert(
     job: RevertingJob,
-    items: RevertPlan<object>['restore'],
+    rows: readonly AppliedRow<object>[],
+    settle: SettleReverted,
   ): Promise<void> {
+    const ids = [...new Set(rows.map((row) => row.targetId))];
     await this.transaction.run(
       async (tx) => {
-        for (const { id, patch } of items)
+        // 店舗の編集は、この行のロックを待つ
+        await tx.$queryRaw`
+          SELECT id FROM booking.guests WHERE id = ANY(${uuids(ids)}) ORDER BY id FOR UPDATE`;
+        const plan = await planRevertOf(tx, this, job, rows);
+        await this.removeIn(tx, plan.removeIds);
+        for (const { id, patch } of plan.restore)
           await tx.guests.updateMany({
             where: { id },
             data: {
@@ -273,10 +320,11 @@ export class GuestImport implements ImportWriter {
           });
         await tx.guest_consents.deleteMany({
           where: {
-            guest_id: { in: items.map((item) => item.id) },
+            guest_id: { in: plan.restore.map((item) => item.id) },
             version: consentVersion(job.id),
           },
         });
+        await settle(tx, ids, plan.keep);
       },
       { timeoutMs: 30_000 },
     );
@@ -289,14 +337,11 @@ const consentVersion = (jobId: string) => `import:${jobId}`;
 function toConsent(
   job: RunningJob,
   action: WriteAction<ImportedGuest>,
+  written: Partial<ImportedGuest> = {},
 ): Prisma.guest_consentsCreateManyInput[] {
   const { record } = action;
-  const patch: Partial<ImportedGuest> =
-    action.type === 'create'
-      ? record
-      : action.type === 'update'
-        ? action.patch
-        : {};
+  // 更新では、実際に書いた項目だけを見る（店舗の変更を残した項目の同意は記録しない）
+  const patch = action.type === 'create' ? record : written;
   const isGranted = patch.marketingOptIn === true && record.marketingAgreedOn;
   const isRefused = record.marketingOptOut && action.type !== 'unchanged';
   if (!isGranted && !isRefused) return [];

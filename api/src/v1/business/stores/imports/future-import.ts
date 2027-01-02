@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type AppliedRow,
   type CurrentTarget,
   type ImportedReservation,
-  type RevertPlan,
   withoutEditedReservation,
 } from '@shared/domain/import';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
-import type { LedgerContext } from '@shared/domain/ledger/decide';
+import type { Accepted, LedgerContext } from '@shared/domain/ledger/decide';
 import {
   type Reconciled,
   reconcile,
@@ -27,13 +27,19 @@ import {
   createdIdOf,
   guestIdOf,
   type ImportStore,
+  isoDate,
   type RunningJob,
   toFailedRow,
   toRowData,
   uuids,
   type WriteAction,
 } from './import-rows';
-import type { ImportWriter, RevertingJob } from './import-target';
+import {
+  type ImportWriter,
+  planRevertOf,
+  type RevertingJob,
+  type SettleReverted,
+} from './import-target';
 import {
   readReservations,
   type ReservationUpdate,
@@ -122,7 +128,7 @@ export class FutureImport implements ImportWriter {
     const read = async (db: Tx) =>
       (await readReservations(db, job.store, { ids: [id] }))[0];
     const seen = await read(this.transaction.db);
-    let kept: readonly string[] = [];
+    let refusedRow = (code: string) => toFailedRow(job.id, action, code);
     const result = await this.writer.write({
       storeId: job.store.storeId,
       mutationId: uuidFrom('import', job.id, action.rowNo, 0),
@@ -155,12 +161,13 @@ export class FutureImport implements ImportWriter {
                 before: {},
                 kept: isCancelKept ? ['status'] : Object.keys(action.patch),
               };
-        kept = applied.kept ?? [];
+        const nothing = { patch: {}, before: {}, kept: applied.kept };
+        refusedRow = (code) => toFailedRow(job.id, action, code, nothing);
         const { reconciled, failure } = reconcileBoth(state, commands, ctx);
-        const refused = reconciled.decision.ok ? failure : reconciled.code;
-        row = refused
-          ? toFailedRow(job.id, action, refused, kept)
-          : toRowData(job.id, action, applied);
+        if (!reconciled.decision.ok) row = refusedRow(reconciled.code);
+        else if (failure)
+          row = toFailedRow(job.id, action, failure, withoutSeats(applied));
+        else row = toRowData(job.id, action, applied);
         // 断られたときは alongside が呼ばれない
         if (!reconciled.decision.ok) await saveRow(tx, row);
         return reconciled;
@@ -168,7 +175,7 @@ export class FutureImport implements ImportWriter {
       alongside: (tx) => saveRow(tx, row),
     });
     return result.outcome === 'rejected'
-      ? toFailedRow(job.id, action, result.reason?.code ?? 'rejected', kept)
+      ? refusedRow(result.reason?.code ?? 'rejected')
       : row;
   }
 
@@ -204,62 +211,164 @@ export class FutureImport implements ImportWriter {
     created: readonly string[],
     updated: readonly string[],
   ): Promise<CurrentTarget<object>[]> {
-    return readCurrentReservations(db, store, created, updated);
+    const rows = await readCurrentReservations(db, store, created, updated);
+    const seats = await readManualSeats(db, updated);
+    return rows.map(({ record, ...row }) => ({
+      ...row,
+      // #2405 自動配席が動かした卓は、店舗の変更とみなさない
+      record: this.comparable(
+        seats.has(row.id) ? record : { ...record, tableIds: undefined },
+      ),
+    }));
   }
 
-  async remove(job: RevertingJob, ids: readonly string[]): Promise<void> {
-    const rows = await this.transaction.db.reservations.findMany({
-      where: { id: { in: [...ids] }, status: { not: 'deleted' } },
-      select: { id: true, service_date: true },
-    });
-    for (const row of rows)
-      await this.writer.write({
-        storeId: job.store.storeId,
-        mutationId: uuidFrom('import_revert', job.id, row.id),
-        serviceDate: row.service_date.toISOString().slice(0, 10),
-        command: { type: 'reservation.action', id: row.id, action: 'delete' },
-        channel: 'staff',
-        actor: IMPORT_ACTOR,
-      });
-    // 削除した予約に連絡先が残っていると、顧客との結び付けが、削除した顧客をもう一度登録する
-    await this.transaction.db.$executeRaw`
-      UPDATE booking.reservations SET guest_id = NULL, guest_name = NULL, guest_phone_e164 = NULL, guest_email = NULL,
-        guest_request = NULL, allergies = '{}', occasion = NULL, staff_note = NULL
-      WHERE id = ANY(${uuids(ids)}) AND store_id = ${job.store.storeId}::uuid AND status = 'deleted'`;
+  /** コースは台帳に書いた項目だけを、卓は並びの違いを除いて比べる */
+  comparable({
+    courses,
+    tableIds,
+    ...record
+  }: Partial<ImportedReservation>): object {
+    return {
+      ...record,
+      ...(courses ? { courses: ordersOf(courses) } : {}),
+      ...(tableIds ? { tableIds: [...tableIds].sort() } : {}),
+    };
   }
 
-  async restore(
+  /** 予約 1 件ずつ、台帳の書き込みの中で計画し直す。台帳が断った操作の項目は、残したものとして記録する */
+  async revert(
     job: RevertingJob,
-    items: RevertPlan<object>['restore'],
+    rows: readonly AppliedRow<object>[],
+    settle: SettleReverted,
   ): Promise<void> {
-    for (const { id, patch } of items) {
-      const row = await this.transaction.db.reservations.findUnique({
-        where: { id },
-        select: { service_date: true, status: true },
-      });
-      if (!row) continue;
-      const before = patch as Partial<ImportedReservation>;
-      const isReopened =
-        before.status === 'confirmed' && row.status === 'cancelled';
-      const commands: LedgerCommand[] = [
-        ...(isReopened
-          ? [{ type: 'reservation.action', id, action: 'restore' } as const]
-          : []),
-        ...toCommands(id, before, null),
-      ];
-      for (const [index, command] of commands.entries())
-        await this.writer.write({
-          storeId: job.store.storeId,
-          mutationId: uuidFrom('import_revert', job.id, id, index),
-          serviceDate:
-            before.serviceDate ?? row.service_date.toISOString().slice(0, 10),
-          command,
-          channel: 'staff',
-          actor: IMPORT_ACTOR,
-        });
+    for (const id of new Set(rows.map((row) => row.targetId))) {
+      const own = rows.filter((row) => row.targetId === id);
+      await this.revertOne(job, id, own, settle);
     }
   }
+
+  private async revertOne(
+    job: RevertingJob,
+    id: string,
+    rows: readonly AppliedRow<object>[],
+    settle: SettleReverted,
+  ): Promise<void> {
+    const { db } = this.transaction;
+    const planOf = async (tx: Tx) => {
+      const plan = await planRevertOf(tx, this, job, rows);
+      const before: Partial<ImportedReservation> = Object.assign(
+        {},
+        ...plan.restore.map(({ patch }) => patch),
+      );
+      const isRemoved = plan.removeIds.length > 0;
+      return { before, isRemoved, keep: plan.keep };
+    };
+    const [row, { before: seen }] = await Promise.all([
+      db.reservations.findUnique({
+        where: { id },
+        select: { service_date: true },
+      }),
+      planOf(db),
+    ]);
+    if (!row) return settle(db, [id], []);
+    const remove: LedgerCommand = {
+      type: 'reservation.action',
+      id,
+      action: 'delete',
+    };
+    const result = await this.writer.write({
+      storeId: job.store.storeId,
+      mutationId: uuidFrom('import_revert', job.id, id),
+      serviceDate: seen.serviceDate ?? isoDate(row.service_date)!,
+      reservationIds: [id],
+      command: remove,
+      channel: 'staff',
+      actor: IMPORT_ACTOR,
+      judge: async (tx, state, ctx) => {
+        const { before, isRemoved, keep } = await planOf(tx);
+        const isReopened =
+          before.status === 'confirmed' &&
+          state.reservations[id]?.status === 'cancelled';
+        const { reconciled, refused } = reconcileEach(
+          state,
+          isRemoved
+            ? [remove]
+            : [
+                ...(isReopened
+                  ? [
+                      {
+                        type: 'reservation.action',
+                        id,
+                        action: 'restore',
+                      } as const,
+                    ]
+                  : []),
+                ...toCommands(id, before, null),
+              ],
+          ctx,
+        );
+        const fields = [
+          ...keep.flatMap((item) => item.fields),
+          ...refused.flatMap(fieldsOf),
+        ];
+        const isKept = keep.length > 0 || refused.length > 0;
+        await settle(tx, [id], isKept ? [{ id, fields }] : []);
+        return reconciled;
+      },
+      // 削除した予約に連絡先が残っていると、顧客との結び付けが、削除した顧客をもう一度登録する
+      alongside: async (tx, { after }) => {
+        if (after.reservations[id]?.status !== 'deleted') return;
+        await tx.$executeRaw`
+          UPDATE booking.reservations SET guest_id = NULL, guest_name = NULL, guest_phone_e164 = NULL, guest_email = NULL,
+            guest_request = NULL, allergies = '{}', occasion = NULL, staff_note = NULL
+          WHERE id = ${id}::uuid AND store_id = ${job.store.storeId}::uuid`;
+      },
+    });
+    // 卓の重なりを DB が断った。判定のときの記録に、戻せなかったことを足す
+    if (result.outcome === 'rejected' && !result.isRepeat)
+      await settle(db, [id], [{ id, fields: Object.keys(seen) }]);
+  }
 }
+
+/** 1 つずつ当て、台帳が断った操作だけを飛ばす */
+function reconcileEach(
+  state: LedgerState,
+  commands: readonly LedgerCommand[],
+  ctx: LedgerContext,
+): { reconciled: Reconciled; refused: LedgerCommand[] } {
+  let reconciled = reconcileAll(state, [], ctx);
+  const refused: LedgerCommand[] = [];
+  for (const command of commands) {
+    if (!reconciled.decision.ok) break;
+    const next = reconcile(reconciled.decision.state, command, ctx);
+    if (next.decision.ok)
+      reconciled = joined(next, reconciled.decision, next.decision);
+    else refused.push(command);
+  }
+  return { reconciled, refused };
+}
+const joined = (
+  result: Reconciled,
+  first: Accepted,
+  second: Accepted,
+): Reconciled => ({
+  ...result,
+  decision: {
+    ...second,
+    patch: [...first.patch, ...second.patch],
+    events: [...first.events, ...second.events],
+    warnings: [...first.warnings, ...second.warnings],
+  },
+});
+/** 取り消しで台帳が断った操作が、戻すはずだった項目 */
+const fieldsOf = (command: LedgerCommand): string[] => {
+  if (command.type === 'reservation.update')
+    return Object.keys(command.changes);
+  if (command.type === 'seating.assign') return ['tableIds'];
+  return command.type === 'reservation.action' && command.action === 'restore'
+    ? ['status']
+    : [];
+};
 
 /** 項目の変更と卓の変更を、続けて当てる。卓だけが断られたときは、項目の変更を残して、断られた理由を返す */
 function reconcileBoth(
@@ -274,18 +383,16 @@ function reconcileBoth(
   const next = reconcile(done.decision.state, second, ctx);
   if (!next.decision.ok) return { reconciled: done, failure: next.code };
   return {
-    reconciled: {
-      ...done,
-      decision: {
-        ...next.decision,
-        patch: [...done.decision.patch, ...next.decision.patch],
-        events: [...done.decision.events, ...next.decision.events],
-        warnings: [...done.decision.warnings, ...next.decision.warnings],
-      },
-    },
+    reconciled: joined(done, done.decision, next.decision),
     failure: null,
   };
 }
+/** 卓だけが断られた行で、実際に更新した内容（#2405） */
+const withoutSeats = ({ patch, before, kept }: Applied): Applied => {
+  const rest = ({ tableIds: _ids, ...other }: Partial<ImportedReservation>) =>
+    other;
+  return { patch: rest(patch), before: rest(before), kept };
+};
 
 const ordersOf = (courses: ImportedReservation['courses']) =>
   courses.flatMap((course) =>
@@ -369,12 +476,27 @@ function pick<R extends object, K extends keyof R>(
   return picked;
 }
 
+/** 最後に卓を決めたのが自動配席ではない予約 */
+async function readManualSeats(
+  db: Tx,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  const rows = await db.$queryRaw<{ id: string; kind: string }[]>`
+    SELECT DISTINCT ON (e.reservation_id) e.reservation_id AS id, e.actor_kind AS kind
+    FROM booking.reservation_events e
+    WHERE e.reservation_id = ANY(${uuids(ids)}) AND jsonb_exists(e.changes, 'seats')
+    ORDER BY e.reservation_id, e.id DESC`;
+  return new Set(
+    rows.flatMap(({ id, kind }) => (kind === 'auto_assign' ? [] : id)),
+  );
+}
+
 export async function readCurrentReservations(
   db: Tx,
   store: ImportStore,
   created: readonly string[],
   updated: readonly string[],
-): Promise<CurrentTarget<object>[]> {
+): Promise<CurrentTarget<Partial<ImportedReservation>>[]> {
   const ids = [...new Set([...created, ...updated])];
   const [rows, used] = await Promise.all([
     readReservations(db, store, { ids }),
@@ -387,11 +509,9 @@ export async function readCurrentReservations(
   ]);
   const inUse = new Set(used.map((row) => row.id));
   const isCreated = new Set(created);
-  return rows.map(
-    ({ id, tableIds: _tables, courses: _courses, ...record }) => ({
-      id,
-      record: isCreated.has(id) ? {} : record,
-      isInUse: inUse.has(id),
-    }),
-  );
+  return rows.map(({ id, ...record }) => ({
+    id,
+    record: isCreated.has(id) ? {} : record,
+    isInUse: inUse.has(id),
+  }));
 }

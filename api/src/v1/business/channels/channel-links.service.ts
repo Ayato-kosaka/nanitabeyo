@@ -12,6 +12,7 @@ import {
   type StoreContext,
   type Tx,
 } from '../../../core/business';
+import { uuidFrom } from '../../../core/business/content-hash';
 import {
   SITE_ADAPTERS,
   type SiteCatalog,
@@ -50,6 +51,27 @@ export const isSameSite = (row: Parameters<typeof sameSite>[0]) => {
   return Prisma.sql`(c.store_id = ${storeId}::uuid AND c.kind = ${kind} AND c.adapter = ${adapter})`;
 };
 
+/** サイトから届いた予約の ID。受け付けた接続とサイトの番号から決まるので、同じ通知が 2 回届いても 1 件になる */
+export const bookingIdOf = (connectionId: string, externalId: string) =>
+  uuidFrom('channel', connectionId, externalId);
+
+/**
+ * #2405 予約を受け付けたサイトの、最後の接続。店が別のサイトに切り替えた後に、いまのサイトへ前のサイトの予約を
+ * 送らない。受け付けた接続を確かめられない予約（前のシステムから移した予約など）は、いまの接続とみなす
+ * @param history `ChannelLinks.history` の結果
+ */
+export function siteOf(
+  history: readonly channel_connections[],
+  { id, externalId }: { id: string; externalId: string },
+): channel_connections {
+  const accepted = history.find(
+    (row) => bookingIdOf(row.id, externalId) === id,
+  );
+  return (
+    history.find(({ adapter }) => adapter === accepted?.adapter) ?? history[0]
+  );
+}
+
 /** #2194 店と相手のつながり・対応表 */
 @Injectable()
 export class ChannelLinks {
@@ -83,9 +105,9 @@ export class ChannelLinks {
     });
   }
 
-  /** いまの接続。解除した後なら、最後の接続 */
-  latest(storeId: string, db: Tx): Promise<channel_connections | null> {
-    return db.channel_connections.findFirst({
+  /** 店の接続の全部。先頭が、いまの接続（解除した後なら、最後の接続） */
+  history(storeId: string, db: Tx): Promise<channel_connections[]> {
+    return db.channel_connections.findMany({
       where: { store_id: storeId, kind: 'site_controller' },
       orderBy: { created_at: 'desc' },
     });

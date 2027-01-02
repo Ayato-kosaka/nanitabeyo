@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { LedgerCommand, ReservationChanges } from "../commands";
 import { decide, type LedgerContext } from "../decide";
 import { mergeField, reconcile, reconcileAll } from "../merge";
+import { mergedReason } from "../merged";
 import { applyPatch } from "../patch";
 import type { LedgerEvent, LedgerState } from "../types";
 import {
@@ -443,4 +444,66 @@ test("続きの操作を 1 回で当てる: 両方が残る。後ろが断られ
 	assertConsistent(state);
 	const refused = reconcileAll(held, [contact, { ...contact, id: "none" }], ctx);
 	assert.deepEqual([refused.outcome, refused.code, refused.decision.ok], ["rejected", "not_found", false]);
+});
+
+// #2405
+test("統合でキャンセルした予約への担当者の変更は保存せず、最後に残った予約を案内する", () => {
+	const cancelInto = (id: string, kept: string) =>
+		act(id, "cancel", { cancelledBy: "system", cancelReason: mergedReason({ id: kept, code: kept.toUpperCase() }) });
+	const state = play(
+		store(),
+		phone("a", "18:00"),
+		phone("b", "18:00"),
+		phone("c", "18:00"),
+		cancelInto("a", "b"),
+		cancelInto("b", "c"),
+	);
+	const refused: LedgerCommand[] = [
+		update("a", { allergies: ["そば"] }, { allergies: [] }),
+		{ type: "reservation.update", id: "a", changes: { partySize: 3 } },
+		{ type: "seating.assign", reservationId: "a", tableIds: ["t1"], base: { lockNo: 0 } },
+		act("a", "cancel", { cancelledBy: "guest", base: { lockNo: 0 } }),
+		act("a", "no_show"),
+	];
+	for (const command of refused) {
+		for (const ctx of [online("18:00"), replay("17:00")]) {
+			const { decision } = merge(state, command, ctx);
+			assert.ok(!decision.ok);
+			assert.deepEqual(
+				[decision.reason.code, decision.reason.details],
+				["merged_away", { reservationIds: ["c"], code: "C" }],
+			);
+		}
+	}
+	// 来店は受け、復元と、自動の処理（顧客の結び付けなど）も受ける
+	assert.equal(
+		merge(state, act("a", "seat", { base: { lockNo: 0 } }), online("18:00")).state.reservations.a.status,
+		"seated",
+	);
+	assert.equal(merge(state, act("a", "restore"), online("18:00")).state.reservations.a.status, "confirmed");
+	const system = online("18:00", { actor: { kind: "system", id: null, name: "guest_link" } });
+	assert.equal(
+		merge(state, { type: "reservation.update", id: "a", changes: { guestId: "g" } }, system).outcome,
+		"applied",
+	);
+});
+
+// #2405 統合・復元・逆向きの統合の後に復元を元に戻すと、2 件が互いを残した予約として指す
+test("2 件が互いを残した予約として指しても止まらず、相手の予約を案内する", () => {
+	const into = (id: string, kept: string) =>
+		act(id, "cancel", { cancelledBy: "system", cancelReason: mergedReason({ id: kept, code: kept.toUpperCase() }) });
+	const state = play(
+		store(),
+		...["a", "b", "c"].map((id) => phone(id, "18:00")),
+		into("a", "b"),
+		into("b", "a"),
+		into("c", "a"),
+	);
+	const keptFrom = (id: string) => {
+		const { decision } = merge(state, act(id, "no_show"), online("18:00"));
+		assert.ok(!decision.ok);
+		assert.equal(decision.reason.code, "merged_away");
+		return (decision.reason.details as { code: string }).code;
+	};
+	assert.deepEqual(["a", "b", "c"].map(keptFrom), ["B", "A", "B"]);
 });
