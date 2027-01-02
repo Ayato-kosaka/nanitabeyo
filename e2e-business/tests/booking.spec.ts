@@ -79,4 +79,6 @@ test("切れている間は、電話でどう答えるかを出して、仮で�
 	await context.setOffline(false);
 	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 30_000 });
 	await expect(page.locator("[data-card]", { hasText: "久遠寺 透子" })).not.toContainText("仮予約");
+	// 空席がある時刻の仮予約には、お客様への折り返しの連絡は要らない（#2368）
+	expect(Object.values(store.state.inbox).filter((item) => item.payload.code === "callback")).toEqual([]);
 });

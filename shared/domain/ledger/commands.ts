@@ -95,6 +95,8 @@ export type ReservationCreate = {
 	sourceDishMediaId?: string | null;
 	entryLinkId?: string | null;
 	referredFromStoreId?: string | null;
+	/** 通信が切れている間に «折り返し連絡» として受けた（#2368）。お客様への電話を、受付管理の要対応に残す */
+	needsCallback?: boolean;
 	/** 規則を超えて受ける理由。空なら超えない */
 	override?: string | null;
 };

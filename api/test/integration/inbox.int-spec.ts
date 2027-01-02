@@ -227,8 +227,13 @@ describe('予約をまとめる途中で、店舗が予約を変更する', () =
   };
   const merge = async () => {
     const { first, second, item } = await bookTwice();
-    // 顧客の自動の結び付けが終わるまで待つ
-    await api.get(OutboxDispatcher).drain();
+    // 顧客の自動の結び付けが終わるまで待つ。同じ DB を使うほかの試験が先に受け取ると、drain はその終わりを待たない
+    for (;;) {
+      await api.get(OutboxDispatcher).drain();
+      const { reservations } = await store.readLedger();
+      if ([first, second].every(({ id }) => reservations[id].guestId)) break;
+      await new Promise((done) => setTimeout(done, 20));
+    }
     let body = mergeBody(await shownOf(item.id), first.id);
     const reload = async () => {
       const shown = await shownOf(item.id);

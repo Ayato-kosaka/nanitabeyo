@@ -56,6 +56,11 @@ describe("受付管理の区分", () => {
 		expect(["call_guest", "check_contact"].map((code) => isCallItem(itemOf(code)))).toEqual([true, false]);
 	});
 
+	it("#2368 折り返し連絡として受けた予約は、電話での連絡として表示する", () => {
+		const callback = { kind: "delivery_failed", payload: { code: "callback" } } as const;
+		expect([kindOf(callback), isCallItem(callback)]).toEqual(["call_guest", true]);
+	});
+
 	it("対になる予約は、自分を除いて並べる。端末に無い予約は、中身を空にして残す", () => {
 		const entry = entryFromLedger(
 			withItems(),

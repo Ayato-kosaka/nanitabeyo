@@ -105,6 +105,8 @@ export const ALERT_OF_INBOX_CODE: Readonly<Partial<Record<string, AlertEvent | n
 	guest_erase_requested: null,
 	/** メールは未達だが、アプリ内通知で知らせている。電話での連絡が要らないため、画面だけに出す（#2267） */
 	check_contact: null,
+	/** 店舗が自分で «折り返し連絡» として登録した予約（#2368） */
+	callback: null,
 };
 
 /** 履歴（audit）の操作のうち、知らせるもの。履歴を残す所を通れば、必ず通知も出る */

@@ -100,6 +100,7 @@ const reservation = z.object({
 	sourceDishMediaId: id.nullable().optional(),
 	entryLinkId: id.nullable().optional(),
 	referredFromStoreId: id.nullable().optional(),
+	needsCallback: z.boolean().optional(),
 	override,
 });
 

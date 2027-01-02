@@ -1,4 +1,5 @@
 import type { InboxEntry, InboxReservation } from "@shared/contracts/inbox";
+import { CALLBACK } from "@shared/domain/ledger/settled";
 import {
 	INBOX_NOTICE_KINDS,
 	type InboxItem,
@@ -45,6 +46,8 @@ export function kindOf({ kind, payload }: Pick<InboxItem, "kind" | "payload">): 
 	if (code === "channel_unreadable" || (code === "channel_rejected" && !payload.isCancelled)) return "unregistered";
 	// #2267 メールアドレスの登録が無く、店舗が電話で連絡する。送信していないため «未達» とは表示しない
 	if (code === "call_guest" && payload.reason === "no_contact") return "call_guest";
+	// #2368 «折り返し連絡» として受けた予約。通知は送信していない
+	if (code === CALLBACK) return "call_guest";
 	return kind;
 }
 /** お客様に電話で連絡する種別 */

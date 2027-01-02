@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { reconcile } from "../merge";
 import { isSettled } from "../settled";
 import type { InboxItem, LedgerState } from "../types";
 import { act, hm, openInbox, phone, play, staff, store, system, table, run } from "./fixture";
@@ -145,4 +146,56 @@ test("別の日の予約の席の重複は、相手がそろっているとき�
 	const { first: _first, ...without } = isFree.reservations;
 	assert.equal(settledIn({ ...isFree, reservations: without }), false, "相手を読み込んでいない");
 	assert.equal(settledIn(isFree, { payload: { ...payload, code: "table_blocked" } }), false);
+});
+
+/** «折り返し連絡として登録する» で受け、接続の回復後に席が決まった予約 */
+const promised = () => play(store(), phone("p", "19:00", 2, { needsCallback: true }));
+
+test("折り返し連絡として受けた予約は、席が決まっても、電話した記録が付くまで要対応に残る (#2368)", () => {
+	const state = promised();
+	assert.equal(state.seats.p!.length, 1);
+	assert.deepEqual(openInbox(state), ["delivery_failed:callback"]);
+	const [item] = itemsOf(state);
+	assert.equal(item!.reservationId, "p");
+	const changed = run(state, { type: "reservation.update", id: "p", changes: { partySize: 3 } }).state;
+	assert.deepEqual(openInbox(changed), ["delivery_failed:callback"]);
+	const done = run(changed, { type: "inbox.resolve", id: item!.id }).state.inbox[item!.id]!;
+	assert.deepEqual([done.status, done.handledName], ["done", "店の人"]);
+});
+
+test("ふつうの予約と、空席がある時刻の仮予約には、折り返しの連絡を残さない (#2368)", () => {
+	assert.deepEqual(openInbox(play(store(), phone("p", "19:00"), phone("q", "19:00", 2, { needsCallback: false }))), []);
+});
+
+test("折り返しの連絡は、お客様が来店・キャンセルした後は閉じ、店舗の都合のキャンセルでは残す (#2368)", () => {
+	const after = (action: string, extra: object = {}) =>
+		openInbox(run(promised(), act("p", action, extra), staff({ nowMs: hm("19:30") })).state);
+	assert.deepEqual(after("seat"), []);
+	assert.deepEqual(after("no_show"), []);
+	assert.deepEqual(after("cancel", { cancelledBy: "guest" }), []);
+	assert.deepEqual(after("cancel", { cancelledBy: "store" }), ["delivery_failed:callback"]);
+});
+
+test("折り返しの連絡は、席が決まらない場合も卓を変えた場合も、切断中の端末と同じ ID で作る (#2368)", () => {
+	const callbackOf = (state: LedgerState) =>
+		itemsOf(state)
+			.filter(({ payload }) => payload.code === "callback")
+			.map(({ id }) => id);
+	const ids = () => {
+		let count = 0;
+		return staff({ isReplay: true, newId: () => `new-${++count}` });
+	};
+	const command = phone("p", "19:00", 2, { tableIds: ["T1"], needsCallback: true });
+	const onDevice = callbackOf(run(store(), command, ids()).state);
+	assert.equal(onDevice.length, 1);
+	const taken = phone("first", "19:00", 2, { tableIds: ["T1"] });
+	for (const { tables, code } of [
+		{ tables: [table("T1", 1, 2), table("T2", 1, 2)], code: "table_moved" },
+		{ tables: [table("T1", 1, 2)], code: "unassigned" },
+	]) {
+		const merged = reconcile(play(store({ tables }), taken), command, ids());
+		assert.ok(merged.decision.ok);
+		assert.equal(merged.code, code);
+		assert.deepEqual(callbackOf(merged.decision.state), onDevice, code);
+	}
 });

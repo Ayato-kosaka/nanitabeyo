@@ -1,4 +1,7 @@
 import type { Page } from "@playwright/test";
+import type { InboxList } from "@shared/contracts/inbox";
+import type { InboxKind } from "@shared/domain/ledger/types";
+import { entriesFromLedger } from "../../app-business/app/features/inbox/sections";
 import { openGuests } from "../support/guests";
 import { Ledger } from "../support/ledger";
 import { openStore } from "../support/store";
@@ -226,6 +229,66 @@ test("30 秒未満の切断で席を確保できなかった予約は、折り�
 		await expect(list.getByRole("link", { name: `電話する ${GUEST.phone}` })).toBeVisible();
 	}
 	if (process.env.SHOTS) await page.screenshot({ path: `shots/returned/${test.info().project.name}-rejected.png` });
+});
+
+test("切断中に折り返し連絡として受けた予約は、席が決まった後も受付管理に残り、連絡を記録すると対応済みになる", async ({
+	page,
+	context,
+	guard,
+}, { project }) => {
+	guard.allow(NETWORK_NOISE);
+	const store = await openStore(page, { ledger: "empty" });
+	await page.route(/\/inbox(\?|$)/, async (route) => {
+		if (route.request().method() !== "GET" || !route.request().url().includes("/v1/")) return route.fallback();
+		const params = new URL(route.request().url()).searchParams;
+		const kinds = params.get("kind")?.split(",") as InboxKind[] | undefined;
+		const status = (params.get("status") ?? "open") as "open" | "done";
+		const items = entriesFromLedger(store.state, status, kinds ?? null);
+		const data = { items, nextCursor: null, openCounts: {} } satisfies InboxList;
+		await route.fulfill({ json: { success: true, data } });
+	});
+	// 空席は 1 卓だけ
+	const [, ...others] = Object.values(store.state.tables);
+	const blocks = others.map((table) => ({
+		id: crypto.randomUUID(),
+		tableId: table.id,
+		startMs: Date.parse(`${TODAY}T17:00:00+09:00`),
+		endMs: Date.parse(`${TODAY}T23:30:00+09:00`),
+	}));
+	expect(store.apply({ type: "block.add", blocks }).outcome).toBe("applied");
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	store.isCut = true;
+	await context.setOffline(true);
+	await expect(page.getByTestId("strip-offline")).toBeVisible({ timeout: 15_000 });
+	const add =
+		project.name === "phone"
+			? page.getByRole("link", { name: "予約登録" })
+			: page.getByRole("button", { name: "予約を登録する" });
+	await add.first().click();
+	const form = page.getByRole("dialog", { name: "予約の登録" });
+	await expect(form.getByTestId("seat-result")).toContainText("折り返しの電話が必要です");
+	await form.getByLabel("お名前").fill(GUEST.name);
+	await form.getByLabel(/^電話番号/).fill(GUEST.phone);
+	await form.getByRole("button", { name: "折り返し連絡として登録する" }).click();
+	await expect(form).toBeHidden();
+
+	store.isCut = false;
+	await context.setOffline(false);
+	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 30_000 });
+	const row = Object.values(store.state.reservations).find((one) => one.guestName === GUEST.name)!;
+	expect(store.state.seats[row.id]).toHaveLength(1);
+
+	await page.goto(`${store.root}/inbox`);
+	const item = page.getByRole("listitem").filter({ hasText: GUEST.name });
+	await expect(item).toContainText("折り返しの連絡をお約束した予約です。席を確認し、お客様へ電話で連絡してください。");
+	await expect(item).toContainText("電話での連絡");
+	await expect(item.getByRole("button", { name: "電話する" })).toBeVisible();
+	if (process.env.SHOTS) await page.screenshot({ path: `shots/returned/${project.name}-callback.png` });
+	await item.getByRole("button", { name: "連絡済みにする" }).click();
+	await expect(ledger.toast("お客様への連絡を記録しました")).toBeVisible();
+	await expect(item).toBeHidden();
+	await expect.poll(() => Object.values(store.state.inbox).map(({ status }) => status)).toEqual(["done"]);
 });
 
 test.describe("画面のファイルを端末に置いているとき", () => {
