@@ -42,6 +42,7 @@ import {
 	judgePlacement,
 } from "./select";
 import type { CourseLine, LedgerEventKind, LedgerState, Reservation, ReservationPaymentStatus } from "./types";
+import { CALLBACK } from "./settled";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -327,6 +328,8 @@ export function createReservation(draft: Draft, command: ReservationCreate, opti
 	draft.setCourseLines(command.id, courseLines);
 	reportUnplaced(draft, command.id, placement);
 	if (!command.hold) announce(draft, command.id);
+	// #2368 席が決まっても、お客様に電話した記録が付くまで残す（閉じる条件は settled.ts）
+	if (command.needsCallback) draft.notify("delivery_failed", command.id, { code: CALLBACK });
 }
 
 /** 客が氏名と連絡先を入れ終えるまでの長さ。店が短く決めていても、これより短くはしない */

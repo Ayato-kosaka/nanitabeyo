@@ -263,7 +263,9 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 		}
 		// 打ってすぐ押しても、いまの入力で判定する（表示は少し遅れて追いつく）
 		const { chosen } = placementOf(state, draft, nowMs, { proposesMoves });
-		let command: ReservationCreate = createCommandOf(state, draft, chosen, ids);
+		// 送信できなかった «折り返し連絡» を登録し直すときも、お客様は電話を待っている
+		const needsCallback = view?.offline === "callback" || preset.retry?.needsCallback === true;
+		let command: ReservationCreate = createCommandOf(state, draft, chosen, ids, needsCallback);
 		const judged = ledger.preview(command, date);
 		// 「確認のうえ登録する」と表示したボタンを押したので、もう一度は聞かない
 		if (!judged.ok && judged.reason.canOverride) {

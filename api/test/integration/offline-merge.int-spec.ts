@@ -1,4 +1,5 @@
-import type { MutationsResult } from '@shared/contracts/ledger';
+import type { InboxList } from '@shared/contracts/inbox';
+import type { ChangesPage, MutationsResult } from '@shared/contracts/ledger';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import { toServiceTime } from '@shared/domain/serviceDate';
 import { startTestApi, type TestApi } from './support/api';
@@ -77,6 +78,65 @@ it('戻ったら満席だった電話の予約: 捨てずに «席が未定» �
   expect(await online(store.newReservation({ details }))).toMatchObject({
     outcome: 'rejected',
     code: 'full',
+  });
+});
+
+describe('折り返し連絡として受けた電話の予約 (#2368)', () => {
+  const callbacks = async (status: string) =>
+    (
+      await store.owner.call<InboxList>(
+        'get',
+        store.path(`/inbox?status=${status}`),
+      )
+    ).data.items.filter(({ payload }) => payload.code === 'callback');
+
+  it('席が決まっても要対応に残り、ほかの端末でも表示する。連絡を記録すると対応済みになる', async () => {
+    const before = await store.readLedger();
+    const command = store.newReservation({
+      source: phone,
+      details,
+      needsCallback: true,
+    });
+    expect(await offline(command)).toMatchObject({ outcome: 'applied' });
+    expect(await tablesOf(command.id)).toHaveLength(1);
+    const [item] = await callbacks('open');
+    expect(item).toMatchObject({
+      kind: 'delivery_failed',
+      reservation: { id: command.id, guestName: '客' },
+    });
+    // ほかの端末は、前回からの変更として受け取る
+    const { data } = await store.owner.call<ChangesPage>(
+      'get',
+      store.path(`/changes?since=${before.seq}`),
+    );
+    expect(JSON.stringify(data)).toContain(item.id);
+    // 送り直しても 1 件のまま
+    await offline(command);
+    expect(await callbacks('open')).toHaveLength(1);
+
+    await online({ type: 'inbox.resolve', id: item.id });
+    expect(await callbacks('open')).toEqual([]);
+    expect(await callbacks('done')).toMatchObject([
+      { id: item.id, handledName: expect.any(String) },
+    ]);
+  });
+
+  it('選んだ卓が先に使われていて、別の卓へ移した場合も残る', async () => {
+    const [t1] = store.tableIds;
+    await online(store.newReservation({ tableIds: [t1], details }));
+    const late = store.newReservation({
+      source: phone,
+      tableIds: [t1],
+      details,
+      needsCallback: true,
+    });
+    expect(await offline(late)).toMatchObject({ code: 'table_moved' });
+    expect(await callbacks('open')).toHaveLength(1);
+  });
+
+  it('空席がある時刻の仮予約は、要対応に表示しない', async () => {
+    await offline(store.newReservation({ source: phone, details }));
+    expect(await openInbox()).toEqual([]);
   });
 });
 

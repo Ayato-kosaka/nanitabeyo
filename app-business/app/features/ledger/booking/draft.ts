@@ -82,6 +82,8 @@ export function createCommandOf(
 	draft: BookingDraft,
 	tableIds: readonly string[] | null,
 	ids: { id: string; code: string },
+	/** «折り返し連絡として登録する» で受けた。お客様への電話を、受付管理の要対応に残す（#2368） */
+	needsCallback = false,
 ): ReservationCreate {
 	return {
 		type: "reservation.create",
@@ -105,6 +107,7 @@ export function createCommandOf(
 			staffNote: textOrNull(draft.staffNote),
 			tags: draft.tags,
 		},
+		...(needsCallback && { needsCallback }),
 	};
 }
 

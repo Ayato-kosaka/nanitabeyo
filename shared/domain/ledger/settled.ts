@@ -26,6 +26,15 @@ const isExpected = (r: Pick<Reservation, "status" | "arrivedMs">) =>
 export const isNoticeOver = (messageKind: unknown, r: Pick<Reservation, "status" | "arrivedMs">): boolean =>
 	BEFORE_VISIT.has(String(messageKind)) && !isExpected(r);
 
+/** 折り返しの電話をお約束した予約（#2368）。通知の未達ではなく、通知を送っていないお客様に店舗から連絡する */
+export const CALLBACK = "callback";
+/** 折り返しの電話がもう要らない。店舗の都合で取り消した予約は、お客様がまだ返事を待っているため残す */
+const isCallbackOver = (r: Reservation): boolean =>
+	r.arrivedMs !== null ||
+	r.status === "no_show" ||
+	r.status === "deleted" ||
+	(r.status === "cancelled" && (r.cancelledBy === "guest" || r.cancelledBy === "media"));
+
 const idsOf = (item: InboxItem): readonly string[] =>
 	Array.isArray(item.payload.reservationIds) ? (item.payload.reservationIds as string[]) : [];
 
@@ -72,7 +81,7 @@ export function isSettled(state: LedgerState, item: InboxItem): boolean {
 		case "duplicate":
 			return isDuplicateSettled(state, item, r);
 		case "delivery_failed":
-			return isNoticeOver(item.payload.messageKind, r);
+			return item.payload.code === CALLBACK ? isCallbackOver(r) : isNoticeOver(item.payload.messageKind, r);
 		case "risk":
 			return !isExpected(r);
 		default:

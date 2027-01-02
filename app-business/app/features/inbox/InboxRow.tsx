@@ -1,4 +1,5 @@
 import type { InboxReservation } from "@shared/contracts/inbox";
+import { CALLBACK } from "@shared/domain/ledger/settled";
 import { INBOX_NOTICE_KINDS } from "@shared/domain/ledger/types";
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import { Ellipsis, Phone } from "lucide-react";
@@ -83,8 +84,12 @@ export function InboxRow({
 	const canWrite = can("reservation:write");
 	const canOpenCalls = can("voice:read") && store.features.includes(VOICE_FEATURE);
 
+	// #2368 «折り返し連絡» だけの項目は、お客様へ電話したことを記録して対応済みにする
+	const isCallback = entries.every((one) => one.payload.code === CALLBACK);
 	const resolve = () => {
-		for (const { id } of entries) void runInbox({ type: "inbox.resolve", id }, { done: t("seenDone") });
+		for (const { id } of entries) {
+			void runInbox({ type: "inbox.resolve", id }, { done: t(isCallback ? "calledBackDone" : "seenDone") });
+		}
 	};
 
 	const isAsking = isOpen && entry.kind === "request" && reservation?.status === "requested" && canWrite;
@@ -280,7 +285,9 @@ export function InboxRow({
 						<TextLink to={link.to}>{link.label}</TextLink>
 					</span>
 				)}
-				{isOpen && !isAsking && !isEraseRequest && canWrite && <Button onClick={resolve}>{t("seen")}</Button>}
+				{isOpen && !isAsking && !isEraseRequest && canWrite && (
+					<Button onClick={resolve}>{t(isCallback ? "calledBack" : "seen")}</Button>
+				)}
 				{more.length > 0 && canWrite && (
 					<span data-quiet>
 						<Menu

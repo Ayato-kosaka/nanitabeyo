@@ -1,5 +1,6 @@
 import type { MessageList, MessageSettings, SendMessageInput } from "@shared/contracts/messaging";
 import { isEmailLike } from "@shared/domain/guestBooking";
+import { CALLBACK } from "@shared/domain/ledger/settled";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
@@ -100,7 +101,11 @@ function ResendForm({
 		// 実際に送信したときだけ、受付箱の未達の項目を対応済みにする。記録だけのときは、電話での連絡がまだ必要になる
 		if (isRecordOnly && !isDemo) return;
 		const failed = Object.values(state.inbox).filter(
-			(item) => item.kind === "delivery_failed" && item.reservationId === row.id && item.status === "open",
+			(item) =>
+				item.kind === "delivery_failed" &&
+				item.payload.code !== CALLBACK &&
+				item.reservationId === row.id &&
+				item.status === "open",
 		);
 		for (const id of new Set([...(inboxId ? [inboxId] : []), ...failed.map((item) => item.id)])) {
 			void run({ type: "inbox.resolve", id });
