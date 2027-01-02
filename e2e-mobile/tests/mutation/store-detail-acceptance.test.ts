@@ -55,7 +55,11 @@ describeMutation("店の詳細の通し @mutation", () => {
 			});
 			if (!response.ok) throw new Error(`素材の確認に失敗しました: ${path} status=${response.status}`);
 			return (await response.json()) as {
-				data?: { days?: unknown[]; data?: { dish_media?: { externalEmbed?: { canonicalUrl?: string } | null } }[] };
+				data?: {
+					days?: unknown[];
+					cards?: { cover: { dishMediaId: string } }[];
+					data?: { dish_media?: { id: string; externalEmbed?: { canonicalUrl?: string } | null } }[];
+				};
 			};
 		};
 		const hours = await read(`${DEV_RESTAURANT_WITH_HOURS}/opening-hours`);
@@ -64,10 +68,15 @@ describeMutation("店の詳細の通し @mutation", () => {
 		if (!posts.data?.data?.length) throw new Error("dev の店に投稿がありません。店を選び直してください。");
 		// 試験環境（データセンターの IP）では YouTube がログインを求めることがある投稿は、開く対象から外す
 		const excluded = EXTERNAL_EMBED_YOUTUBE_BOT_CHECKED_URL.split("/").pop()!;
-		playableIndexes = posts.data.data.flatMap((entry, index) => {
-			const url = entry.dish_media?.externalEmbed?.canonicalUrl;
-			return url && !url.includes(excluded) ? [index] : [];
+		const playableIds = posts.data.data.flatMap(({ dish_media }) => {
+			const url = dish_media?.externalEmbed?.canonicalUrl;
+			return dish_media && url && !url.includes(excluded) ? [dish_media.id] : [];
 		});
+		// #2404 一覧は料理ごとの 1 枚。表紙が再生できる投稿の料理を開く
+		const dishes = await read(`${DEV_RESTAURANT_WITH_POSTS}/dishes?lang=ja`);
+		playableIndexes = (dishes.data?.cards ?? []).flatMap(({ cover }, index) =>
+			playableIds.includes(cover.dishMediaId) ? [index] : [],
+		);
 		if (!playableIndexes.length) throw new Error("dev の店に、再生を確かめられる投稿がありません。");
 		enableAndroidSoftKeyboard();
 	});

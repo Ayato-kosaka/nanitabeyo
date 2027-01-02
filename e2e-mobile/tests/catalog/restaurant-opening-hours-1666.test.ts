@@ -1,4 +1,4 @@
-import { by, launchAppWithSession, localeDeepLink, waitUntilVisible } from "../../fixtures/e2e";
+import { by, launchAppWithSession, localeDeepLink, tapWhenVisible, waitUntilVisible } from "../../fixtures/e2e";
 import { captureScreenIfReachable } from "../../utils/catalog";
 
 /**
@@ -64,6 +64,8 @@ describe("UI カタログ（#1666 店舗詳細の営業時間） @catalog", () =
 				//    タイトルはデータが無くても出るので、待つ先を間違えると
 				//    «営業時間の無い店舗詳細» を撮って «撮れた» と報告することになる。
 				await waitUntilVisible(by.id("restaurant-opening-hours"));
+				// #2404 1 週間分は、1 行の要約を押すと開く
+				await tapWhenVisible(by.id("restaurant-opening-hours-toggle"));
 			},
 			{ settleMs: 1_500 },
 		);

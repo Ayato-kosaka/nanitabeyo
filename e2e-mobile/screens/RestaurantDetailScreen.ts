@@ -29,7 +29,7 @@ import { DEFAULT_TIMEOUT, by, element, existsNow, expect, tapWhenVisible, waitUn
 export class RestaurantDetailScreen {
 	/** 画面タイトル（ScreenHeader が `${testID}-title` として付ける） */
 	readonly title = by.id("restaurant-detail-screen-title");
-	/** 「Google マップで開く」ボタン（実データがあるときだけ描かれる） */
+	/** 地図を開く操作（実データがあるときだけ描かれる）。ネット予約を受けている店では店名の横に出る */
 	// #1629【オーナー確定】«写真・動画を投稿» を外し、この導線へ差し替えた。
 	// 投稿は «食べたを記録» のフローへ 1 本化されている
 	readonly googleMapsButton = by.id("restaurant-detail-google-maps-button");

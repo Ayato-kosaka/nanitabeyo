@@ -8,6 +8,7 @@ import type {
 	GetRestaurantProfileResponse,
 	QueryRestaurantDishMediaResponse,
 } from "@shared/api/v1/res";
+import type { RestaurantDishes } from "@shared/contracts/dishes";
 import { stubDishMediaTracking } from "./dishMediaTracking";
 
 /**
@@ -45,7 +46,10 @@ export const MOCK_RESTAURANT_NAME = "E2E 自動テスト食堂";
  */
 const DETAIL_URL_PATTERN = /\/v1\/restaurants\/(?!search)[^/?]+(\?.*)?$/;
 
-/** `GET /v1/restaurants/:id/dish-media` */
+/** `GET /v1/restaurants/:id/dishes`（#2404 «この店の料理» の一覧） */
+const DISHES_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/dishes(\?.*)?$/;
+
+/** `GET /v1/restaurants/:id/dish-media`（料理を押して開く再生画面が使う） */
 const DISH_MEDIA_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/dish-media(\?.*)?$/;
 
 /**
@@ -58,10 +62,13 @@ const DISH_MEDIA_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/dish-media(\?.*)?$/;
  */
 const OPENING_HOURS_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/opening-hours(\?.*)?$/;
 
-/** `GET /v1/restaurants/:id/profile`（#2194 電話・SNS。無ければ主ボタンが «経路を見る» になる） */
+/** `GET /v1/restaurants/:id/profile`（電話・住所・SNS） */
 const PROFILE_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/profile(\?.*)?$/;
 
-/** `POST /v1/maps/embed-token`（#2194 店舗詳細が地図を常に出すので、開くたびに呼ばれる） */
+/** `POST /v1/restaurants/:id/actions`（開いた・予約・電話・地図の記録） */
+const ACTIONS_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/actions(\?.*)?$/;
+
+/** `POST /v1/maps/embed-token`（地図を表示する画面が呼ぶ。店舗詳細は呼ばない） */
 const MAPS_EMBED_TOKEN_URL_PATTERN = /\/v1\/maps\/embed-token(\?.*)?$/;
 /** `GET /v1/maps/embed?token=...`（地図の中身。Google へは出さない） */
 const MAPS_EMBED_URL_PATTERN = /\/v1\/maps\/embed\?/;
@@ -149,14 +156,44 @@ function buildProfile(withPhone: boolean): GetRestaurantProfileResponse {
 	};
 }
 
-/** グリッドに 1 件だけ出すときの dish_media id。押下先（feed）のアサーションから参照する */
+/** 一覧に 1 品だけ出すときの dish_media id。押下先（feed）のアサーションから参照する */
 export const MOCK_DISH_MEDIA_ID = "e2e-1386-dish-media";
 
 /**
- * 料理メディア。既定は 0 件（グリッドは空。ルーティングの検証には影響しない）。
+ * «この店の料理» の一覧。`withItem` で、投稿だけの料理を 1 品返す。
+ * 店舗が登録した料理まで要る試験は、`dishes` に一覧を渡す。
+ */
+function buildDishes(withItem: boolean): RestaurantDishes {
+	const card: RestaurantDishes["cards"][number] = {
+		id: "e2e-2404-card",
+		type: "posts",
+		menuItemId: null,
+		dishId: "e2e-1386-dish",
+		dishCategoryId: "Q1",
+		name: "E2E ラーメン",
+		price: null,
+		rating: null,
+		cover: {
+			dishMediaId: MOCK_DISH_MEDIA_ID,
+			thumbnailUrl: MOCK_IMAGE,
+			isVideo: false,
+			origin: "guest",
+			isSponsored: false,
+		},
+		mediaCount: 1,
+		servingSlots: [],
+		isDrink: false,
+		isSoldOut: false,
+		soldOutSlots: [],
+	};
+	return { cards: withItem ? [card] : [], priceList: [], filters: [] };
+}
+
+/**
+ * 料理メディア。既定は 0 件（ルーティングの検証には影響しない）。
  *
  * #1629 `withItem` で 1 件返せるようにした。店舗詳細から «アプリ内 push» で出る経路が
- * **投稿グリッド → feed の 1 本だけ**になったため（写真・動画の投稿ボタンを外し、
+ * **料理の一覧 → feed の 1 本だけ**になったため（写真・動画の投稿ボタンを外し、
  * Google マップは外部アプリを開くので push しない）。ブラウザバックの検証に要る。
  *
  * 中身は `buildMockDishMediaEntry`（検索結果の画面と同じ 1 件）。
@@ -166,7 +203,7 @@ function buildDishMedia(withItem: boolean): QueryRestaurantDishMediaResponse {
 }
 
 /** 外へ取りに行かずに «絵が出ている» 状態を作る。web は `data:` の SVG をそのまま描ける */
-const MOCK_IMAGE = `data:image/svg+xml,${encodeURIComponent(
+export const MOCK_IMAGE = `data:image/svg+xml,${encodeURIComponent(
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect width="300" height="400" fill="#c96f3b"/><circle cx="150" cy="200" r="100" fill="#f3e3c3"/><circle cx="150" cy="200" r="70" fill="#a2492a"/></svg>',
 )}`;
 
@@ -218,7 +255,13 @@ export function buildMockDishMediaEntry(): DishMediaEntry {
  */
 export async function mockRestaurantDetail(
 	page: Page,
-	options: { withDishMedia?: boolean; withPhone?: boolean; withOpeningHours?: boolean } = {},
+	options: {
+		withDishMedia?: boolean;
+		withPhone?: boolean;
+		withOpeningHours?: boolean;
+		/** 一覧をそのまま差し替える。省略時は `withDishMedia` に従う */
+		dishes?: RestaurantDishes;
+	} = {},
 ): Promise<void> {
 	/*
 	いちばん広い網を «最初に» 登録する（= いちばん弱い）。個別に固定していないサブリソースが
@@ -247,6 +290,13 @@ export async function mockRestaurantDetail(
 			body: JSON.stringify({ success: true, data: buildRestaurantDetail() }),
 		});
 	});
+	await page.route(DISHES_URL_PATTERN, async (route) => {
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ success: true, data: options.dishes ?? buildDishes(options.withDishMedia === true) }),
+		});
+	});
 	await page.route(DISH_MEDIA_URL_PATTERN, async (route) => {
 		await route.fulfill({
 			status: 200,
@@ -266,6 +316,14 @@ export async function mockRestaurantDetail(
 			status: 200,
 			contentType: "application/json",
 			body: JSON.stringify({ success: true, data: buildProfile(options.withPhone === true) }),
+		});
+	});
+	// 店のページを開いた・操作した記録
+	await page.route(ACTIONS_URL_PATTERN, async (route) => {
+		await route.fulfill({
+			status: 201,
+			contentType: "application/json",
+			body: JSON.stringify({ success: true, data: null }),
 		});
 	});
 	await page.route(MAPS_EMBED_TOKEN_URL_PATTERN, async (route) => {

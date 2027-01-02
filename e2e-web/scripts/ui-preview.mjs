@@ -568,6 +568,36 @@ await context.route("**/localhost:9999/**", (r) => {
 			})),
 			nextCursor: null,
 		});
+	// #2404 店舗詳細の «この店の料理»。`r-empty` は料理が 1 品も無い店
+	if (/\/v1\/restaurants\/[^/]+\/dishes$/.test(p))
+		return env({
+			cards: p.includes("/r-empty/")
+				? []
+				: ["味玉ラーメン", "つけ麺", "チャーシュー丼", "餃子"].map((name, n) => ({
+						id: `card-${n}`,
+						type: "posts",
+						menuItemId: null,
+						dishId: `dish-${n}`,
+						dishCategoryId: `cat-${n}`,
+						name,
+						price: null,
+						rating: { average: 4, count: n + 1 },
+						cover: {
+							dishMediaId: `dm-${n + 1}`,
+							thumbnailUrl: "https://img.example.invalid/t.jpg",
+							isVideo: false,
+							origin: "guest",
+							isSponsored: false,
+						},
+						mediaCount: n + 1,
+						servingSlots: [],
+						isDrink: false,
+						isSoldOut: false,
+						soldOutSlots: [],
+					})),
+			priceList: [],
+			filters: [],
+		});
 	// #1666 店舗詳細の «営業時間» 欄。
 	// ⚠️ `/v1/restaurants/:id` より **先に** 判定すること（後ろに置くと :id 側が先に当たる）。
 	// 火曜だけ 2 コマ、金曜は日またぎ、水曜は行を持たせない（= 定休として描かれる）。
@@ -601,7 +631,7 @@ await context.route("**/localhost:9999/**", (r) => {
 			links: [{ kind: "instagram", url: "https://www.instagram.com/example/" }],
 			mapCenter: { lat: 35.6595, lng: 139.7005 },
 		});
-	// #2194 店舗詳細が常に出す地図。中身は Google の埋め込みなので、ここでは場所だけ取る
+	// 地図の埋め込み。中身は Google なので、ここでは場所だけ取る
 	if (p.endsWith("/v1/maps/embed-token")) return env({ token: "preview" });
 	if (p.endsWith("/v1/maps/embed"))
 		return r.fulfill({ contentType: "text/html", body: '<body style="margin:0;background:#dfe7ea"></body>' });
@@ -631,7 +661,7 @@ await context.route("**/localhost:9999/**", (r) => {
 	//
 	// ⚠️ **`id` は URL の id をそのまま返すこと。** 固定値を返していたため、
 	//    `/restaurant/r-empty` を開いても画面が `restaurant.id = "r-1"` を掴み、
-	//    タブは `/v1/restaurants/r-1/dish-media` を引いていた（2026-09-24 に実測）。
+	//    一覧は `r-1` の投稿を引いていた（2026-09-24 に実測）。
 	//    «別の店を開いたのに同じ店の中身が出る» ので、空の面が撮れない。
 	if (/\/v1\/restaurants\/[^/]+$/.test(p))
 		return env({
@@ -907,6 +937,8 @@ await page
 	.getByTestId("restaurant-opening-hours")
 	.waitFor({ timeout: 120000 })
 	.catch((e) => console.log("opening-hours wait:", e.message));
+// 1 週間分は、1 行の要約を押すと開く
+await page.getByTestId("restaurant-opening-hours-toggle").click();
 await page.waitForTimeout(1500);
 await shot("restaurant-opening-hours");
 
@@ -954,7 +986,7 @@ await page
 await page.waitForTimeout(600);
 await shot("restaurant-report-5-accepted");
 
-// 9. #1264 投稿が 1 件も無い店。**見出しの下が真っ白** だったところに «レビューなし» を出す
+// 9. #1264 料理が 1 品も無い店。見出しの下を真っ白にせず、記録への入口を出す
 await goto("/ja-JP/restaurant/r-empty");
 await page
 	.getByTestId("restaurant-reviews-empty")

@@ -61,16 +61,16 @@ async function fillContact(page: Page): Promise<void> {
 test("店のページ → 予約 → 変更 → キャンセル", async ({ page }) => {
 	const { calls } = await mockBooking(page, { hasPhotos: true });
 	await page.goto(storePath());
-	await expect(last(page, "restaurant-detail-availability")).toBeVisible({ timeout: 30_000 });
+	await expect(last(page, "restaurant-detail-reserve-button")).toBeVisible({ timeout: 30_000 });
 	await shoot(page, "1-store");
-	await page.getByTestId("restaurant-detail-footer").getByRole("button").last().click();
+	await last(page, "restaurant-detail-reserve-button").click();
 
 	await expect(last(page, "booking-days")).toBeVisible();
 	await page
 		.getByRole("button", { name: /^19:00/ })
 		.last()
 		.click();
-	// 店のページで選んでいた日（最初に空いている日）のまま進む
+	// 店のページから、最初に空いている日で始まる
 	expect(calls.find(({ path }) => path.endsWith("/holds"))?.body).toMatchObject({ startMs: BOOKING_START });
 	await last(page, "booking-next").click();
 	await expect(last(page, "booking-submit")).toBeVisible();
@@ -117,8 +117,8 @@ test("予約を受けていない店では、予約の案内も問い合わせ�
 	await page.goto(storePath());
 	await expect(page.getByTestId("restaurant-detail-footer")).toBeVisible({ timeout: 30_000 });
 	await shoot(page, "6-plain");
-	await expect(page.getByTestId("restaurant-detail-availability")).toHaveCount(0);
-	expect(asked.filter((path) => /\/(booking|menus|coupons)(\/|$)/.test(path))).toEqual([]);
+	await expect(page.getByTestId("restaurant-detail-reserve-button")).toHaveCount(0);
+	expect(asked.filter((path) => /\/(booking|coupons|photos|news)(\/|$)/.test(path))).toEqual([]);
 });
 
 test("来店の前日: 予定に変更がないことをお店に連絡する", async ({ page }) => {
@@ -204,8 +204,9 @@ for (const { name, scene, locale, isDark, width } of LOOKS) {
 		if (width) await page.setViewportSize({ width, height: 860 });
 		await mockBooking(page, scene);
 		await page.goto(storePath(locale));
-		await expect(last(page, "restaurant-detail-availability")).toBeVisible({ timeout: 30_000 });
-		await expect(page.getByText(scene.storeName ?? STORE_NAME).first()).toBeVisible();
+		await expect(last(page, "restaurant-detail-reserve-button")).toBeVisible({ timeout: 30_000 });
+		// 長い店名は文節で改行する。読み上げの名前は 1 つのまま
+		await expect(last(page, "restaurant-detail-name")).toHaveAccessibleName(scene.storeName ?? STORE_NAME);
 		await expectNoOverflow(page);
 		await shoot(page, `look-${name}-store`);
 		await page.goto(`${storePath(locale)}/reserve`);

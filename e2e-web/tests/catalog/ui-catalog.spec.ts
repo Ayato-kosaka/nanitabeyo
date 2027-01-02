@@ -355,7 +355,7 @@ test.describe("UI カタログ（匿名） @catalog", () => {
 
 		await mockRestaurantDetail(appPage, { withDishMedia: true, withPhone: true, withOpeningHours: true });
 		await gotoScreen(appPage, "review-restaurant-detail");
-		await expect(detailPage.callButton).toBeVisible({ timeout: 30_000 });
+		await appPage.getByTestId("restaurant-opening-hours-toggle").click({ timeout: 30_000 });
 		await captureScreen(appPage, "review-restaurant-detail-opening-hours");
 	});
 

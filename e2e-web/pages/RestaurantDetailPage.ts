@@ -39,18 +39,18 @@ export class RestaurantDetailPage {
 	 * 検証するためだけに残している（決済が入るまで復活させない）
 	 */
 	readonly placeBidButton: Locator;
-	/**
-	 * 「Google マップで開く」ボタン。#1419 で **出さない** ことにしたので、これは «無いこと» を
-	 * 検証するためだけに残している（`placeBidButton` と同じ扱い）
-	 */
+	/** #2404 地図を開く操作。予約も電話も使える店では店名の横、それ以外の店では画面の下に置く */
 	readonly googleMapsButton: Locator;
 	/** #2194 店名（本文側。ヘッダーのタイトルは画面名） */
 	readonly name: Locator;
-	/** #2194 上部の大きな写真・動画 */
-	readonly heroItems: Locator;
-	/** #2194 下に固定した主ボタン。電話がある店は «電話する»、無い店は «経路を見る» のどちらか 1 つ */
+	/** 店名の横の «電話»（予約を受けていない店） */
 	readonly callButton: Locator;
-	readonly directionsPrimaryButton: Locator;
+	/** «この店の料理» の絞り込み・価格の一覧・店舗情報 */
+	readonly dishTiles: Locator;
+	readonly priceRows: Locator;
+	readonly dishesRetryButton: Locator;
+	readonly infoButton: Locator;
+	readonly infoSheet: Locator;
 	/** #1933 «この情報が違う» と、開いたシートの中身 */
 	readonly reportButton: Locator;
 	readonly reportValueInput: Locator;
@@ -84,10 +84,8 @@ export class RestaurantDetailPage {
 	readonly dishCategoryBackButton: Locator;
 
 	/**
-	 * #1629 投稿グリッドの 1 枚目。
-	 *
-	 * 店舗詳細から «アプリ内 push» で出る経路はここ 1 本だけになった
-	 * （投稿ボタンは撤去。Google マップは外部アプリを開くので push しない）。
+	 * «この店の料理» の 1 枚目。店舗詳細から «アプリ内 push» で出る、常に使える経路はここだけである
+	 * （Google マップと電話は外部アプリを開くので push しない）。
 	 */
 	readonly firstReviewTile: Locator;
 
@@ -98,9 +96,12 @@ export class RestaurantDetailPage {
 		this.placeBidButton = page.getByTestId("restaurant-detail-place-bid-button");
 		this.googleMapsButton = page.getByTestId("restaurant-detail-google-maps-button");
 		this.name = page.getByTestId("restaurant-detail-name");
-		this.heroItems = page.getByTestId("restaurant-detail-hero-item");
 		this.callButton = page.getByTestId("restaurant-detail-call-button");
-		this.directionsPrimaryButton = page.getByTestId("restaurant-detail-directions-primary-button");
+		this.dishTiles = page.getByTestId("restaurant-review-tile");
+		this.priceRows = page.getByTestId("restaurant-price-row");
+		this.dishesRetryButton = page.getByTestId("restaurant-dishes-error-retry");
+		this.infoButton = page.getByTestId("restaurant-detail-info");
+		this.infoSheet = page.getByTestId("restaurant-detail-info-sheet");
 		this.reportButton = page.getByTestId("restaurant-detail-report-button");
 		this.reportValueInput = page.getByTestId("restaurant-report-value-input");
 		this.reportSubmitButton = page.getByTestId("restaurant-report-submit");
@@ -113,7 +114,12 @@ export class RestaurantDetailPage {
 		this.feedCloseButton = page.getByTestId("restaurant-feed-close-button");
 		this.backButton = page.getByTestId("restaurant-detail-screen-back");
 		this.dishCategoryBackButton = page.getByTestId("dish-category-screen-back");
-		this.firstReviewTile = page.getByTestId("restaurant-review-tile").first();
+		this.firstReviewTile = this.dishTiles.first();
+	}
+
+	/** #2404 絞り込み（`shared/domain/dishCards.ts` の `DishFilter` と «すべて»） */
+	dishFilter(filter: "all" | "lunch" | "dinner" | "drink"): Locator {
+		return this.page.getByTestId(`restaurant-dishes-filter-${filter}`);
 	}
 
 	/** #1933 報告シートの項目（`shared/api/v1/constants/restaurantReports.ts` の値） */

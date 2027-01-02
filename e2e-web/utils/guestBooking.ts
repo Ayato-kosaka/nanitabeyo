@@ -304,17 +304,13 @@ export async function mockBooking(page: Page, scene: BookingScene = {}): Promise
 		};
 		return route.fulfill({ json: { success: true, data } });
 	});
-	const menus = { menus: [], updatedMs: null };
 	const photos: PublicPhotos = { cover: null, photos: [] };
-	for (const [part, data] of Object.entries({ menus, photos, news: [], videos: [], replies: [] })) {
+	for (const [part, data] of Object.entries({ photos, news: [], replies: [] })) {
 		await page.route(new RegExp(`/v1/restaurants/[^/?]+/${part}(\\?.*)?$`), (route) =>
 			route.fulfill({ json: { success: true, data } }),
 		);
 	}
-	// 店のページで選んだ操作の記録（予約・電話・地図）
-	await page.route(/\/v1\/restaurants\/[^/?]+\/actions(\?.*)?$/, (route) =>
-		route.fulfill({ status: 201, json: { success: true, data: null } }),
-	);
+
 	// 設定の配信。空なら、アプリの既定値で動く
 	await page.route(/config\.json(\?.*)?$/, (route) => route.fulfill({ json: { data: [] } }));
 	return { calls };

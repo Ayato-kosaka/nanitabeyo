@@ -9,7 +9,7 @@ import { DEFAULT_TIMEOUT, by, tapWhenVisible, waitUntilVisible } from "../fixtur
  * - `app-expo/features/map/components/FeedDishMediaViewer.tsx`（フィードと投稿 CTA の実体）
  *
  * ## #1386 モーダルからルートへ移した
- * 旧実装は `RestaurantReviewsTab` の中の `DishMediaModal`（**既定 zIndex 1100 = 親と同値**）で、
+ * 旧実装は店舗詳細の中の `DishMediaModal`（**既定 zIndex 1100 = 親と同値**）で、
  * さらにその中にレビュー投稿フォームの BlurModal を重ねる **3 段目の入れ子**だった。
  * #308（レストランのレビューが出ない = pointerEvents / 重なり）の当事者でもある。
  *
