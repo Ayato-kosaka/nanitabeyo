@@ -28,6 +28,8 @@ export const menuMessages = defineMessages(
 		addFailed: "{name}を登録できませんでした。入力した内容は残っています。",
 		alreadyAdded:
 			"{name}は登録済みのため、今回の入力を保存していません。料理の一覧から開いて、内容を確認してください。",
+		alreadyRemoved:
+			"{name}は登録の後に削除されたため、今回の入力を保存していません。再度登録すると、新しい料理として追加します。",
 		removeFailed: "{name}を削除できませんでした。料理の一覧に残っています。",
 		copyFailed: "{name}を複製できませんでした。",
 		itemRemoved: "{name}を削除しました",
@@ -532,6 +534,7 @@ export const menuMessages = defineMessages(
 		undoRemoveFailed: "Couldn't bring back {name}. It's still deleted.",
 		addFailed: "Couldn't add {name}. What you entered is still here.",
 		alreadyAdded: "{name} has already been added, so this entry wasn't saved. Open it from your list to check it.",
+		alreadyRemoved: "{name} was added and then deleted, so this entry wasn't saved. Add it again to create a new dish.",
 		removeFailed: "Couldn't delete {name}. It's still in your list.",
 		copyFailed: "Couldn't duplicate {name}.",
 		itemRemoved: "Deleted {name}",

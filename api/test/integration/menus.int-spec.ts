@@ -536,8 +536,16 @@ describe('料理の変更', () => {
         options: [],
       };
       expect(reply.data.items).toMatchObject([saved, { name: 'かき揚げ丼' }]);
+      // 応答を続けて受信できなくても、何度でも送信し直せる
+      const third = await resend([{ ...corrected, priceAmount: 1400 }]);
+      expect([third.data.registeredIds, third.data.items]).toMatchObject([
+        undefined,
+        [{ ...saved, priceAmount: 1400 }],
+      ]);
       const { items } = await readCatalog(store);
-      expect(items.filter(({ id }) => id === first)).toMatchObject([saved]);
+      expect(items.filter(({ id }) => id === first)).toMatchObject([
+        { ...saved, priceAmount: 1400 },
+      ]);
     });
 
     it('登録した後に変更または削除された料理は、上書きせずに、登録済みであることを返す', async () => {
@@ -710,6 +718,13 @@ describe('コース', () => {
       name: '冬の会席コース',
       priceAmount: 5500,
     });
+    expect((await send('冬の会席コース', 5500)).status).toBe(201);
+    const { status } = await store.manager.call(
+      'patch',
+      store.path(`/courses/${id}`),
+      { lockNo: again.data.lockNo, description: '冬の味覚' },
+    );
+    expect(status).toBe(200);
     const refused = await send('別の名前', 1);
     expect([refused.status, refused.code]).toEqual([409, 'ALREADY_REGISTERED']);
     const list = await store.manager.call<CourseList>(

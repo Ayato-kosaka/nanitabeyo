@@ -119,16 +119,13 @@ export class CoursesService {
         skipDuplicates: true,
       });
       if (count > 0) return this.record(tx, store, 'course.created', id);
-      // #2397 応答を受信できなかった登録の送信し直し。登録した後に変更されていなければ、送られてきた内容にする
+      // #2397 応答を受信できなかった登録の送信し直し。登録した後に変更されていなければ、送られてきた内容にする。
+      // 版は進めない。何度送信し直しても、登録した直後と同じに扱うため
       const { lock_no: lockNo } = await this.find(tx, store.storeId, id);
       if (lockNo > 0) throw conflict('ALREADY_REGISTERED');
       await tx.courses.update({
         where: { id },
-        data: {
-          ...toColumns(input),
-          updated_at: new Date(),
-          lock_no: { increment: 1 },
-        },
+        data: { ...toColumns(input), updated_at: new Date() },
         select: { id: true },
       });
       await this.record(tx, store, 'course.changed', id, {

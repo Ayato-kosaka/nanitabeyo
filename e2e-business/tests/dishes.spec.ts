@@ -108,6 +108,33 @@ test.describe("料理の登録", () => {
 		expect(dishes.catalog.items).toHaveLength(2);
 	});
 
+	test("登録した後に削除された料理を送信し直した場合は、そのことを示し、新しい料理として登録できる (#2397)", async ({
+		page,
+	}) => {
+		const { dishes, go } = await openShop(page, 1);
+		await go("/menus/new");
+		await nameField(page).fill("つくね");
+		await decideCategory(page, "つくね");
+		const sent: string[] = [];
+		await page.route(
+			({ pathname }) => pathname.endsWith("/menu-items"),
+			async (route) => {
+				if (route.request().method() !== "POST") return route.fallback();
+				const [{ id }] = route.request().postDataJSON().items;
+				sent.push(id);
+				if (sent.length > 1) return route.fallback();
+				await route.fulfill({ status: 201, json: { success: true, data: { items: [], registeredIds: [id] } } });
+			},
+		);
+		await page.getByRole("button", { name: "登録する", exact: true }).click();
+		await expect(toast(page, /^つくねは登録の後に削除されたため、今回の入力を保存していません/)).toBeVisible();
+		await expect(nameField(page)).toHaveValue("つくね");
+		await page.getByRole("button", { name: "登録する", exact: true }).click();
+		await expect(toast(page, "つくねを登録しました")).toBeVisible();
+		expect(sent[1]).not.toBe(sent[0]);
+		expect(dishes.catalog.items).toHaveLength(2);
+	});
+
 	test("ほかの担当者が先に変更した項目は、どちらを残すか選択する", async ({ page, guard }) => {
 		guard.allow(NETWORK_NOISE);
 		const { dishes, go } = await openShop(page, 1);

@@ -181,6 +181,7 @@ export class MenuItemsService {
                   set: { ...BLANK, ...item },
                 })),
                 videos,
+                { isResend: true },
               )
             : { written: [], hasRegistered: false };
         const fresh = items.filter(({ id }) => !known.has(id));
@@ -290,6 +291,7 @@ export class MenuItemsService {
     personId: string,
     requested: readonly Change[],
     videos: CheckedVideos,
+    { isResend = false }: { isResend?: boolean } = {},
   ): Promise<{
     written: Written[];
     keptPostCount: number;
@@ -351,7 +353,8 @@ export class MenuItemsService {
         data: {
           ...columns,
           updated_at: new Date(),
-          lock_no: { increment: 1 },
+          // #2397 登録の送信し直しでは版を進めない。何度送信し直しても、登録した直後と同じに扱うため
+          ...(!isResend && { lock_no: { increment: 1 } }),
         },
       });
     for (const { id, set } of changes) {

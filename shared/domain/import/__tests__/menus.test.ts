@@ -269,6 +269,42 @@ test("同じ名前で値段の違う品は、別の料理かどうかを店舗�
 	assert.deepEqual(plan(csv, { choices: { 3: "skip" } }).summary.skippedBy, { by_store: 1 });
 });
 
+test("昼の値段が 2 つある品は、どちらの値段かを店舗が選ぶまで、夜の行もまとめない (#2397)", () => {
+	const head = "品名,時間帯,価格\n";
+	for (const [csv, lunch] of [
+		["見本の定食,ランチ,500\n見本の定食,ランチ,600\n見本の定食,ディナー,800\n", 3],
+		["見本の定食,ランチ,500\n見本の定食,ディナー,800\n見本の定食,ランチ,600\n", 4],
+	] as const) {
+		const asked = plan(head + csv);
+		assert.deepEqual(typesOf(asked), ["create", "skip", "skip"]);
+		assert.deepEqual(
+			asked.checks.map(({ rowNo, isHeld }) => [rowNo, isHeld]),
+			[
+				[3, true],
+				[4, true],
+			],
+		);
+		// 一方の昼の値段を選ぶと、夜の行をまとめる
+		const settled = plan(head + csv, { choices: { [lunch]: "skip" } });
+		const [created] = settled.actions;
+		assert.ok(created.type === "create");
+		assert.deepEqual([created.record.lunchPriceAmount, created.record.priceAmount], [500, 800]);
+		assert.deepEqual(settled.checks, []);
+	}
+});
+
+test("説明の違う同名の料理が先にあっても、価格だけが違う行は、店舗が選ぶまで登録しない (#2397)", () => {
+	const asked = plan("品名,説明,価格\n見本の赤,グラス,800\n見本の赤,ボトル,4500\n見本の赤,ボトル,5500\n");
+	assert.deepEqual(typesOf(asked), ["create", "create", "skip"]);
+	assert.deepEqual(
+		asked.checks.map(({ rowNo, isHeld }) => [rowNo, isHeld]),
+		[
+			[3, false],
+			[4, true],
+		],
+	);
+});
+
 test("税: 店内と扱いの違う持ち帰り・配達の値段は、入れずに知らせる", () => {
 	const read = (csv: string, options?: MenuConvertOptions) => {
 		const [row] = menus(csv, options).rows;
