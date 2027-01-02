@@ -63,6 +63,13 @@ export class PaymentJobs {
     private readonly logger: AppLoggerService,
   ) {}
 
+  /** 1 日 1 回。保存期間を過ぎた通知の本文を消す */
+  purge(): Promise<{ cleared: number; unprocessed: number }> {
+    return this.context.runAs({ kind: 'system', job: 'payment' }, () =>
+      this.events.purgePayloads(),
+    );
+  }
+
   /** 数分ごと。止まった呼び出しと、日をあけた試し直し */
   tick(): Promise<{ events: number; settled: number }> {
     return this.context.runAs({ kind: 'system', job: 'payment' }, async () => {

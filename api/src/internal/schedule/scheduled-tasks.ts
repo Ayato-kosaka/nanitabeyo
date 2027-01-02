@@ -159,6 +159,12 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
     run: async (find) => (await find(InternalStoresController)).purgeImports(),
   },
   {
+    path: 'payments/events/purge',
+    everyMinutes: DAY,
+    offsetMinutes: 5 * HOUR + 45,
+    run: async (find) => (await find(InternalPaymentsController)).purgeEvents(),
+  },
+  {
     path: 'leads/purge',
     everyMinutes: DAY,
     offsetMinutes: 5 * HOUR + 50,

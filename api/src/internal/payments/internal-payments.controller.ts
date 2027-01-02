@@ -26,6 +26,13 @@ export class InternalPaymentsController {
     return this.jobs.hourly();
   }
 
+  /** 1 日 1 回。受信から 90 日を過ぎた、決済会社からの通知の本文を消す (#2361) */
+  @Post('events/purge')
+  @HttpCode(200)
+  purgeEvents() {
+    return this.jobs.purge();
+  }
+
   /** 1 日 1 回。利用料: 割引の条件の判定・使った量・来店の還元・請求書・引き落とし */
   @Post('billing')
   @HttpCode(200)
