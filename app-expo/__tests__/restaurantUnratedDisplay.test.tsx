@@ -44,21 +44,6 @@ jest.mock("@/features/maps/hooks/useMapsEmbedModal", () => ({
 	useMapsEmbedModal: () => ({ showMapsEmbedModal: jest.fn() }),
 }));
 
-// タブの中身は今回の検証に無関係。ヘッダーだけ見たいので器だけ描く
-// 店の本文は投稿一覧の上・下に流す。ここで見たいのは本文なので、それだけを描く
-jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
-	const ReactActual = jest.requireActual("react");
-	return {
-		RestaurantReviewsTab: ({
-			listHeader,
-			listFooter,
-		}: {
-			listHeader?: React.ReactElement;
-			listFooter?: React.ReactElement;
-		}) => ReactActual.createElement(ReactActual.Fragment, null, listHeader, listFooter),
-	};
-});
-
 import { SelectedRestaurantDetails } from "@/features/restaurant/components/SelectedRestaurantDetails";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -68,6 +53,15 @@ const buildEntry = (averageRating: number, reviewCount: number) =>
 		restaurant: { id: "restaurant-1", name: "テスト食堂", imageUrls: undefined, google_place_id: "place-1" },
 		meta: { averageRating, reviewCount, totalCents: 0, maxEndDate: null },
 	}) as unknown as RestaurantEntry;
+
+/** 料理の一覧は見ない試験で渡す、0 件の応答 */
+const NO_DISHES = {
+	data: { cards: [], priceList: [], filters: [] },
+	error: null,
+	isLoading: false,
+	isStale: false,
+	reload: jest.fn(),
+};
 
 const mountedTrees: TestRenderer.ReactTestRenderer[] = [];
 const render = async (element: React.ReactElement) => {
@@ -92,7 +86,7 @@ const findByTestId = (tree: TestRenderer.ReactTestRenderer, testID: string) =>
 
 describe("#1667 レビュー 0 件の店は、評価まわりを何も描かない", () => {
 	it("reviewCount=0 のとき、星も数字も «未評価» ラベルも描かない", async () => {
-		const tree = await render(<SelectedRestaurantDetails restaurantEntry={buildEntry(0, 0)} />);
+		const tree = await render(<SelectedRestaurantDetails restaurantEntry={buildEntry(0, 0)} dishes={NO_DISHES} />);
 
 		// «未評価» のようなラベルへ戻したらここが赤くなる
 		expect(findByTestId(tree, "restaurant-detail-unrated")).toHaveLength(0);
@@ -101,7 +95,7 @@ describe("#1667 レビュー 0 件の店は、評価まわりを何も描かな�
 	});
 
 	it("reviewCount>=1 のときは従来どおり星と数字を描く", async () => {
-		const tree = await render(<SelectedRestaurantDetails restaurantEntry={buildEntry(4.2, 12)} />);
+		const tree = await render(<SelectedRestaurantDetails restaurantEntry={buildEntry(4.2, 12)} dishes={NO_DISHES} />);
 
 		expect(findByTestId(tree, "restaurant-detail-unrated")).toHaveLength(0);
 		const ratingValue = findByTestId(tree, "restaurant-detail-rating-value");

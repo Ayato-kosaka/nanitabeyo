@@ -70,7 +70,7 @@ export const useMyDishesMapPinsQuery = (options?: { enabled?: boolean }): UseMyD
 	// ⚠️ `!error` を必ず条件へ入れること。取得が失敗したときストアは `hasFetchedInitialPinsByQuery` を
 	// false のまま `isLoadingPinsByQuery` を false へ戻すので（stores/useMyDishesStore.ts の fetchPins）、
 	// error を見ないと **失敗するたびに再取得して無限ループする**（#1439 レビュー B-1 と同じバグ型。
-	// `useMyDishesQuery.ts` / `feed.tsx` / `RestaurantReviewsTab.tsx` と同じ申し送り）
+	// `useMyDishesQuery.ts` / `feed.tsx` と同じ申し送り）
 	// #1398 (PR4/7) `revision` を依存に入れる。実際にキャッシュを捨てるのは
 	// `useMyDishesRevisionStore.bump()`（`clearQuery()`）で、ここは «版が動いた» ことを
 	// この effect へ伝えるためだけに持つ。

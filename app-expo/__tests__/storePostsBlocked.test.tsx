@@ -1,4 +1,4 @@
-// #2403 店舗の投稿と、店舗が選んだ動画の全画面表示。どちらも、投稿が 1 件も無い間は投稿の一覧を描かない。
+// #2403 店舗の投稿の全画面表示。投稿が 1 件も無い間は投稿の一覧を描かない。
 // 表示中の投稿者をブロックして 1 件も残らなくなったときに、「見つかりません」や読み込み中で止まらないことを固定する。
 import React, { act } from "react";
 import TestRenderer, { type ReactTestRenderer } from "react-test-renderer";
@@ -24,10 +24,6 @@ jest.mock("@/hooks/useHaptics", () => ({
 }));
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key, locale: "ja-JP" } }));
 jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: () => null }));
-jest.mock("@/features/booking/hooks/useLeave", () => ({ useLeave: () => jest.fn() }));
-let mockVideos: unknown[];
-jest.mock("@/features/booking/hooks/useLoad", () => ({ useLoad: () => ({ data: mockVideos, isLoading: false }) }));
-jest.mock("@/features/restaurant/hooks/useStorePage", () => ({ useStorePageApi: () => ({}) }));
 const mockFetcher = jest.fn();
 jest.mock("@/features/map/hooks/useRestaurantDishMediaFetcher", () => ({
 	useRestaurantDishMediaFetcher: () => mockFetcher,
@@ -39,7 +35,6 @@ jest.mock("@/features/dishMedia/hooks/useDishMediaBackgroundImageResources", () 
 jest.mock("@/features/dishMedia/components/DishMediaContent", () => ({ __esModule: true, default: () => null }));
 
 import RestaurantFeedScreen from "@/app/[locale]/restaurant/[restaurantId]/feed";
-import RestaurantVideosScreen from "@/app/[locale]/restaurant/[restaurantId]/videos";
 import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,15 +48,11 @@ const post = (id: string, userId: string) => ({
 const store = () => useDishMediaEntriesStore.getState();
 let tree: ReactTestRenderer;
 
-describe.each([
-	["店舗の投稿", RestaurantFeedScreen],
-	["店舗が選んだ動画", RestaurantVideosScreen],
-])("%s", (_name, Screen) => {
+describe("店舗の投稿", () => {
 	const open = async (...posts: ReturnType<typeof post>[]) => {
-		mockVideos = posts;
 		mockFetcher.mockResolvedValue({ data: posts, nextCursor: null });
 		await act(async () => {
-			tree = TestRenderer.create(<Screen />);
+			tree = TestRenderer.create(<RestaurantFeedScreen />);
 		});
 	};
 

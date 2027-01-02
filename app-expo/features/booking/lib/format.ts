@@ -25,6 +25,8 @@ function formatOf(date: string, locale: string, options: Intl.DateTimeFormatOpti
 export type BookingFormat = {
 	/** 12月25日(金) */
 	date: (date: string) => string;
+	/** 12月25日。曜日まで入らない狭い所に使う */
+	monthDay: (date: string) => string;
 	/** 金 */
 	weekday: (date: string) => string;
 	/** 25。月の変わり目と先頭だけ 12/25 */
@@ -55,6 +57,7 @@ export function bookingFormat(locale: string): BookingFormat {
 	};
 	return {
 		date,
+		monthDay: (value) => formatOf(value, locale, { month: "short", day: "numeric" }, value.slice(5).replace("-", "/")),
 		clock,
 		split,
 		weekday: (value) => formatOf(value, locale, { weekday: "short" }, ""),

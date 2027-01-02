@@ -66,7 +66,7 @@ describe("#1667 DishRating", () => {
 新しい画面を足すときは DishRating を使うこと。ここへ画面を足す場合は、
 **その画面が DishRating を使っていること**を確かめてから CONSUMERS へ加える。
 */
-const CONSUMERS = ["features/profile/tabs/LikeTab.tsx", "features/map/components/tabs/RestaurantReviewsTab.tsx"];
+const CONSUMERS = ["features/profile/tabs/LikeTab.tsx"];
 
 describe("#1667 判定は DishRating に閉じている", () => {
 	it.each(CONSUMERS)("%s は DishRating を使い、自前で件数を見ない", (relative) => {

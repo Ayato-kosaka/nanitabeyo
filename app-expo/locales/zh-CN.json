@@ -735,26 +735,25 @@
 		"emptyState": {
 			"noReviews": "还没有评论。\n成为第一个评论这家餐厅的人。"
 		},
-		"everybodyPostsTitle": "大家的投稿",
 		"characterCount": "{{current}}/{{max}}",
 		"detail": {
 			"title": "餐厅详情",
 			"openInGoogleMaps": "在 Google 地图中打开",
+			"googleMaps": "Google 地图",
 			"share": "分享这家餐厅",
-			"hero": {
-				"photo": "{{name}}的照片 {{index}}/{{total}}",
-				"video": "{{name}}的视频 {{index}}/{{total}}"
+			"moreBenefits": "另{{n}}项",
+			"loadFailed": {
+				"info": "无法加载餐厅信息。"
+			},
+			"info": {
+				"title": "店铺信息"
 			},
 			"access": {
-				"title": "地址与地图",
 				"copy": "复制地址",
-				"copied": "已复制地址",
-				"directions": "查看路线",
-				"openMap": "放大查看{{name}}的地图"
+				"copied": "已复制地址"
 			},
 			"contact": {
-				"title": "电话与社交账号",
-				"call": "拨打电话",
+				"call": "电话",
 				"callNumber": "拨打 {{number}}",
 				"callUnavailable": "此设备无法拨打电话，已复制号码",
 				"openSocial": "打开{{name}}的 {{service}}"
@@ -777,26 +776,40 @@
 					"owner": "店铺登记"
 				},
 				"showAll": "全部星期",
-				"hideAll": "收起"
+				"hideAll": "收起",
+				"today": "今日 {{text}}",
+				"more": "{{text}} 等"
 			},
-			"reviews": {
-				"empty": {
-					"title": "还没有投稿",
-					"description": "把这家店的菜记录为「吃过」后，就会显示在这里。"
+			"dishes": {
+				"title": "这家餐厅的菜品",
+				"count": "{{n}}道",
+				"filter": {
+					"all": "全部",
+					"lunch": "午餐",
+					"dinner": "晚餐",
+					"drink": "饮品"
 				},
-				"error": {
-					"title": "无法加载投稿"
-				}
+				"origin": {
+					"store": "餐厅",
+					"added": "餐厅添加"
+				},
+				"mediaCount": "照片和视频 {{n}}个",
+				"from": "{{price}}起",
+				"hasCondition": "有条件",
+				"soldOut": "售罄",
+				"priceList": "价格一览",
+				"empty": {
+					"title": "还没有菜品投稿",
+					"description": "记录您在这家店吃过的菜后，就会显示在这里。"
+				},
+				"failed": "无法加载菜品。"
 			},
 			"menu": {
-				"title": "菜单",
-				"all": "查看全部（{{n}}道）",
-				"soldOut": "今日售罄",
 				"askPrice": "价格请向餐厅确认",
 				"contains": "过敏原：{{list}}",
 				"mayContain": "可能含有：{{list}}",
-				"until": "至{{date}}",
 				"taxIncluded": "价格均含税。",
+				"allergenNote": "过敏原请向餐厅确认。",
 				"allergens": {
 					"shrimp": "虾",
 					"crab": "蟹",
@@ -827,18 +840,6 @@
 					"yam": "山药",
 					"apple": "苹果",
 					"gelatin": "明胶"
-				},
-				"allergenNote": "没有标注过敏原的菜品，请向餐厅确认。",
-				"empty": "还没有菜单",
-				"failed": "无法加载菜单",
-				"kind": {
-					"regular": "菜单",
-					"lunch": "午餐",
-					"dinner": "晚餐",
-					"drink": "饮品",
-					"course": "套餐",
-					"seasonal": "季节菜单",
-					"takeout": "外带"
 				}
 			},
 			"photos": {
@@ -848,12 +849,7 @@
 				"failed": "无法加载照片"
 			},
 			"news": {
-				"title": "通知",
-				"more": "查看更多"
-			},
-			"videos": {
-				"title": "餐厅的视频",
-				"play": "播放视频 {{index}}/{{total}}"
+				"title": "通知"
 			}
 		},
 		"report": {
@@ -1724,7 +1720,11 @@
 			"attached": "预计使用的优惠券",
 			"attachedNote": "结账时请向店员出示此页面。",
 			"used": "已使用的优惠券",
-			"outOfPeriod": "到店日已更改到优惠券使用期间之外，因此无法使用。"
+			"outOfPeriod": "到店日已更改到优惠券使用期间之外，因此无法使用。",
+			"minSpendShort": "消费满{{amount}}",
+			"until": "{{date}}截止",
+			"firstVisitBenefit": "首次到店 {{benefit}}",
+			"termSeparator": " · "
 		},
 		"visitTitle": "确认到店",
 		"visitBody": "如果行程没有变化，请选择“我会到店”，我们会通知餐厅。",
@@ -1732,7 +1732,8 @@
 		"visitSent": "已通知餐厅您会到店。",
 		"replyCancel": "取消预订",
 		"review": "发布照片或评价",
-		"reviewBody": "您可以发布菜品照片或评价。"
+		"reviewBody": "您可以发布菜品照片或评价。",
+		"callToBook": "电话订位"
 	},
 	"Rewards": {
 		"prLabel": "广告",

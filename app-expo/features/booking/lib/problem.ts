@@ -17,3 +17,10 @@ export function bookingProblem(error: unknown): string {
 	if (status !== undefined && status >= 500) return i18n.t("Booking.errorServer");
 	return i18n.t("Booking.reasonOther");
 }
+
+/** 内容を読み込めない理由と、次に行うこと。予約の可否には触れない */
+export function loadProblem(error: unknown): string {
+	const { code, status } = asApiError(error);
+	if (code === "network_error") return i18n.t("Booking.errorOffline");
+	return i18n.t(status === 429 ? "Booking.errorBusy" : "Booking.errorServer");
+}

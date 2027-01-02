@@ -6,7 +6,7 @@
 `isLoading` は `finally` で必ず false へ戻す。したがって失敗時の最終状態は
 `hasFetchedInitial === false` / `isLoading === false` になり、`error` を見ないガードは
 `hasFetchedInitial || isLoading` を素通りして `fetchInitial` を呼び直してしまう
-（`app/[locale]/restaurant/[restaurantId]/feed.tsx` / `RestaurantReviewsTab.tsx` と同じバグ型）。
+（`app/[locale]/restaurant/[restaurantId]/feed.tsx` と同じバグ型）。
 */
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 

@@ -1,4 +1,4 @@
-import { couponText, type CouponTerms } from "@/features/booking/lib/coupon";
+import { couponHeadline, couponNotes, couponText, sortCoupons, type CouponTerms } from "@/features/booking/lib/coupon";
 import { bookingFormat } from "@/features/booking/lib/format";
 import i18n from "@/lib/i18n";
 
@@ -34,4 +34,36 @@ it("初回限定の人に «〇日後に再利用可» と書かない。毎回�
 	expect(linesOf({ audience: "first_visit" })).toEqual(["初めて来店する方限定"]);
 	expect(linesOf({ reuseDays: 3650 })).toEqual(["お一人様1回限り"]);
 	expect(linesOf({ reuseDays: 0 })).toEqual([]);
+});
+
+describe("#2404 店舗詳細の券", () => {
+	const coupon = (extra: Partial<CouponTerms> & { title?: string } = {}) => ({
+		id: "c1",
+		title: "生ビール1杯無料",
+		...TERMS,
+		...extra,
+	});
+	const format = bookingFormat("ja-JP");
+
+	it("割引は種類と数値から、品の提供は名称から、受け取れる内容を 1 行で書く", () => {
+		expect(couponHeadline(coupon({ benefitKind: "item", benefitMinor: null }), format)).toBe("生ビール1杯無料");
+		expect(couponHeadline(coupon(), format)).toBe("会計から￥500割引");
+		expect(
+			couponHeadline(coupon({ benefitKind: "percent_off", percentBp: 1000, audience: "first_visit" }), format),
+		).toBe("初回限定 会計から10%割引");
+	});
+
+	it("必要な会計額と期限を必ず書く。始まる前は、利用できる期間を書く", () => {
+		expect(couponNotes(coupon(), format, "2027-01-02")).toEqual(["会計￥3,000以上", "1月31日まで"]);
+		expect(couponNotes(coupon({ minSpendMinor: 0 }), format, "2026-12-31")).toEqual(["来店日 1月1日〜1月31日"]);
+	});
+
+	it("利用できるものを期限の早い順に、始まる前のものを後に並べる", () => {
+		const order = [
+			{ id: "later", validFrom: "2027-01-01", validUntil: "2027-02-28" },
+			{ id: "notYet", validFrom: "2027-01-10", validUntil: "2027-01-11" },
+			{ id: "soon", validFrom: "2027-01-01", validUntil: "2027-01-05" },
+		];
+		expect(sortCoupons(order, "2027-01-02").map(({ id }) => id)).toEqual(["soon", "later", "notYet"]);
+	});
 });

@@ -3,6 +3,7 @@
  *
  * お店から報酬や無料の提供を受けた投稿は、どの画面で見ても «PR» と分からなければならない（景品表示法）。
  * 投稿の写真を描く画面を新しく追加したら、この検査が落ちる。`PrBadge`（一覧）か `PrButton`（全画面）を置くこと。
+ * 店舗詳細の料理の一覧（#2404）は «PR» を表示しない。押して開く全画面の再生が表示する。
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +20,6 @@ const EXEMPT: Record<string, string> = {
 	"features/dishMedia/components/ExternalEmbedPlayer.tsx": "DishMediaContent の中で再生する",
 	"features/map/components/ReviewForm.tsx": "自分が投稿する写真の確認",
 	"features/myDishes/components/myDishCard.tsx": "カレンダーと地図のピンの画像を選ぶ関数",
-	"features/restaurant/components/SelectedRestaurantDetails.tsx": "写真は RestaurantHero が描く",
 };
 
 const listScreens = (directory: string): string[] =>
@@ -37,8 +37,7 @@ describe("PR の表示", () => {
 		expect(missing).toEqual([]);
 	});
 
-	it("店舗詳細の上部の写真と、全画面の再生にも表示する", () => {
-		expect(read("features/restaurant/components/RestaurantHero.tsx")).toContain("<PrBadge");
+	it("全画面の再生にも表示する", () => {
 		expect(read("features/dishMedia/components/DishMediaContent.tsx")).toContain("<PrButton");
 	});
 

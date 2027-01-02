@@ -66,8 +66,7 @@ export function LikeTab() {
 	`error` を見ないと «失敗 → isLoading が落ちる → effect 再実行 → また失敗» で
 	**無限に叩き続ける**（オフライン・500・401 のいずれでも起きる）。
 
-	同じ罠は `RestaurantReviewsTab.tsx` と `restaurant/[restaurantId]/feed.tsx` に
-	申し送り付きで塞がれている。**ここだけ抜けていた。**
+	同じ罠は `restaurant/[restaurantId]/feed.tsx` に申し送り付きで塞がれている。**ここだけ抜けていた。**
 	*/
 	useEffect(() => {
 		if (hasFetchedInitial || isLoading || error) return;

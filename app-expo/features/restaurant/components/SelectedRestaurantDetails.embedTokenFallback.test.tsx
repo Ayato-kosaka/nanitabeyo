@@ -60,20 +60,6 @@ jest.mock("@/contexts/SnackbarProvider", () => {
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 
-// 店の本文は投稿一覧の上・下に流す。ここで見たいのは本文なので、それだけを描く
-jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
-	const ReactActual = jest.requireActual("react");
-	return {
-		RestaurantReviewsTab: ({
-			listHeader,
-			listFooter,
-		}: {
-			listHeader?: React.ReactElement;
-			listFooter?: React.ReactElement;
-		}) => ReactActual.createElement(ReactActual.Fragment, null, listHeader, listFooter),
-	};
-});
-
 jest.mock("@/constants/Env", () => ({ Env: { BACKEND_BASE_URL: "https://api.example.com" } }));
 
 const mockCallBackend = jest.fn();
@@ -95,6 +81,15 @@ const restaurantEntry = {
 	restaurant: { id: "restaurant-42", name: "テスト食堂", imageUrls: undefined, google_place_id: "place-1" },
 	meta: { averageRating: 4.2, reviewCount: 12, totalCents: 0, maxEndDate: null },
 } as unknown as RestaurantEntry;
+
+/** 料理の一覧は見ない試験で渡す、0 件の応答 */
+const NO_DISHES = {
+	data: { cards: [], priceList: [], filters: [] },
+	error: null,
+	isLoading: false,
+	isStale: false,
+	reload: jest.fn(),
+};
 
 const mountedTrees: TestRenderer.ReactTestRenderer[] = [];
 const render = async (element: React.ReactElement): Promise<TestRenderer.ReactTestRenderer> => {
@@ -132,7 +127,7 @@ describe("#1810 SelectedRestaurantDetails: トークン取得の成否でルー�
 	it("トークン取得に失敗したら、/[locale]/maps-embed へ遷移せず外部ブラウザへ直行する（main と同じ体験）", async () => {
 		mockCallBackend.mockRejectedValue(new Error("network error"));
 
-		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} />);
+		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} dishes={NO_DISHES} />);
 		await pressGoogleMapsButton(tree);
 
 		expect(mockPush).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: "/[locale]/maps-embed" }));
@@ -142,7 +137,7 @@ describe("#1810 SelectedRestaurantDetails: トークン取得の成否でルー�
 	it("トークン取得に成功したら、/[locale]/maps-embed へ解決済みの embedUrl で router.push する。外部ブラウザへは行かない", async () => {
 		mockCallBackend.mockResolvedValue({ token: "evidence-stub-token", expiresAt: "2099-01-01T00:00:00.000Z" });
 
-		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} />);
+		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} dishes={NO_DISHES} />);
 		await pressGoogleMapsButton(tree);
 
 		expect(mockPush).toHaveBeenCalledWith(

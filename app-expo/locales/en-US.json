@@ -735,25 +735,24 @@
 		"emptyState": {
 			"noReviews": "No reviews yet.\nBe the first to review this restaurant."
 		},
-		"everybodyPostsTitle": "Everyone’s posts",
 		"characterCount": "{{current}}/{{max}}",
 		"detail": {
-			"title": "Restaurant Details",
+			"title": "Restaurant details",
 			"openInGoogleMaps": "Open in Google Maps",
+			"googleMaps": "Google Maps",
 			"share": "Share this restaurant",
-			"hero": {
-				"photo": "Photo {{index}} of {{total}}, {{name}}",
-				"video": "Video {{index}} of {{total}}, {{name}}"
+			"moreBenefits": "+{{n}} more",
+			"loadFailed": {
+				"info": "Couldn't load the restaurant's details."
+			},
+			"info": {
+				"title": "Restaurant info"
 			},
 			"access": {
-				"title": "Address and map",
 				"copy": "Copy address",
-				"copied": "Address copied",
-				"directions": "Get directions",
-				"openMap": "Open a larger map of {{name}}"
+				"copied": "Address copied"
 			},
 			"contact": {
-				"title": "Phone and social media",
 				"call": "Call",
 				"callNumber": "Call {{number}}",
 				"callUnavailable": "This device can't make calls, so the number was copied",
@@ -777,26 +776,40 @@
 					"owner": "the shop"
 				},
 				"showAll": "All days",
-				"hideAll": "Collapse"
+				"hideAll": "Collapse",
+				"today": "Today {{text}}",
+				"more": "{{text}}, etc."
 			},
-			"reviews": {
-				"empty": {
-					"title": "No posts yet",
-					"description": "Once you log a dish here as eaten, it shows up in this tab."
+			"dishes": {
+				"title": "Dishes at this restaurant",
+				"count": "{{n}}",
+				"filter": {
+					"all": "All",
+					"lunch": "Lunch",
+					"dinner": "Dinner",
+					"drink": "Drinks"
 				},
-				"error": {
-					"title": "Couldn't load the posts"
-				}
+				"origin": {
+					"store": "Restaurant",
+					"added": "Via restaurant"
+				},
+				"mediaCount": "{{n}} photos and videos",
+				"from": "From {{price}}",
+				"hasCondition": "Conditions apply",
+				"soldOut": "Sold out",
+				"priceList": "Price list",
+				"empty": {
+					"title": "No dishes posted yet",
+					"description": "Log a dish you ate here and it will appear on this page."
+				},
+				"failed": "Couldn’t load the dishes."
 			},
 			"menu": {
-				"title": "Menu",
-				"all": "See all ({{n}})",
-				"soldOut": "Sold out today",
 				"askPrice": "Ask the restaurant for the price",
 				"contains": "Allergens: {{list}}",
 				"mayContain": "May contain: {{list}}",
-				"until": "Until {{date}}",
 				"taxIncluded": "All prices include tax.",
+				"allergenNote": "Please check allergens with the restaurant.",
 				"allergens": {
 					"shrimp": "Shrimp",
 					"crab": "Crab",
@@ -827,18 +840,6 @@
 					"yam": "Yam",
 					"apple": "Apple",
 					"gelatin": "Gelatin"
-				},
-				"allergenNote": "If no allergens are shown for a dish, please check with the restaurant.",
-				"empty": "No menu yet",
-				"failed": "Couldn't load the menu",
-				"kind": {
-					"regular": "Menu",
-					"lunch": "Lunch",
-					"dinner": "Dinner",
-					"drink": "Drinks",
-					"course": "Set menus",
-					"seasonal": "Seasonal",
-					"takeout": "Takeout"
 				}
 			},
 			"photos": {
@@ -848,12 +849,7 @@
 				"failed": "Couldn't load the photos"
 			},
 			"news": {
-				"title": "News",
-				"more": "Read more"
-			},
-			"videos": {
-				"title": "Videos from the restaurant",
-				"play": "Play video {{index}} of {{total}}"
+				"title": "News"
 			}
 		},
 		"report": {
@@ -1724,7 +1720,11 @@
 			"attached": "Your coupon",
 			"attachedNote": "Please show this screen to the staff when you pay.",
 			"used": "Used coupon",
-			"outOfPeriod": "Your visit date is now outside the coupon period, so it can't be used."
+			"outOfPeriod": "Your visit date is now outside the coupon period, so it can't be used.",
+			"minSpendShort": "Bill of {{amount}} or more",
+			"until": "Until {{date}}",
+			"firstVisitBenefit": "First visit: {{benefit}}",
+			"termSeparator": " · "
 		},
 		"visitTitle": "Are you still coming?",
 		"visitBody": "If your plans haven't changed, choose \"I'm coming\" and we'll tell the restaurant.",
@@ -1732,7 +1732,8 @@
 		"visitSent": "We've told the restaurant you're coming.",
 		"replyCancel": "Cancel booking",
 		"review": "Post photos or a review",
-		"reviewBody": "You can post photos of your meal or a review."
+		"reviewBody": "You can post photos of your meal or a review.",
+		"callToBook": "Book by phone"
 	},
 	"Rewards": {
 		"prLabel": "Sponsored",

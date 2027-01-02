@@ -735,25 +735,24 @@
 		"emptyState": {
 			"noReviews": "Aún no hay reseñas.\nSé el primero en reseñar este restaurante."
 		},
-		"everybodyPostsTitle": "Publicaciones de todos",
 		"characterCount": "{{current}}/{{max}}",
 		"detail": {
 			"title": "Detalles del restaurante",
 			"openInGoogleMaps": "Abrir en Google Maps",
+			"googleMaps": "Google Maps",
 			"share": "Compartir este restaurante",
-			"hero": {
-				"photo": "Foto {{index}} de {{total}}, {{name}}",
-				"video": "Vídeo {{index}} de {{total}}, {{name}}"
+			"moreBenefits": "+{{n}} más",
+			"loadFailed": {
+				"info": "No se pudieron cargar los datos del restaurante."
+			},
+			"info": {
+				"title": "Información"
 			},
 			"access": {
-				"title": "Dirección y mapa",
 				"copy": "Copiar dirección",
-				"copied": "Dirección copiada",
-				"directions": "Cómo llegar",
-				"openMap": "Abrir el mapa de {{name}} en grande"
+				"copied": "Dirección copiada"
 			},
 			"contact": {
-				"title": "Teléfono y redes sociales",
 				"call": "Llamar",
 				"callNumber": "Llamar al {{number}}",
 				"callUnavailable": "Este dispositivo no puede hacer llamadas. Se ha copiado el número",
@@ -777,26 +776,40 @@
 					"owner": "el local"
 				},
 				"showAll": "Todos los días",
-				"hideAll": "Contraer"
+				"hideAll": "Contraer",
+				"today": "Hoy {{text}}",
+				"more": "{{text}}, etc."
 			},
-			"reviews": {
-				"empty": {
-					"title": "Aún no hay publicaciones",
-					"description": "Cuando registres un plato de aquí como comido, aparecerá en esta pestaña."
+			"dishes": {
+				"title": "Platos de este restaurante",
+				"count": "{{n}}",
+				"filter": {
+					"all": "Todos",
+					"lunch": "Mediodía",
+					"dinner": "Cena",
+					"drink": "Bebidas"
 				},
-				"error": {
-					"title": "No se pudieron cargar las publicaciones"
-				}
+				"origin": {
+					"store": "Restaurante",
+					"added": "Vía restaurante"
+				},
+				"mediaCount": "{{n}} fotos y vídeos",
+				"from": "Desde {{price}}",
+				"hasCondition": "Con condiciones",
+				"soldOut": "Agotado",
+				"priceList": "Lista de precios",
+				"empty": {
+					"title": "Aún no hay platos publicados",
+					"description": "Registra un plato que hayas comido aquí y aparecerá en esta página."
+				},
+				"failed": "No se pudieron cargar los platos."
 			},
 			"menu": {
-				"title": "Carta",
-				"all": "Ver todo ({{n}})",
-				"soldOut": "Agotado hoy",
 				"askPrice": "Consulta el precio en el restaurante",
 				"contains": "Alérgenos: {{list}}",
 				"mayContain": "Puede contener: {{list}}",
-				"until": "Hasta el {{date}}",
 				"taxIncluded": "Todos los precios incluyen impuestos.",
+				"allergenNote": "Consulta los alérgenos con el restaurante.",
 				"allergens": {
 					"shrimp": "Gambas",
 					"crab": "Cangrejo",
@@ -827,18 +840,6 @@
 					"yam": "Ñame",
 					"apple": "Manzana",
 					"gelatin": "Gelatina"
-				},
-				"allergenNote": "Si un plato no indica alérgenos, consulta con el restaurante.",
-				"empty": "Aún no hay carta",
-				"failed": "No se ha podido cargar la carta",
-				"kind": {
-					"regular": "Carta",
-					"lunch": "Mediodía",
-					"dinner": "Cena",
-					"drink": "Bebidas",
-					"course": "Menús",
-					"seasonal": "De temporada",
-					"takeout": "Para llevar"
 				}
 			},
 			"photos": {
@@ -848,12 +849,7 @@
 				"failed": "No se han podido cargar las fotos"
 			},
 			"news": {
-				"title": "Novedades",
-				"more": "Leer más"
-			},
-			"videos": {
-				"title": "Vídeos del restaurante",
-				"play": "Ver vídeo {{index}} de {{total}}"
+				"title": "Novedades"
 			}
 		},
 		"report": {
@@ -1724,7 +1720,11 @@
 			"attached": "Tu cupón",
 			"attachedNote": "Enseña esta pantalla al personal al pagar.",
 			"used": "Cupón usado",
-			"outOfPeriod": "La nueva fecha de tu visita queda fuera del periodo del cupón, así que no se puede usar."
+			"outOfPeriod": "La nueva fecha de tu visita queda fuera del periodo del cupón, así que no se puede usar.",
+			"minSpendShort": "Cuenta de {{amount}} o más",
+			"until": "Hasta el {{date}}",
+			"firstVisitBenefit": "Primera visita: {{benefit}}",
+			"termSeparator": " · "
 		},
 		"visitTitle": "¿Sigue en pie tu visita?",
 		"visitBody": "Si tus planes no han cambiado, elige «Voy a ir» y avisaremos al restaurante.",
@@ -1732,7 +1732,8 @@
 		"visitSent": "Hemos avisado al restaurante de que vas a ir.",
 		"replyCancel": "Cancelar la reserva",
 		"review": "Publicar fotos o una reseña",
-		"reviewBody": "Puedes publicar fotos de los platos o una reseña."
+		"reviewBody": "Puedes publicar fotos de los platos o una reseña.",
+		"callToBook": "Reservar por teléfono"
 	},
 	"Rewards": {
 		"prLabel": "Patrocinado",

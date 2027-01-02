@@ -735,26 +735,25 @@
 		"emptyState": {
 			"noReviews": "まだ投稿がありません。\nこのお店の最初のレビューを投稿しましょう。"
 		},
-		"everybodyPostsTitle": "みんなの投稿",
 		"characterCount": "{{current}}/{{max}}",
 		"detail": {
-			"title": "レストラン詳細",
+			"title": "店舗詳細",
 			"openInGoogleMaps": "Google マップで開く",
+			"googleMaps": "Google マップ",
 			"share": "この店を共有",
-			"hero": {
-				"photo": "{{name}}の写真 {{index}}/{{total}}",
-				"video": "{{name}}の動画 {{index}}/{{total}}"
+			"moreBenefits": "ほか{{n}}件",
+			"loadFailed": {
+				"info": "店舗の情報を読み込めませんでした。"
+			},
+			"info": {
+				"title": "店舗情報"
 			},
 			"access": {
-				"title": "住所と地図",
 				"copy": "住所をコピー",
-				"copied": "住所をコピーしました",
-				"directions": "経路を見る",
-				"openMap": "{{name}}の地図を大きく開く"
+				"copied": "住所をコピーしました"
 			},
 			"contact": {
-				"title": "電話・SNS",
-				"call": "電話する",
+				"call": "電話",
 				"callNumber": "{{number}} に電話する",
 				"callUnavailable": "この端末では電話をかけられないため、番号をコピーしました",
 				"openSocial": "{{name}}の {{service}} を開く"
@@ -777,26 +776,40 @@
 					"owner": "お店の登録情報"
 				},
 				"showAll": "すべての曜日",
-				"hideAll": "閉じる"
+				"hideAll": "閉じる",
+				"today": "本日 {{text}}",
+				"more": "{{text}} 他"
 			},
-			"reviews": {
-				"empty": {
-					"title": "まだ投稿がありません",
-					"description": "この店の料理を「食べた」に記録すると、ここに出ます。"
+			"dishes": {
+				"title": "この店の料理",
+				"count": "{{n}}品",
+				"filter": {
+					"all": "すべて",
+					"lunch": "ランチ",
+					"dinner": "ディナー",
+					"drink": "飲み物"
 				},
-				"error": {
-					"title": "投稿を読み込めませんでした"
-				}
+				"origin": {
+					"store": "店舗",
+					"added": "店舗が追加"
+				},
+				"mediaCount": "写真・動画 {{n}}件",
+				"from": "{{price}}〜",
+				"hasCondition": "条件あり",
+				"soldOut": "売り切れ",
+				"priceList": "価格の一覧",
+				"empty": {
+					"title": "料理の投稿はまだありません",
+					"description": "この店舗で食べた料理を記録すると、\nここに表示されます。"
+				},
+				"failed": "料理を読み込めませんでした。"
 			},
 			"menu": {
-				"title": "メニュー",
-				"all": "すべて見る（{{n}}品）",
-				"soldOut": "本日は売り切れ",
-				"askPrice": "価格はお店でご確認ください",
+				"askPrice": "価格は店舗にご確認ください",
 				"contains": "アレルギー: {{list}}",
 				"mayContain": "混入の可能性: {{list}}",
-				"until": "{{date}}まで",
 				"taxIncluded": "価格はすべて税込です。",
+				"allergenNote": "アレルギーは店舗にご確認ください。",
 				"allergens": {
 					"shrimp": "えび",
 					"crab": "かに",
@@ -827,18 +840,6 @@
 					"yam": "やまいも",
 					"apple": "りんご",
 					"gelatin": "ゼラチン"
-				},
-				"allergenNote": "アレルギーの表示がない品は、お店にご確認ください。",
-				"empty": "メニューはまだ登録されていません",
-				"failed": "メニューを読み込めませんでした",
-				"kind": {
-					"regular": "メニュー",
-					"lunch": "ランチ",
-					"dinner": "ディナー",
-					"drink": "飲み物",
-					"course": "コース",
-					"seasonal": "季節のメニュー",
-					"takeout": "持ち帰り"
 				}
 			},
 			"photos": {
@@ -848,12 +849,7 @@
 				"failed": "写真を読み込めませんでした"
 			},
 			"news": {
-				"title": "お知らせ",
-				"more": "続きを見る"
-			},
-			"videos": {
-				"title": "お店の動画",
-				"play": "動画 {{index}}/{{total}} を見る"
+				"title": "お知らせ"
 			}
 		},
 		"report": {
@@ -1724,7 +1720,11 @@
 			"attached": "ご利用予定のクーポン",
 			"attachedNote": "会計時に、この画面をスタッフにご提示ください。",
 			"used": "利用済みのクーポン",
-			"outOfPeriod": "来店日がクーポンの期間外に変更されたため、ご利用いただけません。"
+			"outOfPeriod": "来店日がクーポンの期間外に変更されたため、ご利用いただけません。",
+			"minSpendShort": "会計{{amount}}以上",
+			"until": "{{date}}まで",
+			"firstVisitBenefit": "初回限定 {{benefit}}",
+			"termSeparator": "・"
 		},
 		"visitTitle": "ご来店の予定",
 		"visitBody": "予定に変更がなければ、「来店する」を選択してください。お店に連絡します。",
@@ -1732,7 +1732,8 @@
 		"visitSent": "来店の予定をお店に連絡しました。",
 		"replyCancel": "キャンセルする",
 		"review": "写真や感想を投稿する",
-		"reviewBody": "お料理の写真や感想を投稿できます。"
+		"reviewBody": "お料理の写真や感想を投稿できます。",
+		"callToBook": "電話で予約する"
 	},
 	"Rewards": {
 		"prLabel": "PR",

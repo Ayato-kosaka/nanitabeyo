@@ -8,7 +8,7 @@
 「入札するを押すとフィードが開き、料理を押すと入札画面が開く」状態を誰も見ていない。
 
 **グリッド押下 → フィード**は web / mobile とも直リンク着地でしか触っておらず、
-`initialIndex` を渡す経路は完全に無防備だった。ここは #1386 で唯一 «意味が変わった» 導線
+どれを押したかを渡す経路は完全に無防備だった。ここは #1386 で唯一 «意味が変わった» 導線
 （旧レビュー側はグリッド押下で `review-from-media` へ直行していた）なので、
 変わった先をユニットで固定する。
 
@@ -19,11 +19,11 @@
 このファイルは非ゲストに絞る。
 
 ## 方針
-`router.push` の引数だけを観測する。周辺（タブの中身・画像・API）はすべてスタブへ落とし、
-`RestaurantReviewsTab` だけは «押せる何か» として `onItemPress` を testID 付きで露出する。
+`router.push` の引数だけを観測する。周辺（画像・API）はすべてスタブへ落とす。
 */
 import React, { act } from "react";
 import TestRenderer from "react-test-renderer";
+import type { DishCardSummary } from "@shared/contracts/dishes";
 import type { RestaurantEntry } from "@/stores/useRestaurantStore";
 
 const mockPush = jest.fn();
@@ -88,35 +88,6 @@ jest.mock("expo-linear-gradient", () => {
 });
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 
-// レビュータブは API を叩くだけなので中身は要らない。ただし «グリッドを押す» 経路を観測したいので
-// onItemPress だけを押せる形で露出する（index と dishMediaId をそのまま流す）。
-// 店の本文は一覧の上・下に流す形なので、それも描く
-jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
-	const ReactActual = jest.requireActual("react");
-	const { View: RNView } = jest.requireActual("react-native");
-	return {
-		RestaurantReviewsTab: ({
-			onItemPress,
-			listHeader,
-			listFooter,
-		}: {
-			onItemPress: (index: number, dishMediaId: string) => void;
-			listHeader?: React.ReactElement;
-			listFooter?: React.ReactElement;
-		}) =>
-			ReactActual.createElement(
-				RNView,
-				null,
-				listHeader,
-				ReactActual.createElement(RNView, {
-					testID: "reviews-tab-item",
-					onPress: () => onItemPress(3, "dish-media-7"),
-				}),
-				listFooter,
-			),
-	};
-});
-
 // ルート本体の検証で使う。API の応答をテストごとに差し替える
 const mockCallBackend = jest.fn();
 jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: mockCallBackend }) }));
@@ -144,6 +115,21 @@ const restaurantEntry = {
 	restaurant: { id: RESTAURANT_ID, name: "テスト食堂", imageUrls: undefined, google_place_id: "place-1" },
 	meta: { averageRating: 4.2, reviewCount: 12, totalCents: 0, maxEndDate: null },
 } as unknown as RestaurantEntry;
+
+/** 料理の一覧は見ない試験で渡す、0 件の応答 */
+const NO_DISHES = {
+	data: { cards: [], priceList: [], filters: [] },
+	error: null,
+	isLoading: false,
+	isStale: false,
+	reload: jest.fn(),
+};
+
+/** 店の本体と料理だけを返す */
+const respond = async (path: string) =>
+	path.endsWith("/dishes")
+		? NO_DISHES.data
+		: { restaurant: restaurantEntry.restaurant, meta: restaurantEntry.meta, days: [] };
 
 const mountedTrees: TestRenderer.ReactTestRenderer[] = [];
 const render = async (element: React.ReactElement) => {
@@ -189,7 +175,7 @@ describe("#1388 店詳細ルートの push 先", () => {
 	⚠️ ここが赤くなったら入札ボタンが復活している。リリースブランチには出せない。
 	*/
 	it("入札の導線を描かない（決済が未実装のため出してはいけない）", async () => {
-		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} />);
+		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} dishes={NO_DISHES} />);
 
 		expect(tree.root.findAll((node) => node.props?.testID === "restaurant-detail-place-bid-button")).toHaveLength(0);
 	});
@@ -206,17 +192,26 @@ describe("#1388 店詳細ルートの push 先", () => {
 	フィードの中の «この料理にレビューを書く» が `!isGuestUser(user)` で出し分けている件で、
 	これはゲストのログイン導線（#1359）の問題である。この画面の押下先で解くものではない。
 
-	⚠️ 開始位置は index で渡すこと。渡さないと、どれを押しても 1 件目が開く。
+	⚠️ #2404 どの料理を押したかを渡すこと。渡さないと、どれを押しても同じ投稿から開く。
 	*/
-	it("投稿グリッドの押下は feed ルートへ、押した位置つきで push する", async () => {
-		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} />);
+	it("一覧の料理の押下は feed ルートへ、どの料理かを付けて push する", async () => {
+		const card = {
+			id: "card-3",
+			name: "ポテトサラダ",
+			price: null,
+			rating: null,
+			cover: { dishMediaId: "dish-media-7", thumbnailUrl: null, isVideo: false, origin: "guest", isSponsored: false },
+			mediaCount: 1,
+			isSoldOut: false,
+		} as unknown as DishCardSummary;
+		const dishes = { ...NO_DISHES, data: { ...NO_DISHES.data, cards: [card] } };
+		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} dishes={dishes} />);
 
-		await press(tree, "reviews-tab-item");
+		await press(tree, "restaurant-review-tile");
 
 		expect(mockPush).toHaveBeenCalledWith({
 			pathname: "/[locale]/restaurant/[restaurantId]/feed",
-			// スタブは 3 番目を押したことにしている。ここが "0" に化けたら index を渡し忘れている
-			params: { locale: "ja-JP", restaurantId: RESTAURANT_ID, initialIndex: "3" },
+			params: { locale: "ja-JP", restaurantId: RESTAURANT_ID, card: "card-3" },
 		});
 	});
 
@@ -230,7 +225,7 @@ describe("#1388 店詳細ルートの push 先", () => {
 	⚠️ ここが赤くなったら投稿ボタンが復活している。
 	*/
 	it("「写真・動画を投稿」を描かない（投稿は記録フローへ 1 本化した）", async () => {
-		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} />);
+		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} dishes={NO_DISHES} />);
 
 		expect(tree.root.findAll((node) => node.props?.testID === "restaurant-detail-post-photo-button")).toHaveLength(0);
 	});
@@ -241,7 +236,7 @@ describe("#1388 店詳細ルートの push 先", () => {
 	導線であって入札とは無関係である。
 	*/
 	it("「Google マップで開く」を描く", async () => {
-		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} />);
+		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} dishes={NO_DISHES} />);
 
 		expect(tree.root.findAll((node) => node.props?.testID === "restaurant-detail-google-maps-button")).not.toHaveLength(
 			0,
@@ -276,7 +271,7 @@ describe("#1388 店詳細ルートのヘッダーは取得結果に依存しな�
 	};
 
 	it("取得に成功したとき", async () => {
-		mockCallBackend.mockResolvedValue({ restaurant: restaurantEntry.restaurant, meta: restaurantEntry.meta });
+		mockCallBackend.mockImplementation(respond);
 
 		expectHeader(await render(<RestaurantDetailScreen />));
 	});
@@ -293,5 +288,31 @@ describe("#1388 店詳細ルートのヘッダーは取得結果に依存しな�
 		mockCallBackend.mockReturnValue(new Promise(() => {}));
 
 		expectHeader(await render(<RestaurantDetailScreen />));
+	});
+});
+
+/*
+#2404 店が見つからない場合と、通信の失敗を区別する。以前はどちらも «見つかりません» だけで、やり直す操作が無かった。
+*/
+describe("#2404 店を取得できなかったとき", () => {
+	const has = (tree: TestRenderer.ReactTestRenderer, testID: string) =>
+		tree.root.findAll((node) => node.props?.testID === testID).length > 0;
+
+	it("店が無い（404）なら «見つかりません» と、戻る操作を出す", async () => {
+		mockCallBackend.mockRejectedValue({ code: "http_error", status: 404 });
+		const tree = await render(<RestaurantDetailScreen />);
+		expect(has(tree, "restaurant-detail-missing")).toBe(true);
+		expect(has(tree, "restaurant-detail-missing-action")).toBe(true);
+	});
+
+	it("通信の失敗なら «再試行» を出し、押すと取り直して店舗詳細を描く", async () => {
+		mockCallBackend.mockRejectedValue({ code: "network_error" });
+		const tree = await render(<RestaurantDetailScreen />);
+		expect(has(tree, "restaurant-detail-missing")).toBe(false);
+
+		mockCallBackend.mockImplementation(respond);
+		await press(tree, "restaurant-detail-error-retry");
+		expect(has(tree, "restaurant-detail-error")).toBe(false);
+		expect(has(tree, "restaurant-detail-name")).toBe(true);
 	});
 });

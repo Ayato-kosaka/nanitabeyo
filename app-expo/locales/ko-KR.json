@@ -735,26 +735,25 @@
 		"emptyState": {
 			"noReviews": "아직 리뷰가 없습니다.\n이 레스토랑의 첫 리뷰를 작성해보세요."
 		},
-		"everybodyPostsTitle": "모두의 게시물",
 		"characterCount": "{{current}}/{{max}}",
 		"detail": {
-			"title": "레스토랑 상세",
+			"title": "매장 상세",
 			"openInGoogleMaps": "Google 지도에서 열기",
+			"googleMaps": "Google 지도",
 			"share": "이 매장 공유",
-			"hero": {
-				"photo": "{{name}} 사진 {{index}}/{{total}}",
-				"video": "{{name}} 동영상 {{index}}/{{total}}"
+			"moreBenefits": "외 {{n}}건",
+			"loadFailed": {
+				"info": "매장 정보를 불러오지 못했습니다."
+			},
+			"info": {
+				"title": "매장 정보"
 			},
 			"access": {
-				"title": "주소 및 지도",
 				"copy": "주소 복사",
-				"copied": "주소를 복사했습니다",
-				"directions": "길찾기",
-				"openMap": "{{name}} 지도 크게 보기"
+				"copied": "주소를 복사했습니다"
 			},
 			"contact": {
-				"title": "전화 및 SNS",
-				"call": "전화하기",
+				"call": "전화",
 				"callNumber": "{{number}}(으)로 전화하기",
 				"callUnavailable": "이 기기에서는 전화를 걸 수 없어 번호를 복사했습니다",
 				"openSocial": "{{name}}의 {{service}} 열기"
@@ -777,26 +776,40 @@
 					"owner": "가게 등록"
 				},
 				"showAll": "모든 요일",
-				"hideAll": "접기"
+				"hideAll": "접기",
+				"today": "오늘 {{text}}",
+				"more": "{{text}} 외"
 			},
-			"reviews": {
-				"empty": {
-					"title": "아직 게시물이 없습니다",
-					"description": "이 가게의 음식을 «먹었어요»로 기록하면 여기에 표시됩니다."
+			"dishes": {
+				"title": "이 매장의 요리",
+				"count": "{{n}}개",
+				"filter": {
+					"all": "전체",
+					"lunch": "점심",
+					"dinner": "저녁",
+					"drink": "음료"
 				},
-				"error": {
-					"title": "게시물을 불러오지 못했습니다"
-				}
+				"origin": {
+					"store": "매장",
+					"added": "매장이 추가"
+				},
+				"mediaCount": "사진·동영상 {{n}}개",
+				"from": "{{price}}~",
+				"hasCondition": "조건 있음",
+				"soldOut": "품절",
+				"priceList": "가격표",
+				"empty": {
+					"title": "아직 요리 게시물이 없습니다",
+					"description": "이 매장에서 먹은 요리를 기록하면 여기에 표시됩니다."
+				},
+				"failed": "요리를 불러오지 못했습니다."
 			},
 			"menu": {
-				"title": "메뉴",
-				"all": "모두 보기({{n}}개)",
-				"soldOut": "오늘은 품절",
 				"askPrice": "가격은 매장에 확인해 주세요",
 				"contains": "알레르기: {{list}}",
 				"mayContain": "섞일 수 있는 것: {{list}}",
-				"until": "{{date}}까지",
 				"taxIncluded": "모든 가격은 세금 포함입니다.",
+				"allergenNote": "알레르기는 매장에 확인해 주세요.",
 				"allergens": {
 					"shrimp": "새우",
 					"crab": "게",
@@ -827,18 +840,6 @@
 					"yam": "참마",
 					"apple": "사과",
 					"gelatin": "젤라틴"
-				},
-				"allergenNote": "알레르기 표시가 없는 메뉴는 매장에 확인해 주세요.",
-				"empty": "아직 메뉴가 없어요",
-				"failed": "메뉴를 불러오지 못했어요",
-				"kind": {
-					"regular": "메뉴",
-					"lunch": "점심",
-					"dinner": "저녁",
-					"drink": "음료",
-					"course": "코스",
-					"seasonal": "계절 메뉴",
-					"takeout": "포장"
 				}
 			},
 			"photos": {
@@ -848,12 +849,7 @@
 				"failed": "사진을 불러오지 못했어요"
 			},
 			"news": {
-				"title": "소식",
-				"more": "더 보기"
-			},
-			"videos": {
-				"title": "매장 동영상",
-				"play": "동영상 {{index}}/{{total}} 보기"
+				"title": "소식"
 			}
 		},
 		"report": {
@@ -1724,7 +1720,11 @@
 			"attached": "사용 예정인 쿠폰",
 			"attachedNote": "결제 시 이 화면을 직원에게 보여 주세요.",
 			"used": "사용한 쿠폰",
-			"outOfPeriod": "방문일이 쿠폰 사용 기간 밖으로 변경되어 사용할 수 없습니다."
+			"outOfPeriod": "방문일이 쿠폰 사용 기간 밖으로 변경되어 사용할 수 없습니다.",
+			"minSpendShort": "{{amount}} 이상 결제",
+			"until": "{{date}}까지",
+			"firstVisitBenefit": "첫 방문 한정 {{benefit}}",
+			"termSeparator": " · "
 		},
 		"visitTitle": "방문 예정 확인",
 		"visitBody": "일정에 변경이 없으면 '방문할게요'를 선택해 주세요. 매장에 알려 드립니다.",
@@ -1732,7 +1732,8 @@
 		"visitSent": "방문 예정임을 매장에 알렸습니다.",
 		"replyCancel": "예약 취소",
 		"review": "사진이나 후기 올리기",
-		"reviewBody": "음식 사진이나 후기를 올릴 수 있습니다."
+		"reviewBody": "음식 사진이나 후기를 올릴 수 있습니다.",
+		"callToBook": "전화로 예약"
 	},
 	"Rewards": {
 		"prLabel": "광고",

@@ -10,12 +10,9 @@ import type { QueryRestaurantDishMediaResponse } from "@shared/api/v1/res";
  * 🍽 店舗の料理メディア（`GET v1/restaurants/:id/dish-media`）を
  * `useDishMediaEntriesStore` のページネーション API へ渡す形で引く fetcher。
  *
- * #1386 【設計】店詳細のレビュータブ（`features/map/components/tabs/RestaurantReviewsTab.tsx`）と、
- * そこから開くフィードのルート（`app/[locale]/restaurant/[restaurantId]/feed.tsx`）の
- * 2 箇所で必要になったので切り出した。フィードはルートなので **URL 直リンク / リロードで
- * 単独で着地しうる**（旧実装は BlurModal で、常にレビュータブが先に読み込んでいた）。
- * その場合はフィード側が自分で初回読み込みを行う必要があり、同じキー・同じエンドポイントで
- * 引くことを 1 箇所で担保したい。
+ * 店舗詳細の料理から開く再生画面（`app/[locale]/restaurant/[restaurantId]/feed.tsx`）が使う。
+ * 再生画面はルートなので **URL 直リンク / リロードで単独で着地しうる**。初回の読み込みは再生画面が行う。
+ * 店舗詳細の一覧は `GET v1/restaurants/:id/dishes` を使うため、ここを通らない（#2404）。
  *
  * 返り値は `useCallback` で restaurantId ごとに安定する（`fetchInitialByKey` の依存に置ける）。
  */

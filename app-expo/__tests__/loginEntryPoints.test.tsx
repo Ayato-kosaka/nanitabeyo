@@ -115,19 +115,6 @@ jest.mock("@/components/collapsible-tabs", () => {
 	};
 });
 
-// 店の本文は投稿一覧の上・下に流す。ここで見たいのは本文なので、それだけを描く
-jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
-	const ReactActual = jest.requireActual("react");
-	return {
-		RestaurantReviewsTab: ({
-			listHeader,
-			listFooter,
-		}: {
-			listHeader?: React.ReactElement;
-			listFooter?: React.ReactElement;
-		}) => ReactActual.createElement(ReactActual.Fragment, null, listHeader, listFooter),
-	};
-});
 jest.mock("@/features/map/components/ReviewForm", () => ({ ReviewForm: () => null }));
 // #1629 店詳細のボタンは «Google マップで開く» になった。外へ出る処理は口だけ塞ぐ
 jest.mock("@/lib/googlePlaces", () => ({
@@ -203,6 +190,15 @@ const restaurantEntry = {
 	meta: { averageRating: 4.2, reviewCount: 12, totalCents: 0, maxEndDate: null },
 };
 const reviewRestaurantEntry = restaurantEntry as unknown as RestaurantEntry;
+
+/** 料理の一覧は見ない試験で渡す、0 件の応答 */
+const NO_DISHES = {
+	data: { cards: [], priceList: [], filters: [] },
+	error: null,
+	isLoading: false,
+	isStale: false,
+	reload: jest.fn(),
+};
 
 // ⚠️ 描画したツリーは必ず unmount すること。放置するとテスト終了後に setState が走り、
 // 環境の破棄と競って別のテストが謎の失敗をする
@@ -290,7 +286,7 @@ describe("#1359 ログイン導線の push 先と next（#1386 で 4 箇所 → 
 	店の場所を見るだけの操作でログインを要求するのは、この画面では過剰である。
 	*/
 	it("店詳細: ゲストでもログイン画面へ送らない（Google マップは誰でも開ける）", async () => {
-		const tree = await render(<ReviewRestaurantDetails restaurantEntry={reviewRestaurantEntry} />);
+		const tree = await render(<ReviewRestaurantDetails restaurantEntry={reviewRestaurantEntry} dishes={NO_DISHES} />);
 
 		await press(tree, "restaurant-detail-google-maps-button");
 
@@ -325,7 +321,7 @@ describe("#1386 ログイン導線を持つ画面は portal を 1 つも持た�
 	ここで固定していた。シートごと無くなったので、守るべきは «そもそも portal を持たない» ことになった。
 	*/
 	it("店詳細は Portal を 1 つも描かない", async () => {
-		const tree = await render(<ReviewRestaurantDetails restaurantEntry={reviewRestaurantEntry} />);
+		const tree = await render(<ReviewRestaurantDetails restaurantEntry={reviewRestaurantEntry} dishes={NO_DISHES} />);
 		await press(tree, "restaurant-detail-google-maps-button");
 
 		expect(mockPortal).not.toHaveBeenCalled();

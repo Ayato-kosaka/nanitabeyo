@@ -52,16 +52,19 @@ jest.mock("lucide-react-native", () => ({
 	ChevronUp: () => null,
 }));
 
-import { RestaurantOpeningHours } from "@/features/restaurant/components/RestaurantOpeningHours";
+import { OsmCopyright, RestaurantOpeningHours } from "@/features/restaurant/components/RestaurantOpeningHours";
 import type { GetRestaurantOpeningHoursResponse } from "@shared/api/v1/res";
 
 type Hours = GetRestaurantOpeningHoursResponse;
 type Span = Hours["days"][number]["spans"][number];
 
-const render = async (hours: Hours | null) => {
+const render = async (
+	hours: Hours | null,
+	props: Omit<React.ComponentProps<typeof RestaurantOpeningHours>, "hours"> = {},
+) => {
 	let tree!: TestRenderer.ReactTestRenderer;
 	await act(async () => {
-		tree = TestRenderer.create(<RestaurantOpeningHours hours={hours} />);
+		tree = TestRenderer.create(<RestaurantOpeningHours hours={hours} {...props} />);
 	});
 	return tree;
 };
@@ -79,6 +82,13 @@ const texts = (tree: TestRenderer.ReactTestRenderer): string[] =>
 	tree.root
 		.findAll((n) => (n.type as unknown as string) === "Text")
 		.flatMap((n) => n.children.filter((c): c is string => typeof c === "string"));
+
+/** 畳んだときの 1 行。改行の位置を決める見えない文字は除く */
+const summaryOf = (tree: TestRenderer.ReactTestRenderer): string =>
+	String(tree.root.findByProps({ testID: "restaurant-opening-hours-summary" }).props.children)
+		.replace(/\u2060/g, "")
+		.replace(/\u00a0/g, " ");
+const AsideStub = () => null;
 
 const week = (spansByDow: Record<number, Span[]>, overrides: Partial<Hours> = {}): Hours => ({
 	days: Array.from({ length: 7 }, (_, dayOfWeek) => ({
@@ -160,6 +170,7 @@ describe("#1666 店舗詳細の営業時間", () => {
 
 	it("出所と取得日を添える（完了条件「出所・鮮度を含めて表示できる」）", async () => {
 		const tree = await render(week({ 1: [span("09:00", "18:00")] }, { sources: ["official_site", "osm"] }));
+		await expand(tree);
 		const provenance = tree.root.findByProps({ testID: "restaurant-opening-hours-provenance" });
 		expect(provenance.props.children).toBe(
 			"Restaurant.detail.openingHours.provenance(" +
@@ -178,15 +189,52 @@ describe("#1666 店舗詳細の営業時間", () => {
 		expect(tree.root.findAllByProps({ testID: "restaurant-opening-hours-toggle" }).length).toBeGreaterThan(0);
 	});
 
-	it("畳んだときは連続する同じ時間帯を 1 行へまとめる", async () => {
-		// 月〜金が同じ、土日が定休 → «月–金» と «土» «日» ではなく、連続をまとめる
-		const weekday = [span("11:00", "22:00")];
+	it("畳んだときは 1 行だけにし、連続する同じ時間帯をまとめ、残りがあることを «ほか» で示す", async () => {
+		const weekday = [span("11:00", "14:00"), span("17:00", "22:00")];
 		const tree = await render(week({ 1: weekday, 2: weekday, 3: weekday, 4: weekday, 5: weekday }));
-		const rendered = texts(tree);
-		// 月–金 が 1 行にまとまる
-		expect(rendered).toContain("MyDishes.calendar.weekdays.mon–MyDishes.calendar.weekdays.fri");
-		// 11:00–22:00 は 1 回だけ（5 回出ていたら畳めていない）
-		expect(rendered.filter((t) => t === "11:00–22:00")).toHaveLength(1);
+		expect(summaryOf(tree)).toBe(
+			"Restaurant.detail.openingHours.more(text=MyDishes.calendar.weekdays.mon–MyDishes.calendar.weekdays.fri 11:00–14:00 / 17:00–22:00)",
+		);
+	});
+
+	it("毎日同じ時間なら «ほか» を付けない", async () => {
+		const everyDay = Object.fromEntries(Array.from({ length: 7 }, (_, day) => [day, [span("10:00", "18:00")]]));
+		expect(summaryOf(await render(week(everyDay)))).toBe(
+			"MyDishes.calendar.weekdays.sun–MyDishes.calendar.weekdays.sat 10:00–18:00",
+		);
+	});
+
+	it("«本日» は、店のタイムゾーンが分かるときだけ書く", async () => {
+		// 2026-12-31（木）23:30 UTC。東京は 1/1（金）、ロンドンは 12/31（木）
+		jest.useFakeTimers({ now: new Date("2026-12-31T23:30:00Z"), doNotFake: ["nextTick", "setImmediate"] });
+		const hours = week({ 4: [span("11:00", "15:00")], 5: [span("18:00", "23:00")] });
+		const summaries = [
+			summaryOf(await render(hours, { timeZone: "Asia/Tokyo" })),
+			summaryOf(await render(hours, { timeZone: "Europe/London" })),
+			summaryOf(await render(hours)),
+		];
+		jest.useRealTimers();
+		expect(summaries[0]).toBe("Restaurant.detail.openingHours.today(text=18:00–23:00)");
+		expect(summaries[1]).toBe("Restaurant.detail.openingHours.today(text=11:00–15:00)");
+		expect(summaries[2]).not.toContain("today");
+	});
+
+	it("同じ行の操作は、営業時間が無い店でも残す", async () => {
+		const aside = <AsideStub />;
+		for (const hours of [null, week({ 0: [span("10:00", "18:00")] })])
+			expect((await render(hours, { aside })).root.findAllByType(AsideStub)).toHaveLength(1);
+	});
+
+	it("OpenStreetMap の権利者の表示は、開かなくても読める所に出す。ほかの出典だけの店では出さない", async () => {
+		const copyright = async (sources: string[]) => {
+			let tree!: TestRenderer.ReactTestRenderer;
+			await act(async () => {
+				tree = TestRenderer.create(<OsmCopyright hours={week({ 1: [span("09:00", "18:00")] }, { sources })} />);
+			});
+			return texts(tree);
+		};
+		expect(await copyright(["official_site", "osm"])).toEqual(["© OpenStreetMap contributors"]);
+		expect(await copyright(["owner"])).toEqual([]);
 	});
 
 	it("開くと 7 曜日、もう一度押すと畳む", async () => {
@@ -206,6 +254,7 @@ describe("#1666 店舗詳細の営業時間", () => {
 
 	it("知らない出所が来たら、素の名前をそのまま出す（«[missing …]» を画面に出さない）", async () => {
 		const tree = await render(week({ 1: [span("09:00", "18:00")] }, { sources: ["some_new_source"] }));
+		await expand(tree);
 		const provenance = tree.root.findByProps({ testID: "restaurant-opening-hours-provenance" });
 		expect(provenance.props.children).toContain("sources=some_new_source");
 	});
@@ -224,18 +273,18 @@ describe("#2194 臨時休業・特別営業", () => {
 
 	it("休業の日は «休業»、特別営業の日は時間を出す。無ければ見出しも出さない", async () => {
 		const tree = await render(hours(2));
+		await expand(tree);
 		expect(texts(tree)).toEqual(
 			expect.arrayContaining(["Restaurant.detail.openingHours.exceptionClosed", "12:00–15:00"]),
 		);
 		expect(texts(await render(hours(0)))).not.toContain("Restaurant.detail.openingHours.exceptions");
 	});
 
-	it("多い時は 3 日まで。開くと全部を出す", async () => {
+	it("畳んでいる間は、次の休業の 1 日だけを添える", async () => {
 		const tree = await render(hours(4));
-		const rows = () =>
-			tree.root.findByProps({ testID: "restaurant-opening-hours-exceptions" }).props.children[1].length;
-		expect(rows()).toBe(3);
+		expect(tree.root.findAllByProps({ testID: "restaurant-opening-hours-exceptions" })).toHaveLength(0);
+		expect(texts(tree).filter((text) => text.includes("exceptionClosed"))).toHaveLength(1);
 		await expand(tree);
-		expect(rows()).toBe(4);
+		expect(tree.root.findByProps({ testID: "restaurant-opening-hours-exceptions" }).props.children[1]).toHaveLength(4);
 	});
 });
