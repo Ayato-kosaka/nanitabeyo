@@ -56,17 +56,18 @@ export function ReceptionMenu() {
 			)}
 		/>
 	);
-	// #2367 1024px 未満では、2 段の短い表記にする。読み上げは、いつも全文にする。
+	// #2367 1024px 未満・台帳の日付が並ぶ 1100px 未満・並ぶものが多い帯（TopBar の data-tight）では、2 段の短い表記にする。
+	// 読み上げは、いつも全文にする。
 	// 短い表記と、台帳の日付が並ぶ幅（1280px 未満）では、受信した時刻を省く。通信が切れている間は、すぐ下の帯に同じ時刻が出る
 	const text = (
 		<>
-			<span className="text-note whitespace-nowrap text-ink-2 max-lg:sr-only">
+			<span className="text-note whitespace-nowrap text-ink-2 max-lg:sr-only max-xl:group-data-tight/bar:sr-only max-[1099px]:group-has-[[data-bar-slot]>*]/bar:sr-only">
 				{label}
 				<span className="lg:max-xl:group-has-[[data-bar-slot]>*]/bar:sr-only">{asOf}</span>
 			</span>
 			<span
 				aria-hidden
-				className="flex flex-col text-left text-sub leading-[15px] whitespace-nowrap text-ink-3 lg:hidden">
+				className="hidden flex-col text-left text-sub leading-[15px] whitespace-nowrap text-ink-3 max-lg:flex max-xl:group-data-tight/bar:flex max-[1099px]:group-has-[[data-bar-slot]>*]/bar:flex">
 				<span className={cx(until && "font-medium text-ink-2")}>{upper}</span>
 				<span className={cx("font-medium text-ink-2", until && "tabular-nums")}>
 					{lower}

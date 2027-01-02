@@ -43,13 +43,17 @@ export function TopBar({
 	children: ReactNode;
 }) {
 	const t = useT(navMessages);
-	const { store, can } = useStore();
+	const { store, can, isSharedDevice } = useStore();
+	const locale = useLocale();
 	const canSeeInbox = can("reservation:read");
 	const [slot, setSlot] = useState<HTMLElement | null>(null);
 	const root = `/app/${store.id}`;
 	return (
 		<SlotContext value={slot}>
-			<header className="group/bar no-print z-20 flex shrink-0 flex-wrap items-center border-b border-line bg-surface md:h-bar md:flex-nowrap">
+			<header
+				// #2367 担当者のボタンが並ぶ共用の端末と、文が長い英語では、1280px 未満で短い表記にし、件数を省く
+				data-tight={isSharedDevice || locale === "en" || undefined}
+				className="group/bar no-print z-20 flex shrink-0 flex-wrap items-center border-b border-line bg-surface md:h-bar md:flex-nowrap">
 				<Link to={root} aria-label={t("home")} className="flex h-full w-rail shrink-0 items-center max-md:hidden">
 					<Brand isWide={isRailOpen} className="w-full max-xl:justify-center max-xl:px-0 max-xl:[&>:not(img)]:hidden" />
 				</Link>
@@ -71,7 +75,7 @@ export function TopBar({
 							className={cx(
 								"inline-flex min-h-tap shrink-0 items-center gap-1.5 rounded-m px-2 text-note whitespace-nowrap hover-fine:bg-surface-2 max-md:hidden",
 								// 台帳の日付と組数が入る幅では省く。左の移動の「受付管理」に同じ件数がある
-								"max-lg:group-has-[[data-bar-slot]>*]/bar:hidden",
+								"max-lg:group-has-[[data-bar-slot]>*]/bar:hidden max-xl:group-data-tight/bar:hidden",
 								attention ? "font-bold text-alert" : "text-ink-3",
 							)}>
 							{t(attention === null ? "attentionUnknown" : attention > 0 ? "attention" : "attentionNone", {
@@ -134,7 +138,8 @@ function GuestSearch({ to }: { to: string }) {
 			<Link
 				to={to}
 				aria-label={t("searchGuests")}
-				className="flex size-tap shrink-0 items-center justify-center rounded-m text-ink-2 hover-fine:bg-surface-2 max-md:hidden xl:hidden">
+				// 共用の端末の縦の画面で台帳を開いている間は、左の移動の「顧客」から開く（#2367）
+				className="flex size-tap shrink-0 items-center justify-center rounded-m text-ink-2 hover-fine:bg-surface-2 max-md:hidden xl:hidden max-[819px]:group-data-tight/bar:group-has-[[data-bar-slot]>*]/bar:hidden">
 				<Search aria-hidden className="size-5" strokeWidth={1.5} />
 			</Link>
 		</>

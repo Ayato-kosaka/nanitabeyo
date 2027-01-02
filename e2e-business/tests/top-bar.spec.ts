@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
+import { addDays } from "@shared/domain/serviceDate";
 import { openStore } from "../support/store";
-import { expect, NETWORK_NOISE, test } from "../support/test";
+import { expect, NETWORK_NOISE, test, TODAY } from "../support/test";
 
 /** 画面の上部に並ぶもの（文字と操作）のうち、重なっている組と、画面の外へ出たもの */
 const clashesIn = (page: Page) =>
@@ -67,6 +68,24 @@ const nameWidth = (page: Page) =>
 const WIDTHS = [768, 850, 1023, 1024, 1279, 1280];
 const SCREENS = ["/ledger", "/ledger/floor", "/ledger/calendar", "/guests"];
 
+/** 各幅で、重なりとはみ出しを集める */
+async function inspect(page: Page, at: string, shot: string, widths: readonly number[] = WIDTHS): Promise<string[]> {
+	const found: string[] = [];
+	for (const width of widths) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+		for (const clash of await clashesIn(page)) found.push(`${at} ${width}px: ${clash}`);
+		const name = await nameWidth(page);
+		if (name < 48) found.push(`${at} ${width}px: 店舗名の幅が ${Math.round(name)}px`);
+		if (process.env.SHOTS && width <= 1024)
+			await page.screenshot({
+				path: `shots/top-bar/${shot}${at.replace(/[/?=]/g, "-")}-${width}.png`,
+				clip: { x: 0, y: 0, width, height: 130 },
+			});
+	}
+	return found;
+}
+
 // #2367 日付の枠が中身より狭くなり、組数・人数が、隣の「ネット予約」の表示に重なっていた
 for (const isPaused of [false, true]) {
 	const reception = isPaused ? "受付の停止中" : "受付中";
@@ -79,21 +98,8 @@ for (const isPaused of [false, true]) {
 		const store = await openStore(page);
 		if (isPaused) store.apply({ type: "reception.pause", untilMs: store.nowMs() + 30 * 60_000 });
 		const found: string[] = [];
-		const look = async (screen: string, isCut: boolean) => {
-			const at = `${screen}${isCut ? "・切断中" : ""}`;
-			for (const width of WIDTHS) {
-				await page.setViewportSize({ width, height: 900 });
-				await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-				for (const clash of await clashesIn(page)) found.push(`${at} ${width}px: ${clash}`);
-				const name = await nameWidth(page);
-				if (name < 48) found.push(`${at} ${width}px: 店舗名の幅が ${Math.round(name)}px`);
-				if (process.env.SHOTS && width < 1024)
-					await page.screenshot({
-						path: `shots/top-bar/${isPaused ? "paused" : "open"}${at.replace(/\//g, "-")}-${width}.png`,
-						clip: { x: 0, y: 0, width, height: 130 },
-					});
-			}
-		};
+		const look = async (screen: string, isCut: boolean) =>
+			found.push(...(await inspect(page, `${screen}${isCut ? "・切断中" : ""}`, isPaused ? "paused" : "open")));
 		for (const screen of SCREENS) {
 			store.isCut = false;
 			await page.goto(`${store.root}${screen}`);
@@ -107,6 +113,35 @@ for (const isPaused of [false, true]) {
 			await expect(page.getByTestId("strip-offline")).toBeVisible({ timeout: 15_000 });
 			await look(screen, true);
 			await context.setOffline(false);
+		}
+		expect(found).toEqual([]);
+	});
+}
+
+// 担当者のボタンが並ぶ共用の端末・英語・本日以外の日付（「今日」のボタンが並ぶ）では、並ぶものが増えるか長くなる
+for (const { name, isSharedDevice, locale } of [
+	{ name: "共用の端末", isSharedDevice: true, locale: "ja" },
+	{ name: "共用の端末・英語", isSharedDevice: true, locale: "en" },
+	{ name: "英語", isSharedDevice: false, locale: "en" },
+	{ name: "日本語", isSharedDevice: false, locale: "ja" },
+]) {
+	test(`画面の上部は、本日も、ほかの日も、重ならず、画面の外へ出ない（${name}）`, async ({ page, guard }, {
+		project,
+	}) => {
+		test.skip(project.name !== "pc", "幅を変えて確かめるので、1 つの設定だけで行う");
+		test.slow();
+		guard.allow(NETWORK_NOISE);
+		await page.addInitScript((value) => localStorage.setItem("nb-business-locale", value), locale);
+		const store = await openStore(page, { isSharedDevice });
+		const found: string[] = [];
+		for (const isPaused of [false, true]) {
+			if (isPaused) store.apply({ type: "reception.pause", untilMs: store.nowMs() + 30 * 60_000 });
+			for (const screen of ["/ledger", `/ledger?date=${addDays(TODAY, 1)}`, "/guests"]) {
+				await page.goto(`${store.root}${screen}`);
+				if (screen !== "/guests") await expect(page.getByTestId("day-summary")).toContainText(/\d/);
+				const shot = `${isSharedDevice ? "shared" : "own"}-${locale}-${isPaused ? "paused" : "open"}`;
+				found.push(...(await inspect(page, `${isPaused ? "停止中 " : ""}${screen}`, shot)));
+			}
 		}
 		expect(found).toEqual([]);
 	});
