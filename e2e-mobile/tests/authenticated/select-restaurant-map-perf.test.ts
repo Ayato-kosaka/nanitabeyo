@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { by, describeAuthenticated, device, element, launchAppWithSession, waitFor } from "../../fixtures/e2e";
-import { DEFAULT_TIMEOUT, existsNow, tapWhenVisible } from "../../utils/waits";
+import { mapSurface } from "../../utils/map";
+import { DEFAULT_TIMEOUT, existsNow, tapWhenVisible, waitUntilVisible } from "../../utils/waits";
 import { MyDishesScreen } from "../../screens/MyDishesScreen";
 import { TabBar } from "../../screens/TabBar";
 import { adbSync } from "../../utils/adb";
@@ -52,7 +53,6 @@ describeAuthenticated("お店を選ぶ地図の「このエリアで再検索」
 
 	const searchButton = by.id("select-restaurant-search-this-area");
 	const searchSpinner = by.id("select-restaurant-search-this-area-loading");
-	const map = by.id("select-restaurant-map");
 
 	/**
 	 * Android の実行時位置情報権限を、**この spec の中だけ**で付与する。
@@ -163,10 +163,11 @@ describeAuthenticated("お店を選ぶ地図の「このエリアで再検索」
 	};
 
 	it("押してから結果が反映されるまでの時間を測る", async () => {
+		const map = mapSurface("select-restaurant-map");
 		await tabBar.gotoMyDishes();
 		await myDishes.gotoRecordDish(DEFAULT_TIMEOUT);
 
-		await waitFor(element(map)).toBeVisible(1).withTimeout(DEFAULT_TIMEOUT);
+		await waitUntilVisible(searchButton);
 		await device.takeScreenshot("search-this-area-00-map-opened");
 
 		/*
@@ -225,7 +226,7 @@ describeAuthenticated("お店を選ぶ地図の「このエリアで再検索」
 		await element(map).swipe("up", "slow", 0.35, 0.5, 0.35);
 		// デバウンス 400ms + 取得の開始を待つ
 		await new Promise((resolve) => setTimeout(resolve, 2000));
-		await waitFor(element(map)).toBeVisible(1).withTimeout(DEFAULT_TIMEOUT);
+		await waitUntilVisible(searchButton);
 		await device.takeScreenshot("search-this-area-02-panned");
 		console.log(`[search-this-area] 動かした直後のマーカー: ${await markerReport()}`);
 
@@ -241,7 +242,7 @@ describeAuthenticated("お店を選ぶ地図の「このエリアで再検索」
 				`もう一度動かした ${dense2.elapsed} ms`,
 		);
 
-		await waitFor(element(map)).toBeVisible(1).withTimeout(DEFAULT_TIMEOUT);
+		await waitUntilVisible(searchButton);
 
 		/*
 		⚠️ **ここから下は 2026-08-29 に足した。それまでこの spec は «測るだけ» で、

@@ -1,4 +1,4 @@
-import { launchAppWithSession, localeDeepLink, tapWhenVisible, waitUntilVisible } from "../../fixtures/e2e";
+import { launchAppWithSession, localeDeepLink, tapWhenVisible, waitUntilExists } from "../../fixtures/e2e";
 import { MyDishesScreen } from "../../screens/MyDishesScreen";
 
 /**
@@ -40,7 +40,9 @@ describe("食べたい/食べた の全画面 Feed の閉じる（#1962）", () 
 			waitForReady: false,
 		});
 
-		await waitUntilVisible(myDishes.feedScreen);
+		// #2350 器（`my-dishes-feed-screen`）の可視では待たない。testID だけを付けた器は、React Native が中身を «子» では
+		// なく «隣» に並べるため、iOS の Detox は «器が中身に覆われている» と数える。見えることは、次の閉じるボタンで見る
+		await waitUntilExists(myDishes.feedScreen);
 
 		// ⚠️ ここが #1962 の観測点。«見えている» だけでは足りず、**タップが届く**ことを見る
 		await tapWhenVisible(myDishes.feedCloseButton);

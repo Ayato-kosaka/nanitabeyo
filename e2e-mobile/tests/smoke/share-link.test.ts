@@ -1,4 +1,5 @@
-import { by, launchAppWithSession, waitUntilVisible } from "../../fixtures/e2e";
+import { by, DEFAULT_TIMEOUT, launchAppWithSession, waitUntilExists, waitUntilVisible } from "../../fixtures/e2e";
+import { ACTIVE_CARD_LIKE, CARD_ACTION_VISIBLE_PERCENT } from "../../screens/ResultScreen";
 import { APP_SCHEME } from "../../utils/locale";
 import { createShareLinkToken } from "../../utils/shareLink";
 
@@ -80,14 +81,17 @@ describe("共有リンクからの起動 @smoke", () => {
 	// 手順:
 	//   1. 実在する dish_media を指す共有リンクを API で作る（beforeAll）
 	//   2. "nanitabeyo:///s/<token>" から直接起動する（ロケールセグメントを持たない URL）
-	//   3. 投稿画面（posts-screen）が表示されることを検証
+	//   3. 投稿画面（posts-screen）に着き、共有した投稿のカードが見えることを検証
 	//
 	// 修正前はここで検索タブ（ホーム）が出る。つまりこのアサーションが
 	// 「ディープリンクが捨てられていない」ことの直接の証拠になる
 	it("ロケールを持たない /s/:token でもホームへ落ちず、共有先まで届く", async () => {
 		await launchAppWithSession({ as: "anon", url: `${APP_SCHEME}:///s/${realToken}` });
 
-		await waitUntilVisible(by.id("posts-screen"));
+		await waitUntilExists(by.id("posts-screen"));
+		// #2350 投稿が見えていることは、器ではなく前面のカードのボタンで判定する。testID だけを付けた器は、React Native が
+		// 中身を «子» ではなく «隣» に並べるため、iOS の Detox は «器が写真に覆われている» と数える
+		await waitUntilVisible(ACTIVE_CARD_LIKE, DEFAULT_TIMEOUT, undefined, CARD_ACTION_VISIBLE_PERCENT);
 	});
 
 	// ─ テストケース: 解決に失敗しても白い画面で止まらない ─

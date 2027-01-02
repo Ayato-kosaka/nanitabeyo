@@ -87,6 +87,8 @@ export class MyDishesScreen {
 	 */
 	/** Map の店舗ピン（`MyDishesMapView.tsx`。同一店舗につき 1 つ） */
 	readonly mapPin = by.id("my-dishes-map-pin");
+	/** Map の「このエリアで再検索」。Map が見えている間だけ、利用者に見える */
+	readonly mapSearchThisArea = by.id("my-dishes-search-this-area");
 	/** Map 下部の常設シート（`MyDishesMapSheet.tsx`）。ピンを押さなくても出ている */
 	readonly mapSheet = by.id("my-dishes-map-sheet");
 	/** 常設シートのタイル。動的 testID は作らないので `atIndex()` で指す（#1396 §6-1） */
@@ -222,7 +224,6 @@ export class MyDishesScreen {
 	 *
 	 * その店に既存の料理があれば一覧の先頭を、無ければ打った名前で新規に作る。
 	 */
-	readonly dishCategoryStep = by.id("review-dish-category-step");
 	readonly dishCategoryStepInput = by.id("review-dish-category-step-search-input");
 
 	/**
@@ -239,7 +240,6 @@ export class MyDishesScreen {
 	readonly dishCategoryStepFirstItem = by.id("review-dish-category-step-item-0");
 
 	/** #1671 «お店の情報を確認» ページ（記録フローに後から挿さった一歩） */
-	readonly confirmRestaurantScreen = by.id("confirm-restaurant-screen");
 	readonly confirmRestaurantSubmit = by.id("confirm-restaurant-submit");
 
 	/**
@@ -254,6 +254,9 @@ export class MyDishesScreen {
 	 * 料理カテゴリの手前で 90 秒待って落ちていたので «カテゴリ選択が壊れている» ように見えるが、
 	 * **そこへ到達していなかった**だけである。
 	 *
+	 * #2350 どちらの画面かは、器ではなく操作する部品（検索の入力欄・確定のボタン）で見分ける。
+	 * 器の可視は、iOS では当てにならない（`visibleParts` を参照）
+	 *
 	 * ⚠️ 同じ導線を通る `review-submit-loading` / `review-post` は @mutation なので夜間では
 	 *    走らない。**«夜間が緑» は «その導線が通る» の根拠にならない。**
 	 *    だからこの処理は spec 側ではなくここへ置いてある（3 本が黙ってずれる形にしない）。
@@ -262,8 +265,8 @@ export class MyDishesScreen {
 		await waitUntil(
 			async () => {
 				// 料理カテゴリまで来ていれば確認ページは出なかった（既存店だった）
-				if (await visibleNow(this.dishCategoryStep, 1_000)) return true;
-				if (await visibleNow(this.confirmRestaurantScreen, 1_000)) {
+				if (await visibleNow(this.dishCategoryStepInput, 1_000)) return true;
+				if (await visibleNow(this.confirmRestaurantSubmit, 1_000)) {
 					await tapWhenVisible(this.confirmRestaurantSubmit, timeout);
 					return true;
 				}
@@ -275,7 +278,7 @@ export class MyDishesScreen {
 
 	async chooseDishCategoryInRecordFlow(query: string, timeout: number = DEFAULT_TIMEOUT): Promise<void> {
 		await this.confirmRestaurantIfAsked(timeout);
-		await waitUntilVisible(this.dishCategoryStep, timeout);
+		await waitUntilVisible(this.dishCategoryStepInput, timeout);
 		/*
 		⚠️ #1629 **打つ前に必ずタップして «フォーカスさせる»。**
 
@@ -313,10 +316,7 @@ export class MyDishesScreen {
 	 * OS のピッカーは開かない（`app-expo/lib/e2e/selectMediaStub.ts`）。
 	 * `skip: true` を渡すと «写真なし» で進む。
 	 */
-	async chooseMediaInRecordFlow(
-		options: { skip?: boolean } = {},
-		timeout: number = DEFAULT_TIMEOUT,
-	): Promise<void> {
+	async chooseMediaInRecordFlow(options: { skip?: boolean } = {}, timeout: number = DEFAULT_TIMEOUT): Promise<void> {
 		await waitUntilVisible(this.addPhotoPlaceholder, timeout);
 		await tapWhenVisible(options.skip ? this.skipPhotoButton : this.pickFromLibraryButton, timeout);
 		// 決めるとフォーム（コメント欄）が出る
@@ -406,18 +406,42 @@ export class MyDishesScreen {
 		return by.id(`my-dishes-${view}-mounted`);
 	}
 
+	/**
+	 * そのビューが見えていることを判定する部品。**どれか 1 つ**が見えていれば、そのビューが見えている。
+	 *
+	 * #2350 器（`my-dishes-<view>-view`）だけでは判定しない。testID だけを付けた View は、React Native が中身を «子» では
+	 * なく «隣» に並べるため、iOS の Detox は、中身が描かれた後の器を «中身に覆われている» と数え、«見えていない» と判定する。
+	 * 読み込みの間は中身が無いので、器も残す。Calendar は、記録が無いときと失敗したときは、一覧の代わりに案内を出す
+	 */
+	private visibleParts(view: MyDishesViewName): Detox.NativeMatcher[] {
+		if (view === "map") return [this.mapSearchThisArea];
+		if (view === "list") return [this.view(view), by.id("my-dishes-list")];
+		return [this.view(view), by.id("my-dishes-calendar-list"), by.id("my-dishes-calendar-empty")];
+	}
+
+	/** ビューが見えるようになるまで待つ */
+	async waitUntilViewVisible(view: MyDishesViewName, timeout: number = DEFAULT_TIMEOUT): Promise<void> {
+		await waitUntil(
+			async () => {
+				for (const part of this.visibleParts(view)) if (await visibleNow(part, 1_000)) return true;
+				return false;
+			},
+			{ timeout, interval: 250, description: `食べたい/食べたの ${view} ビューが見えること` },
+		);
+	}
+
 	/** ビュー切替ボタンをタップして、そのビューが見えるようになるまで待つ */
 	async selectView(view: MyDishesViewName, timeout: number = DEFAULT_TIMEOUT): Promise<void> {
 		await tapWhenVisible(this.viewButton(view), timeout);
-		await waitUntilVisible(this.view(view), timeout);
+		await this.waitUntilViewVisible(view, timeout);
 	}
 
 	/** 指定ビューだけが見えていることを検証する（隠れている兄弟ビューは DOM に残る前提） */
 	async expectOnlyViewVisible(active: MyDishesViewName, timeout: number = DEFAULT_TIMEOUT): Promise<void> {
-		await waitUntilVisible(this.view(active), timeout);
+		await this.waitUntilViewVisible(active, timeout);
 		for (const other of MY_DISHES_VIEW_NAMES) {
 			if (other === active) continue;
-			await waitUntilNotVisible(this.view(other), timeout);
+			for (const part of this.visibleParts(other)) await waitUntilNotVisible(part, timeout);
 		}
 	}
 
