@@ -19,6 +19,7 @@ import type { ReservationPaymentStatus } from '@shared/domain/ledger/types';
 import { ANY_BOOKING } from '@shared/domain/paymentPolicy';
 import type { ReservationAction } from '@shared/domain/reservationStatus';
 import { addDays } from '@shared/domain/serviceDate';
+import { Prisma } from '../../../shared/prisma/client';
 import type { ActorContext } from '../../src/core/business/actor';
 import { BusinessContextService } from '../../src/core/business/business-context';
 import { payLinkToken } from '../../src/core/business/secrets';
@@ -4052,6 +4053,73 @@ describe('処理が重なったとき・途中で止まったとき', () => {
       travelTo(start + 60 * DAY);
       await api.get(PaymentJobs).tick();
       expect(await eventRow()).toMatchObject({ attempts: 35 });
+    });
+
+    it('#2361 受信から 90 日を過ぎた、処理済みの通知の本文だけを消す。同じ番号の通知が再び届いても、2 回処理しない', async () => {
+      const own = await openShop();
+      const received = Date.now();
+      const post = (id: string) =>
+        notify('accounts', {
+          id,
+          type: 'v2.core.account[requirements].updated',
+          livemode: false,
+          related_object: { id: own.accountId, type: 'v2.core.account' },
+        });
+      const ages = { old: 91, kept: 89, unprocessed: 91 } as const;
+      const ids = { old: '', kept: '', unprocessed: '' };
+      for (const name of Object.keys(ages) as (keyof typeof ages)[]) {
+        ids[name] = `evt_${randomUUID()}`;
+        await post(ids[name]);
+        await api.db.provider_events.update({
+          where: { id: ids[name] },
+          data: {
+            received_at: new Date(received - ages[name] * DAY),
+            ...(name === 'unprocessed' && { processed_at: null, attempts: 35 }),
+          },
+        });
+      }
+      const mocks = { type: 'mock.object', payload: { not: Prisma.DbNull } };
+      await api.db.provider_events.updateMany({
+        where: { type: 'mock.object' },
+        data: {
+          received_at: new Date(received - 91 * DAY),
+          processed_at: new Date(received - 91 * DAY),
+        },
+      });
+      const mockCount = await api.db.provider_events.count({ where: mocks });
+      expect(mockCount).toBeGreaterThan(0);
+
+      const { status, data } = await api.caller()<{
+        cleared: number;
+        unprocessed: number;
+      }>('post', '/internal/payments/events/purge');
+      expect(status).toBe(200);
+      expect(data.cleared).toBeGreaterThanOrEqual(1);
+      expect(data.unprocessed).toBeGreaterThanOrEqual(1);
+      const payloadOf = async (id: string) =>
+        (await api.db.provider_events.findUniqueOrThrow({ where: { id } }))
+          .payload;
+      const about = { kind: 'account', id: own.accountId };
+      expect(await payloadOf(ids.old)).toBeNull();
+      expect(await payloadOf(ids.kept)).toEqual(about);
+      expect(await payloadOf(ids.unprocessed)).toEqual(about);
+      expect(await api.db.provider_events.count({ where: mocks })).toBe(
+        mockCount,
+      );
+
+      const reads = jest.spyOn(gateway(), 'retrieveAccount');
+      await post(ids.old);
+      expect(reads).not.toHaveBeenCalled();
+      expect(
+        await api.db.provider_events.findUniqueOrThrow({
+          where: { id: ids.old },
+        }),
+      ).toMatchObject({
+        type: 'v2.core.account[requirements].updated',
+        payload: null,
+        attempts: 1,
+      });
+      reads.mockRestore();
     });
 
     it('3. 店が選んだ返金の返事が届かないまま断られたら、受信箱に置く', async () => {

@@ -17,6 +17,10 @@ import { Settlement } from './settlement.service';
 const QUICK_ATTEMPTS = 5;
 /** 1 日 1 回のやり直しも終える回数。30 日たっても処理できなければ、あきらめる */
 const MAX_ATTEMPTS = QUICK_ATTEMPTS + 30;
+/** 処理を終えた通知の本文を残す日数 */
+const KEEP_PAYLOAD_DAYS = 90;
+/** 1 回に本文を消す件数。残りは次の日に消す */
+const PURGE_BATCH = 20_000;
 /** 決着の付いていない申し立てを、取り直す間隔 */
 const DISPUTE_RECHECK_MS = 24 * 3_600_000;
 /** 決着の付いていない申し立て。これがある間だけ、予約に «申し立て中» を付ける */
@@ -339,5 +343,37 @@ export class ProviderEvents {
     let done = 0;
     for (const { id } of rows) if (await this.process(id)) done += 1;
     return done;
+  }
+
+  /**
+   * #2361 保存期間を過ぎた本文を消す。
+   *
+   * 【設計】行は消さない。通知の番号が残るので、同じ通知が再び届いても 2 回処理しない。
+   * 処理できていない通知は、調べるために本文を残し、件数だけを知らせる。
+   * `mock.object` は通知ではなく、お試しの決済の状態（FakeGateway）なので触らない。
+   */
+  async purgePayloads(): Promise<{ cleared: number; unprocessed: number }> {
+    const { db } = this.transaction;
+    const before = new Date(Date.now() - KEEP_PAYLOAD_DAYS * 24 * 3_600_000);
+    const cleared = await db.$executeRaw`
+      UPDATE payments.provider_events SET payload = NULL WHERE id IN (
+        SELECT id FROM payments.provider_events
+        WHERE processed_at IS NOT NULL AND payload IS NOT NULL
+          AND type <> 'mock.object' AND received_at < ${before}
+        LIMIT ${PURGE_BATCH})`;
+    const unprocessed = await db.provider_events.count({
+      where: {
+        processed_at: null,
+        type: { not: 'mock.object' },
+        received_at: { lt: before },
+      },
+    });
+    if (unprocessed > 0) {
+      this.logger.warn('ProviderEventsUnprocessed', 'ProviderEvents', {
+        count: unprocessed,
+        olderThanDays: KEEP_PAYLOAD_DAYS,
+      });
+    }
+    return { cleared, unprocessed };
   }
 }
