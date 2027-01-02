@@ -39,6 +39,11 @@ const online = async (store: LedgerStore) => {
 	await store.requestSync();
 	await store.settled();
 };
+const deferred = () => {
+	let resolve = () => {};
+	const promise = new Promise<void>((done) => (resolve = done));
+	return { promise, resolve };
+};
 const tablesOf = (state: LedgerState | null, id: string) => (state?.seats[id] ?? []).map((seat) => seat.tableId);
 const assign = (row: Reservation, tableId: string): LedgerCommand => ({
 	type: "seating.assign",
@@ -210,6 +215,55 @@ describe("通信が切れたとき", () => {
 		expect(state.reservations[command.id]?.guestEmail).toBe(command.details!.guestEmail);
 		expect(state.reservations[command.id]?.status).toBe("left");
 		expect(tablesOf(state, command.id)).toEqual([room.tableIds[1]]);
+	});
+
+	/** #2398 サーバーが答えた後、その答えが端末に届くまでを、arrive を呼ぶまで延ばす */
+	const holdBack = (date: string) => {
+		const [answered, arrived] = [deferred(), deferred()];
+		const snapshot: LedgerTransport["snapshot"] = async (day) => {
+			const answer = await server.transport.snapshot(day);
+			if (day !== date) return answer;
+			answered.resolve();
+			await arrived.promise;
+			return answer;
+		};
+		return { transport: { ...server.transport, snapshot }, answered: answered.promise, arrive: arrived.resolve };
+	};
+
+	it("最初の読み込みの途中で通信が切れたら、読み込みが終わった後に、切れていることを示す", async () => {
+		const { transport, answered, arrive } = holdBack(server.today());
+		const store = openStore({ transport });
+		const loading = store.load(server.today());
+		await answered;
+		setDemoCut(true);
+		// 切れたことの確認が終わった後に、切れる前の答えが届く
+		await store.settled();
+		arrive();
+		await loading;
+		await vi.waitFor(() => expect(store.status.get().connection).toBe("line_down"));
+		expect(store.read(server.today()).state).not.toBeNull();
+		await online(store);
+		expect(store.status.get().connection).toBe("online");
+	});
+
+	it("切れたと分かった後に、切れる前に始めた別の日の読み込みが終わっても、接続中に戻さない", async () => {
+		const other = addDays(server.today(), 1);
+		const { transport, answered, arrive } = holdBack(other);
+		const store = openStore({ transport });
+		await store.load(server.today());
+		const loading = store.load(other);
+		await answered;
+		setDemoCut(true);
+		await store.requestSync();
+		expect(store.status.get().connection).toBe("line_down");
+		const seen: string[] = [];
+		const stop = store.status.subscribe(() => seen.push(store.status.get().connection));
+		arrive();
+		await loading;
+		await store.settled();
+		stop();
+		expect(store.read(other).state).not.toBeNull();
+		expect(seen).not.toContain("online");
 	});
 
 	it("配席の確定後の席の移動は、つながっている間だけ受け付ける", async () => {
