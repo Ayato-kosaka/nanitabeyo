@@ -198,9 +198,14 @@ export class Draft {
 	}
 
 	/** 受信箱に 1 件入れる。payload に客の氏名・電話を入れない */
-	notify(kind: InboxKind, reservationId: string | null, payload: Readonly<Record<string, unknown>>): void {
+	notify(
+		kind: InboxKind,
+		reservationId: string | null,
+		payload: Readonly<Record<string, unknown>>,
+		id: string = this.ctx.newId(),
+	): void {
 		this.insert("inbox_items", {
-			id: this.ctx.newId(),
+			id,
 			kind,
 			reservationId,
 			payload,

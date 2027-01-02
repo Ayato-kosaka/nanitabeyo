@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import type { InboxList } from '@shared/contracts/inbox';
 import type { ChangesPage, MutationsResult } from '@shared/contracts/ledger';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
+import { reconcile } from '@shared/domain/ledger/merge';
 import { toServiceTime } from '@shared/domain/serviceDate';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestStore, DATE, type TestStore } from './support/store';
@@ -132,6 +134,35 @@ describe('折り返し連絡として受けた電話の予約 (#2368)', () => {
     });
     expect(await offline(late)).toMatchObject({ code: 'table_moved' });
     expect(await callbacks('open')).toHaveLength(1);
+  });
+
+  it('切断中に連絡まで済ませた予約は、接続後に満席でも、折り返しだけが対応済みになる', async () => {
+    for (let i = 0; i < 3; i++) {
+      await online(store.newReservation({ details }));
+    }
+    const command = store.newReservation({
+      source: phone,
+      details,
+      needsCallback: true,
+    });
+    // 切断中の端末が作る項目の ID は、端末の台帳に同じ操作を当てたときのもの
+    const empty = await createTestStore(api);
+    const local = reconcile(await empty.readLedger(), command, {
+      nowMs: Date.now(),
+      actor: { kind: 'staff', id: null, name: null },
+      channel: 'staff',
+      batchId: 'local',
+      newId: () => randomUUID(),
+    }).decision;
+    if (!local.ok) throw new Error(local.reason.code);
+    const [{ id }] = Object.values(local.state.inbox);
+    expect(await offline(command)).toMatchObject({ code: 'unassigned' });
+    expect(await offline({ type: 'inbox.resolve', id })).toMatchObject({
+      outcome: 'applied',
+    });
+    expect(await callbacks('open')).toEqual([]);
+    expect(await callbacks('done')).toMatchObject([{ id }]);
+    expect(await openInbox()).toEqual([['overlap', command.id]]);
   });
 
   it('空席がある時刻の仮予約は、要対応に表示しない', async () => {

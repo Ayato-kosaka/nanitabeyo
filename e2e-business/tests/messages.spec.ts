@@ -318,6 +318,53 @@ test("アプリの予約のメールが未達: 受付管理では再送信を主
 	await expect(page.getByRole("link", { name: `${row.guestName} 様に電話する` })).toHaveCount(0);
 });
 
+test("折り返しの連絡と未達の通知が同じ予約にある場合は、操作と記録を分ける (#2368)", async ({ page }, info) => {
+	const store = await openStore(page);
+	const row = upcoming(store, "phone").find(({ guestPhoneE164 }) => guestPhoneE164)!;
+	const itemOf = (id: string, payload: InboxItem["payload"]): InboxItem => ({
+		id,
+		kind: "delivery_failed",
+		reservationId: row.id,
+		payload,
+		status: "open",
+		handledBy: null,
+		handledName: null,
+		handledMs: null,
+		createdMs: store.nowMs() - 60_000,
+	});
+	const items = [
+		itemOf("00000000-0000-4000-8000-000000000991", { code: "callback" }),
+		itemOf("00000000-0000-4000-8000-000000000992", {
+			code: "check_contact",
+			messageKind: "changed",
+			reason: "address_unknown",
+		}),
+	];
+	store.state = { ...store.state, inbox: Object.fromEntries(items.map((item) => [item.id, item])) };
+	await page.route(/\/v1\/.*\/inbox(\?|$)/, (route) => {
+		const answer: InboxList = {
+			items: items
+				.filter(({ id }) => store.state.inbox[id]!.status === "open")
+				.map((item) => ({ ...item, assignee: null, reservation: toInbox(row), others: [], waiting: [] })),
+			nextCursor: null,
+			openCounts: { delivery_failed: 2 },
+		};
+		return route.fulfill({ json: { success: true, data: answer } });
+	});
+	await page.goto(`${store.root}/inbox`);
+	const entry = page.getByRole("listitem").filter({ hasText: "折り返しの連絡をお約束した予約です。" }).first();
+	await expect(entry).toContainText("「予約の変更」のメールが未達です。");
+	await expect(entry.getByRole("button", { name: "電話する" })).toBeVisible();
+	await expect(entry.getByRole("button", { name: "宛先を修正して再送信する" })).toBeVisible();
+	await expect(entry.getByRole("button", { name: "確認済みにする" })).toBeVisible();
+	await inspect(page, info.project.name, "inbox-callback-and-failed");
+	await entry.getByRole("button", { name: "連絡済みにする" }).click();
+	await expect.poll(() => items.map(({ id }) => store.state.inbox[id]!.status)).toEqual(["done", "open"]);
+	const rest = page.getByRole("listitem").filter({ hasText: "「予約の変更」のメールが未達です。" }).first();
+	await expect(rest.getByRole("button", { name: "電話する" })).toHaveCount(0);
+	await expect(rest.getByRole("button", { name: "確認済みにする" })).toBeVisible();
+});
+
 test("見本の台帳: 通知の結果・来店前の確認の回答・再送信を確認できる", async ({ page }, info) => {
 	await page.goto(`${DEMO}/ledger/list`);
 	await expect(page.getByText("来店前の確認: 確認済み").filter({ visible: true }).first()).toBeVisible();

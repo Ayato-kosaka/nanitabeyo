@@ -1,4 +1,4 @@
-import type { InboxReservation } from "@shared/contracts/inbox";
+import type { InboxEntry, InboxReservation } from "@shared/contracts/inbox";
 import { CALLBACK } from "@shared/domain/ledger/settled";
 import { INBOX_NOTICE_KINDS } from "@shared/domain/ledger/types";
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
@@ -84,12 +84,11 @@ export function InboxRow({
 	const canWrite = can("reservation:write");
 	const canOpenCalls = can("voice:read") && store.features.includes(VOICE_FEATURE);
 
-	// #2368 «折り返し連絡» だけの項目は、お客様へ電話したことを記録して対応済みにする
-	const isCallback = entries.every((one) => one.payload.code === CALLBACK);
-	const resolve = () => {
-		for (const { id } of entries) {
-			void runInbox({ type: "inbox.resolve", id }, { done: t(isCallback ? "calledBackDone" : "seenDone") });
-		}
+	// #2368 «折り返し連絡» は、お客様へ電話したことを記録して対応済みにする。同じ予約のほかの項目とは分けて記録する
+	const callbacks = entries.filter((one) => one.payload.code === CALLBACK);
+	const toSee = entries.filter((one) => one.payload.code !== CALLBACK);
+	const resolve = (items: readonly InboxEntry[], done: "calledBackDone" | "seenDone") => {
+		for (const { id } of items) void runInbox({ type: "inbox.resolve", id }, { done: t(done) });
 	};
 
 	const isAsking = isOpen && entry.kind === "request" && reservation?.status === "requested" && canWrite;
@@ -152,7 +151,7 @@ export function InboxRow({
 									? { to: `${root}/settings/${settings.path}`, label: t(settings.label) }
 									: null;
 	const phone = reservation?.guestPhoneE164;
-	const isCalling = isFailed && !isToldInApp && phone;
+	const isCalling = ((isFailed && !isToldInApp) || callbacks.length > 0) && phone;
 
 	const more: MenuItem[] = [
 		...(isOpen
@@ -285,8 +284,11 @@ export function InboxRow({
 						<TextLink to={link.to}>{link.label}</TextLink>
 					</span>
 				)}
-				{isOpen && !isAsking && !isEraseRequest && canWrite && (
-					<Button onClick={resolve}>{t(isCallback ? "calledBack" : "seen")}</Button>
+				{isOpen && callbacks.length > 0 && canWrite && (
+					<Button onClick={() => resolve(callbacks, "calledBackDone")}>{t("calledBack")}</Button>
+				)}
+				{isOpen && !isAsking && !isEraseRequest && toSee.length > 0 && canWrite && (
+					<Button onClick={() => resolve(toSee, "seenDone")}>{t("seen")}</Button>
 				)}
 				{more.length > 0 && canWrite && (
 					<span data-quiet>

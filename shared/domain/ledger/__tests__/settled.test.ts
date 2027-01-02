@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { reconcile } from "../merge";
 import { isSettled } from "../settled";
 import type { InboxItem, LedgerState } from "../types";
 import { act, hm, openInbox, phone, play, staff, store, system, table, run } from "./fixture";
@@ -173,4 +174,28 @@ test("折り返しの連絡は、お客様が来店・キャンセルした後�
 	assert.deepEqual(after("no_show"), []);
 	assert.deepEqual(after("cancel", { cancelledBy: "guest" }), []);
 	assert.deepEqual(after("cancel", { cancelledBy: "store" }), ["delivery_failed:callback"]);
+});
+
+test("折り返しの連絡は、席が決まらない場合も卓を変えた場合も、切断中の端末と同じ ID で作る (#2368)", () => {
+	const callbackOf = (state: LedgerState) =>
+		itemsOf(state)
+			.filter(({ payload }) => payload.code === "callback")
+			.map(({ id }) => id);
+	const ids = () => {
+		let count = 0;
+		return staff({ isReplay: true, newId: () => `new-${++count}` });
+	};
+	const command = phone("p", "19:00", 2, { tableIds: ["T1"], needsCallback: true });
+	const onDevice = callbackOf(run(store(), command, ids()).state);
+	assert.equal(onDevice.length, 1);
+	const taken = phone("first", "19:00", 2, { tableIds: ["T1"] });
+	for (const { tables, code } of [
+		{ tables: [table("T1", 1, 2), table("T2", 1, 2)], code: "table_moved" },
+		{ tables: [table("T1", 1, 2)], code: "unassigned" },
+	]) {
+		const merged = reconcile(play(store({ tables }), taken), command, ids());
+		assert.ok(merged.decision.ok);
+		assert.equal(merged.code, code);
+		assert.deepEqual(callbackOf(merged.decision.state), onDevice, code);
+	}
 });

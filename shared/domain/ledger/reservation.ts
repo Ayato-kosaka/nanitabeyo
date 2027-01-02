@@ -328,8 +328,10 @@ export function createReservation(draft: Draft, command: ReservationCreate, opti
 	draft.setCourseLines(command.id, courseLines);
 	reportUnplaced(draft, command.id, placement);
 	if (!command.hold) announce(draft, command.id);
-	// #2368 席が決まっても、お客様に電話した記録が付くまで残す（閉じる条件は settled.ts）
-	if (command.needsCallback) draft.notify("delivery_failed", command.id, { code: CALLBACK });
+	// #2368 席が決まっても、お客様に電話した記録が付くまで残す（閉じる条件は settled.ts）。
+	// 切断中の端末と接続後の API では、席の結果によって先に作る知らせの数が違う。切断中に «連絡済み» にした記録が
+	// 別の知らせに付かないように、ID は予約の ID と同じにする
+	if (command.needsCallback) draft.notify("delivery_failed", command.id, { code: CALLBACK }, command.id);
 }
 
 /** 客が氏名と連絡先を入れ終えるまでの長さ。店が短く決めていても、これより短くはしない */
